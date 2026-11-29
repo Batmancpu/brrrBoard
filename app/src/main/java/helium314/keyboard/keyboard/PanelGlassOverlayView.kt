@@ -69,6 +69,15 @@ class PanelGlassOverlayView @JvmOverloads constructor(
     private var blurWidth = 0
     private var blurHeight = 0
     private var blurBleed = -1
+    private var sceneRefraction = false
+
+    /** Opt-in only for the selected clipboard scene; never changes existing panel glass. */
+    fun setSceneRefraction(enabled: Boolean) {
+        if (sceneRefraction == enabled) return
+        sceneRefraction = enabled
+        dropNode()
+        invalidateSource()
+    }
     private var headerMaskShader: LinearGradient? = null
     private var registeredObserver: ViewTreeObserver? = null
     private val scrollObserver = ViewTreeObserver.OnScrollChangedListener { invalidateSource() }
@@ -270,8 +279,10 @@ class PanelGlassOverlayView @JvmOverloads constructor(
             blurBleed = bleed
             recordState.invalidate()
             renderNode.setPosition(0, 0, width, recordedHeight)
-            renderNode.setRenderEffect(RenderEffect.createBlurEffect(
-                blur, blur, Shader.TileMode.DECAL))
+            val baseEffect = RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL)
+            renderNode.setRenderEffect(if (sceneRefraction && Build.VERSION.SDK_INT >= 33)
+                ClipboardSceneLens.effect(baseEffect,width,recordedHeight,bleed,resources.displayMetrics.density)
+                else baseEffect)
         }
         // RecordingCanvas captures GPU drawing commands only; no bitmap or
         // clipboard screenshot is stored. Both bottom strips now use the same

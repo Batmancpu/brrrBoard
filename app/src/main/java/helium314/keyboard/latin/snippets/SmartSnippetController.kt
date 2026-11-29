@@ -8,16 +8,16 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import android.widget.Button
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.FrameLayout
 import android.os.Build
 import android.view.Gravity
+import android.text.TextUtils
+import helium314.keyboard.keyboard.PanelGlassOverlayView
+import helium314.keyboard.latin.R
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
@@ -49,6 +49,10 @@ internal class SmartSnippetController(
     private var expiry: Runnable? = null
     private var refresh: Runnable? = null
     private var panel: View? = null
+    private var sceneHost: ClipboardSceneHost? = null
+    private var sceneBack: (() -> Unit)? = null
+    private var sourceId: Long? = null
+    private var nextBackwards = false
     private var hiddenAccessibility = emptyList<Pair<View, Int>>()
     private var configuredRules: List<SnippetRule> = emptyList()
     private var notBefore = 0L
@@ -196,7 +200,7 @@ internal class SmartSnippetController(
 
     fun suggestion(editor: EditorInfo?, parent: ViewGroup): View? {
         if (configuredRules.isEmpty() && root == null) return null
-        if (panel != null) return root?.takeUnless { it.retired }
+        if (sceneHost != null) return root?.takeUnless { it.retired }
         if (clock() < notBefore) return null
         if (!eligibleEditor(editor) || panelOpen() || ime.smartPasteIsComposing() || activePackage != editor?.packageName) {
             hide(); return null
@@ -286,7 +290,7 @@ internal class SmartSnippetController(
     private fun chooseSnippet(rules: List<SnippetRule>, epoch: Long, connection: InputConnection) {
         val choices = rules.filter { textEntry(it) != null }
         if (choices.isEmpty()) return
-        showPanel("Smart snippets", "Cancel" to { dismissDialog() }) {
+        showPanel("Smart snippets", "Cancel" to { closeScene() }, anchor = root) {
             choices.forEach { rule -> row("Paste " + rule.title) {
                 dismissDialog(); paste(rule,epoch,connection)
             } }
@@ -301,16 +305,26 @@ internal class SmartSnippetController(
     private fun theme(): Context = getPlatformDialogThemeContext(ime)
     private fun toast(message: String) = KeyboardSwitcher.getInstance().showToast(message,false)
 
+    fun hasScene(): Boolean = sceneHost != null
+    fun handleSceneBack(): Boolean {
+        if (sceneHost == null) return false
+        sceneBack?.invoke() ?: dismissDialog()
+        return true
+    }
+    // Lifecycle/privacy exits are synchronous, even during a reverse animation.
     fun dismissDialog() {
-        val old = panel; panel = null
+        val old = sceneHost
+        sceneHost = null; panel = null; sourceId = null; sceneBack = null; nextBackwards = false
+        old?.cancelMotion()
         (old?.parent as? ViewGroup)?.removeView(old)
         hiddenAccessibility.forEach { (view, previous) -> view.importantForAccessibility = previous }
         hiddenAccessibility = emptyList()
     }
-
-    /** Use the existing IME hierarchy, not a separate WindowManager dialog/token.
-     *  Keep the host editor focused and block touches to keys/cards behind the panel.
-     */
+    private fun closeScene() {
+        val current = sceneHost ?: return
+        panel = null; sceneBack = null
+        current.closeAnimated { if (sceneHost === current) dismissDialog() }
+    }
     private fun panelHost(): FrameLayout? {
         val switcher = KeyboardSwitcher.getInstance()
         val clipboard = switcher.clipboardHistoryView as? ClipboardHistoryView
@@ -324,88 +338,169 @@ internal class SmartSnippetController(
         }
         return null
     }
-
-    private inner class PanelContent(val layout: LinearLayout, val layer: View, val ink: Int) {
+    private inner class PanelContent(val layout: LinearLayout, val layer: View,
+                                     val p: SnippetScenePalette, val epoch: Long) {
         private val ctx = layout.context
+        fun allowed() = panel === layer && layer.isShown && ime.editorGeneration() == epoch && mayConfigure()
         fun label(message: String) {
-            layout.addView(TextView(ctx).apply {
-                text = message; textSize = 14f; setTextColor(ink)
-                setPadding(dp(12),dp(8),dp(12),dp(4))
+            layout.addView(p.text(message,12f,p.secondary).apply {
+                setPadding(p.dp(9),p.dp(7),p.dp(9),p.dp(4))
             })
         }
-        fun row(title: String, action: () -> Unit) {
-            layout.addView(actionButton(ctx,title,ink) {
-                if (panel === layer && mayConfigure() && layer.isShown) action()
-            }, LinearLayout.LayoutParams(-1,-2))
+        fun row(title: String, detail: String? = null, symbol: String? = null,
+                destructive: Boolean = false, action: () -> Unit) {
+            val line = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = p.touch(); minimumHeight = p.dp(40)
+                setPadding(p.dp(9),p.dp(5),p.dp(8),p.dp(5))
+                isFocusable = true; setOnClickListener { if(allowed()) action() }
+            }
+            if (symbol != null) line.addView(p.text(symbol,17f,if(destructive) p.danger else p.accent).apply {
+                gravity = Gravity.CENTER
+            },LinearLayout.LayoutParams(p.dp(23),-2).apply { marginEnd=p.dp(5) })
+            val text = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            text.addView(p.text(title,13f,if(destructive) p.danger else p.ink).apply {
+                maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+            })
+            if (detail != null) text.addView(p.text(detail,11f,p.secondary).apply {
+                maxLines=2; ellipsize=TextUtils.TruncateAt.END
+            })
+            line.addView(text,LinearLayout.LayoutParams(0,-2,1f))
+            line.addView(p.text("›",18f,p.secondary),LinearLayout.LayoutParams(-2,-2))
+            layout.addView(line,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=p.dp(3) })
         }
         fun check(title: String, checked: Boolean, action: (Boolean) -> Unit) {
-            layout.addView(CheckBox(ctx).apply {
-                text = title; textSize = 14f; setTextColor(ink); isChecked = checked
-                minHeight = dp(44)
-                setOnCheckedChangeListener { _, value ->
-                    if (panel === layer && mayConfigure()) action(value)
-                }
-            }, LinearLayout.LayoutParams(-1,-2))
+            var value = checked
+            val line = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = p.dp(42); background=p.touch()
+                setPadding(p.dp(9),p.dp(5),p.dp(9),p.dp(5)); isFocusable=true
+            }
+            line.addView(p.text(title,13f).apply { maxLines=2; ellipsize=TextUtils.TruncateAt.END },
+                LinearLayout.LayoutParams(0,-2,1f))
+            var control = p.toggle(value)
+            line.addView(control)
+            ViewCompat.setStateDescription(line,if(value) "On" else "Off")
+            line.setOnClickListener {
+                if (!allowed()) return@setOnClickListener
+                value = !value
+                line.removeView(control); control = p.toggle(value); line.addView(control)
+                ViewCompat.setStateDescription(line,if(value) "On" else "Off")
+                action(value)
+            }
+            layout.addView(line,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=p.dp(3) })
+        }
+        fun choice(title: String, selected: Boolean, action: () -> Unit) {
+            row(title, symbol=if(selected) "✓" else "○", action=action)
         }
     }
-    private fun dp(value: Int) = (value * ime.resources.displayMetrics.density + .5f).toInt()
-    private fun actionButton(ctx: Context, title: String, ink: Int, action: () -> Unit) =
-        Button(ctx).apply {
-            text = title; isAllCaps = false; textSize = 14f; setTextColor(ink)
-            minHeight = dp(44); minimumHeight = dp(44)
-            setOnClickListener { action() }
+    private fun preview(p: SnippetScenePalette, entry: ClipboardHistoryEntry): View {
+        val box = LinearLayout(p.context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = p.shape(p.tile,16,if(entry.isPinned) p.accent else p.rim)
+            setPadding(p.dp(9),p.dp(7),p.dp(9),p.dp(7))
         }
-
+        box.addView(p.text(if(entry.isPinned) "Pinned clipboard" else "Clipboard preview",11f,p.secondary))
+        val display = if (ClipboardImageHistoryClip.hasImageHistoryPrefix(entry.text))
+            ClipboardHistoryManager.decodeImageHistoryClip(entry.text)?.label ?: "Image clipboard item"
+            else entry.text
+        val text = p.text(display,13f).apply {
+            gravity = Gravity.TOP; setPadding(0,p.dp(6),0,0)
+            setLineSpacing(p.dp(2).toFloat(),1f)
+        }
+        box.addView(ScrollView(p.context).apply {
+            isFillViewport = true; addView(text,ViewGroup.LayoutParams(-1,-2))
+        },LinearLayout.LayoutParams(-1,0,1f))
+        return box
+    }
     private fun showPanel(title: String, vararg actions: Pair<String, () -> Unit>,
-                          content: PanelContent.() -> Unit): Boolean {
+                          anchor: View? = null, splitPreview: Boolean = false, scrollable: Boolean = true,
+                          subtitle: String? = null, content: PanelContent.() -> Unit): Boolean {
         if (!mayConfigure()) { toast("Smart snippets unavailable in this private editor"); return false }
         val host = panelHost() ?: run { toast("Open Clipboard again to configure Smart snippets"); return false }
-        dismissDialog()
+        val previousSource = sourceId
+        if (sceneHost?.parent !== host) { dismissDialog(); sourceId = previousSource }
         val ctx = theme()
-        val dark = helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(ime)
-        val background = if (dark) 0xff202124.toInt() else 0xfff8f8fa.toInt()
-        val fg = if (dark) Color.WHITE else 0xff171719.toInt()
+        val p = SnippetScenePalette(ctx,helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(ime))
+        val currentScene = sceneHost ?: ClipboardSceneHost(ctx).also { scene ->
+            val source = host.findViewById<View>(R.id.clipboard_list)
+                ?: KeyboardSwitcher.getInstance().mainKeyboardView
+            if (source != null && source !== host) {
+                val backdrop = PanelGlassOverlayView(ctx).apply {
+                    configure(source,PanelGlassOverlayView.Edge.BOTTOM,p.tint)
+                    setSceneRefraction(true)
+                    isClickable = false
+                }
+                scene.addView(backdrop,FrameLayout.LayoutParams(-1,-1))
+            }
+            scene.addView(View(ctx).apply { setBackgroundColor(p.tint) },FrameLayout.LayoutParams(-1,-1))
+            hiddenAccessibility = (0 until host.childCount).map { host.getChildAt(it) }.map {
+                it to it.importantForAccessibility
+            }
+            hiddenAccessibility.forEach { (view,_) ->
+                view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            }
+            scene.setRim(p.dark)
+            sceneHost = scene
+            host.addView(scene,FrameLayout.LayoutParams(-1,-1))
+            scene.bringToFront()
+            scene.openFrom(anchor,host)
+        }
         val layer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            isClickable = true
-            isFocusable = false
-            elevation = dp(20).toFloat()
-            setPadding(dp(8),dp(4),dp(8),dp(4))
-            this.background = GradientDrawable().apply {
-                setColor(background); cornerRadius = dp(14).toFloat()
-            }
+            isClickable = true; isFocusable = false
+            setPadding(p.dp(11),p.dp(8),p.dp(11),p.dp(9))
         }
         val epoch = ime.editorGeneration()
-        val header = TextView(ctx).apply {
-            text = title; setTextColor(fg); textSize = 17f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER; minHeight = dp(40)
+        val header = p.text(title,16f).apply {
+            typeface = android.graphics.Typeface.create("sans-serif-medium",0)
+            gravity = Gravity.CENTER; minHeight=p.dp(30); maxLines=1
         }
         layer.addView(header, LinearLayout.LayoutParams(-1,-2))
+        subtitle?.let {
+            layer.addView(p.text(it,11f,p.secondary).apply {
+                maxLines=1; ellipsize=TextUtils.TruncateAt.END; gravity=Gravity.CENTER
+                setPadding(p.dp(5),0,p.dp(5),p.dp(3))
+            },LinearLayout.LayoutParams(-1,-2))
+        }
         val rows = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(ctx).apply {
-            isFillViewport = false; addView(rows, ViewGroup.LayoutParams(-1,-2))
-        }
-        layer.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        val body: View = if(scrollable) ScrollView(ctx).apply {
+            isFillViewport = false; clipToPadding=true; addView(rows,ViewGroup.LayoutParams(-1,-2))
+        } else rows
+        val entry = if(splitPreview) sourceId?.let(history::getHistoryEntryContent) else null
+        if (entry != null) {
+            val wide = host.width >= p.dp(280)
+            val split = LinearLayout(ctx).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+            if(wide) {
+                split.addView(preview(p,entry),LinearLayout.LayoutParams(0,-1,1.22f).apply { marginEnd=p.dp(6) })
+                split.addView(body,LinearLayout.LayoutParams(0,-1,1f))
+            } else {
+                split.addView(preview(p,entry),LinearLayout.LayoutParams(-1,0,0.4f).apply { bottomMargin=p.dp(4) })
+                split.addView(body,LinearLayout.LayoutParams(-1,0,0.6f))
+            }
+            layer.addView(split,LinearLayout.LayoutParams(-1,0,1f))
+        } else layer.addView(body,LinearLayout.LayoutParams(-1,0,1f))
         val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        actions.forEach { (label, action) ->
-            footer.addView(actionButton(ctx,label,fg) {
-                if (panel !== layer) return@actionButton
+        val invokeAction: (Pair<String,()->Unit>) -> Unit = { (name,action) ->
+            if (panel === layer) {
                 if (ime.editorGeneration() != epoch || !mayConfigure()) dismissDialog()
-                else action()
-            }, LinearLayout.LayoutParams(0,-2,1f))
+                else {
+                    nextBackwards = name == "Back" || name == "Cancel" || name == "Close"
+                    action()
+                }
+            }
         }
-        layer.addView(footer, LinearLayout.LayoutParams(-1,-2))
-        PanelContent(rows,layer,fg).content()
-        hiddenAccessibility = (0 until host.childCount).map { host.getChildAt(it) }.map {
-            it to it.importantForAccessibility
+        actions.forEachIndexed { index, pair ->
+            footer.addView(p.action(pair.first,index == actions.lastIndex && actions.size > 1 && pair.first !in setOf("Delete","Remove")) {
+                invokeAction(pair)
+            },LinearLayout.LayoutParams(0,p.dp(42),1f).apply { if(index>0) marginStart=p.dp(6) })
         }
-        hiddenAccessibility.forEach { (view,_) ->
-            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        }
+        layer.addView(footer,LinearLayout.LayoutParams(-1,-2).apply { topMargin=p.dp(5) })
+        PanelContent(rows,layer,p,epoch).content()
         panel = layer
-        host.addView(layer, FrameLayout.LayoutParams(-1,-1))
-        layer.bringToFront()
+        sceneBack = actions.firstOrNull()?.let { first -> { invokeAction(first) } }
+        currentScene.showPage(layer,nextBackwards)
+        nextBackwards=false
         layer.announceForAccessibility(title)
         return true
     }
@@ -413,23 +508,38 @@ internal class SmartSnippetController(
         entry.text.isNotBlank() && !ClipboardImageHistoryClip.hasImageHistoryPrefix(entry.text) &&
         !ClipboardEntityExtractor.excludeFromAutomaticHistory(entry.text)
 
-    fun itemMenu(id: Long) {
+    fun itemMenu(id: Long, anchor: View? = null) {
         if (!mayConfigure()) { toast("Clipboard options unavailable in this private editor"); return }
         val entry = history.getHistoryEntryContent(id) ?: run { toast("Clipboard item no longer available"); return }
         val canSuggest = isValidText(entry)
         val pinned = entry.isPinned
         val epoch = ime.editorGeneration()
-        showPanel("Clipboard item", "Cancel" to { dismissDialog() }) {
-            row(if (pinned) "Unpin" else "Pin") {
+        sourceId = id
+        showPanel("Clipboard item", "Close" to { closeScene() }, anchor=anchor, splitPreview=true) {
+            row("Paste",symbol="↳") {
+                if (epoch == ime.editorGeneration() && history.getHistoryEntryContent(id) != null) {
+                    dismissDialog()
+                    (KeyboardSwitcher.getInstance().clipboardHistoryView as? ClipboardHistoryView)?.onKeyUp(id)
+                }
+            }
+            row(if (pinned) "Unpin" else "Pin",symbol="◇") {
                 dismissDialog()
                 if (epoch == ime.editorGeneration() && history.getHistoryEntryContent(id)?.isPinned == pinned)
                     history.toggleClipPinned(id)
             }
-            row("Smart suggestion") {
+            row("Smart suggestion",symbol="✧") {
                 if (canSuggest) configure(id)
                 else toast("Smart suggestions require ordinary text up to 4,096 characters, without sensitive codes")
             }
-            row("Manage Smart snippets") { manage() }
+            row("Manage snippets",symbol="☷") { manage() }
+            if (!pinned) row("Delete",symbol="×",destructive=true) {
+                showPanel("Delete clipboard item?", "Back" to { itemMenu(id) }, "Delete" to {
+                    if (epoch == ime.editorGeneration()) {
+                        dismissDialog()
+                        (KeyboardSwitcher.getInstance().clipboardHistoryView as? ClipboardHistoryView)?.deleteFromItemMenu(id)
+                    }
+                },splitPreview=true) { label("Remove this unpinned item? Undo will remain available briefly.") }
+            }
         }
     }
     fun beforeUnpin(id: Long): Boolean {
@@ -442,8 +552,8 @@ internal class SmartSnippetController(
     fun manage() {
         if (!mayConfigure()) return
         val rules = SmartSnippetStore.snapshot(ime)
-        showPanel("Smart snippets", "Close" to { dismissDialog() }) {
-            if (rules.isEmpty()) label("Long-press a clipboard text item or tap its options button to create a smart suggestion.")
+        showPanel("Smart snippets", "Close" to { closeScene() }) {
+            if (rules.isEmpty()) label("Long-press a clipboard text item to create a smart suggestion.")
             rules.forEach { rule ->
                 row(rule.title + if (rule.enabled) "" else " (off)") {
                     if (textEntry(rule) == null) {
@@ -462,11 +572,12 @@ internal class SmartSnippetController(
     private fun configure(id: Long) {
         if (!mayConfigure()) return
         val entry = history.getHistoryEntryContent(id)?.takeIf(::isValidText) ?: return
+        sourceId = id
         if (!SmartSnippetStore.storageAvailable(ime)) { toast("Smart snippet storage unavailable"); return }
         val rules = SmartSnippetStore.snapshot(ime)
         val fingerprint = SmartSnippetStore.fingerprint(entry.text)
         val existing = rules.firstOrNull { it.id == id && it.fingerprint == fingerprint }
-        val pkg = ime.currentInputEditorInfo?.packageName.orEmpty()
+        val pkg = ime.currentInputEditorInfo?.packageName.orEmpty().takeUnless { it == ime.packageName }.orEmpty()
         val appLabel = AppsManager(ime).getPackagesAndNames().firstOrNull { it.first == pkg }?.second?.take(48) ?: "Saved"
         val next = existing ?: SnippetRule(id,fingerprint,
             title = appLabel + " snippet " + (rules.size + 1),
@@ -477,10 +588,10 @@ internal class SmartSnippetController(
     private fun editRule(rule: SnippetRule, existing: Boolean, epoch: Long) {
         if (epoch != ime.editorGeneration() || !mayConfigure()) return
         var draft = rule
-        showPanel("Smart suggestion", "Cancel" to { dismissDialog() }, "Save" to {
+        showPanel("Smart suggestion", "Back" to { itemMenu(rule.id) }, "Save" to {
             val live = history.getHistoryEntryContent(rule.id)
             if (live == null || !isValidText(live) || SmartSnippetStore.fingerprint(live.text) != rule.fingerprint ||
-                !draft.valid()) { toast("Choose at least one app and a valid clipboard item") }
+                !draft.valid() || (!draft.allApps && draft.packages.none { it != ime.packageName })) { toast("Choose at least one target app and a valid clipboard item") }
             else {
                 if (!live.isPinned) history.toggleClipPinned(live.id)
                 if (history.getHistoryEntryContent(live.id)?.isPinned != true || !SmartSnippetStore.save(ime,draft)) {
@@ -498,59 +609,85 @@ internal class SmartSnippetController(
                     scheduleRefresh(120)
                 }
             }
-        }) {
-            label(rule.title)
+        },subtitle=history.getHistoryEntryContent(rule.id)?.text?.replace('\n',' ')?.take(100)) {
+            row("Title",rule.title,symbol="Aa") { rename(draft,existing,epoch) }
+            row("Preview snippet",symbol="▤") {
+                showPanel("Snippet preview","Back" to { editRule(draft,existing,epoch) },splitPreview=true) { label("Original clipboard text") }
+            }
             check("Automatic suggestions",rule.enabled) { draft = draft.copy(enabled=it) }
-            row("Applications · " + if(rule.allApps) "All apps" else "${rule.packages.size} selected") {
+            label("Delivery")
+            row("Applications",if(rule.allApps) "All apps" else if(rule.packages.isEmpty()) "Choose apps" else "${rule.packages.size} selected",symbol="▦") {
                 chooseApps(draft,existing,epoch)
             }
             val frequencies = listOf("Once per app visit","Once daily until pasted","Every keyboard opening")
-            row("Frequency · " + frequencies[rule.cadence.ordinal]) {
+            row("Frequency",frequencies[rule.cadence.ordinal],symbol="↻") {
                 showPanel("Frequency","Back" to { editRule(draft,existing,epoch) }) {
                     SnippetCadence.values().forEach { value ->
-                        row(frequencies[value.ordinal]) { editRule(draft.copy(cadence=value),existing,epoch) }
+                        choice(frequencies[value.ordinal],draft.cadence==value) { nextBackwards=true; editRule(draft.copy(cadence=value),existing,epoch) }
                     }
                 }
             }
-            row("Suggestion window · ${rule.durationSeconds} seconds") {
+            row("Suggestion window",if(rule.durationSeconds==30) "30 seconds" else "${rule.durationSeconds/60} minute(s)",symbol="◷") {
                 showPanel("Suggestion window","Back" to { editRule(draft,existing,epoch) }) {
                     listOf(30,60,120,300).forEach { seconds ->
-                        row(if(seconds==30) "30 seconds" else "${seconds/60} minute(s)") {
-                            editRule(draft.copy(durationSeconds=seconds),existing,epoch)
+                        choice(if(seconds==30) "30 seconds" else "${seconds/60} minute(s)",draft.durationSeconds==seconds) {
+                            nextBackwards=true; editRule(draft.copy(durationSeconds=seconds),existing,epoch)
                         }
                     }
                 }
             }
+            label("Reappearance")
             check("Reappear when the field is empty",rule.emptyAgain) { draft = draft.copy(emptyAgain=it) }
             check("Reappear at a new empty line",rule.newLine) { draft = draft.copy(newLine=it) }
-            row("Schedule · " + if(rule.days == 127 && rule.startHour == 0 && rule.endHour == 24) "Any time" else "Custom") {
+            row("Schedule",if(rule.days == 127 && rule.startHour == 0 && rule.endHour == 24) "Any time" else "Custom",symbol="▦") {
                 chooseSchedule(draft,existing,epoch)
             }
-            if (existing) row("Remove smart suggestion") {
+            if (existing) row("Remove smart suggestion",destructive=true) {
                 if (SmartSnippetStore.remove(ime,rule.id)) {
                     session.forget(rule.id); configuredRules = configuredRules.filterNot { it.id == rule.id }
                     hide(); dismissDialog()
                 } else toast("Could not remove smart suggestion")
             }
-            label("Rename in Settings → Tools → Clipboard → Smart snippets.")
         }
     }
 
+    private fun rename(rule: SnippetRule,existing: Boolean,epoch: Long) {
+        if(epoch != ime.editorGeneration() || !mayConfigure()) return
+        var title = rule.title
+        showPanel("Snippet title","Back" to { editRule(rule,existing,epoch) },"Done" to {
+            if(title.isBlank()) toast("Enter a title") else editRule(rule.copy(title=title.trim()),existing,epoch)
+        },scrollable=false) {
+            val field=p.text(title,15f).apply {
+                background=p.shape(p.tile,12,p.rim); maxLines=1; ellipsize=TextUtils.TruncateAt.START
+                setPadding(p.dp(10),0,p.dp(10),0)
+            }
+            val fieldRow = LinearLayout(p.context).apply { orientation=LinearLayout.HORIZONTAL }
+            fieldRow.addView(field,LinearLayout.LayoutParams(0,p.dp(34),1f))
+            fieldRow.addView(p.action("Clear") {
+                if(allowed()) { title=""; field.text=title }
+            }.apply { minHeight=0 },LinearLayout.LayoutParams(p.dp(58),p.dp(34)).apply { marginStart=p.dp(4) })
+            layout.addView(fieldRow,LinearLayout.LayoutParams(-1,-2))
+            layout.addView(SnippetLocalKeys(p,{ key ->
+                if(allowed()) { title=if(key=="\b") title.dropLast(1) else (title+key).take(80); field.text=title }
+            },{ if(allowed() && title.isNotBlank()) editRule(rule.copy(title=title.trim()),existing,epoch) }),
+                LinearLayout.LayoutParams(-1,0,1f))
+        }
+    }
     private fun chooseApps(rule: SnippetRule, existing: Boolean, epoch: Long) {
         if (epoch != ime.editorGeneration() || !mayConfigure()) return
         val apps = AppsManager(ime).getPackagesAndNames().toMap().toMutableMap()
-        (rule.packages + ime.currentInputEditorInfo?.packageName.orEmpty()).filter { it.isNotBlank() }
+        val current = ime.currentInputEditorInfo?.packageName?.takeUnless { it == ime.packageName }
+        (rule.packages + current.orEmpty()).filter { it.isNotBlank() && it != ime.packageName }
             .forEach { if (it !in apps) apps[it] = it }
-        val selected = rule.packages.toMutableSet()
+        apps.remove(ime.packageName)
+        val selected = rule.packages.filter { it != ime.packageName }.toMutableSet()
         var all = rule.allApps
         showPanel("Choose applications","Back" to { editRule(rule,existing,epoch) }, "Done" to {
             if ((!all && selected.isEmpty()) || selected.size > 64) toast("Choose 1–64 apps, or All apps")
-            else editRule(rule.copy(allApps=all,packages=selected.toSet()),existing,epoch)
-        }) {
-            check("All apps",all) { all = it }
-            apps.entries.sortedBy { it.value.lowercase() }.forEach { (pkg,name) ->
-                check(name,pkg in selected) { on -> if (on) selected.add(pkg) else selected.remove(pkg) }
-            }
+            else { nextBackwards=true; editRule(rule.copy(allApps=all,packages=selected.toSet()),existing,epoch) }
+        },scrollable=false) {
+            layout.addView(SnippetAppPicker(p,apps,current,selected,all,{ all=it },{ allowed() }),
+                LinearLayout.LayoutParams(-1,-1))
         }
     }
     private fun chooseSchedule(rule: SnippetRule,existing: Boolean,epoch: Long) {
@@ -567,7 +704,7 @@ internal class SmartSnippetController(
             fun chooseHour(start: Boolean) {
                 showPanel(if(start) "From" else "Until", "Back" to { chooseSchedule(draft,existing,epoch) }) {
                     (0..(if(start) 23 else 24)).forEach { hour ->
-                        row("%02d:00".format(hour)) {
+                        choice("%02d:00".format(hour),hour==(if(start) draft.startHour else draft.endHour)) {
                             chooseSchedule(if(start) draft.copy(startHour=hour) else draft.copy(endHour=hour),existing,epoch)
                         }
                     }

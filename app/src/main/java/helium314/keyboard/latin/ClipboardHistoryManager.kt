@@ -76,8 +76,10 @@ class ClipboardHistoryManager(
     fun smartSnippetWindowHidden() = smartSnippets.windowHidden()
     fun onSmartSnippetTyping() = smartSnippets.onTyping()
     fun onSmartSnippetSelectionChanged(start: Int, end: Int) = smartSnippets.selectionChanged(start,end)
-    fun openClipboardItemMenu(id: Long) = smartSnippets.itemMenu(id)
+    fun openClipboardItemMenu(id: Long, anchor: View? = null) = smartSnippets.itemMenu(id,anchor)
     fun manageSmartSnippets() = smartSnippets.manage()
+    fun hasSmartSnippetScene() = smartSnippets.hasScene()
+    fun handleSmartSnippetBack() = smartSnippets.handleSceneBack()
     fun onSmartSnippetClipboardClosed() = smartSnippets.clipboardClosed()
     fun mayConfigureSmartSnippets(): Boolean = !isHistoryPrivate() &&
         !latinIME.mSettings.current.mInputAttributes.mIsPasswordField &&
@@ -1002,6 +1004,9 @@ class ClipboardHistoryManager(
             clipboardDao?.deleteClipAt(index)
         else null
     }
+
+    fun removeUnpinnedEntryById(id: Long): Pair<Int,ClipboardHistoryEntry>? =
+        if (!mayConfigureSmartSnippets()) null else clipboardDao?.deleteUnpinnedById(id)
 
     fun restoreEntry(entry: ClipboardHistoryEntry, index: Int): Int {
         return clipboardDao?.restoreClip(entry, index) ?: -1

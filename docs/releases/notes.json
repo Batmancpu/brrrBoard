@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "Repair Smart Snippets configuration and display",
+  "summary": "Redesigned glass clipboard and Smart Snippet scenes",
   "changes": [
     {
-      "title": "Working clipboard options path",
-      "detail": "Long-press a text card or tap its options button to open a keyboard-contained menu without a separate IME window token. Configure app targets, timing and frequency and return to the alphabet keyboard."
+      "title": "More readable clipboard cards",
+      "detail": "Remove persistent pin and options columns. Pinned tiles use a restrained pearlescent rim; long press opens actions with existing keyboard haptics."
     },
     {
-      "title": "Suggestion display recovery",
-      "detail": "Refresh after clipboard closure and editor changes, show eligible snippets in toolbar-only mode, and verify surrounding text in editors with missing initial selection offsets."
+      "title": "Continuous glass clipboard scenes",
+      "detail": "Morph from the selected card into a translucent keyboard-contained sheet with independently scrollable text and actions. Keep a single backdrop across the editor, schedule and frequency pages, with reverse navigation and unpinned delete confirmation."
+    },
+    {
+      "title": "Smarter snippet setup",
+      "detail": "Compact theme-aware controls, editable titles, app icons, private local search, selected app chips and current-app priority. Preserve encrypted storage and guarded paste behavior."
     }
   ]
 }

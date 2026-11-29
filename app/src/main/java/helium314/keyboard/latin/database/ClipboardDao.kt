@@ -283,6 +283,13 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
+    /** Resolve stable ID under the same lock as deletion; never decrypt other rows. */
+    @Synchronized fun deleteUnpinnedById(id: Long): Pair<Int,ClipboardHistoryEntry>? {
+        val index = cache.indexOfFirst { it.id == id && !it.isPinned }
+        if(index < 0) return null
+        return deleteClipAt(index)?.let { index to it }
+    }
+
     @Synchronized fun deleteClipAt(index: Int): ClipboardHistoryEntry? {
         val entry = cache.getOrNull(index) ?: return null
         val result=materialize(entry) ?: return null

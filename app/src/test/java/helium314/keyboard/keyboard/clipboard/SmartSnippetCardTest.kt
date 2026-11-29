@@ -29,11 +29,10 @@ class SmartSnippetCardTest {
         for (pinned in listOf(true,false)) {
             holder.setContent(ClipboardHistoryEntry(42L,0L,pinned,"Example template"))
             assertTrue(holder.itemView.performLongClick())
-            val options = holder.itemView.findViewById<View>(R.id.clipboard_entry_options)
-            assertNotNull(options)
-            assertTrue(options.performClick())
+            assertEquals(View.GONE,holder.itemView.findViewById<View>(R.id.clipboard_entry_pinned_icon).visibility)
+            assertEquals(3,(holder.itemView as android.view.ViewGroup).childCount)
         }
-        Mockito.verify(manager,Mockito.times(4)).openClipboardItemMenu(42L)
+        Mockito.verify(manager,Mockito.times(2)).openClipboardItemMenu(42L,holder.itemView)
         Mockito.verify(listener,Mockito.never()).onKeyUp(42L)
     }
 }

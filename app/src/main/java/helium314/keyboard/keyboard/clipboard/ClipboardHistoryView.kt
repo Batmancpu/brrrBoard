@@ -647,6 +647,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardAdapter.clipboardHistoryManager = null
     }
 
+    fun deleteFromItemMenu(id: Long): Boolean {
+        if (!::clipboardHistoryManager.isInitialized || !clipboardHistoryManager.mayConfigureSmartSnippets()) return false
+        val (position,removed) = clipboardHistoryManager.removeUnpinnedEntryById(id) ?: return false
+        if (clipboardAdapter.isFiltered) clipboardAdapter.refreshSearchResults() else clipboardAdapter.notifyDataSetChanged()
+        onClipDismissed(removed,position)
+        return true
+    }
+
     override fun onClipDismissed(entry: ClipboardHistoryEntry, originalPosition: Int) {
         showUndoBar(entry, originalPosition)
     }

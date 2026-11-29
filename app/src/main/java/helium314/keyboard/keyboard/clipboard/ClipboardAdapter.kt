@@ -23,6 +23,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.event.HapticEvent
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
@@ -266,13 +268,6 @@ class ClipboardAdapter(
                 // The enclosing card exposes a labelled pin/unpin action instead.
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            view.findViewById<TextView>(R.id.clipboard_entry_options)?.apply {
-                setTextColor(itemTextColor)
-                setOnClickListener {
-                    val id = itemView.tag as? Long ?: return@setOnClickListener
-                    clipboardHistoryManager?.openClipboardItemMenu(id)
-                }
-            }
             imageView = view.findViewById(R.id.clipboard_entry_image)
             configureImagePreviewCorners()
             contentView = view.findViewById<TextView>(R.id.clipboard_entry_content)?.apply {
@@ -285,7 +280,7 @@ class ClipboardAdapter(
                 ColorUtils.setAlphaComponent(colors.get(ColorType.KEY_TEXT), 0xC4))
         }
 
-        private fun createRoundedClipboardEntryBackground(view: View): StateListDrawable {
+        private fun createRoundedClipboardEntryBackground(view: View, pinned: Boolean = false): StateListDrawable {
             val colors = Settings.getValues().mColors
             val isDark = KeyboardTheme.isDarkThemeActive(view.context)
             val rawSurface = colors.get(ColorType.MAIN_BACKGROUND)
@@ -300,12 +295,19 @@ class ClipboardAdapter(
             val pressedColor = ColorUtils.setAlphaComponent(
                 ColorUtils.blendARGB(baseSurface, shade, if (isDark) 0.18f else 0.09f), 230)
             val radius = ROUNDED_ENTRY_RADIUS_DP * view.resources.displayMetrics.density
-            val outline = ColorUtils.setAlphaComponent(shade, if (isDark) 35 else 18)
+            val outline = if (pinned) (if (isDark) 0xC8AFC6F5.toInt() else 0xB07B92BD.toInt())
+                else ColorUtils.setAlphaComponent(shade, if (isDark) 35 else 18)
             val border = view.resources.displayMetrics.density.coerceAtLeast(1f).toInt()
             return StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), roundedRectDrawable(pressedColor, radius, outline, border))
                 addState(intArrayOf(android.R.attr.state_selected), roundedRectDrawable(pressedColor, radius, outline, border))
-                addState(intArrayOf(), roundedRectDrawable(normalColor, radius, outline, border))
+                val normal = roundedRectDrawable(normalColor, radius, outline, border)
+                if (pinned) normal.colors = intArrayOf(
+                    ColorUtils.blendARGB(normalColor, if (isDark) 0xB07D99CC.toInt() else 0xA0E0E9FF.toInt(), .26f),
+                    normalColor,
+                    ColorUtils.blendARGB(normalColor, if (isDark) 0xA0B6A6D7.toInt() else 0xA0E5DDF3.toInt(), .16f))
+                if (pinned) normal.orientation = GradientDrawable.Orientation.TL_BR
+                addState(intArrayOf(), normal)
             }
         }
 
@@ -331,7 +333,7 @@ class ClipboardAdapter(
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
             itemView.tag = historyEntry?.id
             itemView.isEnabled = historyEntry != null
-            itemView.findViewById<View>(R.id.clipboard_entry_options)?.isEnabled = historyEntry != null
+            itemView.background = createRoundedClipboardEntryBackground(itemView, historyEntry?.isPinned == true)
             val imageClip = historyEntry?.text?.let { ClipboardHistoryManager.decodeImageHistoryClip(it) }
                 ?.takeIf { it.uri.scheme == "content" }
 
@@ -428,7 +430,8 @@ class ClipboardAdapter(
                     itemView.layoutParams = lp
                 }
             }
-            pinnedIconView.visibility = if (historyEntry?.isPinned == true) View.VISIBLE else View.GONE
+            pinnedIconView.visibility = View.GONE
+            ViewCompat.setStateDescription(itemView, if (historyEntry?.isPinned == true) "Pinned" else null)
             val menuAction = "Clipboard item options"
             ViewCompat.replaceAccessibilityAction(
                 itemView,
@@ -436,7 +439,8 @@ class ClipboardAdapter(
                 menuAction,
             ) { _, _ ->
                 val clipId = itemView.tag as? Long ?: return@replaceAccessibilityAction false
-                clipboardHistoryManager?.openClipboardItemMenu(clipId)
+                val manager = clipboardHistoryManager ?: return@replaceAccessibilityAction false
+                manager.openClipboardItemMenu(clipId,itemView)
                 true
             }
         }
@@ -474,7 +478,8 @@ class ClipboardAdapter(
         override fun onLongClick(view: View): Boolean {
             val id = view.tag as? Long ?: return false
             val manager = clipboardHistoryManager ?: return false
-            manager.openClipboardItemMenu(id)
+            AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(view.rootView,HapticEvent.KEY_LONG_PRESS)
+            manager.openClipboardItemMenu(id,view)
             return true
         }
     }
