@@ -6,6 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SwipeGeometryRescueTest {
+    @Test fun builtInDecoderIsAvailableWithoutImportedNativeLibrary() {
+        assertTrue(SwipeGeometryRescue.isStandaloneDecoderAvailable())
+    }
     private val keys = mapOf(
         'h' to SwipeGeometryRescue.Point(5.0, 10.0),
         'a' to SwipeGeometryRescue.Point(0.0, 10.0),

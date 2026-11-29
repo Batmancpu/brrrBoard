@@ -18,6 +18,8 @@ import kotlin.math.max
  * No trace, app/editor identity, or entered sentence is persisted or logged.
  */
 object SwipeGeometryRescue {
+    /** Built-in offline decoder: geometric key-path extraction plus local lexical rescue. */
+    @JvmStatic fun isStandaloneDecoderAvailable(): Boolean = true
     data class Point(val x: Double, val y: Double)
     // Geometry only, never a stroke or editor text. Do not keep an old Keyboard
     // (and its native proximity table) alive just for this optional rescue.

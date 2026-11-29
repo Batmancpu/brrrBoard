@@ -29,7 +29,9 @@ class SettingsContainer(context: Context) {
         SettingsDestination.Layouts to createLayoutSettings(context),
         SettingsDestination.Advanced to createAdvancedSettings(context),
         SettingsDestination.Advanced to createCloudSettings(context),
-        SettingsDestination.GestureTyping to if (JniUtils.sHaveGestureLib) createGestureTypingSettings(context) else emptyList(),
+        SettingsDestination.GestureTyping to if (JniUtils.sHaveGestureLib ||
+            helium314.keyboard.latin.brain.SwipeGeometryRescue.isStandaloneDecoderAvailable())
+            createGestureTypingSettings(context) else emptyList(),
         SettingsDestination.Voice to listOf(
             Setting(context, SettingsWithoutKey.VOICE_PAGE, R.string.brr_voice_page_title, R.string.brr_voice_page_summary) {
                 Preference(it.title, onClick = { SettingsDestination.navigateTo(SettingsDestination.Voice) }, description = it.description)

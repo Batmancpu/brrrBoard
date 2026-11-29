@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Reliable swipe-library import and recovery",
+  "summary": "Built-in offline swipe decoding and reliable external library import",
   "changes": [
     {
-      "title": "Keep imported swipe typing libraries recoverable",
-      "detail": "Accept Google GApps archives that store libjni_latinimegoogle.so under varying directory prefixes; accept any single ABI-compatible library after explicit confirmation when its checksum is not the pinned default. Preserve bounded extraction, ELF class and machine checks, atomic replacement, checksum-verified recovery, backup/restore, diagnostics, and explicit-delete cleanup."
+      "title": "Swipe typing works without a side-loaded decoder",
+      "detail": "Enable the built-in offline geometric path recognizer when no imported native decoder is available. It derives bounded key-sequence hints from the current swipe and checks candidates against installed dictionaries; Google-compatible native decoding remains preferred when present. Eligible confirmed corrections continue to update BR Brain’s encrypted on-device learner."
     },
     {
-      "title": "Move icon customization into Advanced",
-      "detail": "Keep icon appearance customization available from the Advanced settings list instead of everyday settings. Existing icon choices and preference keys are preserved."
+      "title": "More reliable Google library import",
+      "detail": "Accept Google GApps archives with varying directory prefixes and alternate compatible builds after explicit checksum confirmation. Keep bounded extraction, ELF ABI checks, atomic installation, durable checksum-matched recovery, and backup/restore support."
     },
     {
-      "title": "Keep the proven swipe decoder until a better one is measured",
-      "detail": "Retain the current user-imported Google-compatible decoder. Reviewed open alternatives lack an apples-to-apples English/Hinglish comparison and are not drop-in compatible with this decoder interface, so no accuracy regression is introduced by replacing it without evidence."
+      "title": "Icon controls remain in Advanced",
+      "detail": "Keep icon customization out of everyday settings while preserving saved choices and existing preference keys."
     }
   ]
 }

@@ -77,7 +77,8 @@ import java.io.File
 fun GestureTypingScreen(
     onClickBack: () -> Unit,
 ) {
-    if (!JniUtils.sHaveGestureLib) {
+    if (!JniUtils.sHaveGestureLib &&
+        !helium314.keyboard.latin.brain.SwipeGeometryRescue.isStandaloneDecoderAvailable()) {
         SearchSettingsScreen(
             onClickBack = onClickBack,
             title = stringResource(R.string.gesture_guide_title),
