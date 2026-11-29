@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Reliable swipe library recovery and simpler advanced settings",
+  "summary": "Reliable swipe-library import and recovery",
   "changes": [
     {
       "title": "Keep imported swipe typing libraries recoverable",
-      "detail": "Protect the imported ARM64 decoder with an atomic checksum-verified recovery copy in device-protected app storage. Startup can restore only the copy matching the selected checksum; failed recovery attempts continue to the prior transaction backup and platform fallbacks. Include the recovery file in local backup/restore, expose its status in diagnostics and remove it when the user deletes the imported library."
+      "detail": "Accept Google GApps archives that store libjni_latinimegoogle.so under varying directory prefixes; accept any single ABI-compatible library after explicit confirmation when its checksum is not the pinned default. Preserve bounded extraction, ELF class and machine checks, atomic replacement, checksum-verified recovery, backup/restore, diagnostics, and explicit-delete cleanup."
     },
     {
       "title": "Move icon customization into Advanced",

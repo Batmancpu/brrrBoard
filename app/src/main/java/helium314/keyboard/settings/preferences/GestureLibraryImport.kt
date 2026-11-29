@@ -18,7 +18,7 @@ import java.io.OutputStream
 import java.util.zip.ZipFile
 
 private const val MAX_LIBRARY_BYTES = 8 * 1024 * 1024
-private const val ARM64_MODULE_ENTRY = "system/lib64/libjni_latinimegoogle.so"
+private const val GOOGLE_MODULE_BASENAME = "libjni_latinimegoogle.so"
 
 internal fun stageGestureLibrary(context: Context, uri: Uri): File {
     val selected = File.createTempFile("gesture-source-", ".tmp", context.cacheDir)
@@ -33,9 +33,13 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
         if (isZip) {
             if (Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") throw IOException("ARM64 module required")
             ZipFile(selected).use { zip ->
-                val matches = zip.entries().asSequence().filter { it.name == ARM64_MODULE_ENTRY }.toList()
-                val entry = matches.singleOrNull() ?: throw IOException("Missing or repeated library entry")
-                if (entry.isDirectory || entry.size !in 1L..MAX_LIBRARY_BYTES.toLong())
+                // GApps packages vary their directory prefix (system/, lib/, or
+                // vendor/). Match the exact soname, but reject ambiguous archives.
+                val matches = zip.entries().asSequence()
+                    .filter { !it.isDirectory && it.name.substringAfterLast('/') == GOOGLE_MODULE_BASENAME }
+                    .toList()
+                val entry = matches.singleOrNull() ?: throw IOException("Missing or repeated Google library entry")
+                if (entry.size > MAX_LIBRARY_BYTES || entry.size == 0L)
                     throw IOException("Invalid library size")
                 zip.getInputStream(entry).use { input ->
                     staged.outputStream().use { output ->
@@ -44,8 +48,6 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
                     }
                 }
             }
-            if (ChecksumCalculator.checksum(staged) != JniUtils.expectedDefaultChecksum())
-                throw IOException("Unknown module library")
         } else {
             selected.inputStream().use { input ->
                 staged.outputStream().use { output ->
