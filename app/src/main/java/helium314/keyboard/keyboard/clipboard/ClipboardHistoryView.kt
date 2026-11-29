@@ -623,7 +623,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     fun stopClipboardHistory() {
         if (::clipboardHistoryManager.isInitialized) {
-            clipboardHistoryManager.dismissExtraction()
+            if (::clipboardRecyclerView.isInitialized && clipboardRecyclerView.adapter != null)
+                clipboardHistoryManager.dismissExtraction()
             clipboardHistoryManager.setVoiceRecoveryChangeListener(null)
         }
         cancelHeightMotion()
@@ -639,7 +640,9 @@ class ClipboardHistoryView @JvmOverloads constructor(
         // Do not retain transient Clipboard pixels in the offscreen GPU list.
         PanelMaterial.apply(context, Settings.getValues().mColors, headerScrim,
             findViewById(R.id.clipboard_bottom_glass), null)
+        val wasOpen = clipboardRecyclerView.adapter != null
         clipboardRecyclerView.adapter = null
+        if (wasOpen) clipboardHistoryManager.onSmartSnippetClipboardClosed()
         clipboardHistoryManager.setHistoryChangeListener(null)
         clipboardAdapter.clipboardHistoryManager = null
     }

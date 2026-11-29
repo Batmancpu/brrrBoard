@@ -266,6 +266,13 @@ class ClipboardAdapter(
                 // The enclosing card exposes a labelled pin/unpin action instead.
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
+            view.findViewById<TextView>(R.id.clipboard_entry_options)?.apply {
+                setTextColor(itemTextColor)
+                setOnClickListener {
+                    val id = itemView.tag as? Long ?: return@setOnClickListener
+                    clipboardHistoryManager?.openClipboardItemMenu(id)
+                }
+            }
             imageView = view.findViewById(R.id.clipboard_entry_image)
             configureImagePreviewCorners()
             contentView = view.findViewById<TextView>(R.id.clipboard_entry_content)?.apply {
@@ -324,6 +331,7 @@ class ClipboardAdapter(
         fun setContent(historyEntry: ClipboardHistoryEntry?) {
             itemView.tag = historyEntry?.id
             itemView.isEnabled = historyEntry != null
+            itemView.findViewById<View>(R.id.clipboard_entry_options)?.isEnabled = historyEntry != null
             val imageClip = historyEntry?.text?.let { ClipboardHistoryManager.decodeImageHistoryClip(it) }
                 ?.takeIf { it.uri.scheme == "content" }
 
@@ -465,7 +473,8 @@ class ClipboardAdapter(
 
         override fun onLongClick(view: View): Boolean {
             val id = view.tag as? Long ?: return false
-            clipboardHistoryManager?.openClipboardItemMenu(id)
+            val manager = clipboardHistoryManager ?: return false
+            manager.openClipboardItemMenu(id)
             return true
         }
     }

@@ -43,4 +43,15 @@
             android:breakStrategy="balanced"
             android:maxLines="4"/>
 
+    <TextView
+            android:id="@+id/clipboard_entry_options"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center_vertical"
+            android:gravity="center"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Clipboard item options"
+            android:text="⋯"
+            android:textSize="22sp" />
 </LinearLayout>

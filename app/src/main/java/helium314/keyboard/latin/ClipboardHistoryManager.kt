@@ -78,6 +78,11 @@ class ClipboardHistoryManager(
     fun onSmartSnippetSelectionChanged(start: Int, end: Int) = smartSnippets.selectionChanged(start,end)
     fun openClipboardItemMenu(id: Long) = smartSnippets.itemMenu(id)
     fun manageSmartSnippets() = smartSnippets.manage()
+    fun onSmartSnippetClipboardClosed() = smartSnippets.clipboardClosed()
+    fun mayConfigureSmartSnippets(): Boolean = !isHistoryPrivate() &&
+        !latinIME.mSettings.current.mInputAttributes.mIsPasswordField &&
+        !WhatsAppVaultPolicy.isPrivateEditor(latinIME.prefs(),latinIME.currentInputEditorInfo) &&
+        !helium314.keyboard.latin.settings.SecureAppsPolicy.isSecure(latinIME.prefs(),latinIME.currentInputEditorInfo?.packageName)
     fun getSmartSnippetView(editor: EditorInfo?, parent: ViewGroup): View? {
         val view = smartSnippets.suggestion(editor,parent) ?: return null
         releaseRecentClipboardAccessory()
@@ -1191,7 +1196,7 @@ class ClipboardHistoryManager(
         if (parent != null) getSmartSnippetView(editorInfo,parent)?.let { return it }
         if (chromePrivate() || !latinIME.mSettings.current.mSuggestClipboardContent ||
             dontShowCurrentSuggestion || parent == null) {
-            releaseClipboardAccessory()
+            releaseRecentClipboardAccessory()
             return null
         }
         val dest = SmartPastePolicy.destination(editorInfo)
@@ -1221,7 +1226,7 @@ class ClipboardHistoryManager(
         val rich = if (clip == null && dest == SmartPastePolicy.Destination.GENERAL)
             screenshot ?: recentRichPaste(editorInfo) else null
         if (clip == null && rich == null) {
-            releaseClipboardAccessory()
+            releaseRecentClipboardAccessory()
             return null
         }
         val connection = latinIME.currentInputConnection ?: return null
@@ -1231,13 +1236,13 @@ class ClipboardHistoryManager(
         if (existing != null && !existing.retired && accessoryKey == key &&
             accessoryKey?.connection === connection) {
             if (SystemClock.elapsedRealtime() >= pasteDeadline) {
-                releaseClipboardAccessory()
+                releaseRecentClipboardAccessory()
                 return null
             }
             existing.prefersProminent = decision?.prominent ?: true
             return existing
         }
-        releaseClipboardAccessory()
+        releaseRecentClipboardAccessory()
         classifiedCopy = classification?.takeIf { clip != null }
         val keyboard = latinIME.mKeyboardSwitcher.keyboard ?: return null
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
@@ -1295,7 +1300,7 @@ class ClipboardHistoryManager(
                 (if (clip != null) currentTextSuggestionChanged(clip)
                 else (if (rich?.isScreenshot == true) recentScreenshotPaste(latinIME.currentInputEditorInfo)
                       else recentRichPaste(latinIME.currentInputEditorInfo)) != rich)) {
-                if (clipboardSuggestionView === root) releaseClipboardAccessory()
+                if (clipboardSuggestionView === root) releaseRecentClipboardAccessory()
                 else root.retire()
                 return@setOnClickListener
             }
@@ -1304,23 +1309,23 @@ class ClipboardHistoryManager(
                     if (!latinIME.insertCopiedVerificationCode(insertion ?: return@setOnClickListener, editorEpoch, connection)) return@setOnClickListener
                     otpBlockedThrough = maxOf(otpBlockedThrough, clip.timeStamp)
                     dontShowCurrentSuggestion = true
-                    releaseClipboardAccessory()
+                    releaseRecentClipboardAccessory()
                 } else if (decision != null && decision.destination != SmartPastePolicy.Destination.GENERAL &&
                     decision.destination != SmartPastePolicy.Destination.SEARCH) {
                     if (!latinIME.insertSmartPasteEntity(insertion ?: return@setOnClickListener, editorEpoch, connection)) return@setOnClickListener
                     recordPasteDecision(true)
                     markClipDismissed(clip)
-                    releaseClipboardAccessory()
+                    releaseRecentClipboardAccessory()
                 } else {
                     recordPasteDecision(true)
                     markClipDismissed(clip)
-                    releaseClipboardAccessory()
+                    releaseRecentClipboardAccessory()
                     latinIME.onTextInput(clip.content.toString())
                 }
             } else if (rich != null) {
                 if (!latinIME.commitKlipyContent(rich.uri, label.toString(), rich.mimeType)) return@setOnClickListener
                 dontShowCurrentSuggestion = true
-                releaseClipboardAccessory()
+                releaseRecentClipboardAccessory()
             }
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(
                 KeyCode.NOT_SPECIFIED, it, HapticEvent.KEY_PRESS,
@@ -1522,7 +1527,7 @@ class ClipboardHistoryManager(
                         } else if (latinIME.insertSmartPasteEntity(action.value, editorEpoch, connection)) {
                             recordContextualUse(ContextualAccessoryPolicy.learningKind(action.kind), dest, editorEpoch, connection)
                             markClipDismissed(clip)
-                            releaseClipboardAccessory()
+                            releaseRecentClipboardAccessory()
                             latinIME.mHandler.postResumeSuggestions(false)
                         }
                     }
@@ -1566,7 +1571,7 @@ class ClipboardHistoryManager(
         val expirePaste = Runnable {
             if (clipboardSuggestionView === root) {
                 if (isOtp && clip != null) otpBlockedThrough = maxOf(otpBlockedThrough, clip.timeStamp)
-                releaseClipboardAccessory()
+                releaseRecentClipboardAccessory()
                 latinIME.mHandler.postResumeSuggestions(false)
             }
         }

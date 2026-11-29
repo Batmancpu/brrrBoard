@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.snippets
 
-import android.app.AlertDialog
 import android.content.Context
 import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
+import android.widget.FrameLayout
+import android.os.Build
+import android.view.Gravity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
 import androidx.core.view.ViewCompat
@@ -46,12 +48,14 @@ internal class SmartSnippetController(
     private var visibleConnection: InputConnection? = null
     private var expiry: Runnable? = null
     private var refresh: Runnable? = null
-    private var dialog: AlertDialog? = null
+    private var panel: View? = null
+    private var hiddenAccessibility = emptyList<Pair<View, Int>>()
     private var configuredRules: List<SnippetRule> = emptyList()
     private var notBefore = 0L
     private var activePackage: String? = null
 
-    private fun privateEditor() = !ime.mayUseTransientCorrectionMemory(Settings.getInstance().current)
+    private fun privateEditor() = !history.mayConfigureSmartSnippets()
+    private fun mayConfigure() = !privateEditor() && Settings.getInstance().current.mClipboardHistoryEnabled
     private fun eligibleEditor(editor: EditorInfo?) = !privateEditor() &&
         editor?.packageName != ime.packageName &&
         Settings.getInstance().current.mClipboardHistoryEnabled &&
@@ -72,6 +76,26 @@ internal class SmartSnippetController(
         1 -> SnippetBoundary.EMPTY
         2 -> SnippetBoundary.NEW_LINE
         else -> SnippetBoundary.NONE
+    }
+    // The host may not provide initial cursor offsets (e.g. some Compose/WebView editors).
+    // Only use a coherent surrounding-text receipt in that case; never guess selection.
+    private fun verifiedBoundary(connection: InputConnection): SnippetBoundary {
+        val cached = boundary()
+        if (cached != SnippetBoundary.NONE)
+            return if (liveBoundary(connection,cached)) cached else SnippetBoundary.NONE
+        if (Build.VERSION.SDK_INT < 31 || ime.smartPasteIsComposing()) return SnippetBoundary.NONE
+        return try {
+            val surrounding = connection.getSurroundingText(1,1,0) ?: return SnippetBoundary.NONE
+            if (surrounding.selectionStart != surrounding.selectionEnd ||
+                surrounding.selectionEnd != surrounding.text.length ||
+                surrounding.selectionStart < 0) return SnippetBoundary.NONE
+            val before = surrounding.text.subSequence(0,surrounding.selectionStart)
+            when {
+                before.isEmpty() && surrounding.offset == 0 -> SnippetBoundary.EMPTY
+                before.endsWith("\n") -> SnippetBoundary.NEW_LINE
+                else -> SnippetBoundary.NONE
+            }
+        } catch (_: RuntimeException) { SnippetBoundary.NONE }
     }
     private fun eligible(rule: SnippetRule, boundary: SnippetBoundary, calendar: Calendar, now: Long): Boolean {
         val pkg = activePackage ?: return false
@@ -107,6 +131,10 @@ internal class SmartSnippetController(
         else if (eligibleEditor(editor)) session.enter(editor!!.packageName,clock(),configuredRules)
         if (configuredRules.isNotEmpty()) scheduleRefresh(80)
     }
+    fun clipboardClosed() {
+        dismissDialog()
+        if (configuredRules.isNotEmpty()) scheduleRefresh(120)
+    }
     fun windowHidden() {
         session.hide(clock()); hide(); dismissDialog(); configuredRules = emptyList()
     }
@@ -122,18 +150,20 @@ internal class SmartSnippetController(
         old?.retire()
     }
     fun onTyping() {
+        if (root != null) dismissDialog()
         if (configuredRules.isEmpty() && root == null) return
         notBefore = clock() + 120L
         hide()
+        scheduleRefresh(350)
     }
     fun selectionChanged(start: Int, end: Int) {
         if (configuredRules.isEmpty() && root == null) return
-        if (start < 0 || start != end || !eligibleEditor(ime.currentInputEditorInfo) ||
-            boundary() == SnippetBoundary.NONE) {
+        if (start < 0 || start != end || !eligibleEditor(ime.currentInputEditorInfo)) {
             if (root != null) { hide(); ime.mHandler.postResumeSuggestions(false) }
             return
         }
-        if (root == null && candidates(boundary()).isNotEmpty()) scheduleRefresh(350)
+        if (boundary() == SnippetBoundary.NONE && root != null) { hide(); ime.mHandler.postResumeSuggestions(false) }
+        if (root == null && configuredRules.isNotEmpty()) scheduleRefresh(350)
     }
     private fun scheduleRefresh(delay: Long) {
         refresh?.let { ime.mHandler.removeCallbacks(it) }
@@ -166,13 +196,14 @@ internal class SmartSnippetController(
 
     fun suggestion(editor: EditorInfo?, parent: ViewGroup): View? {
         if (configuredRules.isEmpty() && root == null) return null
-        if (clock() < notBefore || !eligibleEditor(editor) || panelOpen() ||
-            ime.smartPasteIsComposing() || activePackage != editor?.packageName) {
+        if (panel != null) return root?.takeUnless { it.retired }
+        if (clock() < notBefore) return null
+        if (!eligibleEditor(editor) || panelOpen() || ime.smartPasteIsComposing() || activePackage != editor?.packageName) {
             hide(); return null
         }
-        val b = boundary()
-        if (b == SnippetBoundary.NONE) { hide(); return null }
         val connection = ime.currentInputConnection ?: return null
+        val b = if (boundary() != SnippetBoundary.NONE) boundary() else if (candidates(SnippetBoundary.EMPTY).isNotEmpty() || candidates(SnippetBoundary.NEW_LINE).isNotEmpty()) verifiedBoundary(connection) else SnippetBoundary.NONE
+        if (b == SnippetBoundary.NONE) { hide(); return null }
         val epoch = ime.editorGeneration()
         val eligible = candidates(b)
         val shown = visibleRule
@@ -180,7 +211,7 @@ internal class SmartSnippetController(
         if (existing != null && !existing.retired && shown != null && shown in eligible &&
             visibleConnection === connection && visibleEpoch == epoch) return existing
         hide()
-        if (eligible.isEmpty() || !liveBoundary(connection,b)) return null
+        if (eligible.isEmpty() || verifiedBoundary(connection) != b) return null
         val rule = eligible.firstOrNull { textEntry(it) != null } ?: return null
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(ime),parent,false)
         val view = binding.root
@@ -226,7 +257,7 @@ internal class SmartSnippetController(
         root = view; visibleRule = rule; visibleConnection = connection; visibleEpoch = epoch
         session.markShown(rule.id)
         val task = Runnable {
-            if (root === view) { hide(); ime.mHandler.postResumeSuggestions(false) }
+            if (root === view) { dismissDialog(); hide(); ime.mHandler.postResumeSuggestions(false) }
         }
         expiry = task
         ime.mHandler.postDelayed(task,(session.deadline(rule.id)-clock()).coerceAtLeast(0L))
@@ -237,12 +268,12 @@ internal class SmartSnippetController(
         if (!ime.isInputViewShown || ime.editorGeneration() != epoch ||
             ime.currentInputConnection !== connection || !eligibleEditor(ime.currentInputEditorInfo) ||
             ime.smartPasteIsComposing() || panelOpen() || clock() < notBefore) return
-        val b = boundary()
+        val b = verifiedBoundary(connection)
         val live = SmartSnippetStore.snapshot(ime).firstOrNull { it == rule } ?: return
-        if (!eligible(live,b,Calendar.getInstance(),clock()) || !liveBoundary(connection,b)) {
+        if (!eligible(live,b,Calendar.getInstance(),clock()) || b == SnippetBoundary.NONE) {
             hide(); ime.mHandler.postResumeSuggestions(false); return
         }
-        val entry = textEntry(live) ?: return
+        val entry = textEntry(live) ?: run { hide(); ime.mHandler.postResumeSuggestions(false); return }
         // Reuse the guarded explicit commit path; never pass snippet text to word learning.
         if (ime.insertSmartPasteEntity(entry.text,epoch,connection)) {
             session.consume(live.id)
@@ -255,54 +286,151 @@ internal class SmartSnippetController(
     private fun chooseSnippet(rules: List<SnippetRule>, epoch: Long, connection: InputConnection) {
         val choices = rules.filter { textEntry(it) != null }
         if (choices.isEmpty()) return
-        val names = (choices.map { "Paste " + it.title } + "Dismiss for this visit").toTypedArray()
-        showDialog(AlertDialog.Builder(theme()).setTitle("Smart snippets").setItems(names) { _,i ->
-            if (i < choices.size) paste(choices[i],epoch,connection)
-            else {
-                configuredRules.forEach { session.consume(it.id) }; hide(); ime.mHandler.postResumeSuggestions(false)
+        showPanel("Smart snippets", "Cancel" to { dismissDialog() }) {
+            choices.forEach { rule -> row("Paste " + rule.title) {
+                dismissDialog(); paste(rule,epoch,connection)
+            } }
+            row("Dismiss for this visit") {
+                dismissDialog()
+                configuredRules.forEach { session.consume(it.id) }
+                hide(); ime.mHandler.postResumeSuggestions(false)
             }
-        }.setNegativeButton(android.R.string.cancel,null).create())
+        }
     }
 
     private fun theme(): Context = getPlatformDialogThemeContext(ime)
     private fun toast(message: String) = KeyboardSwitcher.getInstance().showToast(message,false)
+
     fun dismissDialog() {
-        val old = dialog; dialog = null; old?.dismiss()
+        val old = panel; panel = null
+        (old?.parent as? ViewGroup)?.removeView(old)
+        hiddenAccessibility.forEach { (view, previous) -> view.importantForAccessibility = previous }
+        hiddenAccessibility = emptyList()
     }
-    private fun showDialog(next: AlertDialog) {
-        if (privateEditor() || !ime.isInputViewShown) return
+
+    /** Use the existing IME hierarchy, not a separate WindowManager dialog/token.
+     *  Keep the host editor focused and block touches to keys/cards behind the panel.
+     */
+    private fun panelHost(): FrameLayout? {
+        val switcher = KeyboardSwitcher.getInstance()
+        val clipboard = switcher.clipboardHistoryView as? ClipboardHistoryView
+        if (clipboard?.isShown == true && clipboard.isAttachedToWindow)
+            return clipboard.getChildAt(0) as? FrameLayout
+        var candidate = switcher.mainKeyboardView?.parent
+        while (candidate is ViewGroup) {
+            if (candidate is FrameLayout && candidate.isShown && candidate.isAttachedToWindow &&
+                candidate.height > 0 && candidate.width > 0) return candidate
+            candidate = candidate.parent
+        }
+        return null
+    }
+
+    private inner class PanelContent(val layout: LinearLayout, val layer: View, val ink: Int) {
+        private val ctx = layout.context
+        fun label(message: String) {
+            layout.addView(TextView(ctx).apply {
+                text = message; textSize = 14f; setTextColor(ink)
+                setPadding(dp(12),dp(8),dp(12),dp(4))
+            })
+        }
+        fun row(title: String, action: () -> Unit) {
+            layout.addView(actionButton(ctx,title,ink) {
+                if (panel === layer && mayConfigure() && layer.isShown) action()
+            }, LinearLayout.LayoutParams(-1,-2))
+        }
+        fun check(title: String, checked: Boolean, action: (Boolean) -> Unit) {
+            layout.addView(CheckBox(ctx).apply {
+                text = title; textSize = 14f; setTextColor(ink); isChecked = checked
+                minHeight = dp(44)
+                setOnCheckedChangeListener { _, value ->
+                    if (panel === layer && mayConfigure()) action(value)
+                }
+            }, LinearLayout.LayoutParams(-1,-2))
+        }
+    }
+    private fun dp(value: Int) = (value * ime.resources.displayMetrics.density + .5f).toInt()
+    private fun actionButton(ctx: Context, title: String, ink: Int, action: () -> Unit) =
+        Button(ctx).apply {
+            text = title; isAllCaps = false; textSize = 14f; setTextColor(ink)
+            minHeight = dp(44); minimumHeight = dp(44)
+            setOnClickListener { action() }
+        }
+
+    private fun showPanel(title: String, vararg actions: Pair<String, () -> Unit>,
+                          content: PanelContent.() -> Unit): Boolean {
+        if (!mayConfigure()) { toast("Smart snippets unavailable in this private editor"); return false }
+        val host = panelHost() ?: run { toast("Open Clipboard again to configure Smart snippets"); return false }
         dismissDialog()
-        try {
-            val window = next.window ?: return
-            val token = ime.window?.window?.attributes?.token ?: return
-            window.attributes = window.attributes.apply {
-                this.token = token
-                type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
+        val ctx = theme()
+        val dark = helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(ime)
+        val background = if (dark) 0xff202124.toInt() else 0xfff8f8fa.toInt()
+        val fg = if (dark) Color.WHITE else 0xff171719.toInt()
+        val layer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = false
+            elevation = dp(20).toFloat()
+            setPadding(dp(8),dp(4),dp(8),dp(4))
+            this.background = GradientDrawable().apply {
+                setColor(background); cornerRadius = dp(14).toFloat()
             }
-            window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or WindowManager.LayoutParams.FLAG_SECURE)
-            next.setOnDismissListener { if (dialog === next) dialog = null }
-            dialog = next
-            next.show()
-        } catch (_: RuntimeException) { dismissDialog() }
+        }
+        val epoch = ime.editorGeneration()
+        val header = TextView(ctx).apply {
+            text = title; setTextColor(fg); textSize = 17f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; minHeight = dp(40)
+        }
+        layer.addView(header, LinearLayout.LayoutParams(-1,-2))
+        val rows = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(ctx).apply {
+            isFillViewport = false; addView(rows, ViewGroup.LayoutParams(-1,-2))
+        }
+        layer.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        actions.forEach { (label, action) ->
+            footer.addView(actionButton(ctx,label,fg) {
+                if (panel !== layer) return@actionButton
+                if (ime.editorGeneration() != epoch || !mayConfigure()) dismissDialog()
+                else action()
+            }, LinearLayout.LayoutParams(0,-2,1f))
+        }
+        layer.addView(footer, LinearLayout.LayoutParams(-1,-2))
+        PanelContent(rows,layer,fg).content()
+        hiddenAccessibility = (0 until host.childCount).map { host.getChildAt(it) }.map {
+            it to it.importantForAccessibility
+        }
+        hiddenAccessibility.forEach { (view,_) ->
+            view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        panel = layer
+        host.addView(layer, FrameLayout.LayoutParams(-1,-1))
+        layer.bringToFront()
+        layer.announceForAccessibility(title)
+        return true
     }
     private fun isValidText(entry: ClipboardHistoryEntry) =
-        !ClipboardImageHistoryClip.hasImageHistoryPrefix(entry.text) &&
+        entry.text.isNotBlank() && !ClipboardImageHistoryClip.hasImageHistoryPrefix(entry.text) &&
         !ClipboardEntityExtractor.excludeFromAutomaticHistory(entry.text)
+
     fun itemMenu(id: Long) {
-        if (privateEditor()) { history.toggleClipPinned(id); return }
-        val entry = history.getHistoryEntryContent(id) ?: return
+        if (!mayConfigure()) { toast("Clipboard options unavailable in this private editor"); return }
+        val entry = history.getHistoryEntryContent(id) ?: run { toast("Clipboard item no longer available"); return }
         val canSuggest = isValidText(entry)
-        val options = mutableListOf(if (entry.isPinned) "Unpin" else "Pin")
-        if (canSuggest) options += "Smart suggestion"
-        options += "Manage Smart snippets"
+        val pinned = entry.isPinned
         val epoch = ime.editorGeneration()
-        showDialog(AlertDialog.Builder(theme()).setTitle("Clipboard item")
-            .setItems(options.toTypedArray()) { _,index ->
-                if (ime.editorGeneration() != epoch || privateEditor()) return@setItems
-                if (index == 0) history.toggleClipPinned(id)
-                else if (index == 1 && canSuggest) configure(id)
-                else manage()
-            }.setNegativeButton(android.R.string.cancel,null).create())
+        showPanel("Clipboard item", "Cancel" to { dismissDialog() }) {
+            row(if (pinned) "Unpin" else "Pin") {
+                dismissDialog()
+                if (epoch == ime.editorGeneration() && history.getHistoryEntryContent(id)?.isPinned == pinned)
+                    history.toggleClipPinned(id)
+            }
+            row("Smart suggestion") {
+                if (canSuggest) configure(id)
+                else toast("Smart suggestions require ordinary text up to 4,096 characters, without sensitive codes")
+            }
+            row("Manage Smart snippets") { manage() }
+        }
     }
     fun beforeUnpin(id: Long): Boolean {
         if (SmartSnippetStore.snapshot(ime).none { it.id == id }) return true
@@ -312,158 +440,141 @@ internal class SmartSnippetController(
         return true
     }
     fun manage() {
-        if (privateEditor()) return
+        if (!mayConfigure()) return
         val rules = SmartSnippetStore.snapshot(ime)
-        if (rules.isEmpty()) { toast("Long-press a clipboard text item to create a smart suggestion"); return }
-        val epoch = ime.editorGeneration()
-        showDialog(AlertDialog.Builder(theme()).setTitle("Smart snippets")
-            .setItems(rules.map { it.title + if (it.enabled) "" else " (off)" }.toTypedArray()) { _,index ->
-                if (epoch != ime.editorGeneration() || privateEditor()) return@setItems
-                val rule = rules[index]
-                if (textEntry(rule) == null) {
-                    showDialog(AlertDialog.Builder(theme()).setTitle("Snippet no longer available")
-                        .setMessage("The pinned clipboard entry is missing or changed.")
-                        .setPositiveButton("Remove rule") { _,_ ->
-                            if (epoch == ime.editorGeneration() && !privateEditor()) SmartSnippetStore.remove(ime,rule.id)
-                        }.setNegativeButton(android.R.string.cancel,null).create())
-                } else configure(rule.id)
-            }.setNegativeButton(android.R.string.cancel,null).create())
+        showPanel("Smart snippets", "Close" to { dismissDialog() }) {
+            if (rules.isEmpty()) label("Long-press a clipboard text item or tap its options button to create a smart suggestion.")
+            rules.forEach { rule ->
+                row(rule.title + if (rule.enabled) "" else " (off)") {
+                    if (textEntry(rule) == null) {
+                        showPanel("Snippet no longer available", "Back" to { manage() },
+                            "Remove" to {
+                                if (SmartSnippetStore.remove(ime,rule.id)) {
+                                    session.forget(rule.id); configuredRules = configuredRules.filterNot { it.id == rule.id }
+                                    manage()
+                                } else toast("Could not remove smart suggestion")
+                            }) { label("The pinned clipboard entry is missing or changed.") }
+                    } else configure(rule.id)
+                }
+            }
+        }
     }
     private fun configure(id: Long) {
-        if (privateEditor()) return
+        if (!mayConfigure()) return
         val entry = history.getHistoryEntryContent(id)?.takeIf(::isValidText) ?: return
         if (!SmartSnippetStore.storageAvailable(ime)) { toast("Smart snippet storage unavailable"); return }
-        val existing = SmartSnippetStore.snapshot(ime).firstOrNull {
-            it.id == id && it.fingerprint == SmartSnippetStore.fingerprint(entry.text)
-        }
+        val rules = SmartSnippetStore.snapshot(ime)
+        val fingerprint = SmartSnippetStore.fingerprint(entry.text)
+        val existing = rules.firstOrNull { it.id == id && it.fingerprint == fingerprint }
         val pkg = ime.currentInputEditorInfo?.packageName.orEmpty()
         val appLabel = AppsManager(ime).getPackagesAndNames().firstOrNull { it.first == pkg }?.second?.take(48) ?: "Saved"
-        val next = existing ?: SnippetRule(id,SmartSnippetStore.fingerprint(entry.text),
-            title = appLabel + " snippet " + (SmartSnippetStore.snapshot(ime).size + 1),
-            packages = setOf(pkg))
+        val next = existing ?: SnippetRule(id,fingerprint,
+            title = appLabel + " snippet " + (rules.size + 1),
+            packages = if (pkg.isNotBlank()) setOf(pkg) else emptySet())
         editRule(next,existing != null,ime.editorGeneration())
     }
 
     private fun editRule(rule: SnippetRule, existing: Boolean, epoch: Long) {
-        if (epoch != ime.editorGeneration() || privateEditor()) return
-        val ctx = theme()
+        if (epoch != ime.editorGeneration() || !mayConfigure()) return
         var draft = rule
-        val density = ctx.resources.displayMetrics.density
-        val body = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (20 * density).toInt()
-            setPadding(pad, (8*density).toInt(),pad,(8*density).toInt())
-        }
-        fun label(text: String) { body.addView(TextView(ctx).apply { this.text = text; textSize = 14f }) }
-        fun button(text: String, action: () -> Unit) {
-            body.addView(Button(ctx).apply { this.text = text; isAllCaps = false; setOnClickListener { action() } })
-        }
-        fun check(text: String, value: Boolean, action: (Boolean)->Unit) {
-            body.addView(CheckBox(ctx).apply { this.text = text; isChecked = value; setOnCheckedChangeListener { _,checked -> action(checked) } })
-        }
-        fun spinner(labels: List<String>, selection: Int, action: (Int)->Unit) {
-            val spin = Spinner(ctx)
-            spin.adapter = ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,labels)
-            spin.setSelection(selection)
-            spin.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?,view: View?,position: Int,id: Long) { action(position) }
-            }
-            body.addView(spin,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,(48*density).toInt()))
-        }
-        label(rule.title)
-        check("Automatic suggestions",rule.enabled) { draft = draft.copy(enabled=it) }
-        label("Suggest in")
-        button(if(rule.allApps) "All apps" else "${rule.packages.size} selected app(s)") { chooseApps(draft,existing,epoch) }
-        label("Frequency")
-        spinner(listOf("Once per app visit","Once daily until pasted","Every keyboard opening"),
-            SnippetCadence.values().indexOf(rule.cadence)) { draft = draft.copy(cadence=SnippetCadence.values()[it]) }
-        label("Suggestion window")
-        val durations = listOf(30,60,120,300)
-        spinner(listOf("30 seconds","1 minute","2 minutes","5 minutes"),durations.indexOf(rule.durationSeconds)) {
-            draft = draft.copy(durationSeconds=durations[it])
-        }
-        check("Reappear when the field is empty",rule.emptyAgain) { draft = draft.copy(emptyAgain=it) }
-        check("Reappear at the end of a new empty line",rule.newLine) { draft = draft.copy(newLine=it) }
-        button("Schedule · " + if(rule.days == 127 && rule.startHour == 0 && rule.endHour == 24) "Any time" else "Custom") {
-            chooseSchedule(draft,existing,epoch)
-        }
-        label("Private title only. Rename in Settings → Tools → Clipboard.")
-        val scroll = ScrollView(ctx).apply { addView(body); isFillViewport = false }
-        val builder = AlertDialog.Builder(ctx).setTitle("Smart suggestion").setView(scroll)
-            .setPositiveButton("Save",null).setNegativeButton(android.R.string.cancel,null)
-        if (existing) builder.setNeutralButton("Remove") { _,_ ->
-            if (epoch == ime.editorGeneration() && !privateEditor() && SmartSnippetStore.remove(ime,rule.id)) {
-                session.forget(rule.id); configuredRules = configuredRules.filterNot { it.id == rule.id }; hide()
-            }
-        }
-        val next = builder.create()
-        showDialog(next)
-        next.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            if (epoch != ime.editorGeneration() || privateEditor()) { next.dismiss(); return@setOnClickListener }
+        showPanel("Smart suggestion", "Cancel" to { dismissDialog() }, "Save" to {
             val live = history.getHistoryEntryContent(rule.id)
             if (live == null || !isValidText(live) || SmartSnippetStore.fingerprint(live.text) != rule.fingerprint ||
-                !draft.valid()) { toast("Choose at least one app and a valid clipboard item"); return@setOnClickListener }
-            if (!live.isPinned) history.toggleClipPinned(live.id)
-            if (history.getHistoryEntryContent(live.id)?.isPinned != true || !SmartSnippetStore.save(ime,draft)) {
-                toast("Could not save smart suggestion"); return@setOnClickListener
+                !draft.valid()) { toast("Choose at least one app and a valid clipboard item") }
+            else {
+                if (!live.isPinned) history.toggleClipPinned(live.id)
+                if (history.getHistoryEntryContent(live.id)?.isPinned != true || !SmartSnippetStore.save(ime,draft)) {
+                    toast("Could not save smart suggestion")
+                } else {
+                    session.forget(rule.id)
+                    val pkg = ime.currentInputEditorInfo?.packageName.orEmpty()
+                    activePackage = pkg
+                    configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(pkg) }
+                    session.enter(pkg,clock(),configuredRules)
+                    candidates(SnippetBoundary.NONE)
+                    hide(); dismissDialog(); toast("Smart suggestion saved")
+                    // Return to the normal keyboard so a new eligible rule can appear now.
+                    KeyboardSwitcher.getInstance().setAlphabetKeyboard()
+                    scheduleRefresh(120)
+                }
             }
-            session.forget(rule.id)
-            configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(activePackage.orEmpty()) }
-            hide(); next.dismiss(); toast("Smart suggestion saved")
+        }) {
+            label(rule.title)
+            check("Automatic suggestions",rule.enabled) { draft = draft.copy(enabled=it) }
+            row("Applications · " + if(rule.allApps) "All apps" else "${rule.packages.size} selected") {
+                chooseApps(draft,existing,epoch)
+            }
+            val frequencies = listOf("Once per app visit","Once daily until pasted","Every keyboard opening")
+            row("Frequency · " + frequencies[rule.cadence.ordinal]) {
+                showPanel("Frequency","Back" to { editRule(draft,existing,epoch) }) {
+                    SnippetCadence.values().forEach { value ->
+                        row(frequencies[value.ordinal]) { editRule(draft.copy(cadence=value),existing,epoch) }
+                    }
+                }
+            }
+            row("Suggestion window · ${rule.durationSeconds} seconds") {
+                showPanel("Suggestion window","Back" to { editRule(draft,existing,epoch) }) {
+                    listOf(30,60,120,300).forEach { seconds ->
+                        row(if(seconds==30) "30 seconds" else "${seconds/60} minute(s)") {
+                            editRule(draft.copy(durationSeconds=seconds),existing,epoch)
+                        }
+                    }
+                }
+            }
+            check("Reappear when the field is empty",rule.emptyAgain) { draft = draft.copy(emptyAgain=it) }
+            check("Reappear at a new empty line",rule.newLine) { draft = draft.copy(newLine=it) }
+            row("Schedule · " + if(rule.days == 127 && rule.startHour == 0 && rule.endHour == 24) "Any time" else "Custom") {
+                chooseSchedule(draft,existing,epoch)
+            }
+            if (existing) row("Remove smart suggestion") {
+                if (SmartSnippetStore.remove(ime,rule.id)) {
+                    session.forget(rule.id); configuredRules = configuredRules.filterNot { it.id == rule.id }
+                    hide(); dismissDialog()
+                } else toast("Could not remove smart suggestion")
+            }
+            label("Rename in Settings → Tools → Clipboard → Smart snippets.")
         }
     }
 
     private fun chooseApps(rule: SnippetRule, existing: Boolean, epoch: Long) {
-        if (epoch != ime.editorGeneration() || privateEditor()) return
+        if (epoch != ime.editorGeneration() || !mayConfigure()) return
         val apps = AppsManager(ime).getPackagesAndNames().toMap().toMutableMap()
         (rule.packages + ime.currentInputEditorInfo?.packageName.orEmpty()).filter { it.isNotBlank() }
             .forEach { if (it !in apps) apps[it] = it }
-        val list = apps.entries.sortedBy { it.value.lowercase() }
         val selected = rule.packages.toMutableSet()
         var all = rule.allApps
-        val names = (listOf("All apps") + list.map { it.value + "\n" + it.key }).toTypedArray()
-        val checked = BooleanArray(names.size) { i -> if (i == 0) all else list[i-1].key in selected }
-        val next = AlertDialog.Builder(theme()).setTitle("Choose applications")
-            .setMultiChoiceItems(names,checked) { _,i,on ->
-                if (i == 0) all = on
-                else if (on) selected.add(list[i-1].key) else selected.remove(list[i-1].key)
-            }.setPositiveButton("Done",null)
-            .setNegativeButton("Back") { _,_ -> editRule(rule,existing,epoch) }.create()
-        showDialog(next)
-        next.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            if ((!all && selected.isEmpty()) || selected.size > 64) { toast("Choose 1–64 apps, or All apps"); return@setOnClickListener }
-            editRule(rule.copy(allApps=all,packages=selected.toSet()),existing,epoch)
+        showPanel("Choose applications","Back" to { editRule(rule,existing,epoch) }, "Done" to {
+            if ((!all && selected.isEmpty()) || selected.size > 64) toast("Choose 1–64 apps, or All apps")
+            else editRule(rule.copy(allApps=all,packages=selected.toSet()),existing,epoch)
+        }) {
+            check("All apps",all) { all = it }
+            apps.entries.sortedBy { it.value.lowercase() }.forEach { (pkg,name) ->
+                check(name,pkg in selected) { on -> if (on) selected.add(pkg) else selected.remove(pkg) }
+            }
         }
     }
     private fun chooseSchedule(rule: SnippetRule,existing: Boolean,epoch: Long) {
-        if (epoch != ime.editorGeneration() || privateEditor()) return
-        val ctx = theme()
-        var days = rule.days
-        val layout = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(24,0,24,0) }
-        listOf("Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday").forEachIndexed { i,name ->
-            layout.addView(CheckBox(ctx).apply {
-                text = name; isChecked = days and (1 shl i) != 0
-                setOnCheckedChangeListener { _,on -> days = if(on) days or (1 shl i) else days and (1 shl i).inv() }
-            })
-        }
-        fun hourPicker(label: String,value: Int,limit: Int): Spinner {
-            layout.addView(TextView(ctx).apply { text = label })
-            return Spinner(ctx).apply {
-                adapter = ArrayAdapter(ctx,android.R.layout.simple_spinner_dropdown_item,
-                    (0..limit).map { "%02d:00".format(it) })
-                setSelection(value); layout.addView(this)
+        if (epoch != ime.editorGeneration() || !mayConfigure()) return
+        var draft = rule
+        showPanel("Schedule","Back" to { editRule(rule,existing,epoch) }, "Done" to {
+            if (draft.days == 0) toast("Select at least one day") else editRule(draft,existing,epoch)
+        }) {
+            listOf("Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday").forEachIndexed { i,name ->
+                check(name,rule.days and (1 shl i) != 0) { on ->
+                    draft = draft.copy(days=if(on) draft.days or (1 shl i) else draft.days and (1 shl i).inv())
+                }
             }
-        }
-        val start = hourPicker("From",rule.startHour,23)
-        val end = hourPicker("Until",rule.endHour,24)
-        val scroll = ScrollView(ctx).apply { addView(layout) }
-        val next = AlertDialog.Builder(ctx).setTitle("Schedule").setView(scroll)
-            .setPositiveButton("Done",null).setNegativeButton("Back") { _,_ -> editRule(rule,existing,epoch) }.create()
-        showDialog(next)
-        next.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            if (days == 0) { toast("Select at least one day"); return@setOnClickListener }
-            editRule(rule.copy(days=days,startHour=start.selectedItemPosition,endHour=end.selectedItemPosition),existing,epoch)
+            fun chooseHour(start: Boolean) {
+                showPanel(if(start) "From" else "Until", "Back" to { chooseSchedule(draft,existing,epoch) }) {
+                    (0..(if(start) 23 else 24)).forEach { hour ->
+                        row("%02d:00".format(hour)) {
+                            chooseSchedule(if(start) draft.copy(startHour=hour) else draft.copy(endHour=hour),existing,epoch)
+                        }
+                    }
+                }
+            }
+            row("From · %02d:00".format(rule.startHour)) { chooseHour(true) }
+            row("Until · %02d:00".format(rule.endHour)) { chooseHour(false) }
         }
     }
 }
