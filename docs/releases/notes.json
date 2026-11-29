@@ -16,7 +16,7 @@
     },
     {
       "title": "Preserve literal text and privacy",
-      "detail": "Protect structured tokens from unwanted correction and punctuation changes. Reuse existing clipboard, selection, and correction systems with current-editor verification and no added permissions or network access."
+      "detail": "Protect structured tokens from unwanted correction and punctuation changes. Reuse existing clipboard, selection, and correction systems; recheck editor ownership and privacy immediately before contextual edits. No added permissions or network access."
     }
   ]
 }

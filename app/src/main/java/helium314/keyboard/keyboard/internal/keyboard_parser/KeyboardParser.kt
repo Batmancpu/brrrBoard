@@ -24,6 +24,7 @@ import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.POPUP_KEYS_NUMBER
 import helium314.keyboard.latin.utils.ScriptUtils
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.replaceFirst
 import helium314.keyboard.latin.utils.splitAt
 import helium314.keyboard.latin.utils.sumOf
@@ -107,11 +108,11 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             labels[2] != listOf("7", "8", "9", KeyLabel.DELETE) ||
             labels[3][1] != "0" || labels[3][3] != KeyLabel.ACTION ||
             labels[3][0] !in listOf(",", ".") || labels[3][2] !in listOf(",", ".")) return
-        val context = BrContextPolicy.classify(params.mId.mEditorInfo)
-        if (context.field !in setOf(BrContextPolicy.Field.INTEGER, BrContextPolicy.Field.DECIMAL,
+        val fieldContext = BrContextPolicy.classify(params.mId.mEditorInfo)
+        if (fieldContext.field !in setOf(BrContextPolicy.Field.INTEGER, BrContextPolicy.Field.DECIMAL,
                 BrContextPolicy.Field.SIGNED_NUMBER, BrContextPolicy.Field.SIGNED_DECIMAL)) return
-        val signed = context.field == BrContextPolicy.Field.SIGNED_NUMBER || context.field == BrContextPolicy.Field.SIGNED_DECIMAL
-        val decimal = context.field == BrContextPolicy.Field.DECIMAL || context.field == BrContextPolicy.Field.SIGNED_DECIMAL
+        val signed = fieldContext.field == BrContextPolicy.Field.SIGNED_NUMBER || fieldContext.field == BrContextPolicy.Field.SIGNED_DECIMAL
+        val decimal = fieldContext.field == BrContextPolicy.Field.DECIMAL || fieldContext.field == BrContextPolicy.Field.SIGNED_DECIMAL
         fun replace(row: Int, column: Int, label: String) {
             val old = rows[row][column]
             rows[row][column] = old.copy(newLabel = label, newCode = label.first().code)

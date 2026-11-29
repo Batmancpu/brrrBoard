@@ -3028,7 +3028,7 @@ public class LatinIME extends InputMethodService implements
             final CharSequence preparedSuffix = connection.getTextBeforeCursor(suffixLength, 0);
             final EditorInfo preparedEditor = getCurrentInputEditorInfo();
             final SettingsValues preparedValues = mSettings.getCurrent();
-            if (preparedSuffix == null || !suffix.contentEquals(preparedSuffix)
+            if (!isInputViewShown() || preparedSuffix == null || !suffix.contentEquals(preparedSuffix)
                     || connection != getCurrentInputConnection() || epoch != editorGeneration()
                     || preparedEditor == null || preparedValues == null
                     || mInputLogic.mConnection.getExpectedSelectionStart() != start
@@ -3043,7 +3043,7 @@ public class LatinIME extends InputMethodService implements
                 if (selectionStart < 0 || !mInputLogic.mConnection.setSelection(selectionStart, start)) return;
                 final EditorInfo preparedEditor = getCurrentInputEditorInfo();
                 final SettingsValues preparedValues = mSettings.getCurrent();
-                if (connection != getCurrentInputConnection() || epoch != editorGeneration()
+                if (!isInputViewShown() || connection != getCurrentInputConnection() || epoch != editorGeneration()
                         || preparedEditor == null || preparedValues == null
                         || helium314.keyboard.latin.brain.BrContextPolicy.classify(preparedEditor).getLayoutIdentity() != contextIdentity
                         || mInputLogic.mConnection.getExpectedSelectionStart() != selectionStart

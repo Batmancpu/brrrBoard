@@ -24,17 +24,17 @@ object BrContextPolicy {
         val multiline: Boolean,
         val noPersonalizedLearning: Boolean
     ) {
-        val isSensitive: Boolean get() = field == Field.PASSWORD || field == Field.PIN || field == Field.OTP
-        val isStructured: Boolean get() = field in STRUCTURED
-        val isUrlOnly: Boolean get() = field == Field.CONFIRMED_URL
-        val shouldAutocorrect: Boolean get() = field !in NO_CORRECTION
-        val shouldAutocapitalize: Boolean get() = field !in NO_CAPITALIZATION
-        val shouldAutoSpace: Boolean get() = field !in NO_SPACING
-        val shouldLearnPersonalizedText: Boolean get() = !noPersonalizedLearning && field !in NO_LEARNING
-        val allowsProsePredictions: Boolean get() = field in PROSE_PREDICTIONS
+        val isSensitive: Boolean get() = this.field == Field.PASSWORD || this.field == Field.PIN || this.field == Field.OTP
+        val isStructured: Boolean get() = this.field in STRUCTURED
+        val isUrlOnly: Boolean get() = this.field == Field.CONFIRMED_URL
+        val shouldAutocorrect: Boolean get() = this.field !in NO_CORRECTION
+        val shouldAutocapitalize: Boolean get() = this.field !in NO_CAPITALIZATION
+        val shouldAutoSpace: Boolean get() = this.field !in NO_SPACING
+        val shouldLearnPersonalizedText: Boolean get() = !noPersonalizedLearning && this.field !in NO_LEARNING
+        val allowsProsePredictions: Boolean get() = this.field in PROSE_PREDICTIONS
 
         /** Small stable cache identity; no hint text, package-private text, or user content. */
-        val layoutIdentity: Int get() = (field.ordinal shl 24) or (inputClass shl 16) or
+        val layoutIdentity: Int get() = (this.field.ordinal shl 24) or (inputClass shl 16) or
             (variation shl 8) or (flags and (InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED))
     }
 
