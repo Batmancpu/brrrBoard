@@ -372,7 +372,8 @@ private fun restoreEntryToDir(zip: ZipInputStream, baseDir: File, entryName: Str
     if (canonicalTarget.path != canonicalBase.path
         && !canonicalTarget.path.startsWith(canonicalBase.path + File.separator)
     ) return false
-    if (entryName == JniUtils.JNI_LIB_IMPORT_FILE_NAME) {
+    if (entryName == JniUtils.JNI_LIB_IMPORT_FILE_NAME ||
+        entryName == JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".recovery") {
         // A portable gesture library is executable native code. Keep the
         // imported module bounded and read-only, as the normal import flow does.
         val maximum = 8L * 1024 * 1024
@@ -410,6 +411,7 @@ private val backupFilePatterns by lazy { listOf(
     // Preserve the user's opted-in swipe/glide native module across package-ID
     // migration; the recorded protected checksum is also in this local ZIP.
     Regex(Regex.escape(JniUtils.JNI_LIB_IMPORT_FILE_NAME)),
+    Regex(Regex.escape(JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".recovery")),
 ) }
 
 fun restoreSilently(ctx: Context, inputStream: InputStream): Boolean {

@@ -67,6 +67,8 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
     val destination = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME)
+    val recovery = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".recovery")
+    val recoveryTemp = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".recovery.tmp")
     validateElfLibrary(staged)
     if (checksum.isBlank() || ChecksumCalculator.checksum(staged) != checksum) throw IOException("Library checksum changed")
     val prefs = context.protectedPrefs()
@@ -74,16 +76,44 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
     val previous = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".previous")
     if (previous.exists()) throw IOException("Previous library recovery pending")
     if (destination.exists()) Os.link(destination.absolutePath, previous.absolutePath)
+    var destinationReplaced = false
     try {
+        // Commit a durable, checksum-addressed recovery inode before replacing the
+        // active file. Both files live in device-protected storage so it survives
+        // ordinary app updates and can be used before first unlock.
+        recoveryTemp.delete()
+        Os.link(staged.absolutePath, recoveryTemp.absolutePath)
+        Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
         Os.rename(staged.absolutePath, destination.absolutePath)
+        destinationReplaced = true
         if (!prefs.edit().putString(Settings.PREF_LIBRARY_CHECKSUM, checksum)
                 .putString(JniUtils.PREVIOUS_LIBRARY_CHECKSUM, oldChecksum).commit())
             throw IOException("Cannot commit library checksum")
     } catch (error: Exception) {
-        if (previous.isFile) Os.rename(previous.absolutePath, destination.absolutePath)
-        else destination.delete()
+        if (destinationReplaced && previous.isFile) {
+            Os.rename(previous.absolutePath, destination.absolutePath)
+            // A failed replacement must leave recovery aligned with the restored
+            // selection, otherwise startup correctly rejects the stale checksum.
+            runCatching {
+                recoveryTemp.delete()
+                Os.link(destination.absolutePath, recoveryTemp.absolutePath)
+                Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
+            }
+        } else if (destinationReplaced) {
+            destination.delete()
+        } else {
+            previous.delete()
+            // The active selection was never replaced; restore its recovery copy
+            // if staging the new copy had already advanced the recovery path.
+            if (destination.isFile) runCatching {
+                recoveryTemp.delete()
+                Os.link(destination.absolutePath, recoveryTemp.absolutePath)
+                Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
+            }
+        }
         prefs.edit().putString(Settings.PREF_LIBRARY_CHECKSUM, oldChecksum)
             .remove(JniUtils.PREVIOUS_LIBRARY_CHECKSUM).commit()
+        recoveryTemp.delete()
         throw error
     }
     // The previous bytes survive until the next successful native load.

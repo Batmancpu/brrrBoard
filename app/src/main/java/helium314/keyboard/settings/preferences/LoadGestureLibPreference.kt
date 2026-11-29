@@ -94,6 +94,8 @@ fun LoadGestureLibPreference(setting: Setting) {
                     Toast.makeText(ctx, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
                     return@ConfirmationDialog
                 }
+                File(libFile.absolutePath + ".recovery").delete()
+                File(libFile.absolutePath + ".recovery.tmp").delete()
                 File(libFile.absolutePath + ".previous").delete()
                 prefs.edit(commit = true) { remove(Settings.PREF_LIBRARY_CHECKSUM); remove(JniUtils.PREVIOUS_LIBRARY_CHECKSUM) }
                 Runtime.getRuntime().exit(0)

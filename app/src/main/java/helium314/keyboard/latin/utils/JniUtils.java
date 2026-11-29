@@ -59,7 +59,9 @@ public final class JniUtils {
         File userSuppliedLibrary;
         try {
             userSuppliedLibrary = new File(filesDir + File.separator + JNI_LIB_IMPORT_FILE_NAME);
-            if (!userSuppliedLibrary.isFile() && !new File(userSuppliedLibrary.getAbsolutePath() + ".previous").isFile())
+            if (!userSuppliedLibrary.isFile()
+                    && !new File(userSuppliedLibrary.getAbsolutePath() + ".previous").isFile()
+                    && !new File(userSuppliedLibrary.getAbsolutePath() + ".recovery").isFile())
                 userSuppliedLibrary = null;
         } catch (Exception e) {
             userSuppliedLibrary = null;
@@ -74,7 +76,23 @@ public final class JniUtils {
                     wantedChecksum = KtxKt.protectedPrefs(app).getString(Settings.PREF_LIBRARY_CHECKSUM, expectedDefaultChecksum());
                 }
                 final File previous = new File(userSuppliedLibrary.getAbsolutePath() + ".previous");
+                final File recovery = new File(userSuppliedLibrary.getAbsolutePath() + ".recovery");
                 String checksum = userSuppliedLibrary.isFile() ? ChecksumCalculator.INSTANCE.checksum(userSuppliedLibrary) : null;
+                if (!TextUtils.equals(wantedChecksum, checksum) && recovery.isFile()
+                        && TextUtils.equals(wantedChecksum, ChecksumCalculator.INSTANCE.checksum(recovery))) {
+                    final File recoveryTemp = new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp");
+                    try {
+                        recoveryTemp.delete();
+                        android.system.Os.link(recovery.getAbsolutePath(), recoveryTemp.getAbsolutePath());
+                        android.system.Os.rename(recoveryTemp.getAbsolutePath(), userSuppliedLibrary.getAbsolutePath());
+                        checksum = ChecksumCalculator.INSTANCE.checksum(userSuppliedLibrary);
+                    } catch (Exception recoveryError) {
+                        // A damaged/unwritable recovery copy must not prevent the
+                        // older transaction backup or platform decoder fallback.
+                        recoveryTemp.delete();
+                        Log.w(TAG, "Could not restore gesture library recovery copy", recoveryError);
+                    }
+                }
                 if (!TextUtils.equals(wantedChecksum, checksum) && previous.isFile()
                         && TextUtils.equals(wantedChecksum, ChecksumCalculator.INSTANCE.checksum(previous))) {
                     android.system.Os.rename(previous.getAbsolutePath(), userSuppliedLibrary.getAbsolutePath());
@@ -86,6 +104,7 @@ public final class JniUtils {
                         System.load(userSuppliedLibrary.getAbsolutePath());
                         sHaveGestureLib = true;
                         if (previous.isFile()) previous.delete();
+                        new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp").delete();
                         if (app != null) KtxKt.protectedPrefs(app).edit().remove(PREVIOUS_LIBRARY_CHECKSUM).apply();
                     } catch (UnsatisfiedLinkError badLibrary) {
                         final String oldChecksum = app == null ? null :

@@ -50,6 +50,7 @@ import helium314.keyboard.settings.preferences.BackupRestorePreference
 import helium314.keyboard.settings.preferences.LoadGestureLibPreference
 import helium314.keyboard.settings.preferences.TextInputPreference
 import helium314.keyboard.settings.preferences.SecureAppsPreference
+import helium314.keyboard.settings.dialogs.CustomizeIconsDialog
 import helium314.keyboard.latin.utils.previewDark
 import androidx.core.content.edit
 import helium314.keyboard.latin.utils.Log
@@ -70,6 +71,7 @@ fun AdvancedSettingsScreen(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) Settings.PREF_SHOW_SETUP_WIZARD_ICON else null,
         Settings.PREF_TIMESTAMP_FORMAT,
         Settings.PREF_URL_DETECTION,
+        Settings.PREF_CUSTOM_ICON_NAMES,
         if (BuildConfig.DEBUG || prefs.getBoolean(DebugSettings.PREF_SHOW_DEBUG_SETTINGS, Defaults.PREF_SHOW_DEBUG_SETTINGS))
             SettingsWithoutKey.DEBUG_SETTINGS else null,
         R.string.settings_category_experimental,
@@ -199,6 +201,11 @@ fun createAdvancedSettings(context: Context) = listOf(
                 checkTextValid = { text -> text.splitOnWhitespace().none { it.length > 8 } }
             )
         }
+    },
+    Setting(context, Settings.PREF_CUSTOM_ICON_NAMES, R.string.customize_icons) { setting ->
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        Preference(name = setting.title, onClick = { showDialog = true })
+        if (showDialog) CustomizeIconsDialog(setting.key) { showDialog = false }
     },
     Setting(context, Settings.PREF_MORE_POPUP_KEYS, R.string.show_popup_keys_title) {
         val items = listOf(POPUP_KEYS_NORMAL, POPUP_KEYS_MAIN, POPUP_KEYS_MORE, POPUP_KEYS_ALL).map { setting ->

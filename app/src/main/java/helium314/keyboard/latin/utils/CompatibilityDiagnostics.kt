@@ -36,8 +36,9 @@ internal object CompatibilityDiagnostics {
         }
         appendLine("own_process_pss_kib=${Debug.getPss()} heap_used_bytes=${Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory()} private_free_mib=${context.filesDir.usableSpace / 1048576}")
         val library = File(DeviceProtectedUtils.getFilesDir(context), JniUtils.JNI_LIB_IMPORT_FILE_NAME)
+        val recoveryLibrary = File(library.absolutePath + ".recovery")
         val font = Settings.getCustomEmojiFontFile(context)
-        appendLine("gesture_library_file=${library.isFile} gesture_library_bytes=${if (library.isFile) library.length() else 0} gesture_decoder_available=${JniUtils.sHaveGestureLib}")
+        appendLine("gesture_library_file=${library.isFile} gesture_library_bytes=${if (library.isFile) library.length() else 0} gesture_library_recovery_file=${recoveryLibrary.isFile} gesture_library_recovery_bytes=${if (recoveryLibrary.isFile) recoveryLibrary.length() else 0} gesture_decoder_available=${JniUtils.sHaveGestureLib}")
         appendLine("custom_emoji_font=${font.isFile} custom_emoji_font_bytes=${if(font.isFile) font.length() else 0}")
         appendLine("voice_model_install_state=${VoiceModelInstaller.installState} percent=${VoiceModelInstaller.installPercent}")
         appendLine("--- own-package historical exit codes (no descriptions or traces) ---")
