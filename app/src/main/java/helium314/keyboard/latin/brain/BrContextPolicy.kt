@@ -42,7 +42,7 @@ object BrContextPolicy {
         Field.EMAIL, Field.USERNAME, Field.POSTAL_ADDRESS, Field.IDENTIFIER, Field.TRACKING,
         Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL, Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL,
         Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
-    private val NO_CORRECTION = STRUCTURED - Field.COMBINED_ADDRESS_SEARCH + Field.SEARCH + Field.PERSON_NAME
+    private val NO_CORRECTION = STRUCTURED + Field.SEARCH + Field.PERSON_NAME
     private val NO_CAPITALIZATION = setOf(Field.SEARCH, Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
         Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
         Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)

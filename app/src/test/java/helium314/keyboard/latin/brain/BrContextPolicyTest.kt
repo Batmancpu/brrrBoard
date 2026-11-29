@@ -16,7 +16,9 @@ class BrContextPolicyTest {
         assertTrue(ambiguous.allowsProsePredictions)
         assertTrue(ambiguous.shouldAutoSpace)
         assertFalse(ambiguous.shouldAutocorrect)
-        assertEquals(BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_SEARCH)).field)
+        val combined = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_SEARCH))
+        assertEquals(BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH, combined.field)
+        assertFalse(combined.shouldAutocorrect)
         assertEquals(BrContextPolicy.Field.CONFIRMED_URL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Website URL")).field)
     }
 

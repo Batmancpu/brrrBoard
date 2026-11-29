@@ -315,7 +315,7 @@ class InputLogicTest {
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
         chainInput("mail@example.com")
         assertEquals("mail@example.com", text)
-        assertEquals("mail@example", lastAddedWord) // URL detection is disabled; retain the legacy subword boundary.
+        assertEquals("", lastAddedWord) // Email content remains literal and is not recorded as a learned word.
         assertEquals("com", composingText)
         setText("")
         lastAddedWord = ""
@@ -495,7 +495,7 @@ class InputLogicTest {
         reset()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("http://bla.com/img.jpg")
-        assertEquals("http", lastAddedWord) // The scheme is committed before composing the URL body.
+        assertEquals("", lastAddedWord) // URI content remains literal and is not recorded as a learned word.
         assertEquals("http://bla.com/img.jpg", text)
         assertEquals("bla.com/img.jpg", composingText)
     }
@@ -505,7 +505,7 @@ class InputLogicTest {
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("http://bla.com/img.jpg")
-        assertEquals("http", lastAddedWord) // The scheme is committed before composing the URL body.
+        assertEquals("", lastAddedWord) // URI content remains literal and is not recorded as a learned word.
         assertEquals("http://bla.com/img.jpg", text)
         assertEquals("bla.com/img.jpg", composingText)
     }
