@@ -14,7 +14,7 @@ class BrContextPolicyTest {
         val ambiguous = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI))
         assertEquals(BrContextPolicy.Field.AMBIGUOUS_URI, ambiguous.field)
         assertTrue(ambiguous.allowsProsePredictions)
-        assertFalse(ambiguous.shouldAutoSpace)
+        assertTrue(ambiguous.shouldAutoSpace)
         assertFalse(ambiguous.shouldAutocorrect)
         assertEquals(BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_SEARCH)).field)
         assertEquals(BrContextPolicy.Field.CONFIRMED_URL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Website URL")).field)

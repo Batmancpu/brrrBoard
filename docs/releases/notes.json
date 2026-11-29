@@ -8,7 +8,7 @@
     },
     {
       "title": "Keyboard adapts to the field",
-      "detail": "URL-only, email, username, search, numeric, date/time, name, and identifier fields receive context-aware key layouts and typing behavior. Ambiguous URI and email fields retain safe composing and literal entry while automatic correction stays off."
+      "detail": "URL-only, email, username, search, numeric, date/time, name, and identifier fields receive context-aware key layouts and typing behavior. Ambiguous URI editors retain spaces for browser searches; URL and email text stays composed as a literal and automatic correction stays off."
     },
     {
       "title": "Useful offline suggestions",
