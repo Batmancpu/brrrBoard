@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
+import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.protectedPrefs
 import java.io.File
 import java.io.IOException
@@ -21,6 +22,7 @@ private const val MAX_LIBRARY_BYTES = 8 * 1024 * 1024
 private const val GOOGLE_MODULE_BASENAME = "libjni_latinimegoogle.so"
 
 internal fun stageGestureLibrary(context: Context, uri: Uri): File {
+    SwipeDiagnostics.recordImportStage(context, "selection received; validating")
     val selected = File.createTempFile("gesture-source-", ".tmp", context.cacheDir)
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
@@ -57,6 +59,8 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
             }
         }
         validateElfLibrary(staged)
+        val stagedChecksum = ChecksumCalculator.checksum(staged).orEmpty()
+        SwipeDiagnostics.recordImportStage(context, "ELF and ABI validated; bytes=${staged.length()}; sha256=$stagedChecksum")
         stagedSuccessfully = true
         return staged
     } finally {
@@ -118,6 +122,7 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
         recoveryTemp.delete()
         throw error
     }
+    SwipeDiagnostics.recordImportSuccess(context, checksum)
     // The previous bytes survive until the next successful native load.
 }
 

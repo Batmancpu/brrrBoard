@@ -4,6 +4,10 @@ Snapshot: 2026-11-29. Read with [AGENTS.md](AGENTS.md). Entries and statuses bel
 
 ## Immediate checkpoint and workstreams
 
+## 2026-11-29 — Copyable swipe diagnostics (implementation in progress)
+
+The owner still reports no visible result from swipe and cannot load the optional Google-compatible native library. Add a one-tap copy report in Gesture Typing with the active gesture setting/engine, Android ABI, bundled FUTO initialization and decode outcomes, Google-library import stage and checksum, native loader failures, and recovery-file state. Exclude typed text, full paths, content URIs, and logcat. Parent `fcc7dd0e0401762ebf8391491e464212a4ccb22b`; its debug and signed-release workflows completed successfully, and no workflows were running when this diagnostics change was prepared. Exact-source CI/release and on-device swipe behavior are pending.
+
 ## 2026-11-29 — FUTO Swipe default and input handoff fix (released)
 
 FUTO Swipe is the default offline decoder for English QWERTY when its bundled models and local dictionary trie are ready. The Google-compatible importer remains a selectable alternative; other layouts/locales and initialization failures keep the existing offline path. “Powered by FUTO Swipe” attribution is visible in Gesture Typing settings. The FUTO decoder/model dependencies are pinned as submodules and no runtime download or network permission was added. See [FUTO Swipe integration](docs/SWIPE_ENGINE_FUTO.md).

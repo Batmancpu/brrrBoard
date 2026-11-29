@@ -7,6 +7,7 @@ import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.dictionary.DictionaryCollection
+import helium314.keyboard.latin.utils.SwipeDiagnostics
 import org.futo.ml.inference.SwipeDecoder
 import java.io.File
 import java.io.IOException
@@ -24,6 +25,7 @@ internal class FutoSwipeRuntime {
     fun prepare(context:Context,dictionary:DictionaryCollection) {
         synchronized(lock) {
             if(state!=null)return
+            SwipeDiagnostics.recordFuto(context, "initializing")
             var trie=0L
             var engine:SwipeDecoder?=null
             try {
@@ -31,18 +33,30 @@ internal class FutoSwipeRuntime {
                 val words=ArrayList<String>()
                 val frequencies=ArrayList<Int>()
                 dictionary.appendSwipeWords(words,frequencies)
-                if(words.isEmpty()||words.size!=frequencies.size)return
+                if(words.isEmpty()||words.size!=frequencies.size) {
+                    SwipeDiagnostics.recordFuto(context, "no_swipe_words_in_dictionary")
+                    return
+                }
                 trie=FutoSwipeTrie.create(words.toTypedArray(),IntArray(frequencies.size){frequencies[it]},QWERTY)
-                if(trie==0L)return
+                if(trie==0L) {
+                    SwipeDiagnostics.recordFuto(context, "dictionary_trie_creation_failed")
+                    return
+                }
                 SwipeDecoder.installCaseMappingFor(models.vocab)
                 engine=SwipeDecoder(models.encoder,models.decoder,1,BEAM_WIDTH,TOP_K,true,"f",models.lm,models.vocab)
-                if(!engine.setMode(tries=longArrayOf(trie))){engine.close();FutoSwipeTrie.destroy(trie);return}
+                if(!engine.setMode(tries=longArrayOf(trie))){
+                    SwipeDiagnostics.recordFuto(context, "decoder_rejected_dictionary")
+                    engine.close();FutoSwipeTrie.destroy(trie);return
+                }
                 state=State(engine,trie)
+                SwipeDiagnostics.recordFuto(context, "ready")
             } catch(e:Exception) {
                 engine?.close();if(trie!=0L)FutoSwipeTrie.destroy(trie)
+                SwipeDiagnostics.recordFuto(context, "initialization_failed", e)
                 Log.e(TAG,"FUTO Swipe initialization failed; existing gesture path remains active",e)
             } catch(e:LinkageError) {
                 engine?.close();if(trie!=0L)FutoSwipeTrie.destroy(trie)
+                SwipeDiagnostics.recordFuto(context, "native_decoder_unavailable", e)
                 Log.e(TAG,"FUTO Swipe library unavailable; existing gesture path remains active",e)
             }
         }
@@ -70,14 +84,18 @@ internal class FutoSwipeRuntime {
             if(!current.engine.setMode(letters=QWERTY,cx=layout.cx,cy=layout.cy,tries=longArrayOf(current.trie)))return null
             current.engine.setContext(words)
             try {
-                current.engine.recognize(x,y,t,topK=TOP_K,beamWidth=BEAM_WIDTH)
+                val candidates = current.engine.recognize(x,y,t,topK=TOP_K,beamWidth=BEAM_WIDTH)
                     .asSequence().map{it.word.lowercase(Locale.ROOT)}
                     .filter{it.isNotBlank()&&it.all{c->c in 'a'..'z'}}
                     .distinct().take(TOP_K).toList().ifEmpty{null}
+                SwipeDiagnostics.recordFutoOutcome(candidates != null)
+                candidates
             } finally { current.engine.clearContext() }
         } catch(e:Exception) {
+            SwipeDiagnostics.recordFutoDecodeFailure(e)
             Log.e(TAG,"FUTO Swipe decoding failed; existing gesture path remains active",e);null
         } catch(e:LinkageError) {
+            SwipeDiagnostics.recordFutoDecodeFailure(e)
             Log.e(TAG,"FUTO Swipe native decoder unavailable; existing gesture path remains active",e);null
         }
     }

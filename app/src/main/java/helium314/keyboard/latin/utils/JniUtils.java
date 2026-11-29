@@ -103,6 +103,7 @@ public final class JniUtils {
                     try {
                         System.load(userSuppliedLibrary.getAbsolutePath());
                         sHaveGestureLib = true;
+                        SwipeDiagnostics.recordNativeLoad(app, "user_library", null);
                         if (previous.isFile()) previous.delete();
                         new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp").delete();
                         if (app != null) KtxKt.protectedPrefs(app).edit().remove(PREVIOUS_LIBRARY_CHECKSUM).apply();
@@ -123,8 +124,11 @@ public final class JniUtils {
                     // Never load unverified code or erase a library because protected preferences
                     // are unavailable or a transaction was interrupted.
                     sHaveGestureLib = false;
+                    SwipeDiagnostics.recordNativeLoad(app, "user_library",
+                            new UnsatisfiedLinkError("Imported library checksum does not match the approved library for this ABI"));
                 }
             } catch (Throwable t) { // catch everything, maybe provided library simply doesn't work
+                SwipeDiagnostics.recordNativeLoad(app, "user_library", t);
                 if (!(t instanceof IllegalStateException) || !"SharedPreferences in credential encrypted storage are not available until after user is unlocked".equals(t.getMessage()))
                     // but don't log if device is locked, here we expect the exception and only load system library, if possible
                     Log.w(TAG, "Could not load user-supplied library", t);
@@ -136,7 +140,9 @@ public final class JniUtils {
             try {
                 System.loadLibrary(JNI_LIB_NAME_GOOGLE);
                 sHaveGestureLib = true;
+                SwipeDiagnostics.recordNativeLoad(app, "google_system", null);
             } catch (UnsatisfiedLinkError ul) {
+                SwipeDiagnostics.recordNativeLoad(app, "google_system", ul);
                 Log.w(TAG, "Could not load system glide typing library " + JNI_LIB_NAME_GOOGLE + ": " + ul.getMessage());
             }
         }

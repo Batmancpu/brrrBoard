@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "BR Context Intelligence and swipe handoff",
+  "summary": "Swipe diagnostics and BR Context Intelligence",
   "changes": [
+    {
+      "title": "Copyable swipe diagnostics",
+      "detail": "Add a one-tap report for gesture settings, selected engine, FUTO initialization and decode outcomes, imported Google-compatible library checksum/ABI validation, native load errors, and import failures. The report omits typed text and full file paths."
+    },
     {
       "title": "Swipe input handoff",
       "detail": "Enable gesture tracking when FUTO is selected so English QWERTY swipes reach the bundled decoder even without the Google library."

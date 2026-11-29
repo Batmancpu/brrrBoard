@@ -2,6 +2,8 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
 import helium314.keyboard.settings.preferences.stageGestureLibrary
@@ -53,6 +55,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.brain.SwipeCorrectionLearner
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
+import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
@@ -79,7 +82,8 @@ fun GestureTypingScreen(
 ) {
     var showGoogleLibrarySetup by rememberSaveable { mutableStateOf(false) }
 
-    val prefs = LocalContext.current.prefs()
+    val context = LocalContext.current
+    val prefs = context.prefs()
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
@@ -112,6 +116,19 @@ fun GestureTypingScreen(
         title = stringResource(R.string.settings_screen_gesture),
         settings = items
     ) {
+        Button(
+            onClick = {
+                val report = SwipeDiagnostics.report(context)
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
+                    Toast.makeText(context, "Swipe diagnostics copied", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        ) { Text("Copy swipe diagnostics") }
         Text(
             text = stringResource(R.string.brr_futo_swipe_attribution),
             style = MaterialTheme.typography.bodySmall,
@@ -147,7 +164,8 @@ fun GestureLibrarySetupGuide() {
             withContext(Dispatchers.IO) { installGestureLibrary(context, file, checksum) }
             Runtime.getRuntime().exit(0)
         } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
-        catch (_: Exception) {
+        catch (error: Exception) {
+            SwipeDiagnostics.recordImportFailure(context, error)
             file.delete()
             Toast.makeText(context, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
         }
@@ -166,7 +184,8 @@ fun GestureLibrarySetupGuide() {
                 tempFilePath = staged.absolutePath
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) {
+        catch (error: Exception) {
+            SwipeDiagnostics.recordImportFailure(context, error)
             Toast.makeText(context, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
         }
         }

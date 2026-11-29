@@ -22,6 +22,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
+import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.protectedPrefs
 import helium314.keyboard.settings.Setting
@@ -45,7 +46,8 @@ fun LoadGestureLibPreference(setting: Setting) {
             withContext(Dispatchers.IO) { installGestureLibrary(ctx, file, checksum) }
             Runtime.getRuntime().exit(0)
         } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
-        catch (_: Exception) {
+        catch (error: Exception) {
+            SwipeDiagnostics.recordImportFailure(ctx, error)
             file.delete()
             Toast.makeText(ctx, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
         }
@@ -65,7 +67,8 @@ fun LoadGestureLibPreference(setting: Setting) {
                 tempFilePath = staged.absolutePath
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) {
+        catch (error: Exception) {
+            SwipeDiagnostics.recordImportFailure(ctx, error)
             Toast.makeText(ctx, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
         }
         }

@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.utils
+
+import android.content.Context
+import android.os.Build
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.settings.Settings
+import java.io.File
+
+/** Content-free, user-triggered swipe health report and persistent import/load breadcrumbs. */
+internal object SwipeDiagnostics {
+    private const val PREF_IMPORT_STAGE = "swipe_diag_import_stage"
+    private const val PREF_IMPORT_ERROR = "swipe_diag_import_error"
+    private const val PREF_NATIVE_USER = "swipe_diag_native_user"
+    private const val PREF_NATIVE_GOOGLE = "swipe_diag_native_google"
+    private const val PREF_FUTO_STATE = "swipe_diag_futo_state"
+    private const val PREF_FUTO_ERROR = "swipe_diag_futo_error"
+    private const val PREF_FUTO_DECODE_ERROR = "swipe_diag_futo_decode_error"
+
+    @Volatile private var processContext: Context? = null
+    @Volatile private var futoSuccesses = 0L
+    @Volatile private var futoEmpty = 0L
+    @Volatile private var futoDecodeFailure = "none"
+
+    fun recordImportStage(context: Context, stage: String) {
+        runCatching {
+            context.protectedPrefs().edit()
+                .putString(PREF_IMPORT_STAGE, safe(stage))
+                .putString(PREF_IMPORT_ERROR, "")
+                .apply()
+        }
+    }
+
+    fun recordImportFailure(context: Context, error: Throwable) {
+        runCatching {
+            context.protectedPrefs().edit()
+                .putString(PREF_IMPORT_STAGE, "failed")
+                .putString(PREF_IMPORT_ERROR, failure(error))
+                .apply()
+        }
+    }
+
+    fun recordImportSuccess(context: Context, checksum: String) {
+        runCatching {
+            context.protectedPrefs().edit()
+                .putString(PREF_IMPORT_STAGE, "installed; restart requested")
+                .putString(PREF_IMPORT_ERROR, "")
+                .putString("swipe_diag_import_sha256", checksum.take(64))
+                .apply()
+        }
+    }
+
+    /** Called from JniUtils' static loader; no raw paths are retained. */
+    @JvmStatic
+    fun recordNativeLoad(context: Context?, source: String, error: Throwable?) {
+        if (context == null) return
+        val key = if (source == "google_system") PREF_NATIVE_GOOGLE else PREF_NATIVE_USER
+        val value = if (error == null) "loaded" else failure(error)
+        runCatching { context.protectedPrefs().edit().putString(key, value).apply() }
+    }
+
+    fun recordFuto(context: Context, state: String, error: Throwable? = null) {
+        processContext = context.applicationContext
+        runCatching {
+            context.applicationContext.protectedPrefs().edit()
+                .putString(PREF_FUTO_STATE, safe(state))
+                .putString(PREF_FUTO_ERROR, error?.let(::failure).orEmpty())
+                .apply()
+        }
+    }
+
+    fun recordFutoOutcome(hasCandidates: Boolean) {
+        if (hasCandidates) futoSuccesses++ else futoEmpty++
+    }
+
+    fun recordFutoDecodeFailure(error: Throwable) {
+        val detail = failure(error)
+        futoDecodeFailure = detail
+        runCatching {
+            processContext?.protectedPrefs()?.edit()?.putString(PREF_FUTO_DECODE_ERROR, detail)?.apply()
+        }
+    }
+
+    fun report(context: Context): String = buildString {
+        val prefs = context.protectedPrefs()
+        val deviceFiles = DeviceProtectedUtils.getFilesDir(context) ?: context.filesDir
+        val library = File(deviceFiles, JniUtils.JNI_LIB_IMPORT_FILE_NAME)
+        val recovery = File(library.absolutePath + ".recovery")
+        val previous = File(library.absolutePath + ".previous")
+        val actualChecksum = if (library.isFile) runCatching { ChecksumCalculator.checksum(library) }.getOrNull() else null
+        val recoveryChecksum = if (recovery.isFile) runCatching { ChecksumCalculator.checksum(recovery) }.getOrNull() else null
+        val previousChecksum = if (previous.isFile) runCatching { ChecksumCalculator.checksum(previous) }.getOrNull() else null
+        val expectedChecksum = JniUtils.expectedDefaultChecksum()
+        val activeChecksum = prefs.getString(Settings.PREF_LIBRARY_CHECKSUM, expectedChecksum).orEmpty()
+        val appPrefs = context.prefs()
+        val googleSelected = appPrefs.getBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
+        val gestureEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_INPUT, true)
+
+        appendLine("brrBoard swipe diagnostics v1")
+        appendLine("app_version=" + BuildConfig.VERSION_NAME + " source_revision=" + BuildConfig.SOURCE_REVISION + " build_type=" + BuildConfig.BUILD_TYPE)
+        appendLine("android_api=" + Build.VERSION.SDK_INT + " android_release=" + safe(Build.VERSION.RELEASE) + " manufacturer=" + safe(Build.MANUFACTURER) + " model=" + safe(Build.MODEL))
+        appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") + " supported_abis=" + Build.SUPPORTED_ABIS.joinToString(","))
+        appendLine("gesture_input_enabled=" + gestureEnabled + " selected_engine=" + if (googleSelected) "google" else "futo")
+        appendLine("google_compatible_decoder_loaded=" + JniUtils.sHaveGestureLib)
+        appendLine("imported_library_present=" + library.isFile + " bytes=" + (if (library.isFile) library.length() else 0) + " sha256=" + (actualChecksum ?: "unavailable"))
+        appendLine("abi_default_sha256=" + expectedChecksum + " active_approved_sha256=" + activeChecksum + " checksum_matches=" + (actualChecksum != null && actualChecksum == activeChecksum))
+        appendLine("recovery_present=" + recovery.isFile + " recovery_sha256=" + (recoveryChecksum ?: "unavailable") + " previous_present=" + previous.isFile + " previous_sha256=" + (previousChecksum ?: "unavailable"))
+        appendLine("last_import_stage=" + prefs.getString(PREF_IMPORT_STAGE, "not recorded"))
+        appendLine("last_import_error=" + prefs.getString(PREF_IMPORT_ERROR, "").orEmpty().ifBlank { "none" })
+        appendLine("last_import_sha256=" + prefs.getString("swipe_diag_import_sha256", "not recorded"))
+        appendLine("last_user_library_load=" + prefs.getString(PREF_NATIVE_USER, "not recorded"))
+        appendLine("last_system_google_load=" + prefs.getString(PREF_NATIVE_GOOGLE, "not recorded"))
+        appendLine("futo_runtime_state=" + prefs.getString(PREF_FUTO_STATE, "not recorded"))
+        appendLine("futo_runtime_error=" + prefs.getString(PREF_FUTO_ERROR, "").orEmpty().ifBlank { "none" })
+        appendLine("futo_decode_last_error=" + prefs.getString(PREF_FUTO_DECODE_ERROR, futoDecodeFailure).orEmpty().ifBlank { "none" } + " futo_decode_candidates=" + futoSuccesses + " futo_decode_empty=" + futoEmpty)
+        appendLine("Report excludes typed text, document URIs, full file paths, and logcat.")
+    }
+
+    private fun failure(error: Throwable): String =
+        (error.javaClass.simpleName + ": " + safe(error.message.orEmpty()).ifBlank { "no message" }).take(240)
+
+    private fun safe(value: String): String = value
+        .replace(Regex("(?i)(/data/[^\\s,;]+|/storage/[^\\s,;]+|content://[^\\s,;]+)"), "<redacted>")
+        .replace(Regex("[\\r\\n\\t]+"), " ")
+        .take(180)
+}
