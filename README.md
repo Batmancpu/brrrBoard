@@ -1,243 +1,116 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="art/brand/mangoloads/readme-hero-dark.png">
-  <img src="art/brand/mangoloads/readme-hero-light.png" width="100%" alt="brrBoard by MangoLoads: a royal-blue ten-key keyboard with a mango resting on a pointed glass badge" />
+  <source media="(max-width: 640px)" srcset="art/brand/mangoloads/privacy-cover-mobile.webp">
+  <img src="art/brand/mangoloads/privacy-cover.webp" width="100%" alt="brrBoard by MangoLoads. Zero internet permission. The running Android keyboard in dark mode, with a centered suggestion strip and blue return key.">
 </picture>
 
 # brrBoard
 
-### Intelligent. Private. Beautiful.
+**100% on-device typing. Zero internet permission.** brrBoard predicts your next word, learns from corrections, and can transcribe English speech on your phone. No account, ads, or keyboard telemetry. You can check the permission yourself in the [Android manifest](app/src/main/AndroidManifest.xml).
 
-**BR Brain · Private offline voice · Zero internet · iOS-inspired frosted glass**
+[**Download the signed Android APK ↓**](https://github.com/Batmancpu/brrrBoard/releases/latest/download/brrBoard.apk) · [Update with Obtainium](docs/OBTAINIUM.md) · [Privacy policy](PRIVACY_POLICY.md)
 
-brrBoard is a thoughtfully crafted Android keyboard by [MangoLoads](https://batmancpu.github.io/mangoloads/). It brings together adaptive on-device typing intelligence, private English voice dictation, a beautifully restrained frosted-glass interface, and the everyday tools you actually use. No account. No cloud keyboard. No internet permission.
+## English, Hinglish, and the way you type
 
-[**⬇ Download the latest signed APK**](https://github.com/Batmancpu/brrrBoard/releases/latest/download/brrBoard.apk) &nbsp;·&nbsp; [**Get updates with Obtainium**](docs/OBTAINIUM.md) &nbsp;·&nbsp; [Explore releases](https://github.com/Batmancpu/brrrBoard/releases)
+Type *prepone*, *yaar*, or *doomscroll*. All three are in the shipped vocabulary. **BR Brain** combines US and British English dictionaries with Indian English, Roman Hindi, and a compact offline model that uses nearby words to rank suggestions.
 
-[![Android build and unit tests](https://github.com/Batmancpu/brrrBoard/actions/workflows/brrrboard-build-debug.yml/badge.svg?branch=main)](https://github.com/Batmancpu/brrrBoard/actions/workflows/brrrboard-build-debug.yml) &nbsp; [Build recovery when the workspace proxy is unavailable](docs/LOCAL_BUILD_NETWORK_FALLBACK.md) &nbsp;·&nbsp; [Privacy policy](PRIVACY_POLICY.md) &nbsp;·&nbsp; [Open-source licenses](#made-possible-by-open-source)
+- **When you undo a correction,** the keyboard can remember that choice in the same field for up to 30 seconds. You can keep typing without fighting the same correction again.
+- **When a thumb lands between two keys,** adaptive touch uses patterns from confirmed taps to help choose a letter. The visible keys stay where you expect them.
+- **When you swipe a word,** a compatible imported decoder reads the gesture locally. BR Brain can learn from confirmed corrections and reorder the alternatives after you lift your finger. [Set up swipe typing](#set-up-swipe-typing)
 
----
+<details>
+<summary>See the next-word prediction results</summary>
 
-Four reasons to switch: **intelligence that learns locally**, **voice that recognizes on-device**, **privacy enforced by the app's permissions**, and **a keyboard designed to feel as good as it looks**.
+On a held-out replay of 23,326 English contexts, the expected next word appeared in the top three **17.40%** of the time with the context model, up from **14.16%** with the stock US dictionary. That measures next-word prediction on a fixed corpus. The project also publishes its mixed English/Roman Hindi results, methodology, and limitations. [Read the evaluation](docs/DICTIONARY_CONTEXT_RELEASE_2026_11_28.md)
 
-*All visuals below are original, illustrative brand concepts—not screenshots or guarantees of exact device rendering. The details are verified against current source and signed release records.*
+</details>
 
-## 01 / BR Brain. Intelligence that stays yours.
+## A glass keyboard you can tune
 
-![BR Brain: a premium sapphire illustration of local next-word suggestions, Smart Emoji and confirmed swipe learning](art/brand/mangoloads/readme-br-brain.svg)
+Choose **OG Frosted Glass**, **iOS Clear**, or **iOS Tinted**. The suggestion strip sits above the letters, and the action key changes with the field, from Return to Search or Send. Glass Studio previews separate light and dark settings. On devices that support Android window blur, the background shows through the keys. Other devices use a readable tint.
 
-**BR Brain** is the heart of brrBoard—not a cloud service hiding behind a flashy label. It brings the keyboard's local intelligence into one place, with controls and a dashboard that make its behavior understandable.
+| On the keyboard | What it does |
+| --- | --- |
+| Hold the space bar | Turn the keyboard into a two-dimensional trackpad and slide the cursor into place. |
+| Hold **123** | Open the large number pad. A tap still opens symbols. |
+| Open Emoji search | Type *laughing with tears* to find 😂. The description stays in the keyboard. Add your own search phrases and preferred skin tone. |
+| Hold Backspace | The suggestion row holds steady while you delete quickly, then refreshes when you pause. |
 
-| It understands your flow | It learns with boundaries | It shows its work |
-| :--- | :--- | :--- |
-| Offline word and next-word suggestions, English/Hinglish typing, and context-aware **Smart Emoji** cues. | Confirmed swipe corrections and eligible Emoji choices can improve later local suggestions. Incognito and protected fields are excluded. | The **BR Brain** dashboard exposes local processing-speed measurements, learning activity and erase controls. No cloud analytics. |
-
-The currently shipped intelligence uses offline dictionaries, native word/gesture candidates, local learning and encrypted Emoji associations. A separate bilingual neural model is still in development; **we don't claim it is already in the APK**. This is a smarter-feeling alternative built around useful behavior, not inflated AI promises.
-
-## 02 / A voice that doesn't need the cloud.
-
-![Private offline voice: microphone capture, brrClean noise reduction and on-device Parakeet recognition](art/brand/mangoloads/readme-offline-voice.svg)
-
-Tap the microphone for **offline English dictation** using an installed NVIDIA Parakeet model. Parakeet Ultra is the preferred keyboard model when installed; Parakeet 110M is available as the smaller, lower-memory fallback under Advanced controls. The normal signed APK does not include either large speech model, and it does not download one in the background. An already-installed model remains in brrBoard's private storage during an in-place update.
-
-- **Local voice cleaning.** In **Everyday tools → Offline voice**, choose the installed recognition model and turn brrClean on or off. brrClean defaults on for new installs; if it fails, the original captured audio goes to the recognizer.
-- **Long dictation stays bounded.** The phone captures 16-kHz audio into short in-memory chunks and processes them sequentially while recording continues. The current hold-to-talk flow shows guarded text batches outside Incognito, keeps Incognito text hidden until recording ends, and auto-sends only from hold-to-talk in fields marked Send (that behavior can be switched off). Canceling or failing a session discards the audio and transcript; no recovery transcript is retained.
-- **Thoughtful safety.** Dictation is blocked when Android reports an active phone or video call. The normal blue mic prefers the built-in phone input; The keyboard uses one verified microphone input and does not combine phone and earbud microphones.
-- **Private diagnostics.** A one-session troubleshooting tool can record only sanitized stages and timings—not audio, transcripts, app names or typed words.
-
-The recognition model is provisioned locally and runs on-device. A first-time installation may need the special model-inclusive bootstrap described [below](#before-using-voice-or-swipe). brrClean is bundled with the app; neither model is fetched at runtime. Noise reduction has not been shown to improve recognition accuracy on every device or in every environment.
-
-
-## 03 / Zero internet. Zero keyboard uploads.
-
-![Privacy-first brrBoard illustration with an on-device shield, zero internet permission and zero keyboard uploads](art/brand/mangoloads/readme-zero-internet.svg)
-
-This is the part that changes the equation: **brrBoard does not request Android's `INTERNET` permission.** Its [app manifest explicitly removes internet and network-state permissions](app/src/main/AndroidManifest.xml). The keyboard cannot quietly upload your typing, learned words, Clipboard history or microphone recordings to a server.
-
-- **Suggestions stay on-device.** BR Brain processes eligible typing and learns locally, with protected and incognito exclusions.
-- **No ads, tracking SDK or cloud keyboard account.** Your personal dictionary and Clipboard history live on your phone.
-- **Offline voice when provisioned.** Speech recognition uses a locally stored model; no automatic model download or cloud transcription by brrBoard.
-
-Opening an external link uses another app, and **you can deliberately export or share a local backup**—that is not the keyboard secretly transmitting data. The [privacy policy](PRIVACY_POLICY.md) explains those boundaries precisely.
-
----
-
-## 04 / A little more feeling. A lot less noise.
-
-![A conceptual brrBoard QWERTY keyboard with translucent keys, a refined suggestion strip and an understated blue Search key](art/brand/mangoloads/readme-frosted-keyboard.svg)
-
-This is the visual signature: **iOS-inspired key geometry**, clean spacing, translucent materials, restrained blue action-key accents and a suggestion strip that doesn't fight your words. Native background blur is used where the Android device supports it; carefully chosen fallbacks keep typing dependable elsewhere.
+## Dictate in English, offline
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="art/brand/mangoloads/readme-material-dark.webp">
-  <img src="art/brand/mangoloads/readme-material-light.webp" width="100%" alt="An illustrative stack of subtly translucent, softly lit glass sheets in the MangoLoads sapphire and pearl design palette" />
+  <source media="(max-width: 640px)" srcset="art/brand/mangoloads/voice-signal-mobile.webp">
+  <img src="art/brand/mangoloads/voice-signal.webp" width="100%" alt="Offline English dictation with Parakeet and optional brrClean microphone noise reduction.">
 </picture>
 
-The frosted look has a purpose: a comfortable visual rhythm that feels at home on Android without slowing the typing path. Clear hierarchy, useful contrast, restrained movement. The keyboard, Toolbar, Emoji and Clipboard surfaces each get the treatment they need—not the same effect everywhere. The **Frosted Glass Studio** gives you live preview and separate light/dark adjustments with deliberate Save/Cancel behavior.
+Tap the mic to start and tap again to finish, or hold it while speaking. brrBoard keeps listening across short processing batches, so you can dictate a paragraph. **Parakeet Ultra 0.6B** handles recognition on the phone. An installed **Parakeet 110M** serves as a smaller fallback when Ultra is unavailable.
 
-*Glass material studies above are design artwork, not a claim of optical refraction or a real phone screenshot.*
+**brrClean** handles background noise locally. **Silero VAD** detects speech, and **Smart Turn** helps the keyboard decide whether a pause ends a phrase. If an app loses your dictation, a recovery card can offer it again for up to one minute in eligible fields with clipboard history enabled. That copy lives in memory.
 
-## 05 / Everything in its place.
-
-![A conceptual brrBoard settings sheet with Appearance, Typing, Everyday tools and Privacy and data grouped into a calm premium interface](art/brand/mangoloads/readme-settings-studio.svg)
-
-The Settings home groups what belongs together: **Make it yours**, **Typing**, **Everyday tools**, and **Privacy & data**. Find a control with Settings search; fine-tune appearance and frosted glass without making a simple preference feel complicated.
-
-**Personalization is there when you want it.** The keyboard should disappear into your day when you don't.
-
-## 06 / The little things are the big things.
-
-![Three illustrated feature cards for on-device Clipboard history, personal words and local-first privacy](art/brand/mangoloads/readme-everyday-tools.svg)
-
-| Thoughtful typing | Close-at-hand tools | Yours to control |
-| :--- | :--- | :--- |
-| English and Hinglish layouts, suggestions, a personal dictionary and editing shortcuts. | Searchable Emoji, locally stored Clipboard history and optional offline voice transcription when a model is provisioned. | Keyboard appearance, layout, privacy choices and separately imported gesture-typing support. |
-
-One blue keyboard. One mango. An identity carried through the launcher, first-run setup, and About—without unnecessary animation in the typing path.
-
-### More details worth caring about
-
-| Typing and editing | Everyday tools | Privacy and control |
-| :--- | :--- | :--- |
-| English/Hinglish layouts, autocorrect, next-word suggestions, personal words and editing shortcuts. | Searchable Emoji with Smart/Recent suggestions, Clipboard history, search and locally stored image previews. | Protected-app Incognito behavior, confirmation for sensitive clearing, and locally controlled learning. |
-| Gesture trails and swipe correction learning **when a compatible offline gesture library is installed**. | Toolbar shortcuts, sound/haptic feedback and keyboard configuration close at hand. | In-app backup/restore, granular appearance controls, private voice diagnostics and no internet permission. |
-
----
-
-## Make it your keyboard.
-
-### Download brrBoard for Android
-
-See the [product-plan implementation status](docs/PRODUCT_PLAN_IMPLEMENTATION_STATUS_2026_11_23.md) for the shipped work, privacy boundaries, and the remaining owner-device checks.
-
-**Latest official APK:** [Download brrBoard v1.0.260](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.260/brrBoard.apk) · [Release notes and all assets](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.260) · [Always-current latest release](https://github.com/Batmancpu/brrrBoard/releases/latest).
-
-This is the original-signed production APK (`com.mangoloads.board`), 63,544,172 bytes (about 60.6 MiB). Its SHA-256 is `cb4a694da22e3ecd7e0bcf21ecc4be1f55d2851adccc1d1853b052f762576c04`. v1.0.259 added continuous offline dictation across successive 5–6 second batches, and v1.0.260 stabilizes explicit voice-cancellation haptics and Send-only auto-send safeguards. Protected biometric access still has an owner-reported device problem and remains on hold; it is not claimed fixed. This update does not bundle either large Parakeet speech model. The signed APK is the installable download; pull-request builds and GitHub Actions debug artifacts are for development and must not be installed over the production app.
-
-#### Update an existing current brrBoard installation
-
-1. Download the APK from the official release link above, or install [Obtainium](docs/OBTAINIUM.md) and add `https://github.com/Batmancpu/brrrBoard` as the update source.
-2. Open the downloaded APK and choose **Update**. Keep the existing app installed; **uninstalling first deletes its app-private data and installed voice model**.
-3. If Android blocks the file, allow **Install unknown apps** for the browser or file manager that opened it, then reopen the APK.
-4. Open brrBoard, verify the keyboard is enabled, and select it from the Android keyboard picker if needed.
-
-The update keeps brrBoard's private files because it uses the same package and original signing identity. It does not bundle or redownload the large Parakeet weights; an already-installed, verified voice model stays on the device. If a speech model has never been provisioned or was deleted, the normal update cannot restore it; use the separate, explicitly requested model-inclusive bootstrap in [Before using voice or swipe](#before-using-voice-or-swipe).
-
-#### Fresh installation
-
-1. Download the signed APK from the official release link and, if desired, verify its SHA-256 before opening it.
-2. Open the APK from Downloads and accept Android's installation prompts. If needed, allow **Install unknown apps** for that file manager.
-3. Launch brrBoard and follow its **Enable keyboard** setup steps. In Android Settings, enable brrBoard under **Available keyboards** and select it using the system keyboard picker.
-4. Read Android's standard input-method trust prompt and the [brrBoard privacy policy](PRIVACY_POLICY.md) before enabling it.
-
-#### Verify the APK file
-
-Run the command for the computer where you downloaded `brrBoard.apk`, then compare the result with the checksum above:
-
-```sh
-# Linux
-sha256sum brrBoard.apk
-
-# macOS
-shasum -a 256 brrBoard.apk
-```
-
-In Windows PowerShell:
-
-```powershell
-Get-FileHash .\brrBoard.apk -Algorithm SHA256
-```
-
-If the hash differs, do not install that copy; delete it and download again from the official release page. GitHub publishes a new APK only after the exact-source Android build/tests and original-signer release workflow pass.
-
-**Older package migration:** `com.orion.frostkeys.brrrboard` is a different Android app ID and cannot update in place. Export **Settings → Backup and restore** from the older app, install the new APK without deleting the old app, import and verify the backup, then remove the old package only after confirming the data you need is present. The exported ZIP is not encrypted; keep it private.
-
-## Your data, in plain language.
-
-The words you type belong to you. Here's how the privacy promise works in practice:
-
-- **No internet permission requested by brrBoard.** It does not include ad tracking or a payment/donation feature.
-- **Keyboard data is local.** Settings, learned words, personal dictionaries and Clipboard history are stored on your device. Some optional features may access contacts only with appropriate device permissions.
-- **Voice is deliberate and offline.** Tap the microphone to record, then tap again to transcribe; hold-and-release recording is also available. Audio is processed using a locally provisioned English recognition model, not sent to a transcription server by the keyboard.
-- **Backups are private.** A manually exported backup ZIP may contain personal words and Clipboard content; it is **not encrypted**. Keep it somewhere safe.
-
-Read the full [brrBoard privacy policy](PRIVACY_POLICY.md) for precise behavior and limitations.
-
-### Before using voice or swipe
-
-The standard signed update is designed to **reuse** an offline voice model already stored privately by brrBoard; it does **not** bundle about 136 MB of duplicate weights every time. A maintainer-triggered model-inclusive Obtainium build is needed for first-time provisioning or recovery. There is no automatic model download on the phone.
-
-Gesture typing can use a separately imported, compatible offline library. It is not silently bundled into every install. See the in-app Gesture Typing setup for your device's available options.
-
-## Coming from an older brrBoard?
-
-The current app package is **`com.mangoloads.board`**. Older installations using `com.orion.frostkeys.brrrboard` are a *different* Android package and cannot be upgraded in place to the new ID.
-
-1. In the old app, export **Settings → Backup and restore** to a local ZIP.
-2. Install the new signed brrBoard APK, but keep the older installation until you've checked your data.
-3. In the new app, restore your backup and verify preferences, personal words and any imported gesture library.
-4. Enable the new keyboard in Android settings. Only remove the old installation when everything works as expected.
-
-Do not share the unencrypted ZIP publicly.
-
-## Good to know
+Voice requires an installed model. Standard APK updates reuse the verified model already on your phone.
 
 <details>
-<summary>Does brrBoard require internet access?</summary>
+<summary>Get the offline speech model</summary>
 
-The keyboard itself does not request Android internet permission. Opening a GitHub or website link hands that action to your browser or another application.
+On a fresh installation, start with the [signed Ultra model edition](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.378). Open brrBoard, let **Voice** finish preparing the model, then install the latest signed APK over it. If you already use a newer version without a model, use a model-inclusive release with a higher version when available. Uninstalling clears private data. brrBoard never downloads speech weights in the background.
+
+</details>
+
+## A clipboard that remembers where you need something
+
+Pin a daily check-in, give it the title **Morning update**, and choose the app where you use it. **Smart Snippets** can offer that title once per visit, daily until pasted, or with each keyboard opening. Tap the title to paste the saved text. Private fields are excluded.
+
+**Smart Paste** handles one-off tasks too. Copy an address to open a map, strip tracking parameters from a supported link, or turn a date and time into an editable calendar event. A copied verification code can appear briefly in a matching code field. Password-manager suggestions come from your chosen Android Autofill provider.
+
+<details>
+<summary>More typing tools and controls</summary>
+
+- **Clipboard** — Search history, pin text, preview copied images, and choose how long to keep entries. Manage snippet rules under **Tools → Clipboard → Smart snippets**.
+- **Emoji** — Browse recent and suggested emoji, import a custom emoji font, or load your own search aliases. Eligible selections can improve local Smart Emoji suggestions.
+- **Editing** — Undo and redo supported edits. Use templates with date, time, and cursor placeholders. Context actions can extract an email address or phone number for an explicit handoff.
+- **Personalization** — Adjust keyboard size, layout, fonts, gesture trails, toolbar order, haptics, sound, and suggestion motion. Settings search takes you back to individual controls.
+- **Voice controls** — Choose tap-to-record or hold-to-talk, adjust background-noise handling, and control send-on-release in eligible Send fields. One-session diagnostics record stages and timings without audio or transcripts.
+- **BR Brain** — Inspect local learning activity, clear learned data, and choose per-app typing preferences. Incognito, protected fields, and editors that request no learning are excluded from personalization.
+
+</details>
+
+## Install brrBoard
+
+1. On Android 7.0 or later, download **brrBoard.apk** from the [latest signed release](https://github.com/Batmancpu/brrrBoard/releases/latest). The release notes include the APK’s SHA-256 checksum.
+2. Open the APK, then launch brrBoard. Choose **Enable brrBoard** and select it in Android’s keyboard picker.
+3. For future releases, add this repository to [Obtainium](docs/OBTAINIUM.md), or install the next signed APK over the current app to keep your settings, dictionaries, and installed model.
+
+<a id="before-using-voice-or-swipe"></a>
+
+### Set up swipe typing
+
+Open **Gesture Typing Setup** in Settings. Select a compatible Google-format `.so` for your device architecture, then enable gesture typing. On ARM64, the importer also accepts a supported archive containing one `libjni_latinimegoogle.so`. The setup guide opens the download link in your browser. The standard APK ships the dictionaries and local learning code. The gesture decoder is a separate import.
+
+A checksum-verified recovery copy helps keep the selected library available across updates. You can adjust the trail, clear learned swipe corrections, or remove the imported library. [Gesture setup source](app/src/main/java/helium314/keyboard/settings/screens/GestureTypingScreen.kt)
+
+<details>
+<summary>Privacy, permissions, and backups</summary>
+
+The app manifest removes Android’s internet and network-state permissions and disables automatic app backup. Microphone access is for dictation. Contacts are optional for local name suggestions.
+
+- **Incognito and secure apps** can suspend personal learning. Per-app profiles let you choose different typing behavior for different apps.
+- **The clipboard text vault** offers device-bound encryption for saved clipboard text. New clipboard images use a separate encrypted store. Smart Snippet rules are encrypted and excluded from backup.
+- **The BR Brain learning vault** uses an Android Keystore key to protect its local learning records.
+
+Text you enter goes to the app you are using. That app, your Autofill provider, and any browser or map you choose to open have their own data practices. A backup you export yourself is an **unencrypted ZIP** and may include personal words and clipboard entries. [Read the privacy policy](PRIVACY_POLICY.md)
 
 </details>
 
 <details>
-<summary>Is BR Brain an online AI service?</summary>
+<summary>Moving from an older package</summary>
 
-No. Its current word/next-word suggestions, native swipe candidates, local correction learning and Smart Emoji associations run on the device. The separately planned bilingual neural ContextLM is not yet trained or installed; we don't claim unverified model accuracy or superiority over another keyboard.
-
-</details>
-
-<details>
-<summary>What does brrClean do, and can it combine phone and earbud microphones?</summary>
-
-brrClean is an offline GTCRN denoiser that runs in an isolated process before Parakeet 110M transcription. Android `NoiseSuppressor` and raw microphone audio are also available in BR Brain. A denoising failure falls back to raw audio. The keyboard does not fuse separate phone and earbud microphone streams; Android or the device manufacturer controls microphone routing and may silence concurrent capture. Noise reduction is not a guarantee of better recognition accuracy.
+The current package is `com.mangoloads.board`. If your old install is `com.orion.frostkeys.brrrboard`, export its settings to a local backup, install brrBoard alongside it, and restore the backup. Check your words, preferences, and imports before removing the old app. [Migration and update guide](docs/OBTAINIUM.md)
 
 </details>
 
-<details>
-<summary>Why does Android warn me when I enable the keyboard?</summary>
+<a id="made-possible-by-open-source"></a>
 
-Android displays a standard trust prompt for input methods because a keyboard can observe what you enter into editors. Review the app permissions and [privacy policy](PRIVACY_POLICY.md) before deciding.
+## Credits and source
 
-</details>
+brrBoard is maintained by [MangoLoads](https://batmancpu.github.io/mangoloads/). Its keyboard builds on [FrostKeys](https://github.com/AshwinSoni-01/FrostKeys), [HeliBoard](https://github.com/Helium314/HeliBoard), [OpenBoard](https://github.com/openboard-team/openboard), and AOSP LatinIME.
 
-<details>
-<summary>Why might offline voice be unavailable on a new install?</summary>
-
-Normal incremental APKs omit the model weights. The private recognition model must first be supplied in a deliberate, signed bootstrap/recovery APK. The app does not download those weights automatically.
-
-</details>
-
-<details>
-<summary>Can I import swipe typing support?</summary>
-
-Yes, compatible offline gesture-typing libraries can be imported through settings. Availability and licensing are separate from the brrBoard APK. Check the in-app Gesture Typing page for the supported import workflow.
-
-</details>
-
-<details>
-<summary>Is a local backup encrypted?</summary>
-
-No. A backup may include learned words and Clipboard history. Treat it as sensitive and delete copies you no longer need.
-
-</details>
-
-## Under the hood
-
-brrBoard is an open-source Android project. The [contribution guide](CONTRIBUTING.md) explains the current repository and privacy-conscious testing approach. For technical details, see the [documentation index](docs/README.md), the [source-based feature priority audit](docs/README_FEATURE_PRIORITY_AUDIT_2026_11_21.md) and the [current engineering checkpoint](PROJECT_CONTEXT.md).
-
-The repository currently has public GitHub Issues disabled. We won't send people to a nonworking issue form; please check this repository for an available support channel. If a public tracker is enabled later, that section will be updated.
-
-## Made possible by open source
-
-brrBoard is a MangoLoads continuation of open-source [FrostKeys](https://github.com/AshwinSoni-01/FrostKeys), HeliBoard, OpenBoard and AOSP LatinIME. We keep their required source and asset attributions intact. See [GPL-3.0](LICENSE), [Apache notices](LICENSE-Apache-2.0), [asset license](LICENSE-CC-BY-SA-4.0) and [NOTICE](NOTICE).
-
-*Designed with care for Android. Apple and Gboard are not affiliated with or endorsing this project.*
+[Contribute](CONTRIBUTING.md) · [Engineering docs](docs/README.md) · [Build troubleshooting](docs/LOCAL_BUILD_NETWORK_FALLBACK.md) · [GPL license](LICENSE) · [Apache license](LICENSE-Apache-2.0) · [Asset license](LICENSE-CC-BY-SA-4.0) · [Notices](NOTICE)

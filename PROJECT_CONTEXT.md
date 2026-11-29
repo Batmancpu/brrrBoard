@@ -276,3 +276,9 @@ Release verified: Obtainium workflow run [46235806280](https://github.com/Batman
 ## 2026-11-29 — Google swipe archive import compatibility
 
 Follow-up: remove the archive-path assumption that required exactly `system/lib64/libjni_latinimegoogle.so`. The importer now locates exactly one entry by the native library basename across archive layouts and permits bounded unknown entry sizes while enforcing the streaming 8 MiB cap. It no longer rejects every non-pinned Google binary during staging; the existing explicit checksum confirmation remains, followed by ELF bitness/machine validation and checksum-addressed install/recovery. This accepts alternate GApps builds without loading an incompatible CPU ABI. CI/release evidence pending.
+
+## 2026-11-29 — public README redesign
+
+Rebuilt the repository landing page around the manifest-backed internet-permission guarantee, the real dark-mode keyboard, and the latest signed APK. The feature tour covers BR Brain and its held-out next-word replay, English/Hinglish dictionaries, swipe decoder import and recovery, glass controls, offline Parakeet and brrClean, Smart Snippets, Smart Paste, editing, and privacy controls. Distinguishes regular APKs from the model-inclusive first install, links the signed Ultra bootstrap, and preserves the migration guide and upstream attribution. Four lightweight WebP assets in `art/brand/mangoloads/` provide separate phone and desktop compositions. Only the keyboard surface appears in the cover.
+
+Documentation and art only. Checked claims against app source, the dictionary replay, release assets, and the manifest. Rendered the README with Pandoc's GFM reader, checked all relative paths, the swipe section anchor, image alternatives and disclosures, visually inspected both image layouts, and matched image and README Git blob hashes before publication. No version bump or application release required.
