@@ -1,51 +1,116 @@
-<p align="center">
-  <img src="art/brand/mangoloads/glass-keyboard.webp" width="94%" alt="Illustrative frosted-glass brrBoard keyboard over a blue, softly blurred background.">
-</p>
+<picture>
+  <source media="(max-width: 640px)" srcset="art/brand/mangoloads/privacy-cover-mobile.webp">
+  <img src="art/brand/mangoloads/privacy-cover.webp" width="100%" alt="brrBoard by MangoLoads. Zero internet permission. The running Android keyboard in dark mode, with a centered suggestion strip and blue return key.">
+</picture>
 
-<h1 align="center">brrBoard</h1>
-<p align="center"><strong>Your keyboard. Your phone. Zero internet permission.</strong></p>
-<p align="center"><a href="https://github.com/Batmancpu/brrrBoard/releases/latest/download/brrBoard.apk"><strong>Get the signed APK</strong></a> &nbsp; · &nbsp; <a href="docs/OBTAINIUM.md">Updates</a> &nbsp; · &nbsp; <a href="PRIVACY_POLICY.md">Privacy</a></p>
-<p align="center"><sub>Glass keyboard artwork is illustrative. Live blur depends on Android and device support.</sub></p>
+# brrBoard
 
-<p align="center"><img src="art/brand/mangoloads/readme-material-dark.webp" width="100%" alt="An atmospheric study of softly lit translucent glass in brrBoard's blue and pearl palette."></p>
+**100% on-device typing. Zero internet permission.** brrBoard predicts your next word, learns from corrections, and can transcribe English speech on your phone. No account, ads, or keyboard telemetry. You can check the permission yourself in the [Android manifest](app/src/main/AndroidManifest.xml).
 
-## Your words, understood
+[**Download the signed Android APK ↓**](https://github.com/Batmancpu/brrrBoard/releases/latest/download/brrBoard.apk) · [Update with Obtainium](docs/OBTAINIUM.md) · [Privacy policy](PRIVACY_POLICY.md)
 
-<p align="center"><img src="art/brand/mangoloads/readme-br-brain.svg" width="88%" alt="BR Brain local typing intelligence"></p>
+## English, Hinglish, and the way you type
 
-**English · Hinglish · Contextual suggestions · Adaptive touch**
+Type *prepone*, *yaar*, or *doomscroll*. All three are in the shipped vocabulary. **BR Brain** combines US and British English dictionaries with Indian English, Roman Hindi, and a compact offline model that uses nearby words to rank suggestions.
 
-Local dictionaries, next-word context, and personal corrections. Incognito and protected fields stay outside personal learning.
-
-## A keyboard made of glass
-
-<p align="center"><img src="art/brand/mangoloads/readme-frosted-keyboard.svg" width="88%" alt="Frosted brrBoard keyboard with blue action key"></p>
-
-**OG Frosted Glass · iOS Clear · iOS Tinted**
-
-## Voice without the cloud
-
-<p align="center"><img src="art/brand/mangoloads/readme-offline-voice.svg" width="100%" alt="On-device English dictation with Parakeet and optional brrClean noise reduction"></p>
-
-**Parakeet dictation · brrClean noise reduction · On-device**
-
-New installs need a [signed speech-model edition](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.378). Regular updates reuse the model already installed.
-
-## The little things
-
-<p align="center"><img src="art/brand/mangoloads/readme-everyday-tools.svg" width="88%" alt="Emoji, Clipboard, and private on-device keyboard tools"></p>
-
-**Swipe typing · Smart clipboard snippets · Emoji search · Spacebar trackpad · Text tools**
-
-Swipe typing needs a compatible imported library. [Set up swipe typing](app/src/main/java/helium314/keyboard/settings/screens/GestureTypingScreen.kt).
+- **When you undo a correction,** the keyboard can remember that choice in the same field for up to 30 seconds. You can keep typing without fighting the same correction again.
+- **When a thumb lands between two keys,** adaptive touch uses patterns from confirmed taps to help choose a letter. The visible keys stay where you expect them.
+- **When you swipe a word,** a compatible imported decoder reads the gesture locally. BR Brain can learn from confirmed corrections and reorder the alternatives after you lift your finger. [Set up swipe typing](#set-up-swipe-typing)
 
 <details>
-<summary>Install and privacy</summary>
+<summary>See the next-word prediction results</summary>
 
-Download the [latest signed APK](https://github.com/Batmancpu/brrrBoard/releases/latest/download/brrBoard.apk), enable brrBoard in Android settings, and choose it as your keyboard. Add the repository to [Obtainium](docs/OBTAINIUM.md) for updates.
-
-No internet permission. Dictation uses a local model. A backup you export is an unencrypted ZIP. [Privacy policy](PRIVACY_POLICY.md) · [Migration guide](docs/OBTAINIUM.md)
+On a held-out replay of 23,326 English contexts, the expected next word appeared in the top three **17.40%** of the time with the context model, up from **14.16%** with the stock US dictionary. That measures next-word prediction on a fixed corpus. The project also publishes its mixed English/Roman Hindi results, methodology, and limitations. [Read the evaluation](docs/DICTIONARY_CONTEXT_RELEASE_2026_11_28.md)
 
 </details>
 
-<p align="center"><a href="CONTRIBUTING.md">Contribute</a> · <a href="docs/README.md">Documentation</a> · <a href="LICENSE">Open-source licenses</a></p>
+## A glass keyboard you can tune
+
+Choose **OG Frosted Glass**, **iOS Clear**, or **iOS Tinted**. The suggestion strip sits above the letters, and the action key changes with the field, from Return to Search or Send. Glass Studio previews separate light and dark settings. On devices that support Android window blur, the background shows through the keys. Other devices use a readable tint.
+
+| On the keyboard | What it does |
+| --- | --- |
+| Hold the space bar | Turn the keyboard into a two-dimensional trackpad and slide the cursor into place. |
+| Hold **123** | Open the large number pad. A tap still opens symbols. |
+| Open Emoji search | Type *laughing with tears* to find 😂. The description stays in the keyboard. Add your own search phrases and preferred skin tone. |
+| Hold Backspace | The suggestion row holds steady while you delete quickly, then refreshes when you pause. |
+
+## Dictate in English, offline
+
+<picture>
+  <source media="(max-width: 640px)" srcset="art/brand/mangoloads/voice-signal-mobile.webp">
+  <img src="art/brand/mangoloads/voice-signal.webp" width="100%" alt="Offline English dictation with Parakeet and optional brrClean microphone noise reduction.">
+</picture>
+
+Tap the mic to start and tap again to finish, or hold it while speaking. brrBoard keeps listening across short processing batches, so you can dictate a paragraph. **Parakeet Ultra 0.6B** handles recognition on the phone. An installed **Parakeet 110M** serves as a smaller fallback when Ultra is unavailable.
+
+**brrClean** handles background noise locally. **Silero VAD** detects speech, and **Smart Turn** helps the keyboard decide whether a pause ends a phrase. If an app loses your dictation, a recovery card can offer it again for up to one minute in eligible fields with clipboard history enabled. That copy lives in memory.
+
+Voice requires an installed model. Standard APK updates reuse the verified model already on your phone.
+
+<details>
+<summary>Get the offline speech model</summary>
+
+On a fresh installation, start with the [signed Ultra model edition](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.378). Open brrBoard, let **Voice** finish preparing the model, then install the latest signed APK over it. If you already use a newer version without a model, use a model-inclusive release with a higher version when available. Uninstalling clears private data. brrBoard never downloads speech weights in the background.
+
+</details>
+
+## A clipboard that remembers where you need something
+
+Pin a daily check-in, give it the title **Morning update**, and choose the app where you use it. **Smart Snippets** can offer that title once per visit, daily until pasted, or with each keyboard opening. Tap the title to paste the saved text. Private fields are excluded.
+
+**Smart Paste** handles one-off tasks too. Copy an address to open a map, strip tracking parameters from a supported link, or turn a date and time into an editable calendar event. A copied verification code can appear briefly in a matching code field. Password-manager suggestions come from your chosen Android Autofill provider.
+
+<details>
+<summary>More typing tools and controls</summary>
+
+- **Clipboard** — Search history, pin text, preview copied images, and choose how long to keep entries. Manage snippet rules under **Tools → Clipboard → Smart snippets**.
+- **Emoji** — Browse recent and suggested emoji, import a custom emoji font, or load your own search aliases. Eligible selections can improve local Smart Emoji suggestions.
+- **Editing** — Undo and redo supported edits. Use templates with date, time, and cursor placeholders. Context actions can extract an email address or phone number for an explicit handoff.
+- **Personalization** — Adjust keyboard size, layout, fonts, gesture trails, toolbar order, haptics, sound, and suggestion motion. Settings search takes you back to individual controls.
+- **Voice controls** — Choose tap-to-record or hold-to-talk, adjust background-noise handling, and control send-on-release in eligible Send fields. One-session diagnostics record stages and timings without audio or transcripts.
+- **BR Brain** — Inspect local learning activity, clear learned data, and choose per-app typing preferences. Incognito, protected fields, and editors that request no learning are excluded from personalization.
+
+</details>
+
+## Install brrBoard
+
+1. On Android 7.0 or later, download **brrBoard.apk** from the [latest signed release](https://github.com/Batmancpu/brrrBoard/releases/latest). The release notes include the APK’s SHA-256 checksum.
+2. Open the APK, then launch brrBoard. Choose **Enable brrBoard** and select it in Android’s keyboard picker.
+3. For future releases, add this repository to [Obtainium](docs/OBTAINIUM.md), or install the next signed APK over the current app to keep your settings, dictionaries, and installed model.
+
+<a id="before-using-voice-or-swipe"></a>
+
+### Set up swipe typing
+
+Open **Gesture Typing Setup** in Settings. Select a compatible Google-format `.so` for your device architecture, then enable gesture typing. On ARM64, the importer also accepts a supported archive containing one `libjni_latinimegoogle.so`. The setup guide opens the download link in your browser. The standard APK ships the dictionaries and local learning code. The gesture decoder is a separate import.
+
+A checksum-verified recovery copy helps keep the selected library available across updates. You can adjust the trail, clear learned swipe corrections, or remove the imported library. [Gesture setup source](app/src/main/java/helium314/keyboard/settings/screens/GestureTypingScreen.kt)
+
+<details>
+<summary>Privacy, permissions, and backups</summary>
+
+The app manifest removes Android’s internet and network-state permissions and disables automatic app backup. Microphone access is for dictation. Contacts are optional for local name suggestions.
+
+- **Incognito and secure apps** can suspend personal learning. Per-app profiles let you choose different typing behavior for different apps.
+- **The clipboard text vault** offers device-bound encryption for saved clipboard text. New clipboard images use a separate encrypted store. Smart Snippet rules are encrypted and excluded from backup.
+- **The BR Brain learning vault** uses an Android Keystore key to protect its local learning records.
+
+Text you enter goes to the app you are using. That app, your Autofill provider, and any browser or map you choose to open have their own data practices. A backup you export yourself is an **unencrypted ZIP** and may include personal words and clipboard entries. [Read the privacy policy](PRIVACY_POLICY.md)
+
+</details>
+
+<details>
+<summary>Moving from an older package</summary>
+
+The current package is `com.mangoloads.board`. If your old install is `com.orion.frostkeys.brrrboard`, export its settings to a local backup, install brrBoard alongside it, and restore the backup. Check your words, preferences, and imports before removing the old app. [Migration and update guide](docs/OBTAINIUM.md)
+
+</details>
+
+<a id="made-possible-by-open-source"></a>
+
+## Credits and source
+
+brrBoard is maintained by [MangoLoads](https://batmancpu.github.io/mangoloads/). Its keyboard builds on [FrostKeys](https://github.com/AshwinSoni-01/FrostKeys), [HeliBoard](https://github.com/Helium314/HeliBoard), [OpenBoard](https://github.com/openboard-team/openboard), and AOSP LatinIME.
+
+[Contribute](CONTRIBUTING.md) · [Engineering docs](docs/README.md) · [Build troubleshooting](docs/LOCAL_BUILD_NETWORK_FALLBACK.md) · [GPL license](LICENSE) · [Apache license](LICENSE-Apache-2.0) · [Asset license](LICENSE-CC-BY-SA-4.0) · [Notices](NOTICE)
