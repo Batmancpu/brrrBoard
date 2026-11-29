@@ -43,6 +43,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          submodules: recursive
+          lfs: true
       - name: Determine whether this push changes the shipped app
         id: release_scope
         shell: bash

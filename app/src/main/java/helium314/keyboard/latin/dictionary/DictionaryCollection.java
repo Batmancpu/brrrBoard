@@ -62,6 +62,16 @@ public final class DictionaryCollection extends Dictionary {
         return suggestions;
     }
 
+    /** Appends offline main-dictionary entries for the FUTO Swipe trie. */
+    public void appendSwipeWords(final ArrayList<String> words,
+            final ArrayList<Integer> frequencies) {
+        for (final Dictionary dictionary : mDictionaries) {
+            if (dictionary instanceof ReadOnlyBinaryDictionary) {
+                ((ReadOnlyBinaryDictionary) dictionary).appendSwipeWords(words, frequencies);
+            }
+        }
+    }
+
     @Override
     public boolean isInDictionary(final String word) {
         for (int i = mDictionaries.size() - 1; i >= 0; --i)

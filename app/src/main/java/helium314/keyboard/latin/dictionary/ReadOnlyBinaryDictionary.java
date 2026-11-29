@@ -131,6 +131,29 @@ public final class ReadOnlyBinaryDictionary extends Dictionary {
         }
     }
 
+    public void appendSwipeWords(final ArrayList<String> words,
+            final ArrayList<Integer> frequencies) {
+        mLock.readLock().lock();
+        try {
+            int token = 0;
+            while (true) {
+                final BinaryDictionary.GetNextWordPropertyResult next =
+                        mBinaryDictionary.getNextWordProperty(token);
+                final WordProperty property = next.mWordProperty;
+                if (property != null && property.mWord != null && !property.mWord.isEmpty()
+                        && !property.mIsNotAWord && !property.mIsPossiblyOffensive
+                        && property.mProbabilityInfo != null) {
+                    words.add(property.mWord);
+                    frequencies.add(property.mProbabilityInfo.mProbability);
+                }
+                if (next.mNextToken == 0) break;
+                token = next.mNextToken;
+            }
+        } finally {
+            mLock.readLock().unlock();
+        }
+    }
+
     public String getHash() {
         return mBinaryDictionary.getHash();
     }

@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Expanded Smart Snippet workspace",
+  "summary": "FUTO Swipe English QWERTY decoder",
   "changes": [
     {
-      "title": "Expanded configuration",
-      "detail": "Match expanded Emoji height throughout the clipboard scene. Reuse the actual bottom footer for ABC, Back, Done and Save; temporarily remove the microphone."
+      "title": "Offline swipe engine",
+      "detail": "Bundle FUTO Swipe models and inference for English QWERTY gesture typing. FUTO is the default when ready; the existing Google-compatible importer remains available as a selectable alternative."
     },
     {
-      "title": "True internal glass",
-      "detail": "Clip the original sharp clipboard cards out of the active scene, apply stronger native blur with a lighter single tint, and remove the nested frame border."
-    },
-    {
-      "title": "More room for apps",
-      "detail": "Compact search and selection summary, integrated clear, visible scrolling and filtered app results alongside the local search keys."
+      "title": "Existing fallback retained",
+      "detail": "Other languages/layouts and initialization failures continue through the existing Google-compatible or geometric path. No runtime model downloads or network permission are added."
     }
   ]
 }

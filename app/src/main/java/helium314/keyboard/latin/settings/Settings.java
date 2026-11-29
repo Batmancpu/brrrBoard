@@ -105,6 +105,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_SUGGEST_EMOJIS = "suggest_emojis";
     // Extra learned gesture associations are opt-in. Existing native history is unchanged.
     public static final String PREF_LEARN_SWIPE_CORRECTIONS = "brr_learn_swipe_corrections";
+    public static final String PREF_USE_GOOGLE_SWIPE_ENGINE = "brr_use_google_swipe_engine";
     public static final String PREF_INLINE_EMOJI_SEARCH = "inline_emoji_search";
     public static final String PREF_SHOW_EMOJI_DESCRIPTIONS = "show_emoji_descriptions";
     public static final String PREF_PERSISTENT_EMOJI_ROW = "persistent_emoji_row";
@@ -294,6 +295,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
             add(PREF_ADAPTIVE_METADATA);
             add(PREF_FAST_ROW_CACHE);
             add(PREF_FAST_ROW_LAST_REFRESH);
+            add(PREF_USE_GOOGLE_SWIPE_ENGINE);
         }
     };
 
@@ -307,6 +309,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
 
     public static Context getCurrentContext() {
         return sInstance.mContext;
+    }
+
+    /** The Google-compatible decoder is an explicit user-selected alternative. */
+    public static boolean useGoogleSwipeEngine() {
+        return sInstance.mPrefs != null
+                && sInstance.mPrefs.getBoolean(PREF_USE_GOOGLE_SWIPE_ENGINE, false);
     }
 
     public static void init(final Context context) {

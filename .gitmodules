@@ -1,0 +1,6 @@
+[submodule "futo-swipe-android-libs"]
+	path = app/libs/futo-swipe
+	url = https://gitlab.futo.org/keyboard/android-libs.git
+[submodule "futo-swipe-models"]
+	path = app/src/main/assets/futo-swipe
+	url = https://huggingface.co/futo-org/futo-swipe

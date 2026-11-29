@@ -77,17 +77,7 @@ import java.io.File
 fun GestureTypingScreen(
     onClickBack: () -> Unit,
 ) {
-    if (!JniUtils.sHaveGestureLib &&
-        !helium314.keyboard.latin.brain.SwipeGeometryRescue.isStandaloneDecoderAvailable()) {
-        SearchSettingsScreen(
-            onClickBack = onClickBack,
-            title = stringResource(R.string.gesture_guide_title),
-            settings = emptyList()
-        ) {
-            GestureLibrarySetupGuide()
-        }
-        return
-    }
+    var showGoogleLibrarySetup by rememberSaveable { mutableStateOf(false) }
 
     val prefs = LocalContext.current.prefs()
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
@@ -97,6 +87,8 @@ fun GestureTypingScreen(
     val gestureEnabled = prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
     val items = listOf(
         Settings.PREF_GESTURE_INPUT,
+        if (gestureEnabled)
+            Settings.PREF_USE_GOOGLE_SWIPE_ENGINE else null,
         if (gestureEnabled)
             Settings.PREF_GESTURE_PREVIEW_TRAIL else null,
         if (gestureEnabled)
@@ -119,7 +111,26 @@ fun GestureTypingScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.settings_screen_gesture),
         settings = items
-    )
+    ) {
+        Text(
+            text = stringResource(R.string.brr_futo_swipe_attribution),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        if (!JniUtils.sHaveGestureLib) {
+            Button(
+                onClick = { showGoogleLibrarySetup = !showGoogleLibrarySetup },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Text(stringResource(
+                    if (showGoogleLibrarySetup) R.string.brr_google_swipe_hide_setup
+                    else R.string.brr_google_swipe_import
+                ))
+            }
+            if (showGoogleLibrarySetup) GestureLibrarySetupGuide()
+        }
+    }
 }
 
 @Composable
@@ -198,6 +209,12 @@ fun GestureLibrarySetupGuide() {
                 Text(
                     text = stringResource(R.string.gesture_guide_desc),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.brr_futo_swipe_attribution),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -283,6 +300,10 @@ fun GestureLibrarySetupGuide() {
 }
 
 fun createGestureTypingSettings(context: Context) = listOf(
+    Setting(context, Settings.PREF_USE_GOOGLE_SWIPE_ENGINE,
+        R.string.brr_google_swipe_engine, R.string.brr_google_swipe_engine_summary) {
+        SwitchPreference(it, false)
+    },
     Setting(context, Settings.PREF_LEARN_SWIPE_CORRECTIONS,
         R.string.brr_learn_swipe_corrections, R.string.brr_learn_swipe_corrections_summary) {
         SwitchPreference(it, Defaults.PREF_LEARN_SWIPE_CORRECTIONS)

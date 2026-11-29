@@ -127,6 +127,17 @@ LOCAL_LDLIBS := -ldl
 LOCAL_LDFLAGS := -Wl,-z,max-page-size=16384 -Wl,--build-id=none
 include $(BUILD_SHARED_LIBRARY)
 
+# brrFutoSwipe: compact ITrie adapter for the offline FUTO Swipe decoder.
+include $(CLEAR_VARS)
+LOCAL_MODULE := brrfutotrie
+LOCAL_SRC_FILES := brrfutotrie/futo_swipe_trie_jni.cpp
+LOCAL_C_INCLUDES += $(LOCAL_PATH)/brrfutotrie
+LOCAL_CPPFLAGS := -std=c++17 -O2
+LOCAL_SDK_VERSION := 21
+LOCAL_NDK_STL_VARIANT := c++_static
+LOCAL_LDFLAGS := -Wl,-z,max-page-size=16384 -Wl,--build-id=none
+include $(BUILD_SHARED_LIBRARY)
+
 #################### Unit test on host environment
 #include $(LOCAL_PATH)/HostUnitTests.mk
 

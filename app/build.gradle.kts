@@ -50,6 +50,7 @@ android {
     // should be read directly from APK assets rather than inflated at runtime.
     androidResources {
         noCompress += "onnx"
+        noCompress += "pte"
     }
 
     val obtainiumBuild = providers.gradleProperty("obtainiumBuild").map(String::toInt)
@@ -252,6 +253,8 @@ dependencies {
     // One native on-device English ASR engine; native/Java binaries are checksum-pinned by
     // tools/fetch-board-sherpa-onnx.sh. The ~137 MB model weights are NOT in regular APKs.
     implementation(files("libs/sherpa-onnx-2.0.2.jar"))
+    // Offline FUTO Swipe inference library; its GPL-3.0 code is compatible with this app.
+    implementation(files("libs/futo-swipe/futo-swipe-release.aar"))
     // androidx
     implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
     implementation("androidx.appcompat:appcompat:1.7.0")

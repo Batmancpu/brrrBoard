@@ -24,6 +24,7 @@ import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.dictionary.AppsBinaryDictionary
 import helium314.keyboard.latin.dictionary.BrrPersonalDictionary
 import helium314.keyboard.latin.brain.SwipeGeometryRescue
+import helium314.keyboard.latin.brain.FutoSwipeRuntime
 import helium314.keyboard.latin.brain.BrSuggestionBrain
 import helium314.keyboard.latin.dictionary.ContactsBinaryDictionary
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -121,6 +122,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     private var mValidSpellingWordWriteCache: LruCache<String, Boolean>? = null
 
     private val scope = CoroutineScope(Dispatchers.Default)
+    private val futoSwipeRuntime = FutoSwipeRuntime()
 
     override fun setValidSpellingWordReadCache(cache: LruCache<String, Boolean>) {
         mValidSpellingWordReadCache = cache
@@ -195,6 +197,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             // Replace Dictionaries only after all suggestion requests using the old natives finish.
             val oldDictionaryGroups = dictionaryGroups
             synchronized(this) {
+                futoSwipeRuntime.reset()
                 dictionaryGroups = newDictionaryGroups
                 if (hasAtLeastOneUninitializedMainDictionary()) {
                     asyncReloadUninitializedMainDictionaries(context, locales, listener)
@@ -213,6 +216,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
 
         listener?.onUpdateMainDictionaryAvailability(hasAtLeastOneInitializedMainDictionary())
+        scheduleFutoSwipePreparation(context, newDictionaryGroups)
         Unit
     }
 
@@ -325,6 +329,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 installed = true
 
                 listener?.onUpdateMainDictionaryAvailability(hasAtLeastOneInitializedMainDictionary())
+                scheduleFutoSwipePreparation(context, targetGroups)
             } catch (e: CancellationException) {
                 if (!installed) loadedMainDictionaries.forEach { (_, mainDict) -> mainDict.close() }
                 throw e
@@ -574,6 +579,26 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     }
 
     // TODO: Revise the way to fusion suggestion results.
+    private fun scheduleFutoSwipePreparation(context: Context, targetGroups: List<DictionaryGroup>) {
+        val primary = targetGroups.firstOrNull() ?: return
+        if (primary.locale.language != Locale.ENGLISH.language) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                withDictionaryReadLock {
+                    if (dictionaryGroups !== targetGroups) return@withDictionaryReadLock
+                    val main = primary.getDict(Dictionary.TYPE_MAIN) as? DictionaryCollection ?: return@withDictionaryReadLock
+                    futoSwipeRuntime.prepare(context.applicationContext, main)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "FUTO Swipe preparation failed; existing gesture path remains active", e)
+            } catch (e: LinkageError) {
+                Log.e(TAG, "FUTO Swipe library unavailable; existing gesture path remains active", e)
+            }
+        }
+    }
+
     override fun getSuggestionResults(
         composedData: ComposedData, ngramContext: NgramContext, keyboard: Keyboard,
         settingsValuesForSuggestion: SettingsValuesForSuggestion, sessionId: Int, inputStyle: Int
@@ -614,8 +639,35 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         try {
             suggestionsArray[0] = runDictionarySuggestionQuery(
                 query = {
-                    getSuggestions(composedData, ngramContext, settingsValuesForSuggestion, sessionId,
-                        proximityInfoHandle, primaryWeights, groups[0], groups)
+                    val useFuto = composedData.mIsBatchMode
+                            && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH
+                            && groups.size == 1
+                            && groups[0].locale.language == Locale.ENGLISH.language
+                            && !Settings.useGoogleSwipeEngine()
+                    val settings = Settings.getValues()
+                    val allowContext = settings != null && !settings.mIncognitoModeEnabled
+                    val futoWords = if (useFuto) futoSwipeRuntime.decode(
+                        composedData.mInputPointers, keyboard, ngramContext, allowContext
+                    ) else null
+                    val mainDictionary = groups[0].getDict(Dictionary.TYPE_MAIN)
+                    val useFutoResults = !futoWords.isNullOrEmpty() && mainDictionary != null
+                    val suggestions = getSuggestions(composedData, ngramContext, settingsValuesForSuggestion,
+                        sessionId, proximityInfoHandle, primaryWeights, groups[0], groups,
+                        skipMainDictionary = useFutoResults).toMutableList()
+                    if (useFutoResults) {
+                        val existingWords = suggestions.mapTo(HashSet()) { it.mWord.lowercase(Locale.ROOT) }
+                        futoWords!!.forEachIndexed { index, word ->
+                            if (existingWords.add(word.lowercase(Locale.ROOT))) {
+                                val displayWord = if (ngramContext.isBeginningOfSentenceContext)
+                                    StringUtils.capitalizeFirstAndDowncaseRest(word, groups[0].locale)
+                                else word
+                                suggestions.add(SuggestedWordInfo(displayWord, "", 999_999 - index,
+                                    SuggestedWordInfo.KIND_CORRECTION, mainDictionary!!,
+                                    SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+                            }
+                        }
+                    }
+                    suggestions
                 },
                 onFailure = { Log.e(TAG, "Suggestion query failed for ${groups[0].locale}", it) },
                 onComplete = {}
@@ -704,11 +756,13 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         composedData: ComposedData, ngramContext: NgramContext,
         settingsValuesForSuggestion: SettingsValuesForSuggestion, sessionId: Int,
         proximityInfoHandle: Long, weightOfLangModelVsSpatialModel: FloatArray,
-        dictGroup: DictionaryGroup, groups: List<DictionaryGroup>
+        dictGroup: DictionaryGroup, groups: List<DictionaryGroup>,
+        skipMainDictionary: Boolean = false
     ): List<SuggestedWordInfo> {
         val suggestions = ArrayList<SuggestedWordInfo>()
         val weightForLocale = dictGroup.getWeightForLocale(groups, composedData.mIsBatchMode)
         for (dictType in DictionaryFacilitator.ALL_DICTIONARY_TYPES) {
+            if (skipMainDictionary && dictType == Dictionary.TYPE_MAIN) continue
             val dictionary = dictGroup.getDict(dictType) ?: continue
             val dictionarySuggestions = dictionary.getSuggestions(composedData, ngramContext, proximityInfoHandle,
                 settingsValuesForSuggestion, sessionId, weightForLocale, weightOfLangModelVsSpatialModel
