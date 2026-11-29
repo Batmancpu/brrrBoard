@@ -132,7 +132,8 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := brrfutotrie
 LOCAL_SRC_FILES := brrfutotrie/futo_swipe_trie_jni.cpp
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/brrfutotrie
-LOCAL_CPPFLAGS := -std=c++17 -O2
+LOCAL_CPPFLAGS := -std=c++17 -O2 -fexceptions
+LOCAL_CPP_FEATURES += exceptions
 LOCAL_SDK_VERSION := 21
 LOCAL_NDK_STL_VARIANT := c++_static
 LOCAL_LDFLAGS := -Wl,-z,max-page-size=16384 -Wl,--build-id=none
