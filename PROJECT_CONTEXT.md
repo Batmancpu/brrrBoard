@@ -282,3 +282,8 @@ Follow-up: remove the archive-path assumption that required exactly `system/lib6
 Rebuilt the repository landing page around the manifest-backed internet-permission guarantee, the real dark-mode keyboard, and the latest signed APK. The feature tour covers BR Brain and its held-out next-word replay, English/Hinglish dictionaries, swipe decoder import and recovery, glass controls, offline Parakeet and brrClean, Smart Snippets, Smart Paste, editing, and privacy controls. Distinguishes regular APKs from the model-inclusive first install, links the signed Ultra bootstrap, and preserves the migration guide and upstream attribution. Four lightweight WebP assets in `art/brand/mangoloads/` provide separate phone and desktop compositions. Only the keyboard surface appears in the cover.
 
 Documentation and art only. Checked claims against app source, the dictionary replay, release assets, and the manifest. Rendered the README with Pandoc's GFM reader, checked all relative paths, the swipe section anchor, image alternatives and disclosures, visually inspected both image layouts, and matched image and README Git blob hashes before publication. No version bump or application release required.
+
+
+## 2026-11-29 — visual README follow-up
+
+Owner requested a short, image-led README and clear glass background blur. Replaced the product hero with an illustrative frosted-keyboard image showing a blue blurred background through translucent keys. Kept a visible illustration note because this image conveys the glass treatment and does not represent OEM live blur on every device. Reduced the page to four visual feature sections, retained APK/privacy/update links and exact voice/swipe setup caveats. Documentation and artwork only.
