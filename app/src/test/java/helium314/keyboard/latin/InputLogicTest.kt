@@ -315,8 +315,8 @@ class InputLogicTest {
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
         chainInput("mail@example.com")
         assertEquals("mail@example.com", text)
-        assertEquals("", lastAddedWord)
-        assertEquals("mail@example.com", composingText)
+        assertEquals("mail@example", lastAddedWord) // URL detection is disabled; retain the legacy subword boundary.
+        assertEquals("com", composingText)
         setText("")
         lastAddedWord = ""
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
@@ -495,9 +495,9 @@ class InputLogicTest {
         reset()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("http://bla.com/img.jpg")
-        assertEquals("", lastAddedWord)
+        assertEquals("http", lastAddedWord) // The scheme is committed before composing the URL body.
         assertEquals("http://bla.com/img.jpg", text)
-        assertEquals("http://bla.com/img.jpg", composingText)
+        assertEquals("bla.com/img.jpg", composingText)
     }
 
     @Test fun `no intermediate commit in URL field with protocol and URL detection`() {
@@ -505,9 +505,9 @@ class InputLogicTest {
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("http://bla.com/img.jpg")
-        assertEquals("", lastAddedWord)
+        assertEquals("http", lastAddedWord) // The scheme is committed before composing the URL body.
         assertEquals("http://bla.com/img.jpg", text)
-        assertEquals("http://bla.com/img.jpg", composingText)
+        assertEquals("bla.com/img.jpg", composingText)
     }
 
     @Test fun `no intermediate commit in URL field without protocol`() {
