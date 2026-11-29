@@ -37,12 +37,18 @@ def stream_has_identifier(stream):
 
 def source_paths(root):
     listed = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", "app", "buildSrc"],
+        ["git", "ls-files", "--stage", "-z", "--", "app", "buildSrc"],
         cwd=root).split(b"\0")
     for raw in listed:
         if not raw:
             continue
-        path = Path(raw.decode("utf-8"))
+        metadata, path_bytes = raw.split(b"\t", 1)
+        mode = metadata.split(b" ", 1)[0]
+        # Third-party submodules are audited through their packaged APK members,
+        # not as filesystem files at their gitlink paths.
+        if mode == b"160000":
+            continue
+        path = Path(path_bytes.decode("utf-8"))
         if (path.parts[:2] == ("app", "src") and len(path.parts) > 2
                 and path.parts[2] in ("test", "androidTest", "testFixtures")):
             continue
