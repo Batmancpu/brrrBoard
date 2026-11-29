@@ -3041,16 +3041,16 @@ public class LatinIME extends InputMethodService implements
                 // Replace only the explicit date request; its live text and editor were just revalidated.
                 final int selectionStart = start - dateRequestLength;
                 if (selectionStart < 0 || !mInputLogic.mConnection.setSelection(selectionStart, start)) return;
-                final EditorInfo preparedEditor = getCurrentInputEditorInfo();
-                final SettingsValues preparedValues = mSettings.getCurrent();
+                final EditorInfo dateEditor = getCurrentInputEditorInfo();
+                final SettingsValues dateValues = mSettings.getCurrent();
                 if (!isInputViewShown() || connection != getCurrentInputConnection() || epoch != editorGeneration()
-                        || preparedEditor == null || preparedValues == null
-                        || helium314.keyboard.latin.brain.BrContextPolicy.classify(preparedEditor).getLayoutIdentity() != contextIdentity
+                        || dateEditor == null || dateValues == null
+                        || helium314.keyboard.latin.brain.BrContextPolicy.classify(dateEditor).getLayoutIdentity() != contextIdentity
                         || mInputLogic.mConnection.getExpectedSelectionStart() != selectionStart
                         || mInputLogic.mConnection.getExpectedSelectionEnd() != start
-                        || ClipboardPrivacyPolicy.isPrivateEditor(preparedEditor, preparedValues.mIncognitoModeEnabled)
-                        || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), preparedEditor)
-                        || SecureAppsPolicy.isSecure(KtxKt.prefs(this), preparedEditor.packageName)) return;
+                        || ClipboardPrivacyPolicy.isPrivateEditor(dateEditor, dateValues.mIncognitoModeEnabled)
+                        || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), dateEditor)
+                        || SecureAppsPolicy.isSecure(KtxKt.prefs(this), dateEditor.packageName)) return;
             }
             if (placeCursorInsidePair) {
                 final CharSequence next = connection.getTextAfterCursor(1, 0);

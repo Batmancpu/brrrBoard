@@ -17,6 +17,10 @@
     {
       "title": "Preserve literal text and privacy",
       "detail": "Protect structured tokens from unwanted correction and punctuation changes. Reuse existing clipboard, selection, and correction systems; recheck editor ownership and privacy immediately before contextual edits. No added permissions or network access."
+    },
+    {
+      "title": "Context actions follow the active editor",
+      "detail": "Calculation, conversion, domain, date, list, and bracket offers remain tied to the visible current editor and expire when that context changes."
     }
   ]
 }

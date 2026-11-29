@@ -117,7 +117,7 @@ public final class KeyboardId {
         mEmojiSearchAvailable = params.mEmojiSearchAvailable;
         final BrContextPolicy.Snapshot context = params.mBrContext != null
                 ? params.mBrContext : BrContextPolicy.classify(mEditorInfo);
-        mContextLayoutIdentity = context.layoutIdentity;
+        mContextLayoutIdentity = context.getLayoutIdentity();
 
         mHashCode = computeHashCode(this);
     }

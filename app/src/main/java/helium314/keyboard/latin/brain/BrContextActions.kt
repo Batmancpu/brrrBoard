@@ -50,7 +50,7 @@ object BrContextActions {
     private val temperatureConversion = Regex("(?i)^\\s*(-?\\d{1,6}(?:\\.\\d{1,6})?)\\s*(°?(?:c|f|k|celsius|fahrenheit|kelvin))\\s+(?:to|in)\\s+(°?(?:c|f|k|celsius|fahrenheit|kelvin))\\s*$")
 
     /** Returns null for incomplete, malformed, overlong, or non-arithmetic text. */
-    fun calculation(raw: String): Action? {
+    @JvmStatic fun calculation(raw: String): Action? {
         if (raw.length !in 3..96 || raw.count { it.isDigit() } < 2 ||
             raw.any { it == '\n' || it == '\r' } || raw.count { it in "+-*/×÷−()" } !in 1..16) return null
         val trimmed = raw.trimEnd()
@@ -118,7 +118,7 @@ object BrContextActions {
         }
     }
 
-    fun unitConversion(raw: String): Action? {
+    @JvmStatic fun unitConversion(raw: String): Action? {
         if (raw.length !in 5..96 || raw.none { it.isDigit() } || raw.any { it == '\n' || it == '\r' } ||
             !(raw.contains(" to ", ignoreCase = true) || raw.contains(" in ", ignoreCase = true))) return null
         val m = conversion.matchEntire(raw) ?: return temperature(raw)
@@ -163,7 +163,7 @@ object BrContextActions {
         return Action(Kind.CONVERSION, "≈ $converted $unitLabel", "$converted $unitLabel")
     }
 
-    fun domainCompletions(prefix: String, max: Int = 3): List<Action> {
+    @JvmOverloads @JvmStatic fun domainCompletions(prefix: String, max: Int = 3): List<Action> {
         if (prefix.length !in 3..253 || prefix.any { it.isWhitespace() } || prefix.contains('/') || prefix.contains('?') || prefix.contains('#')) return emptyList()
         val dot = prefix.lastIndexOf('.')
         if (dot <= 0 || dot == prefix.lastIndex) return emptyList()
@@ -189,7 +189,7 @@ object BrContextActions {
     }
 
     /** Generic provider hints only; preserves the typed local part and custom domains. */
-    fun emailDomainCompletions(prefix: String, max: Int = 3): List<Action> {
+    @JvmOverloads @JvmStatic fun emailDomainCompletions(prefix: String, max: Int = 3): List<Action> {
         if (prefix.length !in 4..254 || prefix.count { it == '@' } != 1 || prefix.any { it.isWhitespace() }) return emptyList()
         val at = prefix.lastIndexOf('@')
         val local = prefix.substring(0, at)
@@ -204,12 +204,12 @@ object BrContextActions {
     }
 
     /** Appends only the untyped equation tail; never replaces the user's expression. */
-    fun calculationInsertion(expression: String): String? {
+    @JvmStatic fun calculationInsertion(expression: String): String? {
         val result = calculation(expression)?.insertion ?: return null
         return if (expression.trimEnd().endsWith('=')) " $result" else " = $result"
     }
 
-    fun dateCompletion(phrase: String, today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): Action? {
+    @JvmStatic fun dateCompletion(phrase: String, today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): Action? {
         val date = when (phrase.trim().lowercase(locale)) {
             "today" -> today
             "tomorrow" -> today.plusDays(1)
@@ -221,7 +221,7 @@ object BrContextActions {
     }
 
     /** Date replacement is offered only for an explicit, whole-line date request. */
-    fun explicitDateCompletion(line: String, today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): Action? {
+    @JvmStatic fun explicitDateCompletion(line: String, today: LocalDate = LocalDate.now(), locale: Locale = Locale.getDefault()): Action? {
         if (line.length > 48) return null
         val match = explicitDateRequest.matchEntire(line) ?: return null
         return dateCompletion(match.groupValues[1], today, locale)
@@ -229,7 +229,7 @@ object BrContextActions {
 
     data class ListContinuation(val marker: String, val removeEmptyItem: Boolean)
     private val listPattern = Regex("^(\\s*)(?:(\\((\\d+)\\))|(\\d+)([.)])|([-*•]))\\s+(.*)$")
-    fun listContinuation(line: String, singleLine: Boolean, protectedField: Boolean, hostOwnsLists: Boolean): ListContinuation? {
+    @JvmStatic fun listContinuation(line: String, singleLine: Boolean, protectedField: Boolean, hostOwnsLists: Boolean): ListContinuation? {
         if (singleLine || protectedField || hostOwnsLists || line.length > 512) return null
         val m = listPattern.matchEntire(line) ?: return null
         val content = m.groupValues[7]
@@ -247,7 +247,7 @@ object BrContextActions {
         return ListContinuation(marker, false)
     }
 
-    fun bracketPair(open: Char, next: Char?, hostAlreadyPairs: Boolean, protectedField: Boolean, searchField: Boolean): Action? {
+    @JvmStatic fun bracketPair(open: Char, next: Char?, hostAlreadyPairs: Boolean, protectedField: Boolean, searchField: Boolean): Action? {
         if (hostAlreadyPairs || protectedField || searchField) return null
         val close = when (open) {
             '(' -> ')'; '[' -> ']'; '{' -> '}'; '"' -> '"'
