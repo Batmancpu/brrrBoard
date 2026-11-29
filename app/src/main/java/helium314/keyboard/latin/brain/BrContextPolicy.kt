@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.brain
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import java.util.Locale
+
+/** Immutable, content-free classification of an Android editor. Never reads editor text. */
+object BrContextPolicy {
+    enum class Field {
+        GENERAL, SEARCH, CONFIRMED_URL, COMBINED_ADDRESS_SEARCH, AMBIGUOUS_URI,
+        EMAIL, USERNAME, PERSON_NAME, POSTAL_ADDRESS, IDENTIFIER, TRACKING,
+        OTP, PHONE, INTEGER, DECIMAL, SIGNED_NUMBER, SIGNED_DECIMAL, DATE, TIME, DATETIME,
+        PASSWORD, PIN, UNKNOWN
+    }
+
+    data class Snapshot(
+        val field: Field,
+        val inputClass: Int,
+        val variation: Int,
+        val flags: Int,
+        val imeAction: Int,
+        val hasCustomAction: Boolean,
+        val multiline: Boolean,
+        val noPersonalizedLearning: Boolean
+    ) {
+        val isSensitive: Boolean get() = field == Field.PASSWORD || field == Field.PIN || field == Field.OTP
+        val isStructured: Boolean get() = field in STRUCTURED
+        val isUrlOnly: Boolean get() = field == Field.CONFIRMED_URL
+        val shouldAutocorrect: Boolean get() = field !in NO_CORRECTION
+        val shouldAutocapitalize: Boolean get() = field !in NO_CAPITALIZATION
+        val shouldAutoSpace: Boolean get() = field !in NO_SPACING
+        val shouldLearnPersonalizedText: Boolean get() = !noPersonalizedLearning && field !in NO_LEARNING
+        val allowsProsePredictions: Boolean get() = field in PROSE_PREDICTIONS
+
+        /** Small stable cache identity; no hint text, package-private text, or user content. */
+        val layoutIdentity: Int get() = (field.ordinal shl 24) or (inputClass shl 16) or
+            (variation shl 8) or (flags and (InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED))
+    }
+
+    private val STRUCTURED = setOf(Field.CONFIRMED_URL, Field.COMBINED_ADDRESS_SEARCH, Field.AMBIGUOUS_URI,
+        Field.EMAIL, Field.USERNAME, Field.POSTAL_ADDRESS, Field.IDENTIFIER, Field.TRACKING,
+        Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL, Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL,
+        Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
+    private val NO_CORRECTION = STRUCTURED - Field.COMBINED_ADDRESS_SEARCH + Field.SEARCH + Field.PERSON_NAME
+    private val NO_CAPITALIZATION = setOf(Field.SEARCH, Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
+        Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
+        Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
+    private val NO_SPACING = STRUCTURED - setOf(Field.AMBIGUOUS_URI, Field.COMBINED_ADDRESS_SEARCH)
+    private val NO_LEARNING = setOf(Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
+        Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
+        Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
+    private val PROSE_PREDICTIONS = setOf(Field.GENERAL, Field.SEARCH, Field.COMBINED_ADDRESS_SEARCH, Field.PERSON_NAME)
+
+    private val otp = Regex("(?i)(?:^|[^a-z0-9])(?:otp(?:[ _-]?code)?|one[ _-]?time[ _-]?(?:code|password|passcode)|verification[ _-]?code|authentication[ _-]?code|2fa[ _-]?code)(?:$|[^a-z0-9])")
+    private val username = Regex("(?i)(?:^|[^a-z0-9])(?:user(?:name)?|handle|screen[ _-]?name|account[ _-]?name)(?:$|[^a-z0-9])")
+    private val personName = Regex("(?i)(?:^|[^a-z0-9])(?:first[ _-]?name|last[ _-]?name|given[ _-]?name|full[ _-]?name|surname|family[ _-]?name)(?:$|[^a-z0-9])")
+    private val identifier = Regex("(?i)(?:^|[^a-z0-9])(?:order[ _-]?(?:id|number|no)|booking[ _-]?(?:id|reference|reference number)|ticket[ _-]?(?:id|number)|invoice[ _-]?(?:id|number)|reference[ _-]?(?:id|number)|tracking[ _-]?(?:id|number|code))(?:$|[^a-z0-9])")
+    private val tracking = Regex("(?i)(?:^|[^a-z0-9])tracking[ _-]?(?:id|number|code)(?:$|[^a-z0-9])")
+    private val address = Regex("(?i)(?:^|[^a-z0-9])(?:postal[ _-]?address|street[ _-]?address|address[ _-]?line)(?:$|[^a-z0-9])")
+    private val search = Regex("(?i)(?:^|[^a-z0-9])(?:search|query|search[ _-]?term)(?:$|[^a-z0-9])")
+    private val urlOnly = Regex("(?i)(?:^|[^a-z0-9])(?:website[ _-]?url|url[ _-]?(?:only|address)?|web[ _-]?address|site[ _-]?url)(?:$|[^a-z0-9])")
+    private val combinedAddress = Regex("(?i)(?:^|[^a-z0-9])(?:address[ _-]?or[ _-]?search|web[ _-]?search|address[ _-]?search)(?:$|[^a-z0-9])")
+    private val pin = Regex("(?i)(?:^|[^a-z0-9])(?:pin|passcode)(?:$|[^a-z0-9])")
+    private val credentialExclusions = Regex("(?i)credit|card|cvv|cvc|postal|zip")
+    private val passwordVariations = setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+    private val otpExclusions = Regex("(?i)credit|card|cvv|cvc|pin|postal|zip")
+    private val versionToken = Regex("(?i)v\\d+(?:\\.\\d+){1,5}")
+    private val ipToken = Regex("\\d{1,3}(?:\\.\\d{1,3}){3}")
+    private val dottedToken = Regex("[\\p{L}\\p{N}]+(?:[.+#][\\p{L}\\p{N}]+)+")
+    private val codeToken = Regex("(?i)C(?:\\+\\+|#)")
+
+    @JvmStatic fun classify(editor: EditorInfo?): Snapshot {
+        if (editor == null) return Snapshot(Field.UNKNOWN, 0, 0, 0, 0, false, false, true)
+        val type = editor.inputType
+        val clazz = type and InputType.TYPE_MASK_CLASS
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        val flags = type and InputType.TYPE_MASK_FLAGS
+        val action = editor.imeOptions and EditorInfo.IME_MASK_ACTION
+        val hint = (editor.hintText?.toString().orEmpty() + " " + editor.fieldName.orEmpty())
+            .take(160).lowercase(Locale.ROOT)
+        val noLearn = editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        val multi = type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+        fun snapshot(field: Field) = Snapshot(field, clazz, variation, flags, action,
+            !editor.actionLabel.isNullOrEmpty(), multi, noLearn)
+        if (clazz == InputType.TYPE_CLASS_TEXT && variation in passwordVariations) return snapshot(Field.PASSWORD)
+        if (clazz == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return snapshot(Field.PIN)
+        if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) &&
+            pin.containsMatchIn(hint) && !credentialExclusions.containsMatchIn(hint)) return snapshot(Field.PIN)
+        if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) && otp.containsMatchIn(hint) &&
+            !otpExclusions.containsMatchIn(hint)) return snapshot(Field.OTP)
+        if (clazz == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI) {
+            val explicitCombined = combinedAddress.containsMatchIn(hint) || search.containsMatchIn(hint) || action == EditorInfo.IME_ACTION_SEARCH
+            return snapshot(when {
+                explicitCombined -> Field.COMBINED_ADDRESS_SEARCH
+                urlOnly.containsMatchIn(hint) -> Field.CONFIRMED_URL
+                else -> Field.AMBIGUOUS_URI
+            })
+        }
+        if (clazz == InputType.TYPE_CLASS_TEXT) {
+            if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) return snapshot(Field.EMAIL)
+            if (variation == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS || address.containsMatchIn(hint)) return snapshot(Field.POSTAL_ADDRESS)
+            if (username.containsMatchIn(hint)) return snapshot(Field.USERNAME)
+            if (identifier.containsMatchIn(hint)) return snapshot(if (tracking.containsMatchIn(hint)) Field.TRACKING else Field.IDENTIFIER)
+            if (personName.containsMatchIn(hint) || variation == InputType.TYPE_TEXT_VARIATION_PERSON_NAME) return snapshot(Field.PERSON_NAME)
+            if (search.containsMatchIn(hint) || action == EditorInfo.IME_ACTION_SEARCH || variation == InputType.TYPE_TEXT_VARIATION_FILTER) return snapshot(Field.SEARCH)
+            return snapshot(Field.GENERAL)
+        }
+        if (clazz == InputType.TYPE_CLASS_PHONE) return snapshot(Field.PHONE)
+        if (clazz == InputType.TYPE_CLASS_NUMBER) {
+            if (flags and InputType.TYPE_NUMBER_FLAG_DECIMAL != 0)
+                return snapshot(if (flags and InputType.TYPE_NUMBER_FLAG_SIGNED != 0) Field.SIGNED_DECIMAL else Field.DECIMAL)
+            if (flags and InputType.TYPE_NUMBER_FLAG_SIGNED != 0) return snapshot(Field.SIGNED_NUMBER)
+            return snapshot(Field.INTEGER)
+        }
+        if (clazz == InputType.TYPE_CLASS_DATETIME) return snapshot(when (variation) {
+            InputType.TYPE_DATETIME_VARIATION_DATE -> Field.DATE
+            InputType.TYPE_DATETIME_VARIATION_TIME -> Field.TIME
+            else -> Field.DATETIME
+        })
+        return snapshot(Field.UNKNOWN)
+    }
+
+    /** Token-only protection. It never changes layout for the editor. */
+    @JvmStatic fun isLiteralToken(token: String): Boolean {
+        if (token.isEmpty() || token.length > 256 || token.any(Char::isWhitespace)) return false
+        if (token.startsWith("@") || token.startsWith("#")) return token.length > 1 && token.drop(1).any(Char::isLetterOrDigit)
+        if (token.contains("://") || token.contains('@') || token.contains('/') || token.contains('\\')) return true
+        if (token.contains('_') || versionToken.matches(token) || codeToken.matches(token)) return true
+        if (ipToken.matches(token) || dottedToken.matches(token)) return true
+        if (token.length > 1 && token.all { it.isLetter() && it.isUpperCase() }) return true
+        return token.any(Char::isLowerCase) && token.any(Char::isUpperCase) && token.drop(1).any(Char::isUpperCase)
+    }
+
+    /** Bounded token-local protection for punctuation behavior in otherwise ordinary prose. */
+    @JvmStatic fun isLiteralContextSuffix(text: CharSequence?): Boolean {
+        if (text == null || text.isEmpty()) return false
+        var end = text.length
+        while (end > 0 && text[end - 1].isWhitespace()) end--
+        var start = end
+        while (start > 0 && !text[start - 1].isWhitespace()) start--
+        if (start == end) return false
+        val token = text.subSequence(start, end).toString().trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
+        return isLiteralToken(token)
+    }
+}

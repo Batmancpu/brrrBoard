@@ -17,8 +17,10 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.TextKeyData
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.brain.BrContextPolicy
 import helium314.keyboard.latin.utils.LayoutUtils
 import helium314.keyboard.latin.utils.LayoutType
+import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.POPUP_KEYS_LAYOUT
 import helium314.keyboard.latin.utils.POPUP_KEYS_NUMBER
 import helium314.keyboard.latin.utils.ScriptUtils
@@ -62,6 +64,9 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             else -> LayoutType.MAIN
         }
         val baseKeys = LayoutParser.parseLayout(layoutType, params, context)
+        if (layoutType == LayoutType.NUMBER && params.mId.mElementId == KeyboardId.ELEMENT_NUMBER) {
+            adaptStockNumericLayout(baseKeys)
+        }
         val keysInRows = createRows(baseKeys)
         val heightRescale: Float
         if (params.mId.isEmojiClipBottomRow) {
@@ -89,6 +94,39 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
         }
 
         return keysInRows
+    }
+
+    /** Adjust only the stock four-by-four number geometry; custom layouts and manual numpads stay intact. */
+    private fun adaptStockNumericLayout(rows: MutableList<MutableList<KeyData>>) {
+        val selectedLayout = params.mId.mSubtype.layouts[LayoutType.NUMBER]
+            ?: Settings.readDefaultLayoutName(LayoutType.NUMBER, context.prefs())
+        if (LayoutUtilsCustom.isCustomLayout(selectedLayout) || rows.size != 4 || rows.any { it.size != 4 }) return
+        val labels = rows.map { row -> row.map { it.label } }
+        if (labels[0] != listOf("1", "2", "3", "-") ||
+            labels[1] != listOf("4", "5", "6", KeyLabel.SPACE) ||
+            labels[2] != listOf("7", "8", "9", KeyLabel.DELETE) ||
+            labels[3][1] != "0" || labels[3][3] != KeyLabel.ACTION ||
+            labels[3][0] !in listOf(",", ".") || labels[3][2] !in listOf(",", ".")) return
+        val context = BrContextPolicy.classify(params.mId.mEditorInfo)
+        if (context.field !in setOf(BrContextPolicy.Field.INTEGER, BrContextPolicy.Field.DECIMAL,
+                BrContextPolicy.Field.SIGNED_NUMBER, BrContextPolicy.Field.SIGNED_DECIMAL)) return
+        val signed = context.field == BrContextPolicy.Field.SIGNED_NUMBER || context.field == BrContextPolicy.Field.SIGNED_DECIMAL
+        val decimal = context.field == BrContextPolicy.Field.DECIMAL || context.field == BrContextPolicy.Field.SIGNED_DECIMAL
+        fun replace(row: Int, column: Int, label: String) {
+            val old = rows[row][column]
+            rows[row][column] = old.copy(newLabel = label, newCode = label.first().code)
+        }
+        if (!signed) replace(0, 3, "0")
+        if (decimal) {
+            // Keep the locale separator on the familiar period position and retain the
+            // other decimal mark as a safe alternate for hosts with different parsing.
+            val localeSeparator = java.text.DecimalFormatSymbols.getInstance(params.mId.locale).decimalSeparator.toString()
+            replace(3, 2, localeSeparator)
+            replace(3, 0, if (localeSeparator == ".") "," else ".")
+        } else {
+            replace(3, 0, "0")
+            replace(3, 2, "0")
+        }
     }
 
     private fun createRows(baseKeys: MutableList<MutableList<KeyData>>): ArrayList<ArrayList<KeyParams>> {
@@ -298,18 +336,43 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             functionalKeysBottom.any { it.label == KeyLabel.ACTION } &&
             functionalKeysBottom.any { it.label == KeyLabel.SYMBOL_ALPHA }) {
             val mode = params.mId.mMode
-            val contextual = mode == KeyboardId.MODE_EMAIL || mode == KeyboardId.MODE_URL
+            val urlOnly = mode == KeyboardId.MODE_URL
+            val email = mode == KeyboardId.MODE_EMAIL
+            val username = mode == KeyboardId.MODE_USERNAME
+            val contextual = email || username || urlOnly
             val punctuation = !contextual && params.mId.mCompatCommaPeriod
-            val row = mutableListOf(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
-            if (contextual) row.add(TextKeyData(label = if (mode == KeyboardId.MODE_EMAIL) "@" else "/", width = 0.10f))
-            val edit = !contextual && params.mId.mEditingGestureKeyEnabled &&
-                !params.mId.mIsSplitLayout && !params.mId.mOneHandedModeEnabled
-            if (edit) row.add(TextKeyData(label = "Edit", code = KeyCode.TEXT_TOOLS,
-                type = KeyType.FUNCTION, width = 0.12f, labelFlags = Key.LABEL_FLAGS_AUTO_X_SCALE or Key.LABEL_FLAGS_PRESERVE_CASE))
-            if (punctuation) row.add(TextKeyData(label = KeyLabel.COMMA, width = 0.10f))
-            row.add(TextKeyData(label = KeyLabel.SPACE, width = if (contextual) 0.44f else if (punctuation) (if (edit) 0.28f else 0.40f) else if (edit) 0.40f else 0.52f))
-            if (contextual || punctuation) row.add(TextKeyData(label = KeyLabel.PERIOD, width = 0.10f))
-            row.add(TextKeyData(label = KeyLabel.ACTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
+            val row = mutableListOf<KeyData>()
+            if (urlOnly || email || username) {
+                // Confirmed URL-only editors have five direct targets. URI fields without
+                // high-confidence URL metadata stay in MODE_TEXT and retain their space bar.
+                row.add(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION,
+                    width = if (username) 0.20f else 0.25f))
+                if (urlOnly) {
+                    row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.1667f))
+                    row.add(TextKeyData(label = "/", type = KeyType.FUNCTION, width = 0.1667f))
+                    row.add(TextKeyData(label = KeyLabel.COM, width = 0.1666f))
+                } else if (email) {
+                    row.add(TextKeyData(label = "@", type = KeyType.FUNCTION, width = 0.1667f))
+                    row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.1667f))
+                    row.add(TextKeyData(label = KeyLabel.COM, width = 0.1666f))
+                } else {
+                    row.add(TextKeyData(label = "@", type = KeyType.FUNCTION, width = 0.15f))
+                    row.add(TextKeyData(label = "_", type = KeyType.FUNCTION, width = 0.15f))
+                    row.add(TextKeyData(label = "-", type = KeyType.FUNCTION, width = 0.15f))
+                    row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.15f))
+                }
+                row.add(TextKeyData(label = KeyLabel.ACTION, width = if (username) 0.20f else 0.25f))
+            } else {
+                row.add(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
+                val edit = !contextual && params.mId.mEditingGestureKeyEnabled &&
+                    !params.mId.mIsSplitLayout && !params.mId.mOneHandedModeEnabled
+                if (edit) row.add(TextKeyData(label = "Edit", code = KeyCode.TEXT_TOOLS,
+                    type = KeyType.FUNCTION, width = 0.12f, labelFlags = Key.LABEL_FLAGS_AUTO_X_SCALE or Key.LABEL_FLAGS_PRESERVE_CASE))
+                if (punctuation) row.add(TextKeyData(label = KeyLabel.COMMA, width = 0.10f))
+                row.add(TextKeyData(label = KeyLabel.SPACE, width = if (contextual) 0.44f else if (punctuation) (if (edit) 0.28f else 0.40f) else if (edit) 0.40f else 0.52f))
+                if (contextual || punctuation) row.add(TextKeyData(label = KeyLabel.PERIOD, width = 0.10f))
+                row.add(TextKeyData(label = KeyLabel.ACTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
+            }
             functionalKeysBottom.clear()
             functionalKeysBottom.addAll(row)
         }

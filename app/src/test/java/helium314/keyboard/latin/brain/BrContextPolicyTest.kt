@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.brain
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import org.junit.Assert.*
+import org.junit.Test
+
+class BrContextPolicyTest {
+    private fun editor(type: Int, action: Int = EditorInfo.IME_ACTION_UNSPECIFIED, hint: String? = null): EditorInfo =
+        EditorInfo().apply { inputType = type; imeOptions = action; hintText = hint }
+
+    @Test fun uriNeedsPositiveEvidenceAndSearchAlwaysKeepsSpaceContext() {
+        assertEquals(BrContextPolicy.Field.AMBIGUOUS_URI, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)).field)
+        assertEquals(BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_SEARCH)).field)
+        assertEquals(BrContextPolicy.Field.CONFIRMED_URL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Website URL")).field)
+    }
+
+    @Test fun fieldsRequireMetadataAndNumericFlagsAreDistinct() {
+        assertEquals(BrContextPolicy.Field.EMAIL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)).field)
+        assertEquals(BrContextPolicy.Field.USERNAME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "screen_name")).field)
+        assertEquals(BrContextPolicy.Field.PERSON_NAME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "given name")).field)
+        assertEquals(BrContextPolicy.Field.GENERAL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "company name")).field)
+        assertEquals(BrContextPolicy.Field.PERSON_NAME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME)).field)
+        assertEquals(BrContextPolicy.Field.IDENTIFIER, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "booking reference")).field)
+        assertEquals(BrContextPolicy.Field.TRACKING, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "tracking number")).field)
+        assertEquals(BrContextPolicy.Field.INTEGER, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER)).field)
+        assertEquals(BrContextPolicy.Field.DECIMAL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)).field)
+        assertEquals(BrContextPolicy.Field.SIGNED_NUMBER, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)).field)
+        assertEquals(BrContextPolicy.Field.SIGNED_DECIMAL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or InputType.TYPE_NUMBER_FLAG_DECIMAL)).field)
+        assertEquals(BrContextPolicy.Field.PHONE, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_PHONE)).field)
+    }
+
+    @Test fun datesPasswordsPinsOtpAndTokenProtection() {
+        assertEquals(BrContextPolicy.Field.DATE, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE)).field)
+        assertEquals(BrContextPolicy.Field.TIME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME)).field)
+        assertEquals(BrContextPolicy.Field.PASSWORD, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)).field)
+        assertEquals(BrContextPolicy.Field.PIN, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)).field)
+        assertEquals(BrContextPolicy.Field.PIN, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "PIN" )).field)
+        assertEquals(BrContextPolicy.Field.OTP, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "verification code")).field)
+        assertEquals(BrContextPolicy.Field.GENERAL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "credit card verification code")).field)
+        assertEquals(BrContextPolicy.Field.INTEGER, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "code")).field)
+        listOf("example.com", "report.pdf", "file_name", "@username", "#topic", "v1.0.387", "C++", "C#", "brrBoard", "camelCase", "HTTP", "192.168.1.1").forEach {
+            assertTrue("$it", BrContextPolicy.isLiteralToken(it))
+        }
+        listOf("ordinary", "don't", "well-known").forEach { assertFalse("$it", BrContextPolicy.isLiteralToken(it)) }
+        assertTrue(BrContextPolicy.isLiteralContextSuffix("typed example.com, "))
+        assertFalse(BrContextPolicy.isLiteralContextSuffix("ordinary words "))
+    }
+
+    @Test fun snapshotIsContentFreeAndBehaviorIsConservative() {
+        val nonPersonalized = editor(InputType.TYPE_CLASS_TEXT).apply {
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        val ordinaryNonPersonalized = BrContextPolicy.classify(nonPersonalized)
+        assertEquals(BrContextPolicy.Field.GENERAL, ordinaryNonPersonalized.field)
+        assertTrue(ordinaryNonPersonalized.shouldAutocorrect)
+        assertFalse(ordinaryNonPersonalized.shouldLearnPersonalizedText)
+        val info = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Website URL")
+        val before = BrContextPolicy.classify(info)
+        info.hintText = "search"
+        val after = BrContextPolicy.classify(info)
+        assertTrue(before.isUrlOnly)
+        assertFalse(before.shouldAutoSpace)
+        assertFalse(before.allowsProsePredictions)
+        assertTrue(after.field != before.field)
+        assertTrue(before.layoutIdentity != after.layoutIdentity)
+        val combined = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "search"))
+        assertFalse(combined.isUrlOnly)
+        assertTrue(combined.allowsProsePredictions)
+        val search = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEARCH))
+        assertEquals(BrContextPolicy.Field.SEARCH, search.field)
+        assertFalse(search.shouldAutocapitalize)
+        assertFalse(search.shouldAutocorrect)
+        assertTrue(search.allowsProsePredictions)
+    }
+}

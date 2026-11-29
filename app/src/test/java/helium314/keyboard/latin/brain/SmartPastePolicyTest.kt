@@ -1,5 +1,7 @@
 package helium314.keyboard.latin.brain
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import org.junit.Test
 import org.junit.Assert.*
 
@@ -12,6 +14,20 @@ class SmartPastePolicyTest {
         assertEquals(raw,raw.substring(d.candidate.start,d.candidate.end))
         val url = policy.decide(c, SmartPastePolicy.Destination.URL, 0, "", false, 0, false)!!
         assertEquals("https://example.com/watch?v=x&utm_source=a",raw.substring(url.candidate.start,url.candidate.end))
+    }
+    @Test fun destinationUsesTheSharedContextClassifierConservatively() {
+        fun editor(type: Int, action: Int = EditorInfo.IME_ACTION_UNSPECIFIED, hint: String? = null) =
+            EditorInfo().apply { inputType = type; imeOptions = action; hintText = hint }
+        val uri = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        assertEquals(SmartPastePolicy.Destination.SEARCH, policy.destination(editor(uri)))
+        assertEquals(SmartPastePolicy.Destination.SEARCH, policy.destination(editor(uri, EditorInfo.IME_ACTION_SEARCH)))
+        assertEquals(SmartPastePolicy.Destination.URL, policy.destination(editor(uri, hint = "Website URL")))
+        assertEquals(SmartPastePolicy.Destination.EMAIL, policy.destination(editor(
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)))
+        assertEquals(SmartPastePolicy.Destination.UNSUPPORTED, policy.destination(editor(
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)))
+        assertEquals(SmartPastePolicy.Destination.UNSUPPORTED, policy.destination(editor(
+            InputType.TYPE_CLASS_TEXT, hint = "Username")))
     }
     @Test fun ambiguousStructuredEntitiesAreRejected() {
         val c = policy.classify("a@example.com and b@example.org")

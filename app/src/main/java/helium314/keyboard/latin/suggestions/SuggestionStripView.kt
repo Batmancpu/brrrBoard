@@ -280,6 +280,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var editorAccessoryLabel = 0
     private var editorAccessoryExpiry: Runnable? = null
     private var editorAccessoryDeadline = 0L
+    private var contextualAccessoryKey: String? = null
 
     private fun setAccessoryMargin(target: View, inset: Int) {
         val params = target.layoutParams as FrameLayout.LayoutParams
@@ -368,15 +369,76 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         postDelayed(expiry, 10_000L)
     }
 
+    /** Explicit, short-lived BR Context action in the existing suggestion accessory slot. */
+    fun showContextualEditorAccessory(iconId: Int, displayText: String, actionKey: String,
+                                      callback: Runnable) {
+        if (displayText.isBlank() || displayText.length > 48 || actionKey.length > 96) {
+            clearEditorAccessory()
+            return
+        }
+        if (contextualAccessoryKey == actionKey && editorAccessory?.isShown == true) return
+        clearEditorAccessory()
+        val mode = Settings.getValues().mToolbarMode
+        if (!isShown || isExternalSuggestionVisible || clipboardAccessory?.hasLiveChrome == true ||
+            (mode != ToolbarMode.EXPANDABLE && mode != ToolbarMode.SUGGESTION_STRIP) ||
+            toolbarContainer.isVisible || isAccessPointMenuShowing() || isPinnedToolbarDragActive ||
+            !ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density)) return
+        val binding = helium314.keyboard.latin.databinding.ClipboardSuggestionBinding.inflate(
+            LayoutInflater.from(context), suggestionsMiddleContainer, false)
+        val accessory = binding.root
+        val colors = Settings.getValues().mColors
+        accessory.layoutDirection = layoutDirection
+        accessory.configure(colors, displayText, false)
+        val icon = androidx.core.content.ContextCompat.getDrawable(context, iconId)?.mutate() ?: return
+        val size = 22.dpToPx(resources)
+        icon.setBounds(0, 0, size, size)
+        colors.setColor(icon, ColorType.SUGGESTION_AUTO_CORRECT)
+        binding.clipboardSuggestionChrome.apply {
+            setCompoundDrawablesRelative(icon, null, null, null)
+            contentDescription = displayText
+            isVisible = true
+            setOnClickListener {
+                if (editorAccessory !== accessory || !accessory.isShown || !accessory.hasLiveChrome) return@setOnClickListener
+                val fresh = AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(), editorAccessoryDeadline)
+                val owner = AccessoryPriorityPolicy.compactOwner(
+                    !toolbarContainer.isVisible && !isAccessPointMenuShowing() && !isPinnedToolbarDragActive,
+                    ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density),
+                    isExternalSuggestionVisible, clipboardAccessory?.hasLiveChrome == true, true)
+                clearEditorAccessory()
+                if (fresh && owner == AccessoryPriorityPolicy.CompactOwner.EDITOR) callback.run()
+            }
+        }
+        accessory.setCompactMode(true)
+        editorAccessory = accessory
+        editorAccessoryLabel = 0
+        contextualAccessoryKey = actionKey
+        editorAccessoryDeadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+        suggestionsMiddleContainer.addView(accessory, FrameLayout.LayoutParams(
+            LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        updateSuggestionContainersVisibility(true)
+        if (accessory.isVisible) accessory.reveal()
+        val expiry = Runnable { if (editorAccessory === accessory) clearEditorAccessory() }
+        editorAccessoryExpiry = expiry
+        postDelayed(expiry, 10_000L)
+    }
+
     fun clearEditorAccessoryIfLabel(labelId: Int) {
         if (editorAccessoryLabel == labelId) clearEditorAccessory()
     }
+
+    fun clearContextualEditorAccessory() {
+        if (contextualAccessoryKey != null) clearEditorAccessory()
+    }
+
+    fun hasHigherPriorityEditorAccessory(): Boolean =
+        editorAccessory != null && contextualAccessoryKey == null
 
     fun clearEditorAccessory() {
         val accessory = editorAccessory ?: return
         editorAccessory = null
         editorAccessoryLabel = 0
         editorAccessoryDeadline = 0L
+        contextualAccessoryKey = null
         editorAccessoryExpiry?.let { removeCallbacks(it) }
         editorAccessoryExpiry = null
         suggestionsMiddleContainer.removeView(accessory)

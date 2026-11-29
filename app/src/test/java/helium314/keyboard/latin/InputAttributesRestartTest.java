@@ -80,6 +80,26 @@ public class InputAttributesRestartTest {
         assertFalse(attributes.mInputTypeShouldAutoCorrect);
     }
 
+    @Test public void confirmedUrlFieldSuppressesProseBehavior() {
+        final EditorInfo info = editor();
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI;
+        info.hintText = "Website URL";
+        final InputAttributes attributes = new InputAttributes(info, false, null);
+        assertFalse(attributes.mShouldInsertSpacesAutomatically);
+        assertFalse(attributes.mInputTypeShouldAutoCorrect);
+        assertFalse(attributes.mShouldShowSuggestions);
+        assertFalse((attributes.mInputType & InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0);
+    }
+
+    @Test public void mutatingUriMetadataReclassifiesTheSameEditorInfoInstance() {
+        final EditorInfo info = editor();
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI;
+        info.hintText = "Website URL";
+        final InputAttributes initial = new InputAttributes(info, false, null);
+        info.hintText = "Search or enter address";
+        assertFalse(initial.isSameInputType(info));
+    }
+
     @Test public void numberDecimalAndTypeNullNeverRunWordPrediction() {
         final EditorInfo info = editor();
         for (final int inputType : new int[]{InputType.TYPE_CLASS_NUMBER,

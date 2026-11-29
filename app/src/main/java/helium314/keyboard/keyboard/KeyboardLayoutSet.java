@@ -27,6 +27,7 @@ import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.ResourceUtils;
 import helium314.keyboard.latin.utils.ScriptUtils;
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
+import helium314.keyboard.latin.brain.BrContextPolicy;
 
 
 import androidx.annotation.NonNull;
@@ -77,6 +78,7 @@ public final class KeyboardLayoutSet {
 
     public static final class Params {
         int mMode;
+        BrContextPolicy.Snapshot mBrContext;
         boolean mDisableTouchPositionCorrectionDataForTest; // remove
         // TODO: Use {@link InputAttributes} instead of these variables.
         EditorInfo mEditorInfo;
@@ -214,7 +216,8 @@ public final class KeyboardLayoutSet {
             final Params params = mParams;
 
             final EditorInfo editorInfo = (ei != null) ? ei : EMPTY_EDITOR_INFO;
-            params.mMode = getKeyboardMode(editorInfo);
+            params.mBrContext = BrContextPolicy.classify(editorInfo);
+            params.mMode = getKeyboardMode(editorInfo, params.mBrContext);
             // TODO: Consolidate those with {@link InputAttributes}.
             params.mEditorInfo = editorInfo;
 
@@ -316,7 +319,7 @@ public final class KeyboardLayoutSet {
             return new KeyboardLayoutSet(mContext, mParams);
         }
 
-        private static int getKeyboardMode(final EditorInfo editorInfo) {
+        private static int getKeyboardMode(final EditorInfo editorInfo, final BrContextPolicy.Snapshot context) {
             final int inputType = editorInfo.inputType;
             final int variation = inputType & InputType.TYPE_MASK_VARIATION;
 
@@ -334,8 +337,14 @@ public final class KeyboardLayoutSet {
                 case InputType.TYPE_CLASS_TEXT:
                     if (InputTypeUtils.isEmailVariation(variation)) {
                         return KeyboardId.MODE_EMAIL;
-                    } else if (variation == InputType.TYPE_TEXT_VARIATION_URI) {
+                    } else if (context.getField() == BrContextPolicy.Field.USERNAME) {
+                        return KeyboardId.MODE_USERNAME;
+                    } else if (variation == InputType.TYPE_TEXT_VARIATION_URI && context.isUrlOnly()) {
                         return KeyboardId.MODE_URL;
+                    } else if (variation == InputType.TYPE_TEXT_VARIATION_URI) {
+                        // URI metadata is also used for combined browser search/address bars.
+                        // Keep the ordinary space key unless the field is positively URL-only.
+                        return KeyboardId.MODE_TEXT;
                     } else if (variation == InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE) {
                         //return KeyboardId.MODE_IM;
                         return KeyboardId.MODE_TEXT;

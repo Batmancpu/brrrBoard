@@ -14,6 +14,7 @@ import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.compat.AppWorkarounds;
 import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.InputTypeUtils;
+import helium314.keyboard.latin.brain.BrContextPolicy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -48,6 +49,8 @@ public final class InputAttributes {
      */
     final public boolean mDisableGestureFloatingPreviewText;
     final public boolean mIsGeneralTextInput;
+    /** Immutable content-free field policy shared with layout and contextual actions. */
+    final public BrContextPolicy.Snapshot mBrContext;
     final public int mInputType;
     final private EditorInfo mEditorInfo;
     final private String mPackageNameForPrivateImeOptions;
@@ -61,6 +64,7 @@ public final class InputAttributes {
     private final String mOriginalActionLabel;
     private final String mOriginalFieldName;
     private final String mOriginalPrivateImeOptions;
+    private final int mOriginalContextLayoutIdentity;
 
     public InputAttributes(final EditorInfo editorInfo, final boolean isFullscreenMode,
             final String packageNameForPrivateImeOptions) {
@@ -72,6 +76,8 @@ public final class InputAttributes {
         mVaultPrivateEditor = vaultPrivateEditor;
         mEditorInfo = editorInfo;
         mPackageNameForPrivateImeOptions = packageNameForPrivateImeOptions;
+        mBrContext = BrContextPolicy.classify(editorInfo);
+        mOriginalContextLayoutIdentity = mBrContext.getLayoutIdentity();
         mOriginalInputType = editorInfo == null ? 0 : editorInfo.inputType;
         mOriginalImeOptions = editorInfo == null ? 0 : editorInfo.imeOptions;
         mOriginalActionId = editorInfo == null ? 0 : editorInfo.actionId;
@@ -81,7 +87,14 @@ public final class InputAttributes {
         mOriginalFieldName = editorInfo == null ? null : editorInfo.fieldName;
         mOriginalPrivateImeOptions = editorInfo == null ? null : editorInfo.privateImeOptions;
         mTargetApplicationPackageName = null != editorInfo ? editorInfo.packageName : null;
-        mInputType = AppWorkarounds.INSTANCE.adjustInputType(null != editorInfo ? editorInfo.inputType : 0, mTargetApplicationPackageName);
+        int adjustedInputType = AppWorkarounds.INSTANCE.adjustInputType(
+                null != editorInfo ? editorInfo.inputType : 0, mTargetApplicationPackageName);
+        if (!mBrContext.getShouldAutocapitalize()) {
+            adjustedInputType &= ~(InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                    | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        }
+        mInputType = adjustedInputType;
         mNoLearning = vaultPrivateEditor || (editorInfo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 && (editorInfo.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0)
                 || inPrivateImeOptions(mPackageNameForPrivateImeOptions,
@@ -123,10 +136,12 @@ public final class InputAttributes {
 
         // TODO: Have a helper method in InputTypeUtils
         // Make sure that passwords are not displayed in {@link SuggestionStripView}.
-        mShouldShowSuggestions = !vaultPrivateEditor && !mIsPasswordField && !flagNoSuggestions;
+        mShouldShowSuggestions = !vaultPrivateEditor && !mIsPasswordField && !flagNoSuggestions
+                && mBrContext.getAllowsProsePredictions();
         mMayOverrideShowingSuggestions = !vaultPrivateEditor && !mIsPasswordField;
 
-        mShouldInsertSpacesAutomatically = !vaultPrivateEditor && InputTypeUtils.isAutoSpaceFriendlyType(mInputType);
+        mShouldInsertSpacesAutomatically = !vaultPrivateEditor && mBrContext.getShouldAutoSpace()
+                && InputTypeUtils.isAutoSpaceFriendlyType(mInputType);
 
         final boolean noMicrophone = vaultPrivateEditor || mIsPasswordField
                 || InputTypeUtils.isEmailVariation(variation)
@@ -140,7 +155,7 @@ public final class InputAttributes {
         // autocorrect if explicitly wanted, but also for most multi-line input types (like AOSP keyboard)
         // originally, URI and email were always excluded from autocorrect (in Suggest.java), but this is
         //  and unexpected place, and if the input field explicitly requests autocorrect we should follow the flag
-        mInputTypeShouldAutoCorrect = !vaultPrivateEditor && (flagAutoCorrect || (
+        mInputTypeShouldAutoCorrect = !vaultPrivateEditor && mBrContext.getShouldAutocorrect() && (flagAutoCorrect || (
                 flagMultiLine
                 && variation != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
                 && variation != InputType.TYPE_TEXT_VARIATION_URI
@@ -175,6 +190,7 @@ public final class InputAttributes {
                 && Objects.equals(editorInfo.packageName, mTargetApplicationPackageName)
                 && Objects.equals(editorInfo.fieldName, mOriginalFieldName)
                 && Objects.equals(editorInfo.privateImeOptions, mOriginalPrivateImeOptions)
+                && BrContextPolicy.classify(editorInfo).getLayoutIdentity() == mOriginalContextLayoutIdentity
                 && Objects.equals(editorInfo.actionLabel == null ? null : editorInfo.actionLabel.toString(),
                         mOriginalActionLabel);
     }

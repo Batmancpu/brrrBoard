@@ -472,7 +472,10 @@ sealed interface KeyData : AbstractKeyData {
                 ) else null // why the alphabet popup keys actually?
             }
             KeyLabel.COM -> SimplePopups(
-                listOf(Key.POPUP_KEYS_HAS_LABELS).plus(params.mLocaleKeyboardInfos.tlds.drop(1))
+                listOf(Key.POPUP_KEYS_HAS_LABELS)
+                    .plus(params.mLocaleKeyboardInfos.tlds.drop(1))
+                    .plus(helium314.keyboard.latin.brain.BrContextActions.domainPopupSuffixes())
+                    .distinct()
             )
 
             KeyLabel.ZWNJ -> SimplePopups(listOf("!icon/zwj_key|\u200D"))

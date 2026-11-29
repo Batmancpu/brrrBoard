@@ -1,22 +1,22 @@
 {
   "schema": 1,
-  "summary": "FUTO Swipe English QWERTY decoder",
+  "summary": "BR Context Intelligence and swipe handoff",
   "changes": [
-    {
-      "title": "Offline swipe engine",
-      "detail": "Bundle FUTO Swipe models and inference for English QWERTY gesture typing. FUTO is the default when ready; the existing Google-compatible importer remains available as a selectable alternative."
-    },
-    {
-      "title": "Existing fallback retained",
-      "detail": "Other languages/layouts and initialization failures continue through the existing Google-compatible or geometric path. No runtime model downloads or network permission are added."
-    },
-    {
-      "title": "Graceful startup fallback",
-      "detail": "If FUTO cannot load its local models or dictionary, swipe typing continues through brrBoard's existing offline path."
-    },
     {
       "title": "Swipe input handoff",
       "detail": "Enable gesture tracking when FUTO is selected so English QWERTY swipes reach the bundled decoder even without the Google library."
+    },
+    {
+      "title": "Keyboard adapts to the field",
+      "detail": "URL-only, email, username, search, numeric, date/time, name, and identifier fields receive context-aware key layouts and typing behavior. Ambiguous browser address/search fields keep ordinary search input."
+    },
+    {
+      "title": "Useful offline suggestions",
+      "detail": "Offer bounded local calculations, unit conversions, domain and email completion, explicit date resolution, list continuation, and matching brackets through the existing suggestion strip."
+    },
+    {
+      "title": "Preserve literal text and privacy",
+      "detail": "Protect structured tokens from unwanted correction and punctuation changes. Reuse existing clipboard, selection, and correction systems with current-editor verification and no added permissions or network access."
     }
   ]
 }

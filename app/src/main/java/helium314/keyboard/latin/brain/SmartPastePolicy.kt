@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.brain
 
-import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.latin.ClipboardEntityExtractor
 import java.net.URI
-import java.util.Locale
 
 /** Deterministic local policy. No IO, editor queries, clipboard writes or content learning. */
 object SmartPastePolicy {
@@ -14,7 +12,6 @@ object SmartPastePolicy {
     data class Candidate(val kind: Kind, val start: Int, val end: Int, val specific: Boolean = false)
     data class Decision(val candidate: Candidate, val destination: Destination, val lifetime: Long,
         val score: Int, val prominent: Boolean)
-    private val otpField = Regex("(?i)(?:^|[^a-z0-9])(?:otp(?:[ _-]?code)?|sms[ _-]?otp[ _-]?code|2fa[ _-]?app[ _-]?otp[ _-]?code|one[ _-]?time[ _-]?(?:code|password|passcode)|verification[ _-]?code|authentication[ _-]?code|2fa[ _-]?code|security[ _-]?code)(?:$|[^a-z0-9])")
     private val street = Regex("(?i)\\b[0-9]{1,6}\\s+[\\p{L}0-9 .'-]{2,60}\\b(?:street|st\\.?|road|rd\\.?|avenue|ave\\.?|lane|ln\\.?|drive|sector|main road)\\b")
     private val date = Regex("(?<![0-9])(?:19|20)[0-9]{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])(?![0-9])")
     private val tracking = Regex("(?i)(?<![a-z0-9])(?:1Z[A-Z0-9]{16}|[A-Z]{2}[0-9]{9}[A-Z]{2})(?![a-z0-9])")
@@ -34,32 +31,28 @@ object SmartPastePolicy {
 
     @JvmStatic fun destination(editor: EditorInfo?): Destination {
         if (editor == null) return Destination.UNSUPPORTED
-        val type = editor.inputType
-        val clazz = type and InputType.TYPE_MASK_CLASS
-        val variation = type and InputType.TYPE_MASK_VARIATION
-        val hints = listOfNotNull(editor.hintText?.toString(), editor.fieldName)
-            .joinToString(" ").take(160).lowercase(Locale.ROOT)
-        if (clazz != InputType.TYPE_CLASS_TEXT && clazz != InputType.TYPE_CLASS_NUMBER &&
-            clazz != InputType.TYPE_CLASS_PHONE && clazz != InputType.TYPE_CLASS_DATETIME) return Destination.UNSUPPORTED
-        if ((clazz == InputType.TYPE_CLASS_TEXT && variation in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
-            (clazz == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) ||
-            editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return Destination.UNSUPPORTED
-        // Never guess an OTP field solely from a numeric keyboard or a generic "code" label.
-        if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) &&
-            otpField.containsMatchIn(hints) && !Regex("(?i)credit|card|cvv|cvc|pin|postal|zip").containsMatchIn(hints))
-            return Destination.OTP
-        if (clazz == InputType.TYPE_CLASS_PHONE) return Destination.PHONE
-        if (clazz == InputType.TYPE_CLASS_DATETIME) return Destination.DATE
-        if (clazz == InputType.TYPE_CLASS_NUMBER) return Destination.UNSUPPORTED
-        if (variation == InputType.TYPE_TEXT_VARIATION_URI) return Destination.URL
-        if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) return Destination.EMAIL
-        if (variation == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS) return Destination.ADDRESS
-        if (Regex("(?i)\\btracking (?:number|id|code)\\b").containsMatchIn(hints)) return Destination.TRACKING
-        if (Regex("(?i)\\b(?:order|reference|booking|ticket|invoice) (?:id|number)\\b").containsMatchIn(hints)) return Destination.IDENTIFIER
-        if (editor.imeOptions and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEARCH) return Destination.SEARCH
-        return Destination.GENERAL
+        val context = BrContextPolicy.classify(editor)
+        if (context.noPersonalizedLearning || context.field == BrContextPolicy.Field.PASSWORD ||
+            context.field == BrContextPolicy.Field.PIN) return Destination.UNSUPPORTED
+        return when (context.field) {
+            BrContextPolicy.Field.OTP -> Destination.OTP
+            BrContextPolicy.Field.PHONE -> Destination.PHONE
+            BrContextPolicy.Field.DATE, BrContextPolicy.Field.TIME, BrContextPolicy.Field.DATETIME -> Destination.DATE
+            BrContextPolicy.Field.CONFIRMED_URL -> Destination.URL
+            // Combined and uncertain URI editors can accept search prose. Preserve the whole
+            // clip instead of slicing a URL-like entity from ordinary query text.
+            BrContextPolicy.Field.AMBIGUOUS_URI, BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH,
+            BrContextPolicy.Field.SEARCH -> Destination.SEARCH
+            BrContextPolicy.Field.EMAIL -> Destination.EMAIL
+            BrContextPolicy.Field.POSTAL_ADDRESS -> Destination.ADDRESS
+            BrContextPolicy.Field.TRACKING -> Destination.TRACKING
+            BrContextPolicy.Field.IDENTIFIER -> Destination.IDENTIFIER
+            BrContextPolicy.Field.INTEGER, BrContextPolicy.Field.DECIMAL, BrContextPolicy.Field.SIGNED_NUMBER,
+            BrContextPolicy.Field.SIGNED_DECIMAL -> Destination.UNSUPPORTED
+            BrContextPolicy.Field.GENERAL, BrContextPolicy.Field.PERSON_NAME -> Destination.GENERAL
+            BrContextPolicy.Field.USERNAME -> Destination.UNSUPPORTED
+            else -> Destination.UNSUPPORTED
+        }
     }
 
     /** Only one explicit labelled code or an all-digit 4–8 digit copy. No unrelated digit extraction. */

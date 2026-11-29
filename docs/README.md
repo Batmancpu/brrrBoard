@@ -21,6 +21,8 @@ Start with the [main README](../README.md) for the app, install link and privacy
 
 ## Design and implementation
 
+- [BR Context Intelligence implementation and acceptance notes](BR_CONTEXT_INTELLIGENCE_2026_11_29.md)
+
 - [**Next GO master plan** — source baseline, full implementation order, objective intelligence and typing gates, iOS 27 research, and autonomous original-signed APK release protocol](NEXT_GO_MASTER_PLAN_2026_11_21.md)
 
 - [**QuickType first-frame predictions and continuous suggestion animation** — signed v207 evidence, later repair candidate, Android CI gates, and Oppo acceptance checklist](QUICKTYPE_FIRST_SUGGESTION_LOCAL_2026_11_21.md)

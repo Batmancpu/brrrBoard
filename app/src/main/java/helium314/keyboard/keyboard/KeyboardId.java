@@ -14,6 +14,7 @@ import helium314.keyboard.compat.EditorInfoCompatUtils;
 import helium314.keyboard.latin.RichInputMethodSubtype;
 import helium314.keyboard.latin.WordComposer;
 import helium314.keyboard.latin.utils.InputTypeUtils;
+import helium314.keyboard.latin.brain.BrContextPolicy;
 
 import java.util.Arrays;
 import java.util.Locale;
@@ -35,6 +36,7 @@ public final class KeyboardId {
     public static final int MODE_TIME = 7;
     public static final int MODE_DATETIME = 8;
     public static final int MODE_NUMPAD = 9;
+    public static final int MODE_USERNAME = 10;
 
     public static final int ELEMENT_ALPHABET = 0;
     public static final int ELEMENT_ALPHABET_MANUAL_SHIFTED = 1;
@@ -88,6 +90,7 @@ public final class KeyboardId {
     public final boolean mOneHandedModeEnabled;
     public final KeyboardLayoutSet.InternalAction mInternalAction;
     public final boolean mEmojiSearchAvailable;
+    public final int mContextLayoutIdentity;
 
     private final int mHashCode;
 
@@ -112,6 +115,9 @@ public final class KeyboardId {
         mOneHandedModeEnabled = params.mOneHandedModeEnabled;
         mInternalAction = params.mInternalAction;
         mEmojiSearchAvailable = params.mEmojiSearchAvailable;
+        final BrContextPolicy.Snapshot context = params.mBrContext != null
+                ? params.mBrContext : BrContextPolicy.classify(mEditorInfo);
+        mContextLayoutIdentity = context.layoutIdentity;
 
         mHashCode = computeHashCode(this);
     }
@@ -140,7 +146,8 @@ public final class KeyboardId {
                 id.navigatePrevious(),
                 id.mSubtype,
                 id.mIsSplitLayout,
-                id.mInternalAction
+                id.mInternalAction,
+                id.mContextLayoutIdentity
         });
     }
 
@@ -169,7 +176,8 @@ public final class KeyboardId {
                 && other.navigatePrevious() == navigatePrevious()
                 && other.mSubtype.equals(mSubtype)
                 && other.mIsSplitLayout == mIsSplitLayout
-                && Objects.equals(other.mInternalAction, mInternalAction);
+                && Objects.equals(other.mInternalAction, mInternalAction)
+                && other.mContextLayoutIdentity == mContextLayoutIdentity;
     }
 
     private static boolean isAlphabetKeyboard(final int elementId) {
@@ -317,6 +325,7 @@ public final class KeyboardId {
             case MODE_TEXT -> "text";
             case MODE_URL -> "url";
             case MODE_EMAIL -> "email";
+            case MODE_USERNAME -> "username";
             case MODE_IM -> "im";
             case MODE_PHONE -> "phone";
             case MODE_NUMBER -> "number";
