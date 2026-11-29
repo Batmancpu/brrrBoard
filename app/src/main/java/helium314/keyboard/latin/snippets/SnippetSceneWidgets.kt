@@ -28,7 +28,8 @@ internal class SnippetScenePalette(val context: Context, val dark: Boolean) {
     val secondary = if (dark) 0xffc5c9d5.toInt() else 0xff505b6e.toInt()
     val accent = if (dark) 0xffb5d0ff.toInt() else 0xff285db3.toInt()
     val danger = if (dark) 0xffffa6ad.toInt() else 0xffa92235.toInt()
-    val tint = if (dark) 0xd1262931.toInt() else 0xdbf4f6fb.toInt()
+    val tint = if (dark) 0x55262931 else 0x70f4f6fb
+    val compactTint = if (dark) 0xd1262931.toInt() else 0xdbf4f6fb.toInt()
     val tile = if (dark) 0x20ffffff else 0x110b2349
     val rim = if (dark) 0x35c8dcff else 0x247080a0
     fun dp(value: Int) = (value * context.resources.displayMetrics.density + .5f).toInt()
@@ -48,7 +49,7 @@ internal class SnippetScenePalette(val context: Context, val dark: Boolean) {
         gravity = Gravity.CENTER; minHeight = dp(42); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         setPadding(dp(8),0,dp(8),0)
         typeface = android.graphics.Typeface.create("sans-serif-medium",0)
-        background = touch(if(primary) accent else tile,14,if(primary) 0 else rim)
+        background = touch(if(primary) accent else tile,12)
         isFocusable = true; setOnClickListener { action() }
     }
     fun toggle(checked: Boolean): FrameLayout = FrameLayout(context).apply {
@@ -106,10 +107,17 @@ internal class SnippetAppPicker(
     private var rows = emptyList<Map.Entry<String,String>>()
     private val icons = LruCache<String,Drawable>(32)
     private val summary = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    private val search = p.action("Search applications",false) { toggleKeys() }
+    private val search = p.text("Search applications",14f,p.secondary).apply {
+        maxLines=1; ellipsize=TextUtils.TruncateAt.END; setPadding(p.dp(10),0,0,0)
+        setOnClickListener { toggleKeys() }; isFocusable=true
+    }
+    private val clear = p.action("×") { if(allowed()) { query=""; filter() } }.apply {
+        background=p.touch(Color.TRANSPARENT); minHeight=0; textSize=20f
+        contentDescription="Clear application filter"; visibility=GONE
+    }
     private val allRow = p.text("",13f,p.accent).apply {
-        minHeight = p.dp(34); setPadding(p.dp(10),0,p.dp(10),0)
-        background = p.touch(); setOnClickListener {
+        minHeight = p.dp(32); setPadding(p.dp(8),0,p.dp(8),0)
+        background = p.touch(Color.TRANSPARENT); setOnClickListener {
             if (allowed()) { all = !all; allChanged(all); updateSummary(); adapter.notifyDataSetChanged() }
         }
     }
@@ -129,27 +137,33 @@ internal class SnippetAppPicker(
         itemAnimator = null
         setHasFixedSize(true)
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        isVerticalScrollBarEnabled = true
+        isNestedScrollingEnabled = false
     }
     init {
         orientation = VERTICAL
-        val searchRow = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        search.minHeight = p.dp(34)
-        searchRow.addView(search,LayoutParams(0,p.dp(36),1f))
-        searchRow.addView(p.action("Clear") { if(allowed()) { query=""; filter() } }.apply { minHeight=0 },
-            LayoutParams(p.dp(58),p.dp(36)).apply { marginStart=p.dp(4) })
-        addView(searchRow,LayoutParams(-1,-2))
-        addView(allRow,LayoutParams(-1,-2).apply { topMargin=p.dp(3) })
-        addView(chips,LayoutParams(-1,p.dp(30)))
+        val searchRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background=p.shape(p.tile,12)
+        }
+        searchRow.addView(p.text("⌕",18f,p.secondary).apply { gravity=Gravity.CENTER; setOnClickListener { toggleKeys() } },LayoutParams(p.dp(30),-1))
+        searchRow.addView(search,LayoutParams(0,-1,1f))
+        searchRow.addView(clear,LayoutParams(p.dp(36),-1))
+        addView(searchRow,LayoutParams(-1,p.dp(38)))
+        val selection = LinearLayout(context).apply { orientation=HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        selection.addView(allRow,LayoutParams(-2,-1))
+        selection.addView(chips,LayoutParams(0,-1,1f))
+        addView(selection,LayoutParams(-1,p.dp(34)).apply { topMargin=p.dp(3) })
         addView(list,LayoutParams(-1,0,1f))
-        addView(keys,LayoutParams(-1,0,1f))
+        addView(keys,LayoutParams(-1,p.dp(132)))
         updateSummary(); filter()
     }
     private fun toggleKeys(show: Boolean = keys.visibility != VISIBLE) {
         if(!allowed()) return
         keys.visibility = if(show) VISIBLE else GONE
-        allRow.visibility = if(show) GONE else VISIBLE
-        chips.visibility = if(show) GONE else VISIBLE
-        list.visibility = if(show) GONE else VISIBLE
+        (allRow.parent as? View)?.visibility = if(show) GONE else VISIBLE
+        // Keep the filtered results visible as the user types.
+        list.visibility = VISIBLE
         search.contentDescription = if(show) "Application filter: $query. Tap to view results" else "Search applications"
     }
     private fun updateSummary() {
@@ -168,6 +182,7 @@ internal class SnippetAppPicker(
     }
     private fun filter() {
         search.text = if(query.isBlank()) "Search applications" else query
+        clear.visibility = if(query.isEmpty()) GONE else VISIBLE
         search.contentDescription = if(keys.visibility==VISIBLE) "Application filter: $query. Tap to view results" else "Search applications"
         rows = apps.entries.filter { it.value.contains(query,true) || it.key.contains(query,true) }
             .sortedWith(compareBy<Map.Entry<String,String>> { it.key != current }
@@ -183,7 +198,7 @@ internal class SnippetAppPicker(
             val row = LinearLayout(context).apply {
                 orientation=HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
                 setPadding(p.dp(8),0,p.dp(8),0); background=p.touch(Color.TRANSPARENT,10)
-                layoutParams=RecyclerView.LayoutParams(-1,p.dp(44))
+                layoutParams=RecyclerView.LayoutParams(-1,p.dp(43))
             }
             val icon=ImageView(context).apply { scaleType=ImageView.ScaleType.FIT_CENTER; importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO }
             val name=p.text("",14f).apply { maxLines=1; ellipsize=TextUtils.TruncateAt.END }

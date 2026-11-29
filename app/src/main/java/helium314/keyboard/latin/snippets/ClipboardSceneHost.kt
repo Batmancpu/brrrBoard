@@ -23,6 +23,11 @@ import android.provider.Settings
  */
 internal class ClipboardSceneHost(context: Context) : FrameLayout(context) {
     private val mask = Path()
+    // The parent clips its sharp source against exactly this same path.
+    val occlusionPath: Path get() = mask
+    var fullWorkspace = false
+    private var anchorReferenceHeight = 0
+    fun interactionReady() = active && progress >= .999f
     private val rect = RectF()
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style=Paint.Style.STROKE }
     private var darkRim = true
@@ -34,7 +39,9 @@ internal class ClipboardSceneHost(context: Context) : FrameLayout(context) {
             else intArrayOf(0xC0FFFFFF.toInt(),0x35768BAE,0x809AAED0.toInt()),
             floatArrayOf(0f,.55f,1f),Shader.TileMode.CLAMP)
     }
-    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) { super.onSizeChanged(w,h,oldw,oldh); updateRim() }
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
+        super.onSizeChanged(w,h,oldw,oldh); updateRim(); updateMask(); (parent as? View)?.invalidate()
+    }
     private var anchorBounds: RectF? = null
     private var progress = 1f
     private var animator: ValueAnimator? = null
@@ -52,7 +59,9 @@ internal class ClipboardSceneHost(context: Context) : FrameLayout(context) {
             (a[0]-p[0]+anchor.width).toFloat(),(a[1]-p[1]+anchor.height).toFloat())
         if (!bounds.intersect(0f,0f,parent.width.toFloat(),parent.height.toFloat())) return
         anchorBounds = bounds
+        anchorReferenceHeight = parent.height
         progress = 0f
+        updateMask()
         animateProgress(1f,280L) {}
     }
     private fun motionEnabled() = if (Build.VERSION.SDK_INT >= 26) ValueAnimator.areAnimatorsEnabled()
@@ -88,7 +97,7 @@ internal class ClipboardSceneHost(context: Context) : FrameLayout(context) {
             addUpdateListener {
                 progress = it.animatedValue as Float
                 page?.alpha = ((progress-.18f)/.65f).coerceIn(0f,1f)
-                invalidate()
+                updateMask(); (parent as? View)?.invalidate(); invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
@@ -102,22 +111,26 @@ internal class ClipboardSceneHost(context: Context) : FrameLayout(context) {
         if(progress<.999f) return true // No invisible hit targets while bounds are moving.
         return super.dispatchTouchEvent(event)
     }
-    override fun dispatchDraw(canvas: Canvas) {
+    private fun updateMask() {
         val start = anchorBounds
-        val margin = 4f*density
+        val margin = if(fullWorkspace) 0f else 4f*density
         if (start == null) rect.set(margin,margin,width-margin,height-margin)
         else {
             fun lerp(a: Float,b: Float) = a+(b-a)*progress
-            rect.set(lerp(start.left,margin),lerp(start.top,margin),
-                lerp(start.right,width-margin),lerp(start.bottom,height-margin))
+            // Expansion is bottom anchored, like the existing Emoji viewport.
+            val offset = if(fullWorkspace) (height-anchorReferenceHeight).toFloat() else 0f
+            rect.set(lerp(start.left,margin),lerp(start.top+offset,margin),
+                lerp(start.right,width-margin),lerp(start.bottom+offset,height-margin))
         }
-        val radius = (16f+8f*progress)*density
-        mask.reset(); mask.addRoundRect(rect,radius,radius,Path.Direction.CW)
+        val radius = (if(fullWorkspace) 16f*(1f-progress) else 16f+8f*progress)*density
+        mask.reset(); if(width>0 && height>0) mask.addRoundRect(rect,radius,radius,Path.Direction.CW)
+    }
+    override fun dispatchDraw(canvas: Canvas) {
         val save = canvas.save()
         canvas.clipPath(mask)
         super.dispatchDraw(canvas)
         canvas.restoreToCount(save)
-        canvas.drawPath(mask,rimPaint)
+        if(!fullWorkspace) canvas.drawPath(mask,rimPaint)
     }
     override fun onDetachedFromWindow() { cancelMotion(); super.onDetachedFromWindow() }
 }

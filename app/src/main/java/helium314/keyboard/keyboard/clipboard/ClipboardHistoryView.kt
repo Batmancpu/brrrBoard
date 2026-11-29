@@ -105,6 +105,15 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private val footerUndoOwner = Any()
     private val hideUndoBarRunnable = Runnable { hideUndoBar() }
     private var searchMode = false
+    private var snippetWorkspaceExpanded = false
+
+    /** Share the established expanded Emoji/Search endpoint; never resize per page. */
+    fun setSnippetWorkspaceExpanded(expanded: Boolean) {
+        if (snippetWorkspaceExpanded == expanded) return
+        snippetWorkspaceExpanded = expanded
+        cancelHeightMotion()
+        requestLayout()
+    }
     private lateinit var searchHeader: View
     private lateinit var searchInput: EditText
     private lateinit var searchKeyboardHost: FrameLayout
@@ -166,7 +175,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             normalHeight, (parent as? KeyboardWrapperView)
                 ?.getLastTypingPanelViewportHeightForWidth(MeasureSpec.getSize(widthMeasureSpec)) ?: 0,
             availableHeight, resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height))
-        val targetHeight = if (searchMode)
+        val targetHeight = if (searchMode || snippetWorkspaceExpanded)
             helium314.keyboard.latin.SharedPanelGeometry.emojiExpandedBodyHeight(
                 matchedEmojiHeight, 160.dpToPx(resources), availableHeight)
             else normalHeight
@@ -265,6 +274,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        setSnippetWorkspaceExpanded(false)
         if (::clipboardHistoryManager.isInitialized) clipboardHistoryManager.dismissExtraction()
         if (::recoveredSection.isInitialized) recoveredSection.bind(emptyList(), {}, {})
         cancelHeightMotion()
@@ -622,6 +632,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     fun stopClipboardHistory() {
+        setSnippetWorkspaceExpanded(false)
         if (::clipboardHistoryManager.isInitialized) {
             if (::clipboardRecyclerView.isInitialized && clipboardRecyclerView.adapter != null)
                 clipboardHistoryManager.dismissExtraction()

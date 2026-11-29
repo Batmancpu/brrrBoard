@@ -264,7 +264,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
     private fun drawBlurredSource(canvas: Canvas, content: View) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val renderNode = node ?: RenderNode("brrBoard internal panel glass").also { node = it }
-        val blur = 18f * resources.displayMetrics.density
+        val blur = (if (sceneRefraction) 30f else 18f) * resources.displayMetrics.density
         // Bottom action glass and the separate ABC/mic glass each record the
         // same live source. If each GPU effect ends exactly at its own edge,
         // DECAL samples transparent pixels there, creating a visible seam.

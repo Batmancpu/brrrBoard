@@ -3,6 +3,8 @@ package helium314.keyboard.keyboard.clipboard;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Path;
+import android.graphics.Region;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
@@ -34,8 +36,29 @@ public final class ClipboardGlassFrameLayout extends FrameLayout {
         return overlayTop > 0 ? Math.min(hostHeight, overlayTop) : hostHeight;
     }
 
+    private View snippetScene;
+    private Path snippetOcclusion;
+
+    /** The source list remains live for the RenderNode but sharp pixels are
+     * excluded wherever the scene paints its blurred replacement. */
+    public void setSnippetScene(View scene, Path occlusion) {
+        snippetScene = scene;
+        snippetOcclusion = occlusion;
+        invalidate();
+    }
+
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (snippetScene != null && child != snippetScene && snippetOcclusion != null
+                && !snippetOcclusion.isEmpty()) {
+            final int saved = canvas.save();
+            try {
+                canvas.clipRect(0, 0, getWidth(), getHeight());
+                if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(snippetOcclusion);
+                else canvas.clipPath(snippetOcclusion, Region.Op.DIFFERENCE);
+                return super.drawChild(canvas, child, drawingTime);
+            } finally { canvas.restoreToCount(saved); }
+        }
         if (child.getId() != R.id.clipboard_list) {
             return super.drawChild(canvas, child, drawingTime);
         }

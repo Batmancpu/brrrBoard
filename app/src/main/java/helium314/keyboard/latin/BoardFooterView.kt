@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
@@ -50,6 +51,12 @@ import kotlin.math.sin
 
 class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(context, attrs) {
     private val glass = PanelGlassOverlayView(context)
+    private var snippetNavigationOwner: Any? = null
+    private var snippetNavigation: View? = null
+    private var snippetHiddenAccessibility = emptyList<Pair<View,Int>>()
+    private var requestedMicVisible = false
+    private var requestedGlassSource: View? = null
+    private var requestedEmojiGlass = false
     private var privateGestureZone: PrivateFooterGestureView? = null
     private lateinit var ime: LatinIME
     private val emojiButton by lazy(LazyThreadSafetyMode.NONE) { findViewById<ImageButton>(R.id.board_footer_globe) }
@@ -183,7 +190,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         setOnDoubleTapListener(null)
     }
 
-    private fun micActionAvailable(): Boolean = this::ime.isInitialized &&
+    private fun micActionAvailable(): Boolean = snippetNavigationOwner == null && this::ime.isInitialized &&
         microphone.visibility == VISIBLE && microphone.isShown &&
         ViewCompat.isAttachedToWindow(microphone)
 
@@ -291,7 +298,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
 
     fun refreshPrivacyState() = syncEmojiPrivacy(animate = true)
 
-    fun vaultGestureEligible(): Boolean = isShown && this::ime.isInitialized &&
+    fun vaultGestureEligible(): Boolean = snippetNavigationOwner == null && isShown && this::ime.isInitialized &&
         context.prefs().getBoolean(VaultGestureStore.PREF_ENABLED, false) &&
         !returnToLetters && !dictationActive && !dictationProcessing && !toolbarNavigationActive &&
         !trackpadRequested && !confirmationRequested && contextActionOwner == null &&
@@ -313,7 +320,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
 
     fun refreshPrivateGestureAvailability() {
         val zone = privateGestureZone ?: return
-        if (!this::ime.isInitialized || !isAttachedToWindow || !isShown || windowVisibility != VISIBLE) {
+        if (snippetNavigationOwner != null || !this::ime.isInitialized || !isAttachedToWindow || !isShown || windowVisibility != VISIBLE) {
             clearPrivateGestureDeadline(zone)
             return
         }
@@ -532,6 +539,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     }
 
     fun setPanelGlassSource(source: View?, emojiSource: Boolean = false) {
+        requestedGlassSource = source
+        requestedEmojiGlass = emojiSource
+        if (snippetNavigationOwner != null) return
+        applyPanelGlassSource(source,emojiSource)
+    }
+    private fun applyPanelGlassSource(source: View?, emojiSource: Boolean) {
         glass.visibility = if (source == null) GONE else VISIBLE
         if (source != null) {
             PanelMaterial.apply(context, Settings.getValues().mColors, null, glass, source)
@@ -544,6 +557,39 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         glass.setEmojiContentTone(source != null && emojiSource && context.prefs().getBoolean(
             Settings.PREF_EMOJI_GLASS_TONE, Defaults.PREF_EMOJI_GLASS_TONE),
             KeyboardTheme.isDarkThemeActive(context))
+    }
+
+    /** The expanded workspace borrows the real footer without mutating its normal controls. */
+    fun setSnippetNavigation(owner: Any, controls: View) {
+        if (snippetNavigationOwner !== owner) {
+            clearSnippetNavigation()
+            snippetNavigationOwner = owner
+            snippetHiddenAccessibility = (0 until childCount).map { getChildAt(it) }.map { it to it.importantForAccessibility }
+            snippetHiddenAccessibility.forEach { (view,_) -> view.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+            cancelMicGesture(); cancelEmojiGesture(); dismissShortcutArc()
+            microphone.visibility = INVISIBLE
+            applyPanelGlassSource(null,false)
+            refreshPrivateGestureAvailability(); reconcileMicPulse()
+        }
+        snippetNavigation?.let { removeView(it) }
+        snippetNavigation = controls
+        controls.isClickable = true
+        addView(controls,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
+        controls.bringToFront(); invalidate()
+    }
+    fun clearSnippetNavigation(owner: Any? = null) {
+        if (snippetNavigationOwner == null || (owner != null && owner !== snippetNavigationOwner)) return
+        snippetNavigationOwner = null
+        snippetNavigation?.let { removeView(it) }; snippetNavigation = null
+        snippetHiddenAccessibility.forEach { (view,previous) -> view.importantForAccessibility = previous }
+        snippetHiddenAccessibility = emptyList()
+        microphone.visibility = if(requestedMicVisible) VISIBLE else INVISIBLE
+        applyPanelGlassSource(requestedGlassSource,requestedEmojiGlass)
+        refreshPrivateGestureAvailability(); reconcileMicPulse(); invalidate()
+    }
+    override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+        if (snippetNavigationOwner != null && child !== snippetNavigation) return false
+        return super.drawChild(canvas,child,drawingTime)
     }
 
     /** The source may move child views without changing its own scrollX/Y. */
@@ -573,6 +619,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         // This footer control is not a virtual keyboard key; dispatch it directly to the
         // IME instead of sending -233 through key-coordinate/meta-state decoding.
         microphone.setOnClickListener {
+            if (snippetNavigationOwner != null) return@setOnClickListener
             if (toolbarNavigationActive) {
                 feedback(it)
                 openToolbarSettings()
@@ -885,7 +932,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             }
         }
         syncRightFooterAccessibilityActions()
-        microphone.visibility = if (show && (showMicrophone || toolbarActive)) VISIBLE else INVISIBLE
+        requestedMicVisible = show && (showMicrophone || toolbarActive)
+        microphone.visibility = if (requestedMicVisible && snippetNavigationOwner == null) VISIBLE else INVISIBLE
         micUnderlight.setPrivacyShieldVisible(showMicrophone && !toolbarActive)
         reconcileMicPulse()
         // Do not add a password icon on ordinary text, email, incognito, etc.
@@ -1120,7 +1168,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         refreshPrivateGestureAvailability()
     }
 
-    private fun canPresentMicPulse(): Boolean = FooterRenderWorkPolicy.canPulse(
+    private fun canPresentMicPulse(): Boolean = snippetNavigationOwner == null && FooterRenderWorkPolicy.canPulse(
         isAttachedToWindow && isShown && windowVisibility == VISIBLE,
         microphone.isShown, toolbarNavigationActive, dictationActive, dictationProcessing,
         KeyboardMotionSpec.enabled())
@@ -1167,6 +1215,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     }
 
     fun reset() {
+        clearSnippetNavigation()
         resetTrackpadVisuals()
         micDiscardRestartTouchArmed = false
         clearMicDiscardFeedback()

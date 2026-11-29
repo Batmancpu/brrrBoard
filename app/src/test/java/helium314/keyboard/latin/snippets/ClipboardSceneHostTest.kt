@@ -2,6 +2,8 @@
 package helium314.keyboard.latin.snippets
 
 import android.app.Activity
+import android.graphics.RectF
+import androidx.recyclerview.widget.RecyclerView
 import android.view.View
 import android.widget.FrameLayout
 import org.junit.Assert.*
@@ -12,6 +14,33 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ClipboardSceneHostTest {
+    @Test fun expandedSceneOccludesTheEntireUnderlyingViewport() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val scene = ClipboardSceneHost(activity)
+        scene.fullWorkspace = true
+        scene.measure(View.MeasureSpec.makeMeasureSpec(360,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(420,View.MeasureSpec.EXACTLY))
+        scene.layout(0,0,360,420)
+        val bounds=RectF()
+        scene.occlusionPath.computeBounds(bounds,true)
+        assertEquals(RectF(0f,0f,360f,420f),bounds)
+        assertTrue(scene.interactionReady())
+        scene.layout(0,0,360,260)
+        scene.occlusionPath.computeBounds(bounds,true)
+        assertEquals(RectF(0f,0f,360f,260f),bounds)
+    }
+    @Test fun expandedAppPickerLeavesMostOfItsHeightForList() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val p=SnippetScenePalette(activity,true)
+        val apps=(1..20).associate { "test.app$it" to "Application $it" }
+        val picker=SnippetAppPicker(p,apps,null,mutableSetOf(),false,{}, { true })
+        picker.measure(View.MeasureSpec.makeMeasureSpec(p.dp(360),View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(p.dp(360),View.MeasureSpec.EXACTLY))
+        picker.layout(0,0,p.dp(360),p.dp(360))
+        val list=(0 until picker.childCount).map { picker.getChildAt(it) }.filterIsInstance<RecyclerView>().single()
+        assertTrue("at least five complete app rows",list.measuredHeight >= p.dp(43)*5)
+        assertEquals(20,list.adapter?.itemCount)
+    }
     @Test fun navigationReusesOneHostAndReplacesOldHitTargets() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val parent = FrameLayout(activity)

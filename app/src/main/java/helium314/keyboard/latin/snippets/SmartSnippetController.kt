@@ -16,6 +16,10 @@ import android.os.Build
 import android.view.Gravity
 import android.text.TextUtils
 import helium314.keyboard.keyboard.PanelGlassOverlayView
+import helium314.keyboard.keyboard.clipboard.ClipboardGlassFrameLayout
+import helium314.keyboard.latin.BoardFooterView
+import android.widget.ImageButton
+import android.content.res.ColorStateList
 import helium314.keyboard.latin.R
 import android.graphics.Color
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
@@ -50,6 +54,8 @@ internal class SmartSnippetController(
     private var refresh: Runnable? = null
     private var panel: View? = null
     private var sceneHost: ClipboardSceneHost? = null
+    private var workspaceClipboard: ClipboardHistoryView? = null
+    private var workspaceFooter: BoardFooterView? = null
     private var sceneBack: (() -> Unit)? = null
     private var sourceId: Long? = null
     private var nextBackwards = false
@@ -316,7 +322,10 @@ internal class SmartSnippetController(
         val old = sceneHost
         sceneHost = null; panel = null; sourceId = null; sceneBack = null; nextBackwards = false
         old?.cancelMotion()
+        (old?.parent as? ClipboardGlassFrameLayout)?.setSnippetScene(null,null)
         (old?.parent as? ViewGroup)?.removeView(old)
+        workspaceFooter?.clearSnippetNavigation(this); workspaceFooter=null
+        workspaceClipboard?.setSnippetWorkspaceExpanded(false); workspaceClipboard=null
         hiddenAccessibility.forEach { (view, previous) -> view.importantForAccessibility = previous }
         hiddenAccessibility = emptyList()
     }
@@ -341,7 +350,7 @@ internal class SmartSnippetController(
     private inner class PanelContent(val layout: LinearLayout, val layer: View,
                                      val p: SnippetScenePalette, val epoch: Long) {
         private val ctx = layout.context
-        fun allowed() = panel === layer && layer.isShown && ime.editorGeneration() == epoch && mayConfigure()
+        fun allowed() = panel === layer && layer.isShown && sceneHost?.interactionReady() == true && ime.editorGeneration() == epoch && mayConfigure()
         fun label(message: String) {
             layout.addView(p.text(message,12f,p.secondary).apply {
                 setPadding(p.dp(9),p.dp(7),p.dp(9),p.dp(4))
@@ -422,7 +431,9 @@ internal class SmartSnippetController(
         if (sceneHost?.parent !== host) { dismissDialog(); sourceId = previousSource }
         val ctx = theme()
         val p = SnippetScenePalette(ctx,helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(ime))
+        val expandedClipboard = (host.parent as? ClipboardHistoryView)?.takeIf { host is ClipboardGlassFrameLayout }
         val currentScene = sceneHost ?: ClipboardSceneHost(ctx).also { scene ->
+            scene.fullWorkspace = expandedClipboard != null
             val source = host.findViewById<View>(R.id.clipboard_list)
                 ?: KeyboardSwitcher.getInstance().mainKeyboardView
             if (source != null && source !== host) {
@@ -433,7 +444,9 @@ internal class SmartSnippetController(
                 }
                 scene.addView(backdrop,FrameLayout.LayoutParams(-1,-1))
             }
-            scene.addView(View(ctx).apply { setBackgroundColor(p.tint) },FrameLayout.LayoutParams(-1,-1))
+            // Sharp siblings are clipped by the clipboard frame. A single light
+            // material wash sits over actual blurred pixels, not the old cards.
+            scene.addView(View(ctx).apply { setBackgroundColor(if(scene.fullWorkspace) p.tint else p.compactTint) },FrameLayout.LayoutParams(-1,-1))
             hiddenAccessibility = (0 until host.childCount).map { host.getChildAt(it) }.map {
                 it to it.importantForAccessibility
             }
@@ -445,11 +458,16 @@ internal class SmartSnippetController(
             host.addView(scene,FrameLayout.LayoutParams(-1,-1))
             scene.bringToFront()
             scene.openFrom(anchor,host)
+            if (expandedClipboard != null) {
+                (host as ClipboardGlassFrameLayout).setSnippetScene(scene,scene.occlusionPath)
+                workspaceClipboard=expandedClipboard
+                expandedClipboard.setSnippetWorkspaceExpanded(true)
+            }
         }
         val layer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true; isFocusable = false
-            setPadding(p.dp(11),p.dp(8),p.dp(11),p.dp(9))
+            setPadding(p.dp(11),p.dp(5),p.dp(11),p.dp(4))
         }
         val epoch = ime.editorGeneration()
         val header = p.text(title,16f).apply {
@@ -482,7 +500,7 @@ internal class SmartSnippetController(
         } else layer.addView(body,LinearLayout.LayoutParams(-1,0,1f))
         val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val invokeAction: (Pair<String,()->Unit>) -> Unit = { (name,action) ->
-            if (panel === layer) {
+            if (panel === layer && currentScene.interactionReady()) {
                 if (ime.editorGeneration() != epoch || !mayConfigure()) dismissDialog()
                 else {
                     nextBackwards = name == "Back" || name == "Cancel" || name == "Close"
@@ -495,7 +513,33 @@ internal class SmartSnippetController(
                 invokeAction(pair)
             },LinearLayout.LayoutParams(0,p.dp(42),1f).apply { if(index>0) marginStart=p.dp(6) })
         }
-        layer.addView(footer,LinearLayout.LayoutParams(-1,-2).apply { topMargin=p.dp(5) })
+        val sharedFooter = if(expandedClipboard != null) host.rootView.findViewById<BoardFooterView>(R.id.board_footer)
+            ?.takeIf { it.isShown && it.isAttachedToWindow } else null
+        if(sharedFooter != null) {
+            val abc = ImageButton(ctx).apply {
+                setImageResource(R.drawable.ic_board_abc)
+                imageTintList=ColorStateList.valueOf(p.ink)
+                background=p.touch(Color.TRANSPARENT,12)
+                scaleType=android.widget.ImageView.ScaleType.CENTER
+                contentDescription="Return to letters"
+                setOnClickListener {
+                    if(panel !== layer) return@setOnClickListener
+                    dismissDialog(); KeyboardSwitcher.getInstance().setAlphabetKeyboard()
+                }
+            }
+            footer.addView(abc,0,LinearLayout.LayoutParams(p.dp(54),-1).apply { marginEnd=p.dp(6) })
+            footer.setPadding(p.dp(8),p.dp(3),p.dp(8),p.dp(3))
+            footer.setBackgroundColor(p.tint)
+            // Match the shared footer height; never create another vertical band.
+            for (i in 1 until footer.childCount) {
+                val child=footer.getChildAt(i)
+                child.minimumHeight=0
+                child.layoutParams=(child.layoutParams as LinearLayout.LayoutParams).apply { height=-1 }
+            }
+            if(workspaceFooter !== sharedFooter) workspaceFooter?.clearSnippetNavigation(this)
+            workspaceFooter=sharedFooter
+            sharedFooter.setSnippetNavigation(this,footer)
+        } else layer.addView(footer,LinearLayout.LayoutParams(-1,-2).apply { topMargin=p.dp(4) })
         PanelContent(rows,layer,p,epoch).content()
         panel = layer
         sceneBack = actions.firstOrNull()?.let { first -> { invokeAction(first) } }
