@@ -13,6 +13,10 @@
     {
       "title": "Graceful startup fallback",
       "detail": "If FUTO cannot load its local models or dictionary, swipe typing continues through brrBoard's existing offline path."
+    },
+    {
+      "title": "Swipe input handoff",
+      "detail": "Enable gesture tracking when FUTO is selected so English QWERTY swipes reach the bundled decoder even without the Google library."
     }
   ]
 }
