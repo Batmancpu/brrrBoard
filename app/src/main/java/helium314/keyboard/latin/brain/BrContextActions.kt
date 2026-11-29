@@ -121,6 +121,7 @@ object BrContextActions {
     @JvmStatic fun unitConversion(raw: String): Action? {
         if (raw.length !in 5..96 || raw.none { it.isDigit() } || raw.any { it == '\n' || it == '\r' } ||
             !(raw.contains(" to ", ignoreCase = true) || raw.contains(" in ", ignoreCase = true))) return null
+        temperature(raw)?.let { return it }
         val m = conversion.matchEntire(raw) ?: return temperature(raw)
         val quantity = try { BigDecimal(m.groupValues[1], math) } catch (_: NumberFormatException) { return null }
         val from = resolveUnit(m.groupValues[2]) ?: return null

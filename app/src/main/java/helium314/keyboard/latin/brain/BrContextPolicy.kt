@@ -46,11 +46,12 @@ object BrContextPolicy {
     private val NO_CAPITALIZATION = setOf(Field.SEARCH, Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
         Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
         Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
-    private val NO_SPACING = STRUCTURED - setOf(Field.AMBIGUOUS_URI, Field.COMBINED_ADDRESS_SEARCH)
+    private val NO_SPACING = STRUCTURED - Field.COMBINED_ADDRESS_SEARCH
     private val NO_LEARNING = setOf(Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
         Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
         Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
-    private val PROSE_PREDICTIONS = setOf(Field.GENERAL, Field.SEARCH, Field.COMBINED_ADDRESS_SEARCH, Field.PERSON_NAME)
+    private val PROSE_PREDICTIONS = setOf(Field.GENERAL, Field.SEARCH, Field.AMBIGUOUS_URI,
+        Field.COMBINED_ADDRESS_SEARCH, Field.EMAIL, Field.PERSON_NAME)
 
     private val otp = Regex("(?i)(?:^|[^a-z0-9])(?:otp(?:[ _-]?code)?|one[ _-]?time[ _-]?(?:code|password|passcode)|verification[ _-]?code|authentication[ _-]?code|2fa[ _-]?code)(?:$|[^a-z0-9])")
     private val username = Regex("(?i)(?:^|[^a-z0-9])(?:user(?:name)?|handle|screen[ _-]?name|account[ _-]?name)(?:$|[^a-z0-9])")

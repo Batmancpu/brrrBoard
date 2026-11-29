@@ -11,13 +11,21 @@ class BrContextPolicyTest {
         EditorInfo().apply { inputType = type; imeOptions = action; hintText = hint }
 
     @Test fun uriNeedsPositiveEvidenceAndSearchAlwaysKeepsSpaceContext() {
-        assertEquals(BrContextPolicy.Field.AMBIGUOUS_URI, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)).field)
+        val ambiguous = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI))
+        assertEquals(BrContextPolicy.Field.AMBIGUOUS_URI, ambiguous.field)
+        assertTrue(ambiguous.allowsProsePredictions)
+        assertFalse(ambiguous.shouldAutoSpace)
+        assertFalse(ambiguous.shouldAutocorrect)
         assertEquals(BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_SEARCH)).field)
         assertEquals(BrContextPolicy.Field.CONFIRMED_URL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Website URL")).field)
     }
 
     @Test fun fieldsRequireMetadataAndNumericFlagsAreDistinct() {
-        assertEquals(BrContextPolicy.Field.EMAIL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)).field)
+        val email = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS))
+        assertEquals(BrContextPolicy.Field.EMAIL, email.field)
+        assertTrue(email.allowsProsePredictions)
+        assertFalse(email.shouldLearnPersonalizedText)
+        assertFalse(email.shouldAutocorrect)
         assertEquals(BrContextPolicy.Field.USERNAME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "screen_name")).field)
         assertEquals(BrContextPolicy.Field.PERSON_NAME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "given name")).field)
         assertEquals(BrContextPolicy.Field.GENERAL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "company name")).field)
@@ -38,7 +46,7 @@ class BrContextPolicyTest {
         assertEquals(BrContextPolicy.Field.PIN, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)).field)
         assertEquals(BrContextPolicy.Field.PIN, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "PIN" )).field)
         assertEquals(BrContextPolicy.Field.OTP, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "verification code")).field)
-        assertEquals(BrContextPolicy.Field.GENERAL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "credit card verification code")).field)
+        assertEquals(BrContextPolicy.Field.INTEGER, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "credit card verification code")).field)
         assertEquals(BrContextPolicy.Field.INTEGER, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_NUMBER, hint = "code")).field)
         listOf("example.com", "report.pdf", "file_name", "@username", "#topic", "v1.0.387", "C++", "C#", "brrBoard", "camelCase", "HTTP", "192.168.1.1").forEach {
             assertTrue("$it", BrContextPolicy.isLiteralToken(it))
