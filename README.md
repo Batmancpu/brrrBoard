@@ -15,7 +15,7 @@ Type *prepone*, *yaar*, or *doomscroll*. All three are in the shipped vocabulary
 
 - **When you undo a correction,** the keyboard can remember that choice in the same field for up to 30 seconds. You can keep typing without fighting the same correction again.
 - **When a thumb lands between two keys,** adaptive touch uses patterns from confirmed taps to help choose a letter. The visible keys stay where you expect them.
-- **When you swipe a word,** a compatible imported decoder reads the gesture locally. BR Brain can learn from confirmed corrections and reorder the alternatives after you lift your finger. [Set up swipe typing](#set-up-swipe-typing)
+- **When you swipe a word,** the bundled decoder reads the gesture locally. BR Brain can learn from confirmed corrections and reorder the alternatives after you lift your finger. [Set up swipe typing](#set-up-swipe-typing)
 
 <details>
 <summary>See the next-word prediction results</summary>
@@ -83,7 +83,7 @@ Pin a daily check-in, give it the title **Morning update**, and choose the app w
 
 ### Set up swipe typing
 
-Open **Gesture Typing Setup** in Settings. Select a compatible Google-format `.so` for your device architecture, then enable gesture typing. On ARM64, the importer also accepts a supported archive containing one `libjni_latinimegoogle.so`. The setup guide opens the download link in your browser. The standard APK ships the dictionaries and local learning code. The gesture decoder is a separate import.
+Gesture typing and its trail are enabled by default. The APK includes FUTO Swipe for English QWERTY and dictionary-backed geometric decoding for other layouts and unavailable results. To select an optional Google-compatible decoder, open **Gesture Typing Setup** and import a `.so` or a ZIP with a unique compatible `libjni_latinimegoogle.so` for the running keyboard ABI. The setup guide opens the download link in your browser.
 
 A checksum-verified recovery copy helps keep the selected library available across updates. You can adjust the trail, clear learned swipe corrections, or remove the imported library. [Gesture setup source](app/src/main/java/helium314/keyboard/settings/screens/GestureTypingScreen.kt)
 
@@ -95,6 +95,7 @@ The app manifest removes Android’s internet and network-state permissions and 
 - **Incognito and secure apps** can suspend personal learning. Per-app profiles let you choose different typing behavior for different apps.
 - **The clipboard text vault** offers device-bound encryption for saved clipboard text. New clipboard images use a separate encrypted store. Smart Snippet rules are encrypted and excluded from backup.
 - **The BR Brain learning vault** uses an Android Keystore key to protect its local learning records.
+- **Personal Vault** offers email addresses, names, and eligible explicitly labeled PINs after repeated accepted keyboard submissions. It stores those entries in a separately encrypted, app-private vault excluded from backup. Manage entries in the protected BR Brain dashboard.
 
 Text you enter goes to the app you are using. That app, your Autofill provider, and any browser or map you choose to open have their own data practices. A backup you export yourself is an **unencrypted ZIP** and may include personal words and clipboard entries. [Read the privacy policy](PRIVACY_POLICY.md)
 
