@@ -122,6 +122,8 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         currentFooter.clearDictationError()
         currentFooter.showDictationStatus(R.string.board_voice_starting)
         currentFooter.setDictationCancelAvailable(true, offline = true)
+        val meter=VoiceVisualMeter()
+        currentFooter.installVoiceMeter(meter)
         val firstPcm = java.util.concurrent.atomic.AtomicBoolean(false)
         val capture = KeyboardPcmAudioSource(
             context = ime,
@@ -142,6 +144,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                 }
             },
             onPcmFrame = { bytes, count ->
+                meter.accept(bytes,count)
                 if (count > 0 && firstPcm.compareAndSet(false, true))
                     helium314.keyboard.latin.voice.VoiceDenoiseMetrics.microphoneStarted(
                         android.os.SystemClock.elapsedRealtime() - requestedAt)

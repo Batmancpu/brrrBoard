@@ -92,6 +92,8 @@ internal class InlineDictation(private val ime: LatinIME) {
         offlineBackup = backup
         footer?.showDictationStatus(R.string.board_voice_starting)
         footer?.setDictationCancelAvailable(true)
+        val meter=VoiceVisualMeter()
+        footer?.installVoiceMeter(meter)
         val newSource = KeyboardRecordedAudioSource(
             ime,
             onRecordingStarted = {
@@ -133,6 +135,7 @@ internal class InlineDictation(private val ime: LatinIME) {
                 }
             },
             onPcmFrame = { frame, length ->
+                meter.accept(frame,length)
                 // Capture a bounded RAM copy of exactly the PCM brrSpeak receives.
                 // Failure of the optional backup never blocks server recording.
                 runCatching { backup?.appendFrame(frame, length) }

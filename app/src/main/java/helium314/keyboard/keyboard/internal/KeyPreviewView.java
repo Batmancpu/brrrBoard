@@ -227,6 +227,21 @@ public class KeyPreviewView extends TextView {
         }
     }
 
+    private final KeyPreviewLens mGlassLens = new KeyPreviewLens(this);
+    public void prepareGlassLens(android.view.View source,int x,int y,int w,int h,int ox,int oy) {
+        if (source != null) mGlassLens.prepare(source,x,y,w,h,ox,oy); else mGlassLens.clear();
+    }
+    public void clearGlassLens() { mGlassLens.clear(); }
+    @Override
+    protected void onDraw(Canvas canvas) {
+        mGlassLens.draw(canvas);
+        super.onDraw(canvas);
+    }
+    @Override
+    protected void onDetachedFromWindow() {
+        mGlassLens.clear();
+        super.onDetachedFromWindow();
+    }
     @Override
     public void draw(final Canvas canvas) {
         if (mDrawCircularShadow) {

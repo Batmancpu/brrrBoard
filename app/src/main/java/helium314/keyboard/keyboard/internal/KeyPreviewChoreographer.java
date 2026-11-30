@@ -133,6 +133,7 @@ public final class KeyPreviewChoreographer {
         mFadingKeyPreviewViews.remove(view);
         view.setTag(null);
         view.setVisibility(View.INVISIBLE);
+        view.clearGlassLens();
         view.setAlpha(1f);
         view.setScaleX(1f);
         view.setScaleY(1f);
@@ -144,15 +145,15 @@ public final class KeyPreviewChoreographer {
 
     public void placeAndShowKeyPreview(final Key key, final KeyboardIconsSet iconsSet,
             final KeyDrawParams drawParams, final int fullKeyboardViewWidth, final int[] keyboardOrigin,
-            final ViewGroup placerView) {
+            final ViewGroup placerView, final View sourceView) {
         final KeyPreviewView keyPreviewView = getKeyPreviewView(key, placerView);
-        placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin);
+        placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin, sourceView);
         showKeyPreview(key, keyPreviewView);
     }
 
     private void placeKeyPreview(final Key key, final KeyPreviewView keyPreviewView,
             final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams,
-            final int fullKeyboardViewWidth, final int[] originCoords) {
+            final int fullKeyboardViewWidth, final int[] originCoords, final View sourceView) {
         final Colors colors = Settings.getValues().mColors;
         keyPreviewView.setPreviewBackgroundResource(getPreviewBackgroundResId(colors, keyPreviewView.getContext()));
         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams);
@@ -197,6 +198,7 @@ public final class KeyPreviewChoreographer {
         ViewLayoutUtils.placeViewAt(keyPreviewView, previewX, previewY, previewWidth, previewHeight);
         keyPreviewView.setPivotX(previewWidth / 2.0f);
         keyPreviewView.setPivotY(previewHeight);
+        keyPreviewView.prepareGlassLens(isFloatingPreview ? sourceView : null, previewX, previewY, previewWidth, previewHeight, CoordinateUtils.x(originCoords), CoordinateUtils.y(originCoords));
     }
 
     private int getPreviewBackgroundResId(final Colors colors, final Context context) {

@@ -25,7 +25,7 @@ internal object ClipboardSceneLens {
                     float2 d = min(p - lo, hi - p);
                     float e = clamp(min(d.x,d.y) / rim,0.0,1.0);
                     float2 direction = normalize(center - p + float2(0.001));
-                    float2 samplePoint = clamp(p + direction * (1.0-e)*(1.0-e)*rim*0.24,
+                    float2 samplePoint = clamp(center + (p-center)/1.045 + direction * (1.0-e)*(1.0-e)*rim*0.18,
                         float2(0.0), dimensions - float2(1.0));
                     return source.eval(samplePoint);
                 }

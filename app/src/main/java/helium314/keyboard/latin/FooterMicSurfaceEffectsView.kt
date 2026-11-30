@@ -66,6 +66,10 @@ class FooterMicUnderlightView @JvmOverloads constructor(
     private var phase = Phase.IDLE
     private var dark = false
     private var intensity = 0f
+    private val rubyAura = RubyMicAura(context)
+    private var fade: android.animation.ValueAnimator? = null
+    private var visibleStrength = 0f
+    private var renderedHarmony=false
     private var bitmap: Bitmap? = null
     private var cachedColor = 0
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -104,11 +108,27 @@ class FooterMicUnderlightView @JvmOverloads constructor(
     }
 
     fun setPhase(next: Phase, isDark: Boolean) {
-        if (phase == next && dark == isDark) return
+        val harmony=GlassLightingOptions.current(context).harmony
+        if (phase == next && dark == isDark && renderedHarmony==harmony) return
+        renderedHarmony=harmony
         phase = next
         dark = isDark
-        // The mask is made once per actual phase/tint change, never every frame.
-        if (next == Phase.IDLE) releaseMask()
+        fade?.cancel(); fade=null
+        rubyAura.configure(width,height,dark,renderedHarmony)
+        if(next==Phase.IDLE && visibleStrength>0f && isShown && KeyboardMotionSpec.decorativeMotion(context)) {
+            fade=android.animation.ValueAnimator.ofFloat(visibleStrength,0f).apply {
+                duration=170L
+                addUpdateListener {
+                    visibleStrength=it.animatedValue as Float
+                    rubyAura.update(intensity,0f,visibleStrength)
+                    invalidate()
+                }
+                start()
+            }
+        } else {
+            visibleStrength=if(next==Phase.IDLE)0f else 1f
+            rubyAura.update(intensity,0f,visibleStrength)
+        }
         invalidate()
     }
 
@@ -116,20 +136,24 @@ class FooterMicUnderlightView @JvmOverloads constructor(
         val bounded = level.coerceIn(0f, 1f)
         if (intensity == bounded) return
         intensity = bounded
+        rubyAura.update(intensity, (android.os.SystemClock.uptimeMillis()%4200L)/4200f, visibleStrength)
         postInvalidateOnAnimation()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        rubyAura.configure(w,h,dark,GlassLightingOptions.current(context).harmony)
         releaseMask()
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (!isVisible) releaseMask()
+        if (!isVisible) { fade?.cancel(); fade=null; visibleStrength=0f; rubyAura.update(0f,0f,0f); releaseMask() }
+        else if(phase!=Phase.IDLE){visibleStrength=1f;rubyAura.update(intensity,0f,1f)}
     }
 
     override fun onDetachedFromWindow() {
+        fade?.cancel(); fade=null
         releaseMask()
         super.onDetachedFromWindow()
     }
@@ -137,22 +161,7 @@ class FooterMicUnderlightView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
-        if (phase != Phase.IDLE) {
-            val tint = if (phase == Phase.RECORDING)
-                FooterIndicatorPolicy.voiceTint(dark) else FooterIndicatorPolicy.processingTint(dark)
-            ensureMask(tint)
-            val glow = bitmap
-            if (glow != null) {
-                val saved = canvas.save()
-                // Keep the underlight attached to the taller glyph as it breathes.
-                val scale = FooterMicPulsePolicy.scale(intensity)
-                canvas.scale(scale, scale, width / 2f, (height - 10f * density) / 2f)
-                bitmapPaint.alpha = (if (phase == Phase.RECORDING) 35f + 16f * intensity
-                    else 29f + 10f * intensity).roundToInt()
-                canvas.drawBitmap(glow, 0f, 0f, bitmapPaint)
-                canvas.restoreToCount(saved)
-            }
-        }
+        rubyAura.draw(canvas)
         // Keep the small privacy mark crisp over the live voice underlight.
         drawPrivacyShield(canvas)
     }

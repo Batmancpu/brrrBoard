@@ -213,10 +213,18 @@ final class EmojiCategory {
     }
 
     public int getCategoryTabIcon(final int categoryId) {
-        if (categoryId == ID_RECENTS) {
-            return R.drawable.ic_emoji_smart;
+        switch (categoryId) {
+            case ID_RECENTS: return R.drawable.ic_emoji_cat_recent;
+            case ID_SMILEYS_EMOTION: return R.drawable.ic_emoji_cat_smileys;
+            case ID_ANIMALS_NATURE: return R.drawable.ic_emoji_cat_animals;
+            case ID_FOOD_DRINK: return R.drawable.ic_emoji_cat_food;
+            case ID_TRAVEL_PLACES: return R.drawable.ic_emoji_cat_travel;
+            case ID_ACTIVITIES: return R.drawable.ic_emoji_cat_activity;
+            case ID_OBJECTS: return R.drawable.ic_emoji_cat_objects;
+            case ID_SYMBOLS: return R.drawable.ic_emoji_cat_symbols;
+            case ID_FLAGS: return R.drawable.ic_emoji_cat_flags;
+            default: return mCategoryTabIconId[categoryId];
         }
-        return mCategoryTabIconId[categoryId];
     }
 
     public String getAccessibilityDescription(final int categoryId) {

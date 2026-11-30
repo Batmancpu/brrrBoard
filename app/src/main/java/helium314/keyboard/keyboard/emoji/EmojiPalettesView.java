@@ -815,6 +815,7 @@ public final class EmojiPalettesView extends LinearLayout
     public MainKeyboardView getBottomRowKeyboardForMorph() {
         return !mSearchMode && !mExpandedMode ? mBottomRowKeyboard : null;
     }
+    public MainKeyboardView getGlassBottomRowKeyboard() { return mBottomRowKeyboard; }
 
     public void enterSearchMode() {
         initialize();
@@ -2395,7 +2396,7 @@ public final class EmojiPalettesView extends LinearLayout
                 // Set contrasting color for the icon so it's visible on the accent circle
                 double y = (299 * android.graphics.Color.red(accentColor) + 587 * android.graphics.Color.green(accentColor) + 114 * android.graphics.Color.blue(accentColor)) / 1000.0;
                 int contrastColor = y >= 128 ? android.graphics.Color.BLACK : android.graphics.Color.WHITE;
-                ((TabImageView) current).setColorFilter(contrastColor, android.graphics.PorterDuff.Mode.SRC_IN);
+                Settings.getValues().mColors.setColor((ImageView) current, ColorType.EMOJI_CATEGORY);
             }
         }
         updateContextSmartVisibility();
@@ -2496,16 +2497,16 @@ public final class EmojiPalettesView extends LinearLayout
         public TabImageView(Context context) {
             super(context);
             // Start faded by default
-            setAlpha(0.64f);
+            setAlpha(0.58f);
         }
 
         public void setSelectedCategory(boolean selected, int accentColor) {
             mIsSelectedCategory = selected;
-            mCirclePaint.setColor(accentColor);
+            mCirclePaint.setColor(KeyboardTheme.isDarkThemeActive(getContext()) ? 0x22ffffff : 0x1a313842);
             if (selected) {
-                setAlpha(1.0f);
+                setAlpha(0.95f);
             } else {
-                setAlpha(0.64f);
+                setAlpha(0.58f);
                 // restore normal unselected tint via clearColorFilter
                 clearColorFilter();
             }

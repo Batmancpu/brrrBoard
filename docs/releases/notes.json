@@ -1,46 +1,26 @@
 {
   "schema": 1,
-  "summary": "Swipe and Glass, contextual typing, and responsive motion",
+  "summary": "Ruby microphone glow and responsive Liquid Glass",
   "changes": [
     {
-      "title": "Start the bundled swipe decoder",
-      "detail": "Load the context model actually shipped with FUTO, accept shifted QWERTY letter codes, and check pinned model assets and native libraries in each APK. Keep structured and protected editor text out of the swipe context model."
+      "title": "Light glass with clearer keycaps",
+      "detail": "Cool neutral tray, stronger white keycap separation, gentle rims and light-only recalibrated defaults. Dark profile values and stored custom preferences are retained."
     },
     {
-      "title": "Import the right swipe decoder for the running process",
-      "detail": "Accept multi-ABI archives when one library matches the keyboard process. Report bitness and CPU mismatches separately, preserve approved checksums, and make verified legacy files read-only before native loading."
+      "title": "Action-key light follows real presses",
+      "detail": "The actual contextual Return or Emoji Search key casts a subtle palette-aware spill and directional neighboring key edges. Presses brighten and expand the spill; release decays on elapsed time. Native hit geometry is unchanged."
     },
     {
-      "title": "Show blur availability in Glass Studio",
-      "detail": "Display Android cross-window blur status and the keyboard renderer request. The layered tint provides depth when window blur is unavailable."
+      "title": "Ruby voice lighting",
+      "detail": "Ruby and Red Harmony microphone styles use session-local PCM amplitude and existing voice state. A cached Canvas fallback covers older Android; nearby surface and key spill are independently configurable."
     },
     {
-      "title": "Show spacing controls for bundled swipe",
-      "detail": "Offer swipe spacing settings with the bundled engine alongside imported decoders."
+      "title": "Local optical refraction and icons",
+      "detail": "Bounded keyboard-owned popup display lists and internal panel lenses provide API 33+ refraction, with no host capture. Refined keyboard and category vectors preserve native roles."
     },
     {
-      "title": "Website and email typing",
-      "detail": "URL-only and email layouts offer direct domain keys and long-press choices. Combined browser address/search fields keep ordinary spacing. The aggressive correction preference cannot override literal field policy."
-    },
-    {
-      "title": "Proton Pass from the suggestion strip",
-      "detail": "Open installed Proton Pass from supported login fields when the Android inline Autofill provider has no visible suggestions, including when its chips fail to load."
-    },
-    {
-      "title": "Personal Vault",
-      "detail": "Suggest repeated names, email addresses and explicitly labeled non-password PINs from encrypted no-backup storage. PIN suggestions stay in the original app. Manage entries in the protected BR Brain dashboard."
-    },
-    {
-      "title": "Keep same-locale autocorrection restraint",
-      "detail": "Use locale equality across dictionaries so valid words still require the normal contextual confidence margin."
-    },
-    {
-      "title": "Keyboard motion and tactile feedback",
-      "detail": "Spring-based key release, popup, contextual chip, voice and toolbar motion, plus a brief key-label settle when changing typing layers. Key hit targets remain stable. System haptics distinguish letters, modifiers, space and actions."
-    },
-    {
-      "title": "Verify offline permissions before publication",
-      "detail": "Check network permission removal in the debug APK and verify the signed Obtainium APK's final 16 KB alignment."
+      "title": "Glass Studio controls",
+      "detail": "Staged lighting controls, adaptive single-line action buttons and bounded scroll content preserve Apply and Cancel semantics."
     }
   ]
 }

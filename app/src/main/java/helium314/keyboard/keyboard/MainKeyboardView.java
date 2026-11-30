@@ -689,6 +689,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @Override
     public void onKeyPressed(@NonNull final Key key, final boolean withPreview) {
         key.onPressed();
+        notifyGlassKeyPress(key,true);
         startKeyPressMotion(key, true);
         invalidateKey(key);
 
@@ -707,7 +708,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         try {
             getLocationInWindow(mOriginCoords);
             mKeyPreviewChoreographer.placeAndShowKeyPreview(key, getKeyboard().mIconsSet, getKeyDrawParams(),
-                    getPreviewPopupBoundsWidth(), mOriginCoords, mDrawingPreviewPlacerView);
+                    getPreviewPopupBoundsWidth(), mOriginCoords, mDrawingPreviewPlacerView, this);
         } finally {
             Trace.endSection();
         }
@@ -735,6 +736,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @Override
     public void onKeyReleased(@NonNull final Key key, final boolean withAnimation) {
         key.onReleased();
+        notifyGlassKeyPress(key,false);
         startKeyPressMotion(key, false);
         invalidateKey(key);
         if (key.hasPreview()) {

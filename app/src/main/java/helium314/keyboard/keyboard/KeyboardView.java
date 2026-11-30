@@ -74,6 +74,26 @@ public class KeyboardView extends View {
     private final Rect mKeyBackgroundPadding = new Rect();
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
     private Colors mColors;
+    private helium314.keyboard.latin.BoardGlassLighting mGlassLighting;
+    private boolean mGlassDark;
+    private final Paint mGlassRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    public void setGlassLighting(helium314.keyboard.latin.BoardGlassLighting lighting) { mGlassLighting = lighting; }
+    public int getOpticalAccentColor() { return mColors.getOgFrostKeyAccent()!=0 ? mColors.getOgFrostKeyAccent() : mColors.getIosSearchKeyAccent(); }
+    public Key getOpticalAnchorKey() {
+        if (mKeyboard == null || getOpticalAccentColor()==0 || !isShown()) return null;
+        for (Key key : mKeyboard.getSortedKeys()) if (!isEmojiMorphHidden(key.getCode()) && isIosContextualAction(key,mKeyboard)) return key;
+        return null;
+    }
+    public void getOpticalKeyBounds(Key key, android.graphics.RectF out) {
+        final int x=key.getDrawX()+getPaddingLeft(), y=key.getY()+getPaddingTop();
+        out.set(x-mKeyBackgroundPadding.left,y-mKeyBackgroundPadding.top,x+key.getDrawWidth()+mKeyBackgroundPadding.right,y+key.getHeight()+mKeyBackgroundPadding.bottom);
+    }
+    protected final void notifyGlassKeyPress(Key key, boolean down) { if(mGlassLighting!=null) mGlassLighting.pressed(this,key,down); }
+    private void requestGlassGeometry() {
+        if (!(this instanceof MainKeyboardView)) return;
+        android.view.ViewParent p=getParent();
+        while(p!=null) { if(p instanceof helium314.keyboard.latin.RoundedKeyboardFrameView) { ((helium314.keyboard.latin.RoundedKeyboardFrameView)p).getGlassLighting().requestGeometry(); return; } p=p.getParent(); }
+    }
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
 
@@ -250,6 +270,8 @@ public class KeyboardView extends View {
             }
 
             mKeyboard = keyboard;
+            mGlassDark=KeyboardTheme.isDarkThemeActive(getContext());
+            requestGlassGeometry();
             mKeyScaleForText = (float) Math.sqrt(1 / Settings.getValues().mKeyboardHeightScale);
             final int scaledKeyHeight = (int) ((keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap)
                     * mKeyScaleForText);
@@ -513,6 +535,7 @@ public class KeyboardView extends View {
             final Drawable background = key.selectBackgroundDrawable(
                     mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
             onDrawKeyBackground(key, canvas, background);
+            if (mGlassLighting != null && !mRenderingMorphArtwork) mGlassLighting.drawKeyEdge(canvas,key);
         }
         onDrawKeyTopVisuals(key, canvas, paint, params);
 
@@ -572,7 +595,17 @@ public class KeyboardView extends View {
             // Match the illustrated rounded-rectangle keycaps without changing hit targets or the glass background.
             mBackgroundPaint.setColor(KeyBackgroundUtils.fillColorFor(mColors, frostedColorType, key.isPressed() || key.isLocked()));
             final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density);
+            if (!mGlassDark) {
+                mGlassRimPaint.setStyle(Paint.Style.FILL);
+                mGlassRimPaint.setColor(0x18000000);
+                canvas.drawRoundRect(bgX,bgY+1,bgX+bgWidth,bgY+bgHeight+1,radius,radius,mGlassRimPaint);
+            }
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
+            final float rim=getResources().getDisplayMetrics().density*.75f;
+            mGlassRimPaint.setStyle(Paint.Style.STROKE);
+            mGlassRimPaint.setStrokeWidth(rim);
+            mGlassRimPaint.setColor(mGlassDark ? 0x18ffffff : 0x90ffffff);
+            if(bgWidth>rim*2 && bgHeight>rim*2) canvas.drawRoundRect(bgX+rim/2,bgY+rim/2,bgX+bgWidth-rim/2,bgY+bgHeight-rim/2,radius,radius,mGlassRimPaint);
             return;
         }
 
@@ -1133,6 +1166,8 @@ public class KeyboardView extends View {
     public void updateThemeColors(final Colors colors) {
         mFrostedRoleDrawables.clear();
         mColors = colors;
+        mGlassDark=KeyboardTheme.isDarkThemeActive(getContext());
+        requestGlassGeometry();
         if (mKeyBackground != null) {
             colors.setColor(mKeyBackground,
                     this instanceof MoreSuggestionsView ? ColorType.MORE_SUGGESTIONS_WORD_BACKGROUND
@@ -1199,6 +1234,7 @@ public class KeyboardView extends View {
     public void onVisibilityAggregated(final boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (!isVisible) cancelLayerPresentation();
+        requestGlassGeometry();
     }
 
     @Override

@@ -2,6 +2,10 @@
 
 Snapshot: 2026-11-29. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
+## 2026-11-30 — Ruby and press-reactive glass source candidate
+
+Owner requested red-only premium voice glow and real action-key press/release spill, integrated with the light-mode, icon, optics and Glass Studio upgrade. Base is verified v1.0.406. Source changes use actual keyboard/emoji row geometry, a bounded elapsed-time press envelope, session-local amplitude, a cached API 33 shader and fallback, and keyboard-owned popup display lists. No network permissions or host capture. Light defaults recalibrated; saved preferences and dark defaults retained. Added press-envelope regression tests. Physical Vivo/ColorOS output, exact icon appearance and 60/120 Hz pacing remain handset checks; do not claim measured frame performance before testing. Exact-source Android CI and signed release evidence pending.
+
 ## 2026-11-30 — Signed release v1.0.406 verified
 
 The three requested implementation batches and follow-up repairs published from exact source `6b5aa9658008a36d45663753629749ca4bcfe2d6`. [Debug CI 46476909230](https://github.com/Batmancpu/brrrBoard/actions/runs/46476909230) and [Obtainium CI 46476909530](https://github.com/Batmancpu/brrrBoard/actions/runs/46476909530) completed successfully. The [v1.0.406 release](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.406) published at 2026-11-30T17:55:26Z. The downloaded APK is 105,670,769 bytes, SHA-256 `c7bb22b0236dbc651272e1fb510181479a7c6f02f003da08d5304055152887ac`. It matches GitHub metadata and the notes, has the same signing certificate as v1.0.403, passes 16 KB ZIP alignment, and declares package `com.mangoloads.board` and version code 406. Neither network permission is declared, backup remains disabled, and the ordinary update omits ASR weights. [Direct APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.406/brrBoard.apk)

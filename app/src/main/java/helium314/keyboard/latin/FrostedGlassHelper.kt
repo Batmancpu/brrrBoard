@@ -935,8 +935,8 @@ object FrostedGlassHelper {
         if (lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
         val dark = ColorUtils.calculateLuminance(color) < 0.35
         val lighting = intArrayOf(
-            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.16f else 0.55f),
-            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.07f else 0.30f),
+            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.16f else 0.10f),
+            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.07f else 0.04f),
             color,
             ColorUtils.blendARGB(color, Color.BLACK, if (dark) 0.18f else 0.07f)
         )
@@ -1025,7 +1025,7 @@ object FrostedGlassHelper {
             else prefs.getInt(Settings.PREF_FROSTED_COLOR_BLEND, Defaults.PREF_FROSTED_COLOR_BLEND)) / 100f
 
         // Base tint: black for dark mode, white for light mode
-        val baseColor = if (isNight) Color.BLACK else Color.WHITE
+        val baseColor = if (isNight) Color.BLACK else 0xffcfd4dc.toInt()
 
         // Blend with system wallpaper/accent color if the user has color blend > 0
         val blendedColor = if (colorBlendPct > 0f) {
@@ -1033,7 +1033,7 @@ object FrostedGlassHelper {
                 val accentRes = if (isNight) android.R.color.system_accent1_700
                     else android.R.color.system_accent1_300
                 val accentColor = ContextCompat.getColor(context, accentRes)
-                ColorUtils.blendARGB(baseColor, accentColor, colorBlendPct.coerceIn(0f, 1f))
+                ColorUtils.blendARGB(baseColor, accentColor, (colorBlendPct*if(isNight)1f else .25f).coerceIn(0f, 1f))
             } catch (e: Exception) {
                 Log.w(TAG, "Could not read system accent for Samsung blur tint; using base color", e)
                 baseColor
@@ -1043,7 +1043,7 @@ object FrostedGlassHelper {
         }
 
         // Apply the user's transparency as the alpha of the tint overlay
-        val tintAlpha = bgTransparency.coerceIn(0, 255)
+        val tintAlpha = (if(isNight) bgTransparency else 255-bgTransparency).coerceIn(0, 255)
         return ColorUtils.setAlphaComponent(blendedColor, tintAlpha)
     }
 

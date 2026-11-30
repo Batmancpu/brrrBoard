@@ -32,6 +32,11 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
+    val glassLighting = BoardGlassLighting(this)
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
+        super.onLayout(changed,l,t,r,b)
+        glassLighting.requestGeometry()
+    }
     private val clipPath = Path()
     private val outlineClipPath = Path()
     private val topHighlightPath = Path()
@@ -197,6 +202,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        glassLighting.close()
         super.onDetachedFromWindow()
         context.prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
         staticDustOverlay.clear()
@@ -243,6 +249,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         } else {
             staticDustOverlay.clear()
         }
+        glassLighting.drawBed(canvas)
         super.dispatchDraw(canvas)
         drawTopGlassHighlight(canvas)
     }
@@ -257,7 +264,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         if (radius <= density) return
 
         val isDark = KeyboardTheme.isDarkThemeActive(context)
-        val baseAlpha = if (isDark) 0x52 else 0x30
+        val baseAlpha = if (isDark) 0x52 else 0x92
         val style = (KeyboardTheme.livePreviewHighlightStyle ?: context.prefs().getInt(
             Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
             Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE

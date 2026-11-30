@@ -22,6 +22,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -137,6 +140,7 @@ fun FrostedGlassAdjustDialog(
 
     // 2. The temporary live state for the sliders
     var snapshot by remember { mutableStateOf(initialSnapshot) }
+    var lighting by remember { mutableStateOf(helium314.keyboard.latin.GlassLightingOptions.saved(context)) }
     var isSaved by remember { mutableStateOf(false) }
     var previewTouched by remember { mutableStateOf(false) }
     // Edge reflection uses a transient renderer override; Cancel/process death writes nothing.
@@ -154,6 +158,13 @@ fun FrostedGlassAdjustDialog(
         LatinIME.getInstance()?.requestFrostedLivePreviewRefresh()
     }
 
+
+    fun previewLighting(next: helium314.keyboard.latin.GlassLightingOptions) {
+        lighting=next
+        previewTouched=true
+        helium314.keyboard.latin.GlassLightingOptions.preview=next
+        LatinIME.getInstance()?.requestFrostedLivePreviewRefresh()
+    }
 
     fun applyLivePreview(
         profile: FrostedProfileSnapshot,
@@ -194,6 +205,7 @@ fun FrostedGlassAdjustDialog(
             .putFloat(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT, values.dark.dustAlpha.coerceIn(1f, 10f))
             .putBoolean(Settings.PREF_FROSTED_DUST_ENABLED, values.dustEnabled)
             .putInt(Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE, selectedHighlightStyle)
+            .also { lighting.persist(it) }
             .also { editor -> if (wallpaperUri == null) editor.remove("pref_frosted_preview_wallpaper_uri") else editor.putString("pref_frosted_preview_wallpaper_uri", wallpaperUri) }
             .apply()
     }
@@ -237,10 +249,12 @@ fun FrostedGlassAdjustDialog(
                 KeyboardTheme.livePreviewHighlightStyle = null
                 KeyboardTheme.themeOverride = null
                 KeyboardTheme.livePreviewValues = null
+                helium314.keyboard.latin.GlassLightingOptions.preview = null
                 if (previewTouched) requestFinalFrostedSync()
             } else if (event == Lifecycle.Event.ON_RESUME && previewTouched && !isSaved) {
                 KeyboardTheme.themeOverride = activeProfile
                 KeyboardTheme.livePreviewHighlightStyle = selectedHighlightStyle
+                helium314.keyboard.latin.GlassLightingOptions.preview=lighting
                 applyLivePreview(if (activeProfile == "light") snapshot.light else snapshot.dark)
             }
         }
@@ -254,6 +268,7 @@ fun FrostedGlassAdjustDialog(
             // Clear spoofing state
             KeyboardTheme.themeOverride = null
             KeyboardTheme.livePreviewValues = null
+                helium314.keyboard.latin.GlassLightingOptions.preview = null
             
             // Avoid a destructive keyboard-theme rebuild when the sheet was only opened.
             if (previewTouched || isSaved) requestFinalFrostedSync()
@@ -368,9 +383,9 @@ fun FrostedGlassAdjustDialog(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .wrapContentHeight()
-                    .padding(16.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .padding(8.dp)
                     .clip(panelShape)
                     .then(
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -390,14 +405,14 @@ fun FrostedGlassAdjustDialog(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight()
+                        .fillMaxSize()
                 ) {
                     Column(
                         modifier = Modifier
-                            .weight(1f, fill = false)
+                            .weight(1f)
                             .verticalScroll(contentScrollState)
-                            .padding(20.dp)
+                            .padding(16.dp)
+                            .padding(bottom=16.dp)
                     ) {
                         Text("Glass Studio", style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface)
@@ -722,6 +737,23 @@ fun FrostedGlassAdjustDialog(
 
                             }
                             2 -> {
+                        // Optical settings are staged until Apply, just like the glass profile.
+                        Text("Accent key bleed", style=MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                            Text("Accent key bleed",Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked=lighting.accent,onCheckedChange={previewLighting(lighting.copy(accent=it))})
+                        }
+                        Text("Bleed intensity: "+lighting.intensity+"%")
+                        SettingsSlider(value=lighting.intensity.toFloat(),onValueChange={previewLighting(lighting.copy(intensity=it.toInt()))},valueRange=0f..100f,enabled=lighting.accent)
+                        Text("Voice mic glow",style=MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick={previewLighting(lighting.copy(harmony=false))},modifier=Modifier.weight(1f),contentPadding=PaddingValues(4.dp)) { Text(if(!lighting.harmony) "Ruby ✓" else "Ruby",maxLines=1) }
+                            OutlinedButton(onClick={previewLighting(lighting.copy(harmony=true))},modifier=Modifier.weight(1f),contentPadding=PaddingValues(4.dp)) { Text(if(lighting.harmony) "Red Harmony ✓" else "Red Harmony",maxLines=1) }
+                        }
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                            Text("Mic key bleed",Modifier.weight(1f))
+                            androidx.compose.material3.Switch(checked=lighting.micBleed,onCheckedChange={previewLighting(lighting.copy(micBleed=it))})
+                        }
                         // Slider 6: Special Key Vibrance
                         Column(modifier = Modifier.padding(vertical = 8.dp)) {
                             Text(
@@ -752,11 +784,12 @@ fun FrostedGlassAdjustDialog(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val fontScale=LocalDensity.current.fontScale
+                            val columns=if(maxWidth < 264.dp || fontScale>1.45f) 1 else 3
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(modifier=Modifier.fillMaxWidth(),maxItemsInEachRow=columns,
+                                horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             OutlinedButton(
                                 onClick = {
                                     val resetProfile = if (activeProfile == "light") {
@@ -798,10 +831,12 @@ fun FrostedGlassAdjustDialog(
                                         Defaults.PREF_FROSTED_DUST_ENABLED
                                     )
                                     previewHighlightStyle(Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE)
+                                    previewLighting(helium314.keyboard.latin.GlassLightingOptions())
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .heightIn(min=48.dp),
+                                contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),
                                 shape = SettingsVisuals.actionShape,
                                 border = androidx.compose.foundation.BorderStroke(
                                     1.dp,
@@ -811,29 +846,22 @@ fun FrostedGlassAdjustDialog(
                                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             ) {
-                                Text(
-                                    text = stringResource(R.string.button_reset),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                GlassRailLabel(stringResource(R.string.button_reset),FontWeight.Medium)
                             }
 
                             FilledTonalButton(
                                 onClick = onDismissRequest,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .heightIn(min=48.dp),
+                                contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),
                                 shape = SettingsVisuals.actionShape,
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     contentColor = MaterialTheme.colorScheme.onSurface
                                 )
                             ) {
-                                Text(
-                                    text = stringResource(android.R.string.cancel),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                GlassRailLabel(stringResource(android.R.string.cancel),FontWeight.Medium)
                             }
 
                             Button(
@@ -844,18 +872,16 @@ fun FrostedGlassAdjustDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .heightIn(min=48.dp),
+                                contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),
                                 shape = SettingsVisuals.actionShape,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 )
                             ) {
-                                Text(
-                                    text = "Apply",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                GlassRailLabel("Apply",FontWeight.Bold)
+                            }
                             }
                         }
                     }
@@ -903,4 +929,17 @@ private fun GlassBlurStatus(modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+@Composable
+private fun GlassRailLabel(label:String,weight:FontWeight) {
+    val style=MaterialTheme.typography.labelLarge.copy(fontWeight=weight)
+    val measurer=rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+        val available=with(LocalDensity.current){maxWidth.toPx()}
+        val measured=measurer.measure(AnnotatedString(label),style=style).size.width
+        val size=if(style.fontSize.value.isFinite()) style.fontSize.value else 14f
+        val scale=(available/maxOf(1,measured)).coerceIn(.45f,1f)
+        Text(label,style=style.copy(fontSize=(size*scale).sp),maxLines=1,softWrap=false)
+    }
 }

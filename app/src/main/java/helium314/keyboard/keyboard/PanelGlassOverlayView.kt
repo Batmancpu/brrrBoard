@@ -280,7 +280,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
             recordState.invalidate()
             renderNode.setPosition(0, 0, width, recordedHeight)
             val baseEffect = RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL)
-            renderNode.setRenderEffect(if (sceneRefraction && Build.VERSION.SDK_INT >= 33)
+            renderNode.setRenderEffect(if (Build.VERSION.SDK_INT >= 33)
                 ClipboardSceneLens.effect(baseEffect,width,recordedHeight,bleed,resources.displayMetrics.density)
                 else baseEffect)
         }

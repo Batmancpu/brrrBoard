@@ -356,7 +356,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             val saturatedColor = ColorUtils.HSLToColor(hsl)
                             ColorUtils.setAlphaComponent(saturatedColor, alpha)
                         }
-                        val actionAlpha = (15 + (keyTransparency / 255f * 240)).toInt().coerceIn(0, 255)
+                        val actionAlpha = if(isNight) (15 + (keyTransparency / 255f * 240)).toInt().coerceIn(0, 255) else (255-keyTransparency).coerceIn(0,255)
                         // Keep automatic OG surfaces neutral; wallpaper color is reserved for keys that act.
                         val systemAccentColor = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent1_100)
                             else ContextCompat.getColor(context, android.R.color.system_accent1_200)
@@ -372,15 +372,14 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                         // Palette selection must not tint shared toolbar, shift, popup or glass roles.
                         val accent = ColorUtils.setAlphaComponent(neutralActionColor, actionAlpha)
                         val bgBlendRatio = if (isNight) (colorBlendVal - 0.1f).coerceIn(0f, 1f)
-                            else (colorBlendVal + 0.1f).coerceIn(0f, 1f)
+                            else (colorBlendVal * .25f).coerceIn(0f,.25f)
                         val baseBg = if (isNight) {
                             val neutralTarget = ContextCompat.getColor(context, android.R.color.system_neutral1_800)
                             ColorUtils.blendARGB(systemNeutralColor, neutralTarget, bgBlendRatio)
                         } else {
-                            val neutralTarget = ContextCompat.getColor(context, android.R.color.system_neutral1_100)
-                            ColorUtils.blendARGB(systemNeutralColor, neutralTarget, bgBlendRatio)
+                            ColorUtils.blendARGB(0xffcfd4dc.toInt(), systemAccentColor, bgBlendRatio)
                         }
-                        val bgAlpha = if (isNight) bgTransparency else (bgTransparency * 0.8f).toInt().coerceAtMost(255)
+                        val bgAlpha = if (isNight) bgTransparency else (255-bgTransparency).coerceIn(0,255)
                         val background = boostSaturation(ColorUtils.setAlphaComponent(baseBg, bgAlpha))
                         val keyBgBase = if (isNight) {
                             val baseColor = ContextCompat.getColor(context, android.R.color.system_neutral1_800)
@@ -388,13 +387,10 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             val finalBlendRatio = (colorBlendVal * 0.7f * alphabetVibrancyVal).coerceIn(0f, 1f)
                             ColorUtils.blendARGB(baseColor, neutralColor, finalBlendRatio)
                         } else {
-                            val baseColor = ContextCompat.getColor(context, android.R.color.system_neutral1_0)
-                            val neutralColor = ContextCompat.getColor(context, android.R.color.system_neutral1_100)
-                            val finalBlendRatio = (colorBlendVal * 0.6f * alphabetVibrancyVal).coerceIn(0f, 1f)
-                            ColorUtils.blendARGB(baseColor, neutralColor, finalBlendRatio)
+                            0xfffafcff.toInt()
                         }
 
-                        val keyAlpha = (10 + (keyTransparency / 255f * 245)).toInt().coerceIn(0, 255)
+                        val keyAlpha = if(isNight) (10 + (keyTransparency / 255f * 245)).toInt().coerceIn(0, 255) else (255-keyTransparency).coerceIn(0,255)
                         val keyBackground = boostAlphabetSaturation(ColorUtils.setAlphaComponent(keyBgBase, keyAlpha))
                         val neutralFunctionalBase = if (isNight)
                             ContextCompat.getColor(context, android.R.color.system_neutral1_700)
@@ -406,10 +402,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             val finalBlendRatio = (colorBlendVal * 0.7f * specialVibrancyVal).coerceIn(0f, 1f)
                             ColorUtils.blendARGB(baseColor, neutralColor, finalBlendRatio)
                         } else {
-                            val baseColor = ContextCompat.getColor(context, android.R.color.system_neutral1_0)
-                            val neutralColor = ContextCompat.getColor(context, android.R.color.system_neutral1_100)
-                            val finalBlendRatio = (colorBlendVal * 0.6f * specialVibrancyVal).coerceIn(0f, 1f)
-                            ColorUtils.blendARGB(baseColor, neutralColor, finalBlendRatio)
+                            0xffe9edf3.toInt()
                         }
                         // Keep neutral base roles unchanged; only actual action keys select the accent.
                         val scopedRoles = FrostAccentRoles.palette(false,
@@ -418,12 +411,12 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                         val specialKeyBackground = boostSpecialSaturation(
                             ColorUtils.setAlphaComponent(scopedRoles.special, keyAlpha))
                         val enterKeyBackground = specialKeyBackground
-                        val ogFrostKeyAccent = if (ogTinted) appleActionAccent else 0
+                        val ogFrostKeyAccent = if (ogTinted) { if(isNight) appleActionAccent else boostSpecialSaturation(appleActionAccent) } else 0
 
                         val keyText = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-                            else ContextCompat.getColor(context, android.R.color.system_accent3_900)
+                            else 0xe61c1c1e.toInt()
                         val keyHintText = if (isNight) keyText
-                            else ContextCompat.getColor(context, android.R.color.system_accent3_700)
+                            else 0xcc242426.toInt()
                         
                         DefaultColors(
                             themeStyle,
@@ -443,6 +436,12 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                             systemAccent = systemAccentColor,
                             systemNeutral = systemNeutralColor,
                             ogFrostKeyAccent = ogFrostKeyAccent,
+                            ogFrostKeyAccentForeground = if(isNight) {
+                                if(ogFrostKeyAccent!=0 && ColorUtils.calculateContrast(android.graphics.Color.WHITE,ogFrostKeyAccent)>=4.5) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                            } else {
+                                val visible=ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ogFrostKeyAccent,keyAlpha),0xffd5dae2.toInt())
+                                if(ColorUtils.calculateContrast(0xfff7faff.toInt(),visible)>=4.5) 0xfff7faff.toInt() else 0xff242426.toInt()
+                            },
                             ogFrostSystemAccent = wallpaperAccent,
                             roundedBoardKeycaps = prefs.getBoolean(FrostAccentRoles.PREF_ROUNDED_KEYCAPS, FrostAccentRoles.DEFAULT_ROUNDED_KEYCAPS)
                         )
