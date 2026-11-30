@@ -3,6 +3,10 @@
   "summary": "Swipe and Glass, contextual typing, and responsive motion",
   "changes": [
     {
+      "title": "Start the bundled swipe decoder",
+      "detail": "Load the context model actually shipped with FUTO, accept shifted QWERTY letter codes, and check pinned model assets and native libraries in each APK."
+    },
+    {
       "title": "Import the right swipe decoder for the running process",
       "detail": "Accept multi-ABI archives when one library matches the keyboard process. Report bitness and CPU mismatches separately, preserve approved checksums, and make verified legacy files read-only before native loading."
     },

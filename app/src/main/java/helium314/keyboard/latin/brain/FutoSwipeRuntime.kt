@@ -12,6 +12,7 @@ import org.futo.ml.inference.SwipeDecoder
 import java.io.File
 import java.io.IOException
 import java.util.Locale
+import java.util.WeakHashMap
 import kotlin.math.abs
 
 /** In-memory adapter for the APK-bundled FUTO Swipe decoder. */
@@ -21,6 +22,7 @@ internal class FutoSwipeRuntime {
     private data class Layout(val cx:FloatArray,val cy:FloatArray)
     private val lock=Any()
     @Volatile private var state:State?=null
+    private val layouts = WeakHashMap<Keyboard, Layout?>()
 
     fun prepare(context:Context,dictionary:DictionaryCollection) {
         synchronized(lock) {
@@ -63,12 +65,23 @@ internal class FutoSwipeRuntime {
     }
 
     fun decode(pointers:InputPointers,keyboard:Keyboard,ngramContext:NgramContext,useContext:Boolean):List<String>? {
-        val current=state?:return null
-        val layout=layout(keyboard)?:return null
+        // Do not block the geometric fallback while the model is warming.
+        if (state == null) return null
+        return synchronized(lock) {
+            val current = state ?: return@synchronized null
+            decode(current, pointers, keyboard, ngramContext, useContext)
+        }
+    }
+
+    private fun decode(current: State, pointers: InputPointers, keyboard: Keyboard,
+                       ngramContext: NgramContext, useContext: Boolean): List<String>? {
+        if (!layouts.containsKey(keyboard)) layouts[keyboard] = layout(keyboard)
+        val layout = layouts[keyboard] ?: return null
         val count=pointers.pointerSize
         if(count !in 2..MAX_POINTS)return null
         val ids=pointers.pointerIds
-        if(ids.size<count||ids.take(count).distinct().size!=1)return null
+        if (ids.size < count) return null
+        for (index in 1 until count) if (ids[index] != ids[0]) return null
         val rawX=pointers.xCoordinates;val rawY=pointers.yCoordinates;val rawT=pointers.times
         if(rawX.size<count||rawY.size<count||rawT.size<count)return null
         val width=keyboard.mOccupiedWidth;val height=keyboard.mOccupiedHeight
@@ -101,7 +114,15 @@ internal class FutoSwipeRuntime {
     }
 
     fun reset() {
-        synchronized(lock){val old=state;state=null;if(old!=null){runCatching{old.engine.close()};FutoSwipeTrie.destroy(old.trie)}}
+        synchronized(lock) {
+            val old = state
+            state = null
+            layouts.clear()
+            if (old != null) {
+                runCatching { old.engine.close() }
+                FutoSwipeTrie.destroy(old.trie)
+            }
+        }
     }
 
     private fun installModels(context:Context):Models {
@@ -110,9 +131,10 @@ internal class FutoSwipeRuntime {
         copy(context,"honorable_sturgeon/metadata.json",root)
         val decoder=copy(context,"magic_macaw/model_fp32.pte",root)
         copy(context,"magic_macaw/metadata.json",root)
-        val lm=copy(context,"hungry_jellyfish/context_lm.pte",root)
-        copy(context,"hungry_jellyfish/metadata.json",root)
-        val vocab=copy(context,"hungry_jellyfish/vocab.txt",root)
+        val lm=copy(context,"chosen_planarian/context_lm.pte",root)
+        copy(context,"chosen_planarian/metadata.json",root)
+        val vocab=copy(context,"chosen_planarian/vocab.txt",root)
+        copy(context,"scoring.json",root)
         return Models(encoder.absolutePath,decoder.absolutePath,lm.absolutePath,vocab.absolutePath)
     }
 
@@ -131,7 +153,9 @@ internal class FutoSwipeRuntime {
 
     private fun layout(keyboard:Keyboard):Layout? {
         if(keyboard.mOccupiedWidth<=0||keyboard.mOccupiedHeight<=0)return null
-        val keys=keyboard.sortedKeys.filter{it.code in 'a'.code..'z'.code}
+        val keys = keyboard.sortedKeys.filter { key ->
+            key.code in 'a'.code..'z'.code || key.code in 'A'.code..'Z'.code
+        }
         if(keys.size!=26)return null
         val avg=keys.map{it.height.toFloat()}.average().toFloat()
         val rows=mutableListOf<MutableList<Key>>()
@@ -152,7 +176,7 @@ internal class FutoSwipeRuntime {
     private companion object {
         const val TAG="FutoSwipeRuntime"
         const val ASSET_ROOT="futo-swipe"
-        const val CACHE_DIR="futo-swipe-models-202611"
+        const val CACHE_DIR="futo-swipe-models-planarian"
         const val TOP_K=4
         const val BEAM_WIDTH=300
         const val MAX_POINTS=2048

@@ -160,6 +160,7 @@ jobs:
           python3 tools/audit_public_apk.py --apk "$APK"
           python3 tools/verify_contextlm_experiment_packaging.py "$APK"
           python3 tools/dictionary/verify_context.py --apk "$APK"
+          python3 tools/verify_futo_swipe_packaging.py "$APK"
           bash tools/verify-voice-model-packaging.sh "$APK" unbundled
           python3 tools/verify_clean_dictionary_assets.py "$APK"
           bash tools/verify-gtcrn-packaging.sh "$APK"

@@ -20,3 +20,6 @@
 -keep class com.android.inputmethod.latin.utils.BinaryDictionaryUtils { native <methods>; }
 -keep class com.android.inputmethod.keyboard.ProximityInfo { native <methods>; }
 -keep class com.android.inputmethod.latin.utils.WordInputEventForPersonalization { *; }
+# FUTO's native bridge registers its decoder and constructs result objects.
+-keep class org.futo.ml.inference.SwipeDecoder { native <methods>; }
+-keep class org.futo.ml.inference.SwipeDecoder$* { *; }

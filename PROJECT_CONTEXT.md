@@ -14,6 +14,10 @@ Explicit URL and email layouts use the existing keyboard parser and cached edito
 
 Use bounded, critically damped presentation for iOS 27-profile key releases, letter/symbol/numpad legend settles, popups, auxiliary suggestion text, toolbar and voice statuses. Keep the existing Emoji Browse geometry morph, immediate Clipboard surface, and accepted original suggestion Scale. Preserve native hit targets, system animation/accessibility and battery policy, and custom haptic duration. Add build-time verification of debug network permissions and signed APK 16 KB alignment. Existing Obtainium workflow owns versioning and original signing. Physical motion pacing and OEM compositor output remain device checks.
 
+## 2026-11-30 — FUTO model packaging follow-up
+
+The previous tracking repair did not address a missing runtime asset path: the app asked for hungry_jellyfish but the pinned FUTO model tree ships chosen_planarian. Use the pinned model, vocabulary, metadata and scoring file, accept shifted ASCII QWERTY labels, and serialize mutable native decoder context. The APK gates now compare requested assets to pinned Git/LFS checksums and check all four FUTO JNI ABIs. Explains FUTO initialization failure independently of pointer tracking. Physical swipe acceptance remains pending.
+
 ## Immediate checkpoint and workstreams
 
 ## 2026-11-30 — Allow FUTO fallback with multiple active dictionaries (implementation in progress)
