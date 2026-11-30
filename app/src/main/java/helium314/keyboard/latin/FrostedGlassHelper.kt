@@ -20,6 +20,8 @@ import helium314.keyboard.latin.utils.updateSoftInputWindowLayoutParameters
 import helium314.keyboard.settings.SettingsActivity
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 import java.util.Collections
@@ -267,6 +269,7 @@ object FrostedGlassHelper {
         }
 
         if (!enable) {
+            lastRenderer = "not_requested"
             val hadAppliedFrostedGlass = windowsWithAppliedFrostedGlass.contains(window)
             val hadDefaultBlurEnabled = defaultBlurStates[window]?.enabled == true
             if (!hadAppliedFrostedGlass && !hadDefaultBlurEnabled && !hasNativeBlurFlag(window)) {
@@ -344,8 +347,10 @@ object FrostedGlassHelper {
                 cancelPendingNativeBlurCleanup(nativeState)
                 clearNativeBlurReady(nativeState)
                 if (applySamsungSemBlur(window, inputView, true, force = true)) {
+                    lastRenderer = "manufacturer_request_applied"
                     Log.i(TAG, "OVERRIDE: Force Samsung Proprietary Blur applied successfully via SemBlurInfo.")
                 } else if (applySamsungLegacyBlur(window, true)) {
+                    lastRenderer = "manufacturer_legacy_request_applied"
                     Log.i(TAG, "OVERRIDE: Force Samsung Proprietary Blur fell back to legacy semAddExtensionFlags.")
                 } else {
                     applySolidFallbackBackground(service, window, inputView)
@@ -360,7 +365,9 @@ object FrostedGlassHelper {
                         clearNativeBlurReady(nativeState)
                         if (applySamsungSemBlur(window, inputView, true)) {
                             Log.i(TAG, "AUTO: Samsung device detected (SDK >= S). Applied SemBlurInfo successfully.")
+                            lastRenderer = "manufacturer_request_applied"
                         } else if (applySamsungLegacyBlur(window, true)) {
+                            lastRenderer = "manufacturer_legacy_request_applied"
                             Log.i(TAG, "AUTO: Samsung SemBlurInfo unavailable. Fell back to legacy semAddExtensionFlags.")
                         } else {
                             applySolidFallbackBackground(service, window, inputView)
@@ -697,6 +704,7 @@ object FrostedGlassHelper {
         val cornerRadiusPx = keyboardCornerRadiusPx(service)
         val targetBlurRadius = blurRadius(service)
         if (reuseReadyNativeBlurIfPossible(service, window, inputView, nativeState, cornerRadiusPx, targetBlurRadius)) {
+            lastRenderer = "native_request_applied"
             Log.d(TAG, "Reasserted active native blur through rounded window background.")
             return false
         }
@@ -924,13 +932,20 @@ object FrostedGlassHelper {
 
     private fun applySolidFallbackBackground(context: Context, window: Window, inputView: View?) {
         val color = solidFallbackColor(context)
-        if (BuildConfig.COMPATIBILITY_EDITION && lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
-        window.setBackgroundDrawable(roundedWindowBackground(context, color))
+        if (lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
+        val dark = ColorUtils.calculateLuminance(color) < 0.35
+        val lighting = intArrayOf(
+            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.16f else 0.55f),
+            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.07f else 0.30f),
+            color,
+            ColorUtils.blendARGB(color, Color.BLACK, if (dark) 0.18f else 0.07f)
+        )
+        window.setBackgroundDrawable(roundedWindowBackground(context, color).apply {
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            colors = lighting
+        })
         inputView?.setBackgroundColor(Color.TRANSPARENT)
-        samsungBlurTarget(inputView)?.let { target ->
-            target.setBackgroundColor(color)
-            target.invalidate()
-        }
+        samsungBlurTarget(inputView)?.takeIf { it !== inputView }?.setBackgroundColor(Color.TRANSPARENT)
     }
 
     private fun solidFallbackColor(context: Context): Int {
@@ -946,8 +961,11 @@ object FrostedGlassHelper {
         }
     }
 
-    @Volatile var lastRenderer: String = "not_requested"
-        private set
+    private val renderer = MutableStateFlow("not_requested")
+    internal val rendererState = renderer.asStateFlow()
+    var lastRenderer: String
+        get() = renderer.value
+        private set(value) { renderer.value = value }
 
     @JvmStatic fun onVisibleWindow(service: InputMethodService) {
         if (!BuildConfig.COMPATIBILITY_EDITION) return

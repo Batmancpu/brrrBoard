@@ -3,6 +3,9 @@ package helium314.keyboard.latin.utils
 
 import android.content.Context
 import android.os.Build
+import android.os.Process
+import android.system.Os
+import android.system.OsConstants
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.settings.Settings
 import java.io.File
@@ -55,7 +58,13 @@ internal object SwipeDiagnostics {
     fun recordNativeLoad(context: Context?, source: String, error: Throwable?) {
         if (context == null) return
         val key = if (source == "google_system") PREF_NATIVE_GOOGLE else PREF_NATIVE_USER
-        val value = if (error == null) "loaded" else failure(error)
+        val value = if (error == null) "loaded" else {
+            val detail = failure(error)
+            if (error is UnsatisfiedLinkError && Os.sysconf(OsConstants._SC_PAGESIZE) == 16_384L &&
+                error.message.orEmpty().contains("align", ignoreCase = true)) {
+                "The library has incompatible ELF segment alignment on a 16 KB page device. $detail"
+            } else detail
+        }
         runCatching { context.protectedPrefs().edit().putString(key, value).apply() }
     }
 
@@ -100,6 +109,8 @@ internal object SwipeDiagnostics {
         appendLine("app_version=" + BuildConfig.VERSION_NAME + " source_revision=" + BuildConfig.SOURCE_REVISION + " build_type=" + BuildConfig.BUILD_TYPE)
         appendLine("android_api=" + Build.VERSION.SDK_INT + " android_release=" + safe(Build.VERSION.RELEASE) + " manufacturer=" + safe(Build.MANUFACTURER) + " model=" + safe(Build.MODEL))
         appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") + " supported_abis=" + Build.SUPPORTED_ABIS.joinToString(","))
+        appendLine("process_bitness=" + (if (Process.is64Bit()) 64 else 32) +
+            " device_page_bytes=" + Os.sysconf(OsConstants._SC_PAGESIZE))
         appendLine("gesture_input_enabled=" + gestureEnabled + " selected_engine=" + if (googleSelected) "google" else "futo")
         appendLine("google_compatible_decoder_loaded=" + JniUtils.sHaveGestureLib)
         appendLine("imported_library_present=" + library.isFile + " bytes=" + (if (library.isFile) library.length() else 0) + " sha256=" + (actualChecksum ?: "unavailable"))

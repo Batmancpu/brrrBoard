@@ -4,7 +4,6 @@ package helium314.keyboard.settings.preferences
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.widget.Toast
-import android.os.Build
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CancellationException
@@ -37,7 +36,7 @@ fun LoadGestureLibPreference(setting: Setting) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
     val prefs = ctx.protectedPrefs()
-    val abi = Build.SUPPORTED_ABIS[0]
+    val abi = gestureProcessAbi()
     val libFile = File(DeviceProtectedUtils.getFilesDir(ctx), JniUtils.JNI_LIB_IMPORT_FILE_NAME)
     val importScope = rememberCoroutineScope()
     fun renameToLibFileAndRestart(file: File, checksum: String) {
@@ -49,7 +48,8 @@ fun LoadGestureLibPreference(setting: Setting) {
         catch (error: Exception) {
             SwipeDiagnostics.recordImportFailure(ctx, error)
             file.delete()
-            Toast.makeText(ctx, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, (error as? GestureImportException)?.message
+                ?: ctx.getString(R.string.gesture_import_failed), Toast.LENGTH_LONG).show()
         }
         }
     }
@@ -69,7 +69,8 @@ fun LoadGestureLibPreference(setting: Setting) {
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {
             SwipeDiagnostics.recordImportFailure(ctx, error)
-            Toast.makeText(ctx, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, (error as? GestureImportException)?.message
+                ?: ctx.getString(R.string.gesture_import_failed), Toast.LENGTH_LONG).show()
         }
         }
     }

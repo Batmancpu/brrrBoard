@@ -2,6 +2,10 @@
 
 Snapshot: 2026-11-29. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
+## 2026-11-30 — Swipe import and Glass Studio update
+
+Based on signed v1.0.403 (source d1d3f704004b6fc922d99eff0bae677e004011c7). The earlier FUTO input gate and multi-dictionary fallback fixes already ship in that baseline. Retain the bundled decoder and encrypted correction learning. Import now checks the running process ABI, handles unambiguous multi-ABI archives, and repairs read-only mode on older approved native files. Keep the AOSP JNI reflection contract explicit for the minified variant. Glass Studio observes Android's capability and the current renderer request. Layer the fallback on the existing rounded surface with no capture or runtime dependencies. Native tap fixture replay passed with 26/27 overlay targets vs. 7/27 stock and 21/21 controls retained in each English dictionary. Actual Google library and Vivo compositor behavior require handset evidence.
+
 ## Immediate checkpoint and workstreams
 
 ## 2026-11-30 — Allow FUTO fallback with multiple active dictionaries (implementation in progress)

@@ -274,6 +274,16 @@
     <!-- Clarification which locales are available for multilingual typing -->
     <string name="locales_with_dict">Languages with dictionaries</string>
     <!-- Preferences item for loading an external gesture typing library -->
+    <string name="glass_blur_status">Cross-window blur: %1$s\nKeyboard surface: %2$s</string>
+    <string name="glass_blur_platform_unsupported">Requires Android 12 or later</string>
+    <string name="glass_blur_platform_enabled">Enabled by Android</string>
+    <string name="glass_blur_platform_disabled">Disabled by Android</string>
+    <string name="glass_blur_platform_unknown">Status unavailable</string>
+    <string name="glass_blur_path_native">Native blur requested successfully</string>
+    <string name="glass_blur_path_manufacturer">Manufacturer blur requested successfully</string>
+    <string name="glass_blur_path_pending">Waiting for blur</string>
+    <string name="glass_blur_path_inactive">Glass renderer inactive</string>
+    <string name="glass_blur_path_fallback">Layered glass tint</string>
     <string name="gesture_import_failed">Could not import this swipe typing library. Select a compatible .so or the recognized ARM64 GlideLib ZIP.</string>
     <string name="load_gesture_library">Load gesture typing library</string>
     <!-- Description for "load_gesture_library" option -->

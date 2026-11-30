@@ -12,3 +12,11 @@
 # after upgrading to gradle 8, stack traces contain "unknown source"
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
+
+# The LatinIME decoder registers these by their AOSP names, including the
+# personalization record whose fields are looked up directly from JNI.
+-keep class com.android.inputmethod.latin.BinaryDictionary { native <methods>; }
+-keep class com.android.inputmethod.latin.DicTraverseSession { native <methods>; }
+-keep class com.android.inputmethod.latin.utils.BinaryDictionaryUtils { native <methods>; }
+-keep class com.android.inputmethod.keyboard.ProximityInfo { native <methods>; }
+-keep class com.android.inputmethod.latin.utils.WordInputEventForPersonalization { *; }

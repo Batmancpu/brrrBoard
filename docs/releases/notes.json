@@ -1,38 +1,18 @@
 {
   "schema": 1,
-  "summary": "Reliable swipe fallback",
+  "summary": "Swipe compatibility and Glass Studio diagnostics",
   "changes": [
     {
-      "title": "Keep FUTO fallback available across active dictionaries",
-      "detail": "Allow the bundled English swipe decoder to provide a fallback when multiple dictionaries are active, while keeping non-English and non-tail input on the existing path. Add focused eligibility and Google-empty-result policy tests."
+      "title": "Import the right swipe decoder for the running process",
+      "detail": "Accept multi-ABI archives when one library matches the keyboard process. Report bitness and CPU mismatches separately, preserve approved checksums, and make verified legacy files read-only before native loading."
     },
     {
-      "title": "Reliable swipe engine fallback and import access",
-      "detail": "Keep Google-compatible swipe typing as an optional selection, fall back to the bundled FUTO decoder when the Google library returns no main candidate, and keep the native-library import/replacement control available even when a library is already loaded."
+      "title": "Show blur availability in Glass Studio",
+      "detail": "Display Android cross-window blur status and the keyboard renderer request. The layered tint provides depth when window blur is unavailable."
     },
     {
-      "title": "Copyable swipe diagnostics",
-      "detail": "Add a one-tap report for gesture settings, selected engine, FUTO initialization and decode outcomes, imported Google-compatible library checksum/ABI validation, native load errors, and import failures. The report omits typed text and full file paths."
-    },
-    {
-      "title": "Swipe input handoff",
-      "detail": "Enable gesture tracking when FUTO is selected so English QWERTY swipes reach the bundled decoder even without the Google library."
-    },
-    {
-      "title": "Keyboard adapts to the field",
-      "detail": "URL-only, email, username, search, numeric, date/time, name, and identifier fields receive context-aware key layouts and typing behavior. Ambiguous URI editors retain spaces for browser searches, and combined address/search input avoids aggressive correction. URL and email text remains excluded from personalized learning."
-    },
-    {
-      "title": "Useful offline suggestions",
-      "detail": "Offer bounded local calculations, unit conversions, domain and email completion, explicit date resolution, list continuation, and matching brackets through the existing suggestion strip."
-    },
-    {
-      "title": "Preserve literal text and privacy",
-      "detail": "Protect structured tokens from unwanted correction and punctuation changes. Reuse existing clipboard, selection, and correction systems; recheck editor ownership and privacy immediately before contextual edits. No added permissions or network access."
-    },
-    {
-      "title": "Context actions follow the active editor",
-      "detail": "Calculation, conversion, domain, date, list, and bracket offers remain tied to the visible current editor and expire when that context changes."
+      "title": "Show spacing controls for bundled swipe",
+      "detail": "Offer swipe spacing settings with the bundled engine alongside imported decoders."
     }
   ]
 }

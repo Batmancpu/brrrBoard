@@ -9,6 +9,7 @@ package helium314.keyboard.latin.utils;
 import android.annotation.SuppressLint;
 import android.app.Application;
 import android.os.Build;
+import android.os.Process;
 import android.text.TextUtils;
 
 import helium314.keyboard.latin.App;
@@ -30,7 +31,8 @@ public final class JniUtils {
     private static final String CHECKSUM_X86 = "bd946d126c957b5a6dea3bafa07fa36a27950b30e2b684dffc60746d0a1c7ad8";
 
     public static String expectedDefaultChecksum() {
-        final String abi = Build.SUPPORTED_ABIS[0];
+        final String[] abis = Process.is64Bit() ? Build.SUPPORTED_64_BIT_ABIS : Build.SUPPORTED_32_BIT_ABIS;
+        final String abi = abis.length == 0 ? "" : abis[0];
         return switch (abi) {
             case "arm64-v8a" -> CHECKSUM_ARM64;
             case "armeabi-v7a" -> CHECKSUM_ARM32;
@@ -101,7 +103,7 @@ public final class JniUtils {
                 if (wantedChecksum != null && !wantedChecksum.isEmpty() && TextUtils.equals(wantedChecksum, checksum)) {
                     // try loading the library
                     try {
-                        System.load(userSuppliedLibrary.getAbsolutePath());
+                        loadApprovedLibrary(userSuppliedLibrary);
                         sHaveGestureLib = true;
                         SwipeDiagnostics.recordNativeLoad(app, "user_library", null);
                         if (previous.isFile()) previous.delete();
@@ -115,7 +117,7 @@ public final class JniUtils {
                             android.system.Os.rename(previous.getAbsolutePath(), userSuppliedLibrary.getAbsolutePath());
                             if (KtxKt.protectedPrefs(app).edit().putString(Settings.PREF_LIBRARY_CHECKSUM, oldChecksum)
                                     .remove(PREVIOUS_LIBRARY_CHECKSUM).commit()) {
-                                System.load(userSuppliedLibrary.getAbsolutePath());
+                                loadApprovedLibrary(userSuppliedLibrary);
                                 sHaveGestureLib = true;
                             }
                         } else throw badLibrary;
@@ -154,6 +156,13 @@ public final class JniUtils {
                 Log.w(TAG, "Could not load native library " + JNI_LIB_NAME, ul);
             }
         }
+    }
+
+    private static void loadApprovedLibrary(final File library) {
+        if (!library.setReadOnly()) {
+            throw new UnsatisfiedLinkError("Unable to make the approved swipe library read-only");
+        }
+        System.load(library.getAbsolutePath());
     }
 
     private JniUtils() {

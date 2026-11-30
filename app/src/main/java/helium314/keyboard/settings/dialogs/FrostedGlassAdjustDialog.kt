@@ -9,6 +9,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.view.WindowManager
+import java.util.function.Consumer
+import helium314.keyboard.latin.FrostedGlassHelper
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -401,6 +405,8 @@ fun FrostedGlassAdjustDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 5.dp, bottom = 18.dp))
+
+                        GlassBlurStatus(Modifier.padding(bottom = 12.dp))
 
                         // Both selectors use the same settings-only segmented control.
                         SettingsSegments(listOf("Light", "Dark"), if (activeProfile == "light") 0 else 1,
@@ -859,3 +865,42 @@ fun FrostedGlassAdjustDialog(
     }
 }
 
+
+@Composable
+private fun GlassBlurStatus(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val renderer by FrostedGlassHelper.rendererState.collectAsState()
+    var crossWindowBlur by remember(context) { mutableStateOf<Boolean?>(null) }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        DisposableEffect(context) {
+            val manager = context.getSystemService(WindowManager::class.java)
+            val listener = Consumer<Boolean> { crossWindowBlur = it }
+            val registered = runCatching {
+                manager?.addCrossWindowBlurEnabledListener(context.mainExecutor, listener)
+                manager != null
+            }.getOrDefault(false)
+            onDispose {
+                if (registered) manager?.removeCrossWindowBlurEnabledListener(listener)
+            }
+        }
+    }
+    val platform = when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> R.string.glass_blur_platform_unsupported
+        crossWindowBlur == true -> R.string.glass_blur_platform_enabled
+        crossWindowBlur == false -> R.string.glass_blur_platform_disabled
+        else -> R.string.glass_blur_platform_unknown
+    }
+    val path = when (renderer) {
+        "native_request_applied" -> R.string.glass_blur_path_native
+        "manufacturer_request_applied", "manufacturer_legacy_request_applied" -> R.string.glass_blur_path_manufacturer
+        "native_requested", "manufacturer_renderer_requested" -> R.string.glass_blur_path_pending
+        "not_requested" -> R.string.glass_blur_path_inactive
+        else -> R.string.glass_blur_path_fallback
+    }
+    Text(
+        stringResource(R.string.glass_blur_status, stringResource(platform), stringResource(path)),
+        modifier = modifier,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}

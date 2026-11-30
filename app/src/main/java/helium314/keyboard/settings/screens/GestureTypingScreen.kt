@@ -6,10 +6,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
+import helium314.keyboard.settings.preferences.GestureImportException
+import helium314.keyboard.settings.preferences.gestureProcessAbi
 import helium314.keyboard.settings.preferences.stageGestureLibrary
 import helium314.keyboard.settings.preferences.installGestureLibrary
 import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -151,7 +152,7 @@ fun GestureTypingScreen(
 @Composable
 fun GestureLibrarySetupGuide() {
     val context = LocalContext.current
-    val abi = Build.SUPPORTED_ABIS[0]
+    val abi = gestureProcessAbi()
     
     var tempFilePath: String? by rememberSaveable { mutableStateOf(null) }
     
@@ -165,7 +166,8 @@ fun GestureLibrarySetupGuide() {
         catch (error: Exception) {
             SwipeDiagnostics.recordImportFailure(context, error)
             file.delete()
-            Toast.makeText(context, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, (error as? GestureImportException)?.message
+                ?: context.getString(R.string.gesture_import_failed), Toast.LENGTH_LONG).show()
         }
         }
     }
@@ -184,7 +186,8 @@ fun GestureLibrarySetupGuide() {
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {
             SwipeDiagnostics.recordImportFailure(context, error)
-            Toast.makeText(context, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, (error as? GestureImportException)?.message
+                ?: context.getString(R.string.gesture_import_failed), Toast.LENGTH_LONG).show()
         }
         }
     }

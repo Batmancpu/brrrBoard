@@ -5,8 +5,8 @@ import android.content.Context
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.system.Os
-import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
@@ -19,30 +19,46 @@ import java.io.OutputStream
 import java.util.zip.ZipFile
 
 private const val MAX_LIBRARY_BYTES = 8 * 1024 * 1024
+private const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 private const val GOOGLE_MODULE_BASENAME = "libjni_latinimegoogle.so"
 
 internal fun stageGestureLibrary(context: Context, uri: Uri): File {
     SwipeDiagnostics.recordImportStage(context, "selection received; validating")
-    val selected = File.createTempFile("gesture-source-", ".tmp", context.cacheDir)
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
     val staged = File.createTempFile("gesture-lib-", ".tmp", appFilesDir)
+    val selected = File(context.cacheDir, staged.name)
     var stagedSuccessfully = false
     try {
         val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Empty selection")
-        source.use { input -> selected.outputStream().use { input.copyBounded(it) } }
+        source.use { input -> selected.outputStream().use { input.copyBounded(it, MAX_ARCHIVE_BYTES) } }
         val isZip = selected.inputStream().use { it.read() == 0x50 && it.read() == 0x4b }
         if (isZip) {
-            if (Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") throw IOException("ARM64 module required")
             ZipFile(selected).use { zip ->
-                // GApps packages vary their directory prefix (system/, lib/, or
-                // vendor/). Match the exact soname, but reject ambiguous archives.
+                // GApps packages vary their directory prefix and can ship more than one ABI.
+                // Select an unambiguous match for the ABI of the running process.
                 val matches = zip.entries().asSequence()
                     .filter { !it.isDirectory && it.name.substringAfterLast('/') == GOOGLE_MODULE_BASENAME }
                     .toList()
-                val entry = matches.singleOrNull() ?: throw IOException("Missing or repeated Google library entry")
+                if (matches.isEmpty()) throw GestureImportException("The archive does not contain $GOOGLE_MODULE_BASENAME.")
+                if (matches.size > 16) throw GestureImportException("The archive contains too many swipe libraries.")
+                val entry = if (matches.size == 1) matches.single() else {
+                    val compatible = matches.filter { candidate ->
+                        try {
+                            zip.getInputStream(candidate).use { validateElfHeader(it, gestureProcessAbi()) }
+                            true
+                        } catch (_: IOException) {
+                            false
+                        }
+                    }
+                    when (compatible.size) {
+                        0 -> throw GestureImportException("No swipe library matches the running ${gestureProcessAbi()} ABI.")
+                        1 -> compatible.single()
+                        else -> throw GestureImportException("Multiple swipe libraries match the running ABI. Import the intended .so directly.")
+                    }
+                }
                 if (entry.size > MAX_LIBRARY_BYTES || entry.size == 0L)
-                    throw IOException("Invalid library size")
+                    throw GestureImportException("The swipe library is empty or exceeds 8 MiB.")
                 zip.getInputStream(entry).use { input ->
                     staged.outputStream().use { output ->
                         if (!staged.setReadOnly()) throw IOException("Cannot protect staged library")
@@ -51,6 +67,9 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
                 }
             }
         } else {
+            if (selected.length() > MAX_LIBRARY_BYTES) {
+                throw GestureImportException("The swipe library exceeds 8 MiB.")
+            }
             selected.inputStream().use { input ->
                 staged.outputStream().use { output ->
                     if (!staged.setReadOnly()) throw IOException("Cannot protect staged library")
@@ -127,31 +146,56 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
 }
 
 private fun validateElfLibrary(file: File) {
-    val header = ByteArray(20)
-    file.inputStream().use { input -> java.io.DataInputStream(input).readFully(header) }
+    file.inputStream().use { validateElfHeader(it, gestureProcessAbi()) }
+}
+
+internal class GestureImportException(message: String) : IOException(message)
+
+internal fun gestureProcessAbi(): String = (if (Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS
+    else Build.SUPPORTED_32_BIT_ABIS).firstOrNull() ?: "unknown"
+
+internal fun validateElfHeader(input: InputStream, abi: String) {
+    val header = input.readNBytesCompat(20)
+    if (header.size < 20) throw GestureImportException("The file is too short to contain an ELF header.")
     if (header[0] != 0x7f.toByte() || header[1] != 0x45.toByte() || header[2] != 0x4c.toByte() ||
         header[3] != 0x46.toByte() || header[5] != 1.toByte() || header[6] != 1.toByte())
-        throw IOException("Not a supported ELF library")
-    val (elfClass, machine) = when (Build.SUPPORTED_ABIS.firstOrNull()) {
+        throw GestureImportException("The file is not a little-endian ELF library.")
+    val (elfClass, machine) = when (abi) {
         "arm64-v8a" -> 2 to 183
         "armeabi-v7a" -> 1 to 40
         "x86_64" -> 2 to 62
         "x86" -> 1 to 3
-        else -> throw IOException("Unsupported ABI")
+        else -> throw GestureImportException("Unsupported process ABI: $abi.")
     }
     fun u16(offset: Int) = (header[offset].toInt() and 255) or ((header[offset+1].toInt() and 255) shl 8)
-    if (header[4].toInt() != elfClass || u16(16) != 3 || u16(18) != machine)
-        throw IOException("Incompatible native library")
+    val actualClass = header[4].toInt()
+    if (actualClass !in 1..2) throw GestureImportException("Unrecognized ELF bitness.")
+    if (actualClass != elfClass) {
+        throw GestureImportException("This library is ${actualClass * 32}-bit. brrBoard is running as a ${elfClass * 32}-bit process.")
+    }
+    if (u16(16) != 3) throw GestureImportException("The ELF file is not a shared library.")
+    if (u16(18) != machine) throw GestureImportException("This library targets a different CPU. Expected $abi.")
 }
 
-private fun InputStream.copyBounded(output: OutputStream) {
+private fun InputStream.readNBytesCompat(count: Int): ByteArray {
+    val header = ByteArray(count)
+    var offset = 0
+    while (offset < count) {
+        val read = read(header, offset, count - offset)
+        if (read < 0) break
+        offset += read
+    }
+    return header.copyOf(offset)
+}
+
+private fun InputStream.copyBounded(output: OutputStream, limit: Int = MAX_LIBRARY_BYTES) {
     var total = 0
     val buffer = ByteArray(8192)
     while (true) {
         val size = read(buffer)
         if (size < 0) break
         total += size
-        if (total > MAX_LIBRARY_BYTES) throw IOException("Import is too large")
+        if (total > limit) throw GestureImportException("The selection exceeds ${limit / (1024 * 1024)} MiB.")
         output.write(buffer, 0, size)
     }
     if (total == 0) throw IOException("Empty library")
