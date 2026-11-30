@@ -135,18 +135,16 @@ fun GestureTypingScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        if (!JniUtils.sHaveGestureLib) {
-            Button(
-                onClick = { showGoogleLibrarySetup = !showGoogleLibrarySetup },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            ) {
-                Text(stringResource(
-                    if (showGoogleLibrarySetup) R.string.brr_google_swipe_hide_setup
-                    else R.string.brr_google_swipe_import
-                ))
-            }
-            if (showGoogleLibrarySetup) GestureLibrarySetupGuide()
+        Button(
+            onClick = { showGoogleLibrarySetup = !showGoogleLibrarySetup },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        ) {
+            Text(stringResource(
+                if (showGoogleLibrarySetup) R.string.brr_google_swipe_hide_setup
+                else R.string.brr_google_swipe_import
+            ))
         }
+        if (showGoogleLibrarySetup) GestureLibrarySetupGuide()
     }
 }
 

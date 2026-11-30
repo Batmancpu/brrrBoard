@@ -4,6 +4,10 @@ Snapshot: 2026-11-29. Read with [AGENTS.md](AGENTS.md). Entries and statuses bel
 
 ## Immediate checkpoint and workstreams
 
+## 2026-11-30 — Restore swipe results and library replacement access (implementation in progress)
+
+Owner diagnostics from Oppo CPH2531 show gesture input enabled, Google engine selected, and the imported library present, checksum-approved, and successfully loaded, while FUTO never initialized. Keep FUTO selected behavior unchanged, but in Google mode invoke bundled FUTO only when the native library returns no main dictionary candidate, preserving Google latency when it works. Always expose the import/replacement guide so a loaded library does not hide access to choose another .so. Parent f1ac5d873e4e2526696e880994f1cdcc21559c00; exact-source build, tests, signed publication, and physical swipe/import verification pending.
+
 ## 2026-11-29 — Copyable swipe diagnostics (released; v1.0.401)
 
 A one-tap Gesture Typing report records the selected engine, gesture toggle, ABI and app build, FUTO initialization and decode counters, imported Google-compatible library checksum/validation state, load/import failures, and recovery-copy state. It excludes typed content, content URIs, full paths and logcat. The report and breadcrumbs are local; existing keyboard behavior, permissions and network access are unchanged.

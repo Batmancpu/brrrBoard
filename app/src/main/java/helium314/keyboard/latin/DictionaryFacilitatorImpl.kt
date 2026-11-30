@@ -640,14 +640,16 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         try {
             suggestionsArray[0] = runDictionarySuggestionQuery(
                 query = {
-                    val useFuto = composedData.mIsBatchMode
+                    val futoEligible = composedData.mIsBatchMode
                             && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH
                             && groups.size == 1
                             && groups[0].locale.language == Locale.ENGLISH.language
-                            && !Settings.useGoogleSwipeEngine()
+                    val googleSelected = Settings.useGoogleSwipeEngine()
                     val settings = Settings.getValues()
                     val allowContext = settings != null && !settings.mIncognitoModeEnabled
-                    val futoWords = if (useFuto) futoSwipeRuntime.decode(
+                    // Use FUTO as primary when selected. For Google-compatible mode, avoid
+                    // a second decode unless the native gesture library produced no main result.
+                    var futoWords = if (futoEligible && !googleSelected) futoSwipeRuntime.decode(
                         composedData.mInputPointers, keyboard, ngramContext, allowContext
                     ) else null
                     val mainDictionary = groups[0].getDict(Dictionary.TYPE_MAIN)
@@ -655,7 +657,16 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     val suggestions = getSuggestions(composedData, ngramContext, settingsValuesForSuggestion,
                         sessionId, proximityInfoHandle, primaryWeights, groups[0], groups,
                         skipMainDictionary = useFutoResults).toMutableList()
-                    if (useFutoResults) {
+                    val nativeMainResultPresent = suggestions.any {
+                        it.mSourceDict.mDictType == Dictionary.TYPE_MAIN
+                    }
+                    if (futoEligible && googleSelected && !nativeMainResultPresent) {
+                        futoWords = futoSwipeRuntime.decode(
+                            composedData.mInputPointers, keyboard, ngramContext, allowContext
+                        )
+                    }
+                    val futoFallbackReady = !futoWords.isNullOrEmpty() && mainDictionary != null
+                    if (futoFallbackReady && (!googleSelected || !nativeMainResultPresent)) {
                         val existingWords = suggestions.mapTo(HashSet()) { it.mWord.lowercase(Locale.ROOT) }
                         futoWords!!.forEachIndexed { index, word ->
                             if (existingWords.add(word.lowercase(Locale.ROOT))) {

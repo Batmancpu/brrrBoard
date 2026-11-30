@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Swipe diagnostics and BR Context Intelligence",
+  "summary": "Swipe engine recovery",
   "changes": [
+    {
+      "title": "Reliable swipe engine fallback and import access",
+      "detail": "Keep Google-compatible swipe typing as an optional selection, fall back to the bundled FUTO decoder when the Google library returns no main candidate, and keep the native-library import/replacement control available even when a library is already loaded."
+    },
     {
       "title": "Copyable swipe diagnostics",
       "detail": "Add a one-tap report for gesture settings, selected engine, FUTO initialization and decode outcomes, imported Google-compatible library checksum/ABI validation, native load errors, and import failures. The report omits typed text and full file paths."
