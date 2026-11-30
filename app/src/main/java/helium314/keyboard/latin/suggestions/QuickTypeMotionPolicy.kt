@@ -9,6 +9,11 @@ internal object QuickTypeMotionPolicy {
     const val MAX_LABEL = 40
     const val MAX_VISIBLE_GLYPHS = 80
 
+    /** Suggestion motion has its own style setting; it must not depend on the keyboard profile. */
+    fun canAnimate(attached: Boolean, windowVisible: Boolean, shown: Boolean,
+                   decorativeMotionEnabled: Boolean): Boolean = attached && windowVisible &&
+        shown && decorativeMotionEnabled
+
     fun supports(label: String): Boolean = label.length <= MAX_LABEL &&
         label.all { it in ' '..'~' || it in '\u2018'..'\u201d' || it == '\u2026' }
 

@@ -55,6 +55,20 @@ private const val PREF_EMOJI_GRID_COMPACT_DEFAULT_APPLIED = "emoji_grid_compact_
 private const val OLD_DEFAULT_EMOJI_FONT_SCALE = 1.3046509f
 private const val VERSION_FROSTED_DUST_DEFAULT_OFF = 2409
 private const val PREF_SHIFT_ICON_MIGRATION_APPLIED = "shift_icon_migration_applied"
+private const val PREF_SWIPE_DEFAULTS_APPLIED = "swipe_typing_defaults_applied_v1"
+
+internal fun enableSwipeTypingDefaults(prefs: SharedPreferences) {
+    if (prefs.getBoolean(PREF_SWIPE_DEFAULTS_APPLIED, false)) return
+    prefs.edit {
+        // These defaults are an explicit user-requested behavior update. Apply once to existing
+        // installs too, then preserve any later user changes normally.
+        putBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
+        putBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, Defaults.PREF_GESTURE_PREVIEW_TRAIL)
+        putBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT,
+            Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)
+        putBoolean(PREF_SWIPE_DEFAULTS_APPLIED, true)
+    }
+}
 
 // Match the obsolete preference by digest, not by embedding its identifying name.
 private const val LEGACY_SHIFT_MARKER_DIGEST = "d2878ed1c2da4196594745ecc834f057c6d84a36fb976ec7cffcd0e10d7aadef"
@@ -112,6 +126,7 @@ private object AppUpgrade {
     fun onUpgrade(context: Context) {
         val prefs = context.prefs()
         val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
+        enableSwipeTypingDefaults(prefs)
         if (!prefs.getBoolean(PREF_EMOJI_GRID_COMPACT_DEFAULT_APPLIED, false)) {
             val savedEmojiScale = prefs.getFloat(Settings.PREF_EMOJI_FONT_SCALE, Defaults.PREF_EMOJI_FONT_SCALE)
             prefs.edit {

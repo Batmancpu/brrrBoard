@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QuickTypeMotionPolicyTest {
+    @Test fun suggestionMotionRunsAcrossKeyboardProfilesWhenMotionIsAllowed() {
+        assertTrue(QuickTypeMotionPolicy.canAnimate(true, true, true, true))
+        assertFalse(QuickTypeMotionPolicy.canAnimate(false, true, true, true))
+        assertFalse(QuickTypeMotionPolicy.canAnimate(true, false, true, true))
+        assertFalse(QuickTypeMotionPolicy.canAnimate(true, true, false, true))
+        assertFalse(QuickTypeMotionPolicy.canAnimate(true, true, true, false))
+    }
+
     @Test fun expansionAndDeletionKeepOrderedLetters() {
         assertEquals(listOf(0 to 0, 1 to 1, 2 to 2), QuickTypeMotionPolicy.matches("cat", "cats"))
         assertEquals(listOf(0 to 0, 1 to 1, 2 to 2), QuickTypeMotionPolicy.matches("cats", "cat"))

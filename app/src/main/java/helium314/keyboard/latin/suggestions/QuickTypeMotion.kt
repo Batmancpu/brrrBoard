@@ -85,9 +85,9 @@ internal class QuickTypeMotion(
     private val snapshotOrigin = IntArray(2)
 
     fun capture(words: List<TextView>, centerConfidence: Boolean): Frame? {
-        if (!owner.isAttachedToWindow || owner.windowVisibility != View.VISIBLE ||
-            !owner.isShown || !KeyboardMotionSpec.isIos27(owner.context) ||
-            !KeyboardMotionSpec.decorativeMotion(owner.context)) {
+        if (!QuickTypeMotionPolicy.canAnimate(owner.isAttachedToWindow,
+                owner.windowVisibility == View.VISIBLE, owner.isShown,
+                KeyboardMotionSpec.decorativeMotion(owner.context))) {
             stop()
             return null
         }
@@ -124,9 +124,9 @@ internal class QuickTypeMotion(
 
     fun morph(previous: Frame, words: List<TextView>, centerConfidence: Boolean,
               fillColor: Int, verticalInset: Float, chips: Boolean) {
-        if (chips || !KeyboardMotionSpec.isIos27(owner.context) ||
-            !KeyboardMotionSpec.decorativeMotion(owner.context) || !owner.isAttachedToWindow ||
-            owner.windowVisibility != View.VISIBLE || !owner.isShown ||
+        if (chips || !QuickTypeMotionPolicy.canAnimate(owner.isAttachedToWindow,
+            owner.windowVisibility == View.VISIBLE, owner.isShown,
+            KeyboardMotionSpec.decorativeMotion(owner.context)) ||
             words.size < 3 || owner.width <= 0 || owner.height <= 0) return
         val preset = selectedPreset()
         val plans = ArrayList<MotionSlot>(3)

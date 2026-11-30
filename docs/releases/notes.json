@@ -1,7 +1,15 @@
 {
   "schema": 1,
-  "summary": "Ruby microphone glow and responsive Liquid Glass",
+  "summary": "Reliable swipe typing and restored suggestion motion",
   "changes": [
+    {
+      "title": "Enable swipe typing and its live trail by default",
+      "detail": "Existing installs now start with swipe input, the gesture trail and floating word preview enabled. Optional decoder availability no longer prevents touch tracking, and later preference changes remain respected."
+    },
+    {
+      "title": "Restore suggestion transitions",
+      "detail": "Suggestion arrival and morph animations run across keyboard motion profiles while respecting system reduced motion and view visibility."
+    },
     {
       "title": "Light glass with clearer keycaps",
       "detail": "Cool neutral tray, stronger white keycap separation, gentle rims and light-only recalibrated defaults. Dark profile values and stored custom preferences are retained."

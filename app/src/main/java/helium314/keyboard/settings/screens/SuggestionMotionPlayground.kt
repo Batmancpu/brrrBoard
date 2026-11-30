@@ -108,7 +108,7 @@ internal fun SuggestionMotionPlayground() {
             OutlinedButton(onClick = { rapid = true; replay++ }) {
                 Text(stringResource(R.string.suggestion_playground_rapid))
             }
-            if (!KeyboardMotionSpec.isIos27(context) || !KeyboardMotionSpec.optionalMotion(context)) {
+            if (!KeyboardMotionSpec.optionalMotion(context)) {
                 Text(stringResource(R.string.suggestion_playground_disabled), style = MaterialTheme.typography.bodySmall)
             }
         }
