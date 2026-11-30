@@ -25,6 +25,7 @@ import helium314.keyboard.latin.dictionary.AppsBinaryDictionary
 import helium314.keyboard.latin.dictionary.BrrPersonalDictionary
 import helium314.keyboard.latin.brain.SwipeGeometryRescue
 import helium314.keyboard.latin.brain.FutoSwipeRuntime
+import helium314.keyboard.latin.brain.SwipeFallbackPolicy
 import helium314.keyboard.latin.brain.BrSuggestionBrain
 import helium314.keyboard.latin.dictionary.ContactsBinaryDictionary
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -640,10 +641,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         try {
             suggestionsArray[0] = runDictionarySuggestionQuery(
                 query = {
-                    val futoEligible = composedData.mIsBatchMode
-                            && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH
-                            && groups.size == 1
-                            && groups[0].locale.language == Locale.ENGLISH.language
+                    val futoEligible = SwipeFallbackPolicy.isEligible(
+                        composedData.mIsBatchMode,
+                        inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH,
+                        groups.size,
+                        groups.firstOrNull()?.locale?.language
+                    )
                     val googleSelected = Settings.useGoogleSwipeEngine()
                     val settings = Settings.getValues()
                     val allowContext = settings != null && !settings.mIncognitoModeEnabled
@@ -660,7 +663,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     val nativeMainResultPresent = suggestions.any {
                         it.mSourceDict.mDictType == Dictionary.TYPE_MAIN
                     }
-                    if (futoEligible && googleSelected && !nativeMainResultPresent) {
+                    if (futoEligible && SwipeFallbackPolicy.shouldAttemptGoogleFallback(
+                        googleSelected, if (nativeMainResultPresent) 1 else 0
+                    )) {
                         futoWords = futoSwipeRuntime.decode(
                             composedData.mInputPointers, keyboard, ngramContext, allowContext
                         )

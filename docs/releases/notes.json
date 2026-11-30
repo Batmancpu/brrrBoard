@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Swipe engine recovery",
+  "summary": "Reliable swipe fallback",
   "changes": [
+    {
+      "title": "Keep FUTO fallback available across active dictionaries",
+      "detail": "Allow the bundled English swipe decoder to provide a fallback when multiple dictionaries are active, while keeping non-English and non-tail input on the existing path. Add focused eligibility and Google-empty-result policy tests."
+    },
     {
       "title": "Reliable swipe engine fallback and import access",
       "detail": "Keep Google-compatible swipe typing as an optional selection, fall back to the bundled FUTO decoder when the Google library returns no main candidate, and keep the native-library import/replacement control available even when a library is already loaded."
