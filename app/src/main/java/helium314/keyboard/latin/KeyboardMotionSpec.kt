@@ -13,6 +13,7 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
+import kotlin.math.exp
 
 /** A single intentionally restrained motion vocabulary for keyboard-owned content. */
 object KeyboardMotionSpec {
@@ -32,10 +33,25 @@ object KeyboardMotionSpec {
     const val TRACKPAD_FOOTER_EXIT_MS = 150L
     const val TRACKPAD_FOOTER_RETURN_MS = 150L
     const val CASE_SETTLE_MS = 95L
+    const val LAYER_SETTLE_MS = 115L
 
     // The legacy preset is deliberately immutable: selecting Previous Default must
     // reproduce the prior choreography, not merely recolor the current renderer.
     private val iosEase by lazy { PathInterpolator(.20f, .0f, .20f, 1f) }
+    private const val SPRING_RATE = 7.0
+    private val springEnd = 1.0 - (1.0 + SPRING_RATE) * exp(-SPRING_RATE)
+    private val spring = TimeInterpolator(::springProgress)
+
+    /** Finite, critically damped settle with exact endpoints and no overshoot. */
+    @JvmStatic fun springProgress(progress: Float): Float {
+        if (progress <= 0f) return 0f
+        if (progress >= 1f) return 1f
+        val time = SPRING_RATE * progress
+        return ((1.0 - (1.0 + time) * exp(-time)) / springEnd).toFloat()
+    }
+
+    fun accessorySettle(context: Context): TimeInterpolator? =
+        if (isIos27(context)) spring else null
 
     @JvmStatic fun isIos27Profile(profile: String?): Boolean = profile != PROFILE_PREVIOUS_DEFAULT
 
@@ -88,8 +104,8 @@ object KeyboardMotionSpec {
         view.animate().cancel()
         view.alpha = 1f
         if (!isIos27(view.context) || !decorativeMotion(view.context)) return
-        view.alpha = .86f
-        view.animate().alpha(1f).setDuration(85L).setInterpolator(iosEase).start()
+        view.alpha = .78f
+        view.animate().alpha(1f).setDuration(108L).setInterpolator(spring).start()
     }
 
     /** Transitions presentation only; content and its real touch targets are current. */

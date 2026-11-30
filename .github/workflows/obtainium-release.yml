@@ -211,6 +211,7 @@ jobs:
           apk="$RUNNER_TEMP/brrBoard.apk"
           "$sdk_tools/apksigner" sign --ks "$work/signing.p12" --ks-key-alias brrrboard \
             --ks-pass env:KEYSTORE_PASSWORD --out "$apk" "$work/aligned.apk"
+          "$sdk_tools/zipalign" -c -P 16 4 "$apk"
           cert="$("$sdk_tools/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)"
           if [[ "$cert" != "$EXPECTED_CERT" ]]; then
             echo "::error::Signing certificate differs from the pinned signer."

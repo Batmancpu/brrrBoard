@@ -138,7 +138,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
         float value(final long now) {
             final float progress = Math.max(0f, Math.min(1f, (now - started) / (float)duration));
-            final float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress);
+            final float eased = KeyboardMotionSpec.springProgress(progress);
             return from + (to - from) * eased;
         }
 
@@ -146,11 +146,14 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     private final IdentityHashMap<Key, KeyPressMotion> mKeyPressMotions = new IdentityHashMap<>();
+    private final java.util.Set<Key> mSettledPressedKeys =
+            java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private boolean mTrackpadVisualMode;
     private float mTrackpadLabelAlpha = 1f;
     private KeyPressMotion mTrackpadLabelMotion;
     private KeyPressMotion mCaseLabelMotion;
     private float mCaseLabelScale = 1f;
+    private boolean mSettleLayerLabels;
     private boolean mConfirmationVisualMode;
     private float mConfirmationLabelAlpha = 1f;
     private ValueAnimator mConfirmationLabelAnimator;
@@ -208,7 +211,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         final boolean next = active && KeyboardMotionSpec.isIos27(getContext());
         if (mTrackpadVisualMode == next) return;
         mTrackpadVisualMode = next;
-        mKeyPressMotions.clear();
+        clearKeyPressMotions();
         final long now = SystemClock.uptimeMillis();
         final float goal = next ? 0f : 1f;
         final float from = mTrackpadLabelMotion == null ? mTrackpadLabelAlpha : mTrackpadLabelMotion.value(now);
@@ -222,11 +225,21 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         invalidateAllKeys();
     }
 
+    private void clearKeyPressMotions() {
+        mKeyPressMotions.clear();
+        mSettledPressedKeys.clear();
+    }
+
     private void startKeyPressMotion(final Key key, final boolean pressed) {
-        if (!KeyboardMotionSpec.decorativeMotion(getContext()) || !KeyboardMotionSpec.isIos27(getContext())) return;
+        final boolean settled = mSettledPressedKeys.remove(key);
+        if (!KeyboardMotionSpec.decorativeMotion(getContext()) || !KeyboardMotionSpec.isIos27(getContext())) {
+            mKeyPressMotions.remove(key);
+            return;
+        }
         final long now = SystemClock.uptimeMillis();
         final KeyPressMotion current = mKeyPressMotions.get(key);
-        final float from = current == null ? (pressed ? 0f : 1f) : current.value(now);
+        final float from = current == null ? (settled ? 1f : 0f) : current.value(now);
+        if (!pressed && from == 0f) return;
         mKeyPressMotions.put(key, new KeyPressMotion(from, pressed ? 1f : 0f, now,
                 pressed ? KeyboardMotionSpec.keyDownMillis(getContext())
                         : KeyboardMotionSpec.keyUpMillis(getContext())));
@@ -239,17 +252,25 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private float keyPressScale(final Key key) {
         if (isRenderingMorphArtwork()) return 1f;
         final KeyPressMotion motion = mKeyPressMotions.get(key);
-        if (motion == null) return 1f;
-        return 1f - .018f * motion.value(mKeyDrawFrameTime != 0L
-                ? mKeyDrawFrameTime : SystemClock.uptimeMillis());
+        final float amount = motion == null ? (mSettledPressedKeys.contains(key) ? 1f : 0f)
+                : motion.value(mKeyDrawFrameTime != 0L ? mKeyDrawFrameTime : SystemClock.uptimeMillis());
+        if (amount == 0f) return 1f;
+        final float depth = switch (key.getCode()) {
+            case Constants.CODE_SPACE -> .012f;
+            case KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA, KeyCode.NUMPAD -> .028f;
+            case Constants.CODE_ENTER, KeyCode.ACTION_NEXT, KeyCode.ACTION_PREVIOUS -> .024f;
+            default -> .018f;
+        };
+        return 1f - depth * amount;
     }
 
     @Override
     protected void onDraw(@NonNull final Canvas canvas) {
         final long now = SystemClock.uptimeMillis();
-        if ((!mKeyPressMotions.isEmpty() || mTrackpadLabelMotion != null || mCaseLabelMotion != null)
+        if ((!mKeyPressMotions.isEmpty() || !mSettledPressedKeys.isEmpty()
+                || mTrackpadLabelMotion != null || mCaseLabelMotion != null)
                 && !KeyboardMotionSpec.motionFrameAllowed(getContext())) {
-            mKeyPressMotions.clear();
+            clearKeyPressMotions();
             mTrackpadLabelMotion = null;
             mCaseLabelMotion = null;
             mTrackpadLabelAlpha = mTrackpadVisualMode ? 0f : 1f;
@@ -271,7 +292,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             while (iterator.hasNext()) {
                 final Map.Entry<Key, KeyPressMotion> entry = iterator.next();
                 markKeyDirty(entry.getKey());
-                if (entry.getValue().finished(now)) iterator.remove();
+                if (entry.getValue().finished(now)) {
+                    if (entry.getValue().to == 1f) mSettledPressedKeys.add(entry.getKey());
+                    iterator.remove();
+                }
             }
         }
         mKeyDrawFrameTime = now;
@@ -491,7 +515,27 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
      */
     @Override
     public void setKeyboard(@NonNull final Keyboard keyboard) {
+        final Keyboard previous = getKeyboard();
+        final int previousLayer = previous == null ? -1 : typingLayer(previous.mId);
+        final int nextLayer = typingLayer(keyboard.mId);
+        final boolean layerChanged = previousLayer >= 0 && nextLayer >= 0 && previousLayer != nextLayer;
         setKeyboardInternal(keyboard, true /* requestLayout */);
+        if (layerChanged && !mTrackpadVisualMode && !mConfirmationVisualMode && isShown()
+                && KeyboardMotionSpec.isIos27(getContext()) && KeyboardMotionSpec.decorativeMotion(getContext())) {
+            mSettleLayerLabels = true;
+            mCaseLabelScale = .95f;
+            mCaseLabelMotion = new KeyPressMotion(mCaseLabelScale, 1f, SystemClock.uptimeMillis(),
+                    KeyboardMotionSpec.LAYER_SETTLE_MS);
+            invalidateAllKeys();
+        }
+    }
+
+    private static int typingLayer(final KeyboardId id) {
+        if (id.isAlphabetKeyboard()) return 0;
+        if (id.mElementId == KeyboardId.ELEMENT_SYMBOLS ||
+                id.mElementId == KeyboardId.ELEMENT_SYMBOLS_SHIFTED) return 1;
+        if (id.mElementId == KeyboardId.ELEMENT_NUMPAD) return 2;
+        return -1;
     }
 
     public void setKeyboardForCaseSwitch(@NonNull final Keyboard keyboard) {
@@ -502,6 +546,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
                 KeyboardMotionSpec.isIos27(getContext()) && KeyboardMotionSpec.decorativeMotion(getContext()) && isShown()) {
             final long now = SystemClock.uptimeMillis();
             final float from = mCaseLabelMotion == null ? .94f : mCaseLabelMotion.value(now);
+            mSettleLayerLabels = false;
             mCaseLabelMotion = new KeyPressMotion(from,1f,now,KeyboardMotionSpec.CASE_SETTLE_MS);
             mCaseLabelScale = from;
             invalidateAllKeys();
@@ -510,7 +555,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     private void setKeyboardInternal(@NonNull final Keyboard keyboard, final boolean requestLayout) {
         if (mEditGestureOwned) cancelEditGesture();
-        mKeyPressMotions.clear();
+        clearKeyPressMotions();
         // Cursor moves trigger keyboard/case rebuilds. Preserve the unlabelled
         // trackpad surface until the actual spacebar gesture ends, not until the
         // next selection-driven redraw or suggestion update.
@@ -522,6 +567,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             mTrackpadLabelAlpha = trackpad ? 0f : 1f;
         }
         if (requestLayout) {
+            mSettleLayerLabels = false;
             mCaseLabelMotion = null;
             mCaseLabelScale = 1f;
         }
@@ -785,7 +831,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void onVisibilityAggregated(final boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (!isVisible) {
-            mKeyPressMotions.clear();
+            clearKeyPressMotions();
             mCaseLabelMotion = null;
             mCaseLabelScale = 1f;
             mTrackpadLabelMotion = null;
@@ -1213,7 +1259,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (labelAlpha <= .01f) return;
         final String label = key.getLabel();
         final boolean caseKey = key.isShift() || (label != null && label.length() == 1 && Character.isLetter(label.charAt(0)));
-        final float scale = keyPressScale(key) * (caseKey && !isRenderingMorphArtwork() ? mCaseLabelScale : 1f);
+        final float scale = keyPressScale(key) * ((caseKey || mSettleLayerLabels) && !isRenderingMorphArtwork() ? mCaseLabelScale : 1f);
         final int save = labelAlpha >= .999f ? canvas.save()
                 : canvas.saveLayerAlpha(0f, 0f, key.getDrawWidth(), key.getHeight(),
                     Math.round(255 * labelAlpha));

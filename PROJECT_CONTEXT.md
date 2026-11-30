@@ -10,6 +10,10 @@ Based on signed v1.0.403 (source d1d3f704004b6fc922d99eff0bae677e004011c7). The 
 
 Explicit URL and email layouts use the existing keyboard parser and cached editor classification. Chromium/Brave omnibox metadata preserves the ordinary search layout. Fix referential Locale comparison in autocorrection so separate dictionary groups of the same locale retain the same-word confidence margin. Add a Personal Vault with a distinct AndroidKeyStore alias (AES-256-GCM, StrongBox preference), atomic ciphertext inside CE no-backup storage, and settings management in the existing protected BR Brain route. Learning requires repeated, accepted keyboard editor actions, credible editor metadata, and field-value validation. No learning in masked PIN/password, payment, OTP, phone, private/locked or no-learning editors. Unmasked explicitly identified PINs are scoped to the original package. Credentials are inserted only after a current host receipt; native Android inline Autofill takes precedence. Proton Pass receives only a launcher intent. Host native dictionary replay and evaluator unit tests passed; Android layout, filter and correction regressions accompany the source.
 
+## 2026-11-30 — Keyboard motion and Obtainium verification
+
+Use bounded, critically damped presentation for iOS 27-profile key releases, letter/symbol/numpad legend settles, popups, auxiliary suggestion text, toolbar and voice statuses. Keep the existing Emoji Browse geometry morph, immediate Clipboard surface, and accepted original suggestion Scale. Preserve native hit targets, system animation/accessibility and battery policy, and custom haptic duration. Add build-time verification of debug network permissions and signed APK 16 KB alignment. Existing Obtainium workflow owns versioning and original signing. Physical motion pacing and OEM compositor output remain device checks.
+
 ## Immediate checkpoint and workstreams
 
 ## 2026-11-30 — Allow FUTO fallback with multiple active dictionaries (implementation in progress)

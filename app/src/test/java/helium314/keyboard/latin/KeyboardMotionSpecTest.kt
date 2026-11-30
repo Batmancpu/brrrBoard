@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,6 +29,18 @@ class KeyboardMotionSpecTest {
         assertFalse(KeyboardMotionSpec.decorativeAllowed(false,false,false))
         assertFalse(KeyboardMotionSpec.decorativeAllowed(true,true,false))
         assertFalse(KeyboardMotionSpec.decorativeAllowed(true,false,true))
+    }
+
+    @Test fun springReachesExactEndpointsWithoutOvershoot() {
+        assertEquals(0f, KeyboardMotionSpec.springProgress(-1f), 0f)
+        assertEquals(1f, KeyboardMotionSpec.springProgress(1f), 0f)
+        var previous = 0f
+        for (sample in 1..120) {
+            val position = KeyboardMotionSpec.springProgress(sample / 120f)
+            assertTrue(position >= previous && position <= 1f)
+            previous = position
+        }
+        assertTrue(KeyboardMotionSpec.springProgress(.5f) > .8f)
     }
 
     @Test fun previousDefaultIsAnExplicitReversiblePreset() {

@@ -167,6 +167,12 @@ jobs:
           bash tools/verify-voice-endpoints-packaging.sh "$APK"
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          AAPT="$(dirname "$APKSIGNER")/aapt"
+          APK_PERMISSIONS="$("$AAPT" dump permissions "$APK")"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$APK_PERMISSIONS"; then
+            echo "::error::Debug APK declares a network permission."
+            exit 1
+          fi
           CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$CERT_OUTPUT"
 

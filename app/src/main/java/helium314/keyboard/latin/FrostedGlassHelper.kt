@@ -943,6 +943,7 @@ object FrostedGlassHelper {
         window.setBackgroundDrawable(roundedWindowBackground(context, color).apply {
             orientation = GradientDrawable.Orientation.TOP_BOTTOM
             colors = lighting
+            setStroke(1, ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 45 else 120))
         })
         inputView?.setBackgroundColor(Color.TRANSPARENT)
         samsungBlurTarget(inputView)?.takeIf { it !== inputView }?.setBackgroundColor(Color.TRANSPARENT)

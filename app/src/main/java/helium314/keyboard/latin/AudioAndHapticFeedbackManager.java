@@ -182,6 +182,22 @@ public final class AudioAndHapticFeedbackManager {
         mAudioManager.playSoundEffect(sound, mSettingsValues.mKeypressSoundVolume);
     }
 
+    public void performKeyHapticFeedback(final View view, final int code, final HapticEvent event) {
+        if (event != HapticEvent.KEY_PRESS || view == null || !KeyboardMotionSpec.isIos27(view.getContext())) {
+            performHapticFeedback(view, event);
+            return;
+        }
+        final HapticEvent feedback = switch (code) {
+            case KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA, KeyCode.NUMPAD -> HapticEvent.MODIFIER_PRESS;
+            case Constants.CODE_SPACE -> HapticEvent.SPACE_PRESS;
+            case Constants.CODE_ENTER, KeyCode.ACTION_NEXT, KeyCode.ACTION_PREVIOUS ->
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                            ? HapticEvent.ACTION_PRESS : HapticEvent.MODIFIER_PRESS;
+            default -> event;
+        };
+        performHapticFeedback(view, feedback);
+    }
+
     public void performHapticFeedback(final View viewToPerformHapticFeedbackOn, final HapticEvent hapticEvent) {
         // DND permits only the explicit privacy/destructive confirmations
         // routed through vibratePrivacyPattern. Key presses, repeats and

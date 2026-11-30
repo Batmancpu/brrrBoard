@@ -21,8 +21,10 @@ import org.json.JSONArray
 internal class PersonalLearningVault private constructor(context: Context) {
     data class Entry(val kind: PersonalFieldPolicy.Kind, val scope: String, val value: String, val confirmed: Boolean)
 
-    private val file = AtomicFile(context.createCredentialProtectedStorageContext()
-        .noBackupFilesDir.resolve("personal-field-vault"))
+    private val file by lazy {
+        check(!context.isDeviceProtectedStorage)
+        AtomicFile(context.noBackupFilesDir.resolve("personal-field-vault"))
+    }
     private val worker = ThreadPoolExecutor(1, 1, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(8),
         ThreadPoolExecutor.DiscardPolicy()).apply { allowCoreThreadTimeOut(true) }
 

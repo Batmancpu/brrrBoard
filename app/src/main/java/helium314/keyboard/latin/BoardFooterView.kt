@@ -111,7 +111,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     private var pulsingMicIcon: FooterMicPulseDrawable? = null
     private var idleMicBackground: Drawable? = null
     private var cancelDictationActionId: Int? = null
-    private val clearVoiceError = Runnable { voiceError.visibility = GONE }
+    private val clearVoiceError = Runnable { clearDictationError() }
     private val clearMicDiscardRunnable = Runnable { clearMicDiscardFeedback() }
     private val clearContextActionRunnable = Runnable { clearContextAction() }
     private var contextActionOwner: Any? = null
@@ -1064,8 +1064,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     fun showDictationError(message: Int) {
         removeCallbacks(clearVoiceError)
         configureVoiceStatusAction(false)
-        voiceError.setText(message)
-        voiceError.visibility = VISIBLE
+        showVoiceStatusLabel(message)
         postDelayed(clearVoiceError, 4_000L)
     }
 
@@ -1080,14 +1079,29 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         val visibleMessage = if (blueRecording) R.string.board_voice_cancel else message
         configureVoiceStatusAction(visibleMessage == R.string.board_voice_cancel,
             offline = blueRecording || dictationOffline)
-        voiceError.setText(visibleMessage)
-        voiceError.visibility = VISIBLE
+        showVoiceStatusLabel(visibleMessage)
     }
 
     fun clearDictationError() {
         removeCallbacks(clearVoiceError)
         configureVoiceStatusAction(false)
+        voiceError.animate().cancel()
+        voiceError.alpha = 1f
         voiceError.visibility = GONE
+    }
+
+    private fun showVoiceStatusLabel(message: Int) {
+        val label = resources.getText(message)
+        val changed = voiceError.visibility != VISIBLE || voiceError.text != label
+        voiceError.text = label
+        voiceError.visibility = VISIBLE
+        if (!changed) return
+        voiceError.animate().cancel()
+        val settle = KeyboardMotionSpec.accessorySettle(context)
+        if (settle != null && KeyboardMotionSpec.decorativeMotion(context)) {
+            voiceError.alpha = .75f
+            voiceError.animate().alpha(1f).setInterpolator(settle).setDuration(140L).start()
+        } else voiceError.alpha = 1f
     }
 
     /** The center Cancel label stops and discards recording; a second MIC tap still stops/sends. */
@@ -1140,13 +1154,15 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         voiceError.visibility = GONE
         chip.visibility = VISIBLE
         chip.animate().cancel()
-        if (KeyboardMotionSpec.enabled()) {
-            chip.alpha = 0f
+        val settle = KeyboardMotionSpec.accessorySettle(context)
+        if (if (settle == null) KeyboardMotionSpec.enabled() else KeyboardMotionSpec.decorativeMotion(context)) {
+            chip.alpha = if (settle == null) 0f else .72f
             chip.scaleX = 0.95f
             chip.scaleY = 0.95f
-            chip.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setDuration(if (KeyboardMotionSpec.isIos27(context)) 175L
-                    else KeyboardMotionSpec.FOOTER_ACTION_MS).start()
+            val animation = chip.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(if (settle == null) KeyboardMotionSpec.FOOTER_ACTION_MS else 150L)
+            if (settle != null) animation.setInterpolator(settle)
+            animation.start()
         } else {
             chip.alpha = 1f
             chip.scaleX = 1f

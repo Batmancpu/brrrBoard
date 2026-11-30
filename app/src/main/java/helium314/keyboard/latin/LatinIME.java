@@ -3059,28 +3059,12 @@ public class LatinIME extends InputMethodService implements
                     final PersonalLearningVault.Entry entry = mPersonalEntries.get(index);
                     final boolean isPin = entry.getKind() == PersonalFieldPolicy.Kind.PIN;
                     final String value = entry.getValue();
-                    if (isPin ? start != 0 : prefix.length() >= value.length() ||
-                            !value.regionMatches(true, 0, prefix, 0, prefix.length())) continue;
+                    if (!matchesPersonalPrefix(entry, prefix)) continue;
                     final String label = isPin ? getString(R.string.personal_vault_use_pin) : value;
                     mSuggestionStripView.showContextualEditorAccessory(
                             openProton == null ? R.drawable.ic_board_context_clean : R.drawable.ic_board_password_key,
-                            label, "personal:" + epoch + ":" + index + ":" + start, () -> {
-                                if (epoch != mEditorFocusEpoch || generation != editorGeneration() ||
-                                        connection != getCurrentInputConnection() || mInlineProviderViewActive ||
-                                        !isInputViewShown() || personalFieldKind() != entry.getKind() ||
-                                        start != mInputLogic.mConnection.getExpectedSelectionStart() ||
-                                        start != mInputLogic.mConnection.getExpectedSelectionEnd() ||
-                                        !prefix.equals(readWholePersonalPrefix(connection, start))) return;
-                                mInputLogic.prepareForContextualAction();
-                                if (epoch != mEditorFocusEpoch || connection != getCurrentInputConnection() ||
-                                        personalFieldKind() != entry.getKind() ||
-                                        start != mInputLogic.mConnection.getExpectedSelectionStart() ||
-                                        start != mInputLogic.mConnection.getExpectedSelectionEnd() ||
-                                        !prefix.equals(readWholePersonalPrefix(connection, start))) return;
-                                if (start > 0 && !mInputLogic.mConnection.setSelection(0, start)) return;
-                                mInputLogic.commitContextualAction(value, 1);
-                                mPersonalFieldEdited = false;
-                            }, true, openProton);
+                            label, "personal:" + epoch + ":" + generation + ":" + index,
+                            () -> insertPersonalEntry(entry, connection, epoch, generation), true, openProton);
                     return true;
                 }
             }
@@ -3089,6 +3073,40 @@ public class LatinIME extends InputMethodService implements
         mSuggestionStripView.showContextualEditorAccessory(R.drawable.ic_board_password_key,
                 getString(R.string.open_proton_pass), "proton:" + epoch, openProton, true);
         return true;
+    }
+
+    private static boolean matchesPersonalPrefix(final PersonalLearningVault.Entry entry, final String prefix) {
+        return entry.getKind() == PersonalFieldPolicy.Kind.PIN ? prefix.isEmpty()
+                : prefix.length() < entry.getValue().length()
+                  && entry.getValue().regionMatches(true, 0, prefix, 0, prefix.length());
+    }
+
+    private boolean personalEntryIsCurrent(final PersonalLearningVault.Entry entry,
+            final InputConnection connection, final long epoch, final long generation) {
+        return epoch == mEditorFocusEpoch && generation == editorGeneration()
+                && connection != null && connection == getCurrentInputConnection()
+                && !mInlineProviderViewActive && isInputViewShown() && personalFieldKind() == entry.getKind()
+                && mPersonalEntries.contains(entry);
+    }
+
+    private void insertPersonalEntry(final PersonalLearningVault.Entry entry,
+            final InputConnection connection, final long epoch, final long generation) {
+        if (!personalEntryIsCurrent(entry, connection, epoch, generation)) return;
+        final RichInputConnection richConnection = mInputLogic.mConnection;
+        final int start = richConnection.getExpectedSelectionStart();
+        if (start < 0 || start > PersonalFieldPolicy.MAX_LENGTH ||
+                start != richConnection.getExpectedSelectionEnd()) return;
+        final String prefix = readWholePersonalPrefix(connection, start);
+        if (prefix == null || !matchesPersonalPrefix(entry, prefix)) return;
+        mInputLogic.prepareForContextualAction();
+        if (!personalEntryIsCurrent(entry, connection, epoch, generation) ||
+                start != richConnection.getExpectedSelectionStart() ||
+                start != richConnection.getExpectedSelectionEnd() ||
+                !prefix.equals(readWholePersonalPrefix(connection, start))) return;
+        if (start > 0 && !richConnection.setSelection(0, start)) return;
+        if (!personalEntryIsCurrent(entry, connection, epoch, generation)) return;
+        mPersonalFieldEdited = false;
+        mInputLogic.commitContextualAction(entry.getValue(), 1);
     }
 
     /** Bounded cached suffix evaluation; action writes are revalidated against the live host on tap. */
@@ -3643,7 +3661,7 @@ public class LatinIME extends InputMethodService implements
         }
         final AudioAndHapticFeedbackManager feedbackManager = AudioAndHapticFeedbackManager.getInstance();
 
-        feedbackManager.performHapticFeedback(keyboardView, hapticEvent);
+        feedbackManager.performKeyHapticFeedback(keyboardView, code, hapticEvent);
         feedbackManager.performAudioFeedback(code, hapticEvent);
     }
 

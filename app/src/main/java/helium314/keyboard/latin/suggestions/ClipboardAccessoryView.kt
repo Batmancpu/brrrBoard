@@ -20,6 +20,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import helium314.keyboard.keyboard.KeyboardTypeface
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.KeyboardMotionSpec
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 
@@ -179,12 +180,22 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
         chromeRevealed = true
         if (isSmartSnippet) { chrome.alpha = 1f; chrome.translationX = 0f; return }
         chrome.animate().cancel()
-        val motion = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+        val settle = KeyboardMotionSpec.accessorySettle(context)
+        val motion = if (settle != null) KeyboardMotionSpec.decorativeMotion(context)
+            else Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
         val direction = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
-        chrome.translationX = if (motion) direction * dp(34).toFloat() else 0f
-        chrome.alpha = if (motion) 0f else 1f
-        if (motion) chrome.animate().translationX(0f).alpha(1f)
-            .setInterpolator(DecelerateInterpolator()).setDuration(210L).start()
+        chrome.translationX = if (motion && settle == null) direction * dp(34).toFloat() else 0f
+        chrome.alpha = if (!motion) 1f else if (settle == null) 0f else .65f
+        if (motion) {
+            chrome.animate().translationX(0f).alpha(1f)
+                .setInterpolator(settle ?: DecelerateInterpolator())
+                .setDuration(if (settle == null) 210L else 140L).start()
+            if (settle != null && !compact && label.isVisible) {
+                label.animate().cancel()
+                label.alpha = .70f
+                label.animate().alpha(1f).setInterpolator(settle).setDuration(140L).start()
+            }
+        }
         invalidate()
     }
 
@@ -220,6 +231,7 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
         if (retired) return
         retired = true
         chrome.animate().cancel()
+        label.animate().cancel()
         animate().cancel()
         paste.isEnabled = false
         chrome.isEnabled = false

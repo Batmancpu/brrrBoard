@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Swipe compatibility, contextual layouts, and Personal Vault",
+  "summary": "Swipe and Glass, contextual typing, and responsive motion",
   "changes": [
     {
       "title": "Import the right swipe decoder for the running process",
@@ -29,6 +29,14 @@
     {
       "title": "Keep same-locale autocorrection restraint",
       "detail": "Use locale equality across dictionaries so valid words still require the normal contextual confidence margin."
+    },
+    {
+      "title": "Keyboard motion and tactile feedback",
+      "detail": "Spring-based key release, popup, contextual chip, voice and toolbar motion, plus a brief key-label settle when changing typing layers. Key hit targets remain stable. System haptics distinguish letters, modifiers, space and actions."
+    },
+    {
+      "title": "Verify offline permissions before publication",
+      "detail": "Check network permission removal in the debug APK and verify the signed Obtainium APK's final 16 KB alignment."
     }
   ]
 }

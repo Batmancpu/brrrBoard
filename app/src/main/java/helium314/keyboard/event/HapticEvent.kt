@@ -5,6 +5,9 @@ import android.view.HapticFeedbackConstants
 enum class HapticEvent(@JvmField val feedbackConstant: Int, @JvmField val allowCustomDuration: Boolean) {
     NO_HAPTICS(HapticFeedbackConstants.NO_HAPTICS, false),
     KEY_PRESS(HapticFeedbackConstants.KEYBOARD_TAP, true),
+    MODIFIER_PRESS(HapticFeedbackConstants.CONTEXT_CLICK, true),
+    SPACE_PRESS(HapticFeedbackConstants.VIRTUAL_KEY, true),
+    ACTION_PRESS(HapticFeedbackConstants.CONFIRM, true),
 //    KEY_RELEASE(
 //        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
 //            HapticFeedbackConstants.KEYBOARD_RELEASE

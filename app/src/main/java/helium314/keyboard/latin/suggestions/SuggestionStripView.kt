@@ -1806,6 +1806,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun setAccessPointIcon(isMenuOpen: Boolean) {
+        val changed = isAccessPointMenuOpen != isMenuOpen
         isAccessPointMenuOpen = isMenuOpen
         val colors = Settings.getValues().mColors
         // Keep the existing functional pinned tools but remove the redundant
@@ -1819,6 +1820,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         applyAlphabetIconTint(accessPointTriggerBtn, colors)
         applySuggestionStripButtonIconSizing(accessPointTriggerBtn)
         updateSuggestionContainersVisibility(true)
+        if (changed) {
+            pinnedKeys.animate().cancel()
+            val settle = KeyboardMotionSpec.accessorySettle(context)
+            if (isMenuOpen && pinnedKeys.isShown && settle != null && KeyboardMotionSpec.decorativeMotion(context)) {
+                pinnedKeys.alpha = .76f
+                pinnedKeys.animate().alpha(1f).setInterpolator(settle).setDuration(140L).start()
+            } else pinnedKeys.alpha = 1f
+        }
     }
 
     companion object {
