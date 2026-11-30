@@ -289,6 +289,24 @@ class InputLogicTest {
         assertEquals("example.net", composingText)
     }
 
+    @Test fun moreAutocorrectionCannotOverrideLiteralFieldPolicy() {
+        reset()
+        latinIME.prefs().edit {
+            putBoolean(Settings.PREF_AUTO_CORRECTION, true)
+            putBoolean(Settings.PREF_MORE_AUTO_CORRECTION, true)
+            putBoolean(Settings.PREF_URL_DETECTION, true)
+            putBoolean(Settings.PREF_AUTO_CAP, true)
+        }
+        setInputType(InputType.TYPE_CLASS_TEXT)
+        assertEquals(true, settingsValues.mAutoCorrectEnabled)
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI)) {
+            setInputType(InputType.TYPE_CLASS_TEXT or variation or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+            assertEquals(false, settingsValues.mAutoCorrectEnabled)
+            assertEquals(false, settingsValues.mAutoCap)
+        }
+    }
+
     @Test fun noAutospaceInUrlFieldWhenPickingSuggestion() {
         reset()
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)

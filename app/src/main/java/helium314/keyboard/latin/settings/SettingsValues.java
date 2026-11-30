@@ -203,7 +203,9 @@ public class SettingsValues {
         mPersistentToolbarKey = ToolbarUtilsKt.getPersistentToolbarKey(prefs);
         mToolbarSwipeDownToHide = prefs.getBoolean(Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE, Defaults.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE);
         mToolbarHidingGlobal = isLocked || prefs.getBoolean(Settings.PREF_TOOLBAR_HIDING_GLOBAL, Defaults.PREF_TOOLBAR_HIDING_GLOBAL);
-        mAutoCap = profile.autoCap(prefs.getBoolean(Settings.PREF_AUTO_CAP, Defaults.PREF_AUTO_CAP)) && ScriptUtils.scriptSupportsUppercase(mLocale);
+        mAutoCap = mInputAttributes.mBrContext.getShouldAutocapitalize()
+                && profile.autoCap(prefs.getBoolean(Settings.PREF_AUTO_CAP, Defaults.PREF_AUTO_CAP))
+                && ScriptUtils.scriptSupportsUppercase(mLocale);
         mVibrateOn = profile.haptics(Settings.readVibrationEnabled(prefs));
         mImportantHapticsInDndMode = prefs.getBoolean(Settings.PREF_IMPORTANT_HAPTICS_IN_DND,
                 Defaults.PREF_IMPORTANT_HAPTICS_IN_DND);
@@ -243,6 +245,7 @@ public class SettingsValues {
         mUrlDetectionEnabled = prefs.getBoolean(Settings.PREF_URL_DETECTION, Defaults.PREF_URL_DETECTION);
         mAutoCorrectionEnabledPerUserSettings = profile.autocorrect(prefs.getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION));
         mAutoCorrectEnabled = !mInputAttributes.mVaultPrivateEditor && mAutoCorrectionEnabledPerUserSettings
+                && mInputAttributes.mBrContext.getShouldAutocorrect()
                 && (mInputAttributes.mInputTypeShouldAutoCorrect || prefs.getBoolean(Settings.PREF_MORE_AUTO_CORRECTION, Defaults.PREF_MORE_AUTO_CORRECTION))
                 && (mUrlDetectionEnabled || !InputTypeUtils.isUriOrEmailType(mInputAttributes.mInputType));
         mCenterSuggestionTextToEnter = prefs.getBoolean(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, Defaults.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER);

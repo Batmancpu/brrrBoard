@@ -20,7 +20,7 @@
     },
     {
       "title": "Website and email typing",
-      "detail": "URL-only and email layouts offer direct domain keys and long-press choices. Combined browser address/search fields keep ordinary spacing."
+      "detail": "URL-only and email layouts offer direct domain keys and long-press choices. Combined browser address/search fields keep ordinary spacing. The aggressive correction preference cannot override literal field policy."
     },
     {
       "title": "Proton Pass from the suggestion strip",
