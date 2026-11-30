@@ -4,7 +4,7 @@
   "changes": [
     {
       "title": "Start the bundled swipe decoder",
-      "detail": "Load the context model actually shipped with FUTO, accept shifted QWERTY letter codes, and check pinned model assets and native libraries in each APK."
+      "detail": "Load the context model actually shipped with FUTO, accept shifted QWERTY letter codes, and check pinned model assets and native libraries in each APK. Keep structured and protected editor text out of the swipe context model."
     },
     {
       "title": "Import the right swipe decoder for the running process",

@@ -649,7 +649,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     )
                     val googleSelected = Settings.useGoogleSwipeEngine()
                     val settings = Settings.getValues()
-                    val allowContext = settings != null && !settings.mIncognitoModeEnabled
+                    val allowContext = settings != null && !settings.mIncognitoModeEnabled &&
+                        settings.mInputAttributes.mBrContext.shouldLearnPersonalizedText &&
+                        !settings.mInputAttributes.mVaultPrivateEditor
                     // Use FUTO as primary when selected. For Google-compatible mode, avoid
                     // a second decode unless the native gesture library produced no main result.
                     var futoWords = if (futoEligible && !googleSelected) futoSwipeRuntime.decode(

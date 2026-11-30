@@ -756,13 +756,13 @@ f""", // no newline at the end
         val email = keysFor(InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, "Email")
         assertTrue(email.none { it.code == ' '.code })
         val gmail = email.single { it.outputText == "@gmail.com" }
-        assertTrue(gmail.popupKeys.any { it.mOutputText == "@proton.me" })
+        assertTrue(gmail.popupKeys?.any { it.mOutputText == "@proton.me" } == true)
         assertTrue(email.any { it.code == '@'.code })
         assertTrue(email.any { it.code == '.'.code })
         val url = keysFor(InputType.TYPE_TEXT_VARIATION_URI, "Website URL")
         assertTrue(url.none { it.code == ' '.code })
         val dotCom = url.single { it.outputText == ".com" }
-        assertTrue(dotCom.popupKeys.any { it.mOutputText == ".gov.in" })
+        assertTrue(dotCom.popupKeys?.any { it.mOutputText == ".gov.in" } == true)
         assertTrue(url.any { it.code == '/'.code })
         assertTrue(keysFor(InputType.TYPE_TEXT_VARIATION_URI, "Search or enter address", EditorInfo.IME_ACTION_SEARCH)
             .any { it.code == ' '.code })
