@@ -3570,7 +3570,11 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void removeExternalSuggestions() {
         ++mInlineRenderGeneration;
+        final boolean hadInlineProvider = mInlineProviderViewActive;
         mInlineProviderViewActive = false;
+        if (hadInlineProvider && mSuggestionStripView != null) {
+            mSuggestionStripView.setExternalSuggestionView(null, false);
+        }
         setNeutralSuggestionStrip();
         mHandler.postResumeSuggestions(false);
     }

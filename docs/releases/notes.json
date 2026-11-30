@@ -24,7 +24,7 @@
     },
     {
       "title": "Proton Pass from the suggestion strip",
-      "detail": "Open installed Proton Pass from supported login fields when the Android inline Autofill provider has no visible suggestions."
+      "detail": "Open installed Proton Pass from supported login fields when the Android inline Autofill provider has no visible suggestions, including when its chips fail to load."
     },
     {
       "title": "Personal Vault",
