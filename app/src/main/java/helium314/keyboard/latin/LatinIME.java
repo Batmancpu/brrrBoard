@@ -54,6 +54,9 @@ import helium314.keyboard.keyboard.KeyboardActionListener;
 import helium314.keyboard.keyboard.KeyboardActionListenerImpl;
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView;
 import helium314.keyboard.latin.brain.BrContextLmExperiment;
+import helium314.keyboard.latin.brain.BrContextPolicy;
+import helium314.keyboard.latin.brain.PersonalFieldPolicy;
+import helium314.keyboard.latin.brain.PersonalLearningVault;
 import helium314.keyboard.latin.brain.BrOfflineContext;
 import helium314.keyboard.latin.brain.BrSuggestionBrain;
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
@@ -79,6 +82,7 @@ import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.inputlogic.InputLogic;
 import helium314.keyboard.latin.personalization.PersonalizationHelper;
 import helium314.keyboard.latin.settings.Settings;
+import helium314.keyboard.latin.settings.AppProfileStore;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.settings.Defaults;
 import helium314.keyboard.latin.settings.SecureAppsPolicy;
@@ -228,6 +232,11 @@ public class LatinIME extends InputMethodService implements
         }
     };
     private long mEditorFocusEpoch;
+    private java.util.List<PersonalLearningVault.Entry> mPersonalEntries = java.util.Collections.emptyList();
+    private boolean mPersonalFieldEdited;
+    private long mPersonalSubmissionEditor = -1;
+    private Intent mProtonPassIntent;
+    private long mProtonPassEditor = -1;
     private long mVaultSelectionEpoch;
     private long mVaultUidEditorEpoch = -1;
     private int mVaultCheckedUid = -1;
@@ -1393,6 +1402,7 @@ public class LatinIME extends InputMethodService implements
         helium314.keyboard.latin.brain.BrainPerformanceMetrics
                 .cancelPendingKeyToSuggestionPreDraw();
         mEditorFocusEpoch++;
+        clearPersonalFieldState();
         mVaultSelectionEpoch++;
         // Clear transient words at the actual editor boundary, even when
         // settings are reused by a restart or delayed orientation handling.
@@ -1465,6 +1475,7 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.clearCorrectionRecall();
         mInputLogic.clearTransientCorrectionMemory();
         mEditorFocusEpoch++;
+        clearPersonalFieldState();
         mVaultSelectionEpoch++;
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
         mInlineProviderViewActive = false;
@@ -1788,6 +1799,10 @@ public class LatinIME extends InputMethodService implements
             }
         }
 
+        final long focusedEditor = mEditorFocusEpoch;
+        mHandler.post(() -> {
+            if (focusedEditor == mEditorFocusEpoch && isInputViewShown()) loadPersonalFieldSuggestions();
+        });
         mainKeyboardView.setMainDictionaryAvailability(mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
         mainKeyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
         mainKeyboardView.setSlidingKeyInputPreviewEnabled(currentSettingsValues.mSlidingKeyInputPreviewEnabled);
@@ -1883,6 +1898,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void cleanupInternalStateForFinishInput() {
+        clearPersonalFieldState();
         if (mSuggestionStripView != null) mSuggestionStripView.clearEditorAccessory();
         mClipboardHistoryManager.releaseClipboardAccessory();
         SecureAppTemporaryOptOut.clear();
@@ -2414,6 +2430,11 @@ public class LatinIME extends InputMethodService implements
                     transactionStarted);
         }
         updateStateAfterInputTransaction(completeInputTransaction);
+        if (event.getCodePoint() >= Constants.CODE_SPACE && !event.isFunctionalKeyEvent() &&
+                isPersonalFieldType(mSettings.getCurrent()) && personalFieldKind() != null) mPersonalFieldEdited = true;
+        if (!mPersonalEntries.isEmpty() && event.getKeyCode() != KeyCode.DELETE) {
+            updateBrContextActionAccessory();
+        }
         if (hadBackspaceHold && event.getKeyCode() != KeyCode.DELETE
                 && !completeInputTransaction.requiresUpdateSuggestions()) {
             mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
@@ -2434,6 +2455,10 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.restartSuggestionsOnWordTouchedByCursor(mSettings.getCurrent(),
                 mKeyboardSwitcher.getCurrentKeyboardScript());
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+        if (isPersonalFieldType(mSettings.getCurrent()) && personalFieldKind() != null) {
+            mPersonalFieldEdited = true;
+        }
+        if (!mPersonalEntries.isEmpty()) updateBrContextActionAccessory();
     }
 
     /** Actual final dictation only; never called by credential or recovery paste paths. */
@@ -2884,6 +2909,188 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
+    private void clearPersonalFieldState() {
+        mPersonalEntries = java.util.Collections.emptyList();
+        mPersonalFieldEdited = false;
+        mProtonPassIntent = null;
+        mProtonPassEditor = -1;
+        if (mSuggestionStripView != null) mSuggestionStripView.clearContextualEditorAccessory();
+    }
+
+    private boolean privateFieldAccessoriesBlocked(final EditorInfo editor) {
+        final SettingsValues values = mSettings.getCurrent();
+        return editor == null || values == null || getPackageName().equals(editor.packageName)
+                || values.mIncognitoModeEnabled
+                || values.mInputAttributes.mVaultPrivateEditor
+                || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editor)
+                || SecureAppsPolicy.isSecure(KtxKt.prefs(this), editor.packageName)
+                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
+    private static boolean isPersonalFieldType(final SettingsValues values) {
+        final BrContextPolicy.Field field = values.mInputAttributes.mBrContext.getField();
+        return field == BrContextPolicy.Field.EMAIL || field == BrContextPolicy.Field.PERSON_NAME
+                || field == BrContextPolicy.Field.PIN;
+    }
+
+    private PersonalFieldPolicy.Kind personalFieldKind() {
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        final PersonalFieldPolicy.Kind kind = PersonalFieldPolicy.kind(editor);
+        if (kind == null || privateFieldAccessoriesBlocked(editor)) return null;
+        final SettingsValues values = mSettings.getCurrent();
+        return values.mUsePersonalizedDicts && !ClipboardPrivacyPolicy.isPrivateEditor(editor, false)
+                ? kind : null;
+    }
+
+    private void loadPersonalFieldSuggestions() {
+        final long epoch = mEditorFocusEpoch;
+        final long generation = editorGeneration();
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        if (editor == null) return;
+        if (isCredentialShortcutEditor(editor)) {
+            mProtonPassIntent = PasswordManagerAction.launchIntent(this);
+            mProtonPassEditor = epoch;
+        }
+        updateBrContextActionAccessory();
+        final PersonalFieldPolicy.Kind kind = personalFieldKind();
+        if (kind == null) return;
+        final PersonalLearningVault vault = PersonalLearningVault.get(this);
+        vault.enqueue(() -> {
+            final java.util.List<PersonalLearningVault.Entry> entries;
+            try {
+                final String scope = kind == PersonalFieldPolicy.Kind.PIN ? editor.packageName : "";
+                entries = new java.util.ArrayList<>();
+                for (PersonalLearningVault.Entry entry : vault.entries()) {
+                    if (entry.getKind() == kind && entry.getScope().equals(scope)) entries.add(entry);
+                }
+            } catch (Exception unavailable) {
+                return;
+            }
+            mHandler.post(() -> {
+                if (epoch != mEditorFocusEpoch || generation != editorGeneration() ||
+                        !isInputViewShown() || mIsDestroyed || personalFieldKind() != kind) return;
+                mPersonalEntries = entries;
+                updateBrContextActionAccessory();
+            });
+        });
+    }
+
+    /** Called for a keyboard editor action. The caller records only if Android accepts the action. */
+    public Runnable capturePersonalFieldSubmission() {
+        if (!mPersonalFieldEdited || mPersonalSubmissionEditor == mEditorFocusEpoch ||
+                !isInputViewShown()) return null;
+        final PersonalFieldPolicy.Kind kind = personalFieldKind();
+        if (kind == null) return null;
+        final int cursor = mInputLogic.mConnection.getExpectedSelectionStart();
+        if (cursor < 1 || cursor > PersonalFieldPolicy.MAX_LENGTH ||
+                cursor != mInputLogic.mConnection.getExpectedSelectionEnd()) return null;
+        final InputConnection connection = getCurrentInputConnection();
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        final long epoch = mEditorFocusEpoch;
+        final String value = readWholePersonalPrefix(connection, cursor);
+        if (value == null || !PersonalFieldPolicy.INSTANCE.valid(kind, value) ||
+                epoch != mEditorFocusEpoch || connection != getCurrentInputConnection() ||
+                personalFieldKind() != kind) return null;
+        final String scope = kind == PersonalFieldPolicy.Kind.PIN ? editor.packageName : "";
+        if (scope == null) return null;
+        return () -> {
+            mPersonalFieldEdited = false;
+            mPersonalSubmissionEditor = epoch;
+            final PersonalLearningVault vault = PersonalLearningVault.get(this);
+            final long revision = vault.revision();
+            vault.enqueue(() -> {
+                try {
+                    vault.record(kind, scope, value, revision);
+                } catch (Exception unavailable) {
+                    // Unavailable storage cannot spill learning into another store.
+                }
+            });
+        };
+    }
+
+    private static String readWholePersonalPrefix(final InputConnection connection, final int cursor) {
+        if (connection == null) return null;
+        try {
+            final CharSequence before = connection.getTextBeforeCursor(cursor + 1, 0);
+            final CharSequence after = connection.getTextAfterCursor(1, 0);
+            return before != null && before.length() == cursor && after != null && after.length() == 0
+                    ? before.toString() : null;
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private boolean isCredentialShortcutEditor(final EditorInfo editor) {
+        if (editor == null) return false;
+        final BrContextPolicy.Field field = BrContextPolicy.classify(editor).getField();
+        if (field != BrContextPolicy.Field.PASSWORD) {
+            return (field == BrContextPolicy.Field.EMAIL || field == BrContextPolicy.Field.USERNAME)
+                    && !privateFieldAccessoriesBlocked(editor);
+        }
+        // Password fields set automatic incognito for typing. An explicit
+        // launcher action has no access to editor text.
+        final SharedPreferences prefs = KtxKt.prefs(this);
+        return !getPackageName().equals(editor.packageName)
+                && !WhatsAppVaultPolicy.isPrivateEditor(prefs, editor)
+                && !SecureAppsPolicy.isSecure(prefs, editor.packageName)
+                && !AppProfileStore.get(this, editor.packageName).privateMode(
+                        prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE))
+                && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
+    private boolean showPersonalOrProtonAccessory(final EditorInfo editor) {
+        final long epoch = mEditorFocusEpoch;
+        final long generation = editorGeneration();
+        final Intent proton = mProtonPassEditor == epoch && isCredentialShortcutEditor(editor)
+                ? mProtonPassIntent : null;
+        final Runnable openProton = proton == null ? null : () -> {
+            if (epoch == mEditorFocusEpoch && generation == editorGeneration() &&
+                    !mInlineProviderViewActive && isInputViewShown() &&
+                    isCredentialShortcutEditor(getCurrentInputEditorInfo())) {
+                PasswordManagerAction.open(this, proton);
+            }
+        };
+        if (!mPersonalEntries.isEmpty() && personalFieldKind() != null) {
+            final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+            final String prefix = start == 0 ? "" : cachedSmartPasteSuffix();
+            if (start >= 0 && prefix.length() == start && start == mInputLogic.mConnection.getExpectedSelectionEnd()) {
+                final InputConnection connection = getCurrentInputConnection();
+                for (int index = 0; index < mPersonalEntries.size(); index++) {
+                    final PersonalLearningVault.Entry entry = mPersonalEntries.get(index);
+                    final boolean isPin = entry.getKind() == PersonalFieldPolicy.Kind.PIN;
+                    final String value = entry.getValue();
+                    if (isPin ? start != 0 : prefix.length() >= value.length() ||
+                            !value.regionMatches(true, 0, prefix, 0, prefix.length())) continue;
+                    final String label = isPin ? getString(R.string.personal_vault_use_pin) : value;
+                    mSuggestionStripView.showContextualEditorAccessory(
+                            openProton == null ? R.drawable.ic_board_context_clean : R.drawable.ic_board_password_key,
+                            label, "personal:" + epoch + ":" + index + ":" + start, () -> {
+                                if (epoch != mEditorFocusEpoch || generation != editorGeneration() ||
+                                        connection != getCurrentInputConnection() || mInlineProviderViewActive ||
+                                        !isInputViewShown() || personalFieldKind() != entry.getKind() ||
+                                        start != mInputLogic.mConnection.getExpectedSelectionStart() ||
+                                        start != mInputLogic.mConnection.getExpectedSelectionEnd() ||
+                                        !prefix.equals(readWholePersonalPrefix(connection, start))) return;
+                                mInputLogic.prepareForContextualAction();
+                                if (epoch != mEditorFocusEpoch || connection != getCurrentInputConnection() ||
+                                        personalFieldKind() != entry.getKind() ||
+                                        start != mInputLogic.mConnection.getExpectedSelectionStart() ||
+                                        start != mInputLogic.mConnection.getExpectedSelectionEnd() ||
+                                        !prefix.equals(readWholePersonalPrefix(connection, start))) return;
+                                if (start > 0 && !mInputLogic.mConnection.setSelection(0, start)) return;
+                                mInputLogic.commitContextualAction(value, 1);
+                                mPersonalFieldEdited = false;
+                            }, true, openProton);
+                    return true;
+                }
+            }
+        }
+        if (openProton == null) return false;
+        mSuggestionStripView.showContextualEditorAccessory(R.drawable.ic_board_password_key,
+                getString(R.string.open_proton_pass), "proton:" + epoch, openProton, true);
+        return true;
+    }
+
     /** Bounded cached suffix evaluation; action writes are revalidated against the live host on tap. */
     private void updateBrContextActionAccessory() {
         if (mSuggestionStripView == null) return;
@@ -2892,6 +3099,7 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.clearContextualEditorAccessory();
             return;
         }
+        if (showPersonalOrProtonAccessory(getCurrentInputEditorInfo())) return;
         final SettingsValues values = mSettings.getCurrent();
         if (values == null || !values.isSuggestionsEnabledPerUserSettings()) {
             mSuggestionStripView.clearContextualEditorAccessory();

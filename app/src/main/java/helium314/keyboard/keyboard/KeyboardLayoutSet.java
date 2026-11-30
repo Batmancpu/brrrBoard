@@ -22,7 +22,6 @@ import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.RichInputMethodSubtype;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.utils.DictionaryInfoUtils;
-import helium314.keyboard.latin.utils.InputTypeUtils;
 import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.ResourceUtils;
 import helium314.keyboard.latin.utils.ScriptUtils;
@@ -335,7 +334,7 @@ public final class KeyboardLayoutSet {
                 case InputType.TYPE_CLASS_PHONE:
                     return KeyboardId.MODE_PHONE;
                 case InputType.TYPE_CLASS_TEXT:
-                    if (InputTypeUtils.isEmailVariation(variation)) {
+                    if (context.getField() == BrContextPolicy.Field.EMAIL) {
                         return KeyboardId.MODE_EMAIL;
                     } else if (context.getField() == BrContextPolicy.Field.USERNAME) {
                         return KeyboardId.MODE_USERNAME;

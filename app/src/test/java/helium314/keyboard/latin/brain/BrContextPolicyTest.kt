@@ -22,6 +22,17 @@ class BrContextPolicyTest {
         assertEquals(BrContextPolicy.Field.CONFIRMED_URL, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Website URL")).field)
     }
 
+    @Test fun browserOmniboxMetadataWinsOverUrlOnlyHint() {
+        val input = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            EditorInfo.IME_ACTION_GO, "Website URL").apply {
+            packageName = "com.brave.browser"
+            fieldName = "url_bar"
+        }
+        assertEquals(BrContextPolicy.Field.COMBINED_ADDRESS_SEARCH, BrContextPolicy.classify(input).field)
+        input.fieldName = "signup_website"
+        assertEquals(BrContextPolicy.Field.CONFIRMED_URL, BrContextPolicy.classify(input).field)
+    }
+
     @Test fun fieldsRequireMetadataAndNumericFlagsAreDistinct() {
         val email = BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS))
         assertEquals(BrContextPolicy.Field.EMAIL, email.field)

@@ -17,6 +17,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.TextKeyData
 import helium314.keyboard.latin.common.isEmoji
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.brain.BrContextActions
 import helium314.keyboard.latin.brain.BrContextPolicy
 import helium314.keyboard.latin.utils.LayoutUtils
 import helium314.keyboard.latin.utils.LayoutType
@@ -347,22 +348,30 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 // Confirmed URL-only editors have five direct targets. URI fields without
                 // high-confidence URL metadata stay in MODE_TEXT and retain their space bar.
                 row.add(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION,
-                    width = if (username) 0.20f else 0.25f))
+                    width = if (email || username) 0.20f else 0.25f))
                 if (urlOnly) {
                     row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.1667f))
                     row.add(TextKeyData(label = "/", type = KeyType.FUNCTION, width = 0.1667f))
-                    row.add(TextKeyData(label = KeyLabel.COM, width = 0.1666f))
+                    row.add(TextKeyData(label = ".com", width = 0.1666f,
+                        labelFlags = Key.LABEL_FLAGS_AUTO_X_SCALE or Key.LABEL_FLAGS_FONT_NORMAL or
+                            Key.LABEL_FLAGS_HAS_POPUP_HINT or Key.LABEL_FLAGS_PRESERVE_CASE,
+                        popup = SimplePopups(listOf(Key.POPUP_KEYS_HAS_LABELS) +
+                            BrContextActions.domainPopupSuffixes().filterNot { it == ".com" })))
                 } else if (email) {
-                    row.add(TextKeyData(label = "@", type = KeyType.FUNCTION, width = 0.1667f))
-                    row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.1667f))
-                    row.add(TextKeyData(label = KeyLabel.COM, width = 0.1666f))
+                    row.add(TextKeyData(label = "@gmail.com", width = 0.36f,
+                        labelFlags = Key.LABEL_FLAGS_AUTO_X_SCALE or Key.LABEL_FLAGS_FONT_NORMAL or
+                            Key.LABEL_FLAGS_HAS_POPUP_HINT or Key.LABEL_FLAGS_PRESERVE_CASE,
+                        popup = SimplePopups(listOf(Key.POPUP_KEYS_HAS_LABELS, "@outlook.com", "@yahoo.com",
+                            "@proton.me", "@icloud.com"))))
+                    row.add(TextKeyData(label = "@", type = KeyType.FUNCTION, width = 0.12f))
+                    row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.12f))
                 } else {
                     row.add(TextKeyData(label = "@", type = KeyType.FUNCTION, width = 0.15f))
                     row.add(TextKeyData(label = "_", type = KeyType.FUNCTION, width = 0.15f))
                     row.add(TextKeyData(label = "-", type = KeyType.FUNCTION, width = 0.15f))
                     row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.15f))
                 }
-                row.add(TextKeyData(label = KeyLabel.ACTION, width = if (username) 0.20f else 0.25f))
+                row.add(TextKeyData(label = KeyLabel.ACTION, width = if (email || username) 0.20f else 0.25f))
             } else {
                 row.add(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
                 val edit = !contextual && params.mId.mEditingGestureKeyEnabled &&

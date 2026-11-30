@@ -3138,7 +3138,11 @@ public final class InputLogic {
      * @param actionId the action to perform
      */
     private void performEditorAction(final int actionId) {
-        mConnection.performEditorAction(actionId);
+        final Runnable recordPersonalSubmission = actionId == EditorInfo.IME_ACTION_PREVIOUS
+                ? null : mLatinIME.capturePersonalFieldSubmission();
+        if (mConnection.performEditorAction(actionId) && recordPersonalSubmission != null) {
+            recordPersonalSubmission.run();
+        }
     }
 
     /**

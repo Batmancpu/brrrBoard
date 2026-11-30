@@ -274,6 +274,22 @@
     <!-- Clarification which locales are available for multilingual typing -->
     <string name="locales_with_dict">Languages with dictionaries</string>
     <!-- Preferences item for loading an external gesture typing library -->
+    <string name="open_proton_pass">Open Proton Pass</string>
+    <string name="personal_vault_title">Personal Vault</string>
+    <string name="personal_vault_description">Learns repeated keyboard submissions of email, name, and explicitly labeled PIN fields. Saved PINs are offered only in the original app.</string>
+    <string name="personal_vault_unavailable">The vault is unavailable. You can erase it and start again.</string>
+    <string name="personal_vault_empty">No confirmed entries yet.</string>
+    <string name="personal_vault_saved_pin">Saved PIN</string>
+    <string name="personal_vault_new_pin">New PIN</string>
+    <string name="personal_vault_value">Value</string>
+    <string name="personal_vault_edit">Edit</string>
+    <string name="personal_vault_delete">Delete</string>
+    <string name="personal_vault_delete_title">Delete this vault entry?</string>
+    <string name="personal_vault_save">Save</string>
+    <string name="personal_vault_wipe">Erase Personal Vault</string>
+    <string name="personal_vault_wipe_description">Deletes saved entries, pending confirmations, and the encryption key.</string>
+    <string name="personal_vault_wipe_instruction">Slide to erase</string>
+    <string name="personal_vault_use_pin">Use saved PIN</string>
     <string name="glass_blur_status">Cross-window blur: %1$s\nKeyboard surface: %2$s</string>
     <string name="glass_blur_platform_unsupported">Requires Android 12 or later</string>
     <string name="glass_blur_platform_enabled">Enabled by Android</string>

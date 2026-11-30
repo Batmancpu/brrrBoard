@@ -657,15 +657,16 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
     }
 
-    public void performEditorAction(final int actionId) {
+    public boolean performEditorAction(final int actionId) {
         mIC = mParent.getCurrentInputConnection();
         if (isConnected()) {
             try {
-                mIC.performEditorAction(actionId);
+                return mIC.performEditorAction(actionId);
             } catch (Exception e) {
                 Log.w(TAG, "Exception in performEditorAction", e);
             }
         }
+        return false;
     }
 
     public void sendKeyEvent(final KeyEvent keyEvent) {

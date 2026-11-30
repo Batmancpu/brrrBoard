@@ -13,7 +13,7 @@ object BrContextActions {
     data class Action(val kind: Kind, val label: String, val insertion: String)
     enum class Kind { CALCULATION, CONVERSION, DOMAIN, DATE, LIST, BRACKET }
     private val math = MathContext(16, RoundingMode.HALF_UP)
-    private val domainSuffixes = listOf(".com", ".in", ".org", ".net", ".io", ".co.in", ".edu", ".gov", ".dev", ".app", ".me", ".uk", ".co")
+    private val domainSuffixes = listOf(".com", ".in", ".org", ".net", ".io", ".co.in", ".edu", ".gov.in", ".gov", ".dev", ".app", ".me", ".uk", ".co")
     private val emailDomains = listOf("gmail.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me", "protonmail.com", "yahoo.com")
     @JvmStatic fun domainPopupSuffixes(): List<String> = domainSuffixes
     private val unitSpecs = listOf(

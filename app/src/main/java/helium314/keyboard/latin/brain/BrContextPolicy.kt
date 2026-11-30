@@ -43,19 +43,20 @@ object BrContextPolicy {
         Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL, Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL,
         Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
     private val NO_CORRECTION = STRUCTURED + Field.SEARCH + Field.PERSON_NAME
-    private val NO_CAPITALIZATION = setOf(Field.SEARCH, Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
+    private val NO_CAPITALIZATION = setOf(Field.SEARCH, Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME, Field.PERSON_NAME,
         Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
         Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
     // Ambiguous URI editors may be browser search/address bars, so retain natural-language spacing.
     // Literal-token checks suppress automatic spacing when the live suffix is actually a URL.
     private val NO_SPACING = STRUCTURED - Field.COMBINED_ADDRESS_SEARCH - Field.AMBIGUOUS_URI
-    private val NO_LEARNING = setOf(Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME,
+    private val NO_LEARNING = setOf(Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME, Field.PERSON_NAME,
         Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
         Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
     private val PROSE_PREDICTIONS = setOf(Field.GENERAL, Field.SEARCH, Field.AMBIGUOUS_URI,
         Field.COMBINED_ADDRESS_SEARCH, Field.EMAIL, Field.PERSON_NAME)
 
     private val otp = Regex("(?i)(?:^|[^a-z0-9])(?:otp(?:[ _-]?code)?|one[ _-]?time[ _-]?(?:code|password|passcode)|verification[ _-]?code|authentication[ _-]?code|2fa[ _-]?code)(?:$|[^a-z0-9])")
+    private val email = Regex("(?i)e[ _-]?mail(?:[ _-]?address)?")
     private val username = Regex("(?i)(?:^|[^a-z0-9])(?:user(?:name)?|handle|screen[ _-]?name|account[ _-]?name)(?:$|[^a-z0-9])")
     private val personName = Regex("(?i)(?:^|[^a-z0-9])(?:first[ _-]?name|last[ _-]?name|given[ _-]?name|full[ _-]?name|surname|family[ _-]?name)(?:$|[^a-z0-9])")
     private val identifier = Regex("(?i)(?:^|[^a-z0-9])(?:order[ _-]?(?:id|number|no)|booking[ _-]?(?:id|reference|reference number)|ticket[ _-]?(?:id|number)|invoice[ _-]?(?:id|number)|reference[ _-]?(?:id|number)|tracking[ _-]?(?:id|number|code))(?:$|[^a-z0-9])")
@@ -64,6 +65,9 @@ object BrContextPolicy {
     private val search = Regex("(?i)(?:^|[^a-z0-9])(?:search|query|search[ _-]?term)(?:$|[^a-z0-9])")
     private val urlOnly = Regex("(?i)(?:^|[^a-z0-9])(?:website[ _-]?url|url[ _-]?(?:only|address)?|web[ _-]?address|site[ _-]?url)(?:$|[^a-z0-9])")
     private val combinedAddress = Regex("(?i)(?:^|[^a-z0-9])(?:address[ _-]?or[ _-]?search|web[ _-]?search|address[ _-]?search)(?:$|[^a-z0-9])")
+    private val omniboxFields = setOf("url_bar", "location_bar", "address_bar", "omnibox")
+    private val supportedBrowsers = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev",
+        "com.brave.browser", "com.brave.browser_beta", "com.brave.browser_nightly")
     private val pin = Regex("(?i)(?:^|[^a-z0-9])(?:pin|passcode)(?:$|[^a-z0-9])")
     private val credentialExclusions = Regex("(?i)credit|card|cvv|cvc|postal|zip")
     private val passwordVariations = setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
@@ -81,8 +85,9 @@ object BrContextPolicy {
         val variation = type and InputType.TYPE_MASK_VARIATION
         val flags = type and InputType.TYPE_MASK_FLAGS
         val action = editor.imeOptions and EditorInfo.IME_MASK_ACTION
-        val hint = (editor.hintText?.toString().orEmpty() + " " + editor.fieldName.orEmpty())
-            .take(160).lowercase(Locale.ROOT)
+        val hintText = editor.hintText?.take(96)?.toString().orEmpty()
+        val fieldName = editor.fieldName.orEmpty().take(64)
+        val hint = (hintText + " " + fieldName).lowercase(Locale.ROOT)
         val noLearn = editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val multi = type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
         fun snapshot(field: Field) = Snapshot(field, clazz, variation, flags, action,
@@ -94,7 +99,9 @@ object BrContextPolicy {
         if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) && otp.containsMatchIn(hint) &&
             !otpExclusions.containsMatchIn(hint)) return snapshot(Field.OTP)
         if (clazz == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI) {
-            val explicitCombined = combinedAddress.containsMatchIn(hint) || search.containsMatchIn(hint) || action == EditorInfo.IME_ACTION_SEARCH
+            val browserOmnibox = editor.packageName in supportedBrowsers && fieldName.lowercase(Locale.ROOT) in omniboxFields
+            val explicitCombined = browserOmnibox || combinedAddress.containsMatchIn(hint) ||
+                search.containsMatchIn(hint) || action == EditorInfo.IME_ACTION_SEARCH
             return snapshot(when {
                 explicitCombined -> Field.COMBINED_ADDRESS_SEARCH
                 urlOnly.containsMatchIn(hint) -> Field.CONFIRMED_URL
@@ -102,7 +109,10 @@ object BrContextPolicy {
             })
         }
         if (clazz == InputType.TYPE_CLASS_TEXT) {
-            if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS) return snapshot(Field.EMAIL)
+            if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+                ((variation == InputType.TYPE_TEXT_VARIATION_NORMAL || variation == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) &&
+                    !multi && (email.matches(hintText.trim()) || email.matches(fieldName)))) return snapshot(Field.EMAIL)
             if (variation == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS || address.containsMatchIn(hint)) return snapshot(Field.POSTAL_ADDRESS)
             if (username.containsMatchIn(hint)) return snapshot(Field.USERNAME)
             if (identifier.containsMatchIn(hint)) return snapshot(if (tracking.containsMatchIn(hint)) Field.TRACKING else Field.IDENTIFIER)

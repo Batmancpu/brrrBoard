@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Swipe compatibility and Glass Studio diagnostics",
+  "summary": "Swipe compatibility, contextual layouts, and Personal Vault",
   "changes": [
     {
       "title": "Import the right swipe decoder for the running process",
@@ -13,6 +13,22 @@
     {
       "title": "Show spacing controls for bundled swipe",
       "detail": "Offer swipe spacing settings with the bundled engine alongside imported decoders."
+    },
+    {
+      "title": "Website and email typing",
+      "detail": "URL-only and email layouts offer direct domain keys and long-press choices. Combined browser address/search fields keep ordinary spacing."
+    },
+    {
+      "title": "Proton Pass from the suggestion strip",
+      "detail": "Open installed Proton Pass from supported login fields when the Android inline Autofill provider has no visible suggestions."
+    },
+    {
+      "title": "Personal Vault",
+      "detail": "Suggest repeated names, email addresses and explicitly labeled non-password PINs from encrypted no-backup storage. PIN suggestions stay in the original app. Manage entries in the protected BR Brain dashboard."
+    },
+    {
+      "title": "Keep same-locale autocorrection restraint",
+      "detail": "Use locale equality across dictionaries so valid words still require the normal contextual confidence margin."
     }
   ]
 }

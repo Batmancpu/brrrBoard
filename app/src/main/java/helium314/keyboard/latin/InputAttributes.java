@@ -144,7 +144,7 @@ public final class InputAttributes {
                 && InputTypeUtils.isAutoSpaceFriendlyType(mInputType);
 
         final boolean noMicrophone = vaultPrivateEditor || mIsPasswordField
-                || InputTypeUtils.isEmailVariation(variation)
+                || mBrContext.getField() == BrContextPolicy.Field.EMAIL
                 || hasNoMicrophoneKeyOption()
                 || !RichInputMethodManager.isInitialized(); // avoid crash when only using spell checker
         mShouldShowVoiceInputKey = !noMicrophone;
@@ -166,7 +166,8 @@ public final class InputAttributes {
         mApplicationSpecifiedCompletionOn = !vaultPrivateEditor && flagAutoComplete && isFullscreenMode;
 
         // If we come here, inputClass is always TYPE_CLASS_TEXT
-        mIsGeneralTextInput = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS != variation
+        mIsGeneralTextInput = mBrContext.getField() != BrContextPolicy.Field.EMAIL
+                && InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS != variation
                 && InputType.TYPE_TEXT_VARIATION_PASSWORD != variation
                 && InputType.TYPE_TEXT_VARIATION_PHONETIC != variation
                 && InputType.TYPE_TEXT_VARIATION_URI != variation

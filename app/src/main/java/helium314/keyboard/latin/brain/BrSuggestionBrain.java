@@ -45,6 +45,7 @@ public final class BrSuggestionBrain {
             @Nullable final EditorInfo editor, @Nullable final SettingsValues values) {
         if (ime == null || editor == null || values == null
                 || values.mInputAttributes == null
+                || !values.mInputAttributes.mBrContext.getShouldLearnPersonalizedText()
                 || !isPrivacyEligible(editor, values.mIncognitoModeEnabled,
                         values.mInputAttributes.mNoLearning,
                         values.mInputAttributes.mIsGeneralTextInput)) {

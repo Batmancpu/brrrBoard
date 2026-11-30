@@ -186,6 +186,8 @@ fun BrainDashboardScreen(
                     style = MaterialTheme.typography.bodySmall)
             }
 
+            PersonalVaultPanel()
+
             Card(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenCorrection),
                 shape = RoundedCornerShape(SettingsVisuals.groupRadius),

@@ -8,11 +8,11 @@ import android.content.Intent
 internal object PasswordManagerAction {
     private val PROTON_PACKAGES = listOf("proton.android.pass", "proton.android.pass.fdroid")
 
-    fun launchIntent(context: Context): Intent? = PROTON_PACKAGES.firstNotNullOfOrNull { pkg ->
+    @JvmStatic fun launchIntent(context: Context): Intent? = PROTON_PACKAGES.firstNotNullOfOrNull { pkg ->
         context.packageManager.getLaunchIntentForPackage(pkg)
     }
 
-    fun open(context: Context, intent: Intent): Boolean = try {
+    @JvmStatic fun open(context: Context, intent: Intent): Boolean = try {
         context.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (_: RuntimeException) {

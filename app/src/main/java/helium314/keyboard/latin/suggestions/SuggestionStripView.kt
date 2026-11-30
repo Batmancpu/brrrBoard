@@ -370,9 +370,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     /** Explicit, short-lived BR Context action in the existing suggestion accessory slot. */
+    @JvmOverloads
     fun showContextualEditorAccessory(iconId: Int, displayText: String, actionKey: String,
-                                      callback: Runnable) {
-        if (displayText.isBlank() || displayText.length > 48 || actionKey.length > 96) {
+                                      callback: Runnable, showLabel: Boolean = false,
+                                      secondaryAction: Runnable? = null) {
+        if (displayText.isBlank() || displayText.length > (if (showLabel) 96 else 48) ||
+            actionKey.length > 96) {
             clearEditorAccessory()
             return
         }
@@ -393,22 +396,28 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val size = 22.dpToPx(resources)
         icon.setBounds(0, 0, size, size)
         colors.setColor(icon, ColorType.SUGGESTION_AUTO_CORRECT)
+        fun runCurrent(action: Runnable) {
+            if (editorAccessory !== accessory || !accessory.isShown || !accessory.hasLiveChrome) return
+            val fresh = AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(), editorAccessoryDeadline)
+            val owner = AccessoryPriorityPolicy.compactOwner(
+                !toolbarContainer.isVisible && !isAccessPointMenuShowing() && !isPinnedToolbarDragActive,
+                ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density),
+                isExternalSuggestionVisible, clipboardAccessory?.hasLiveChrome == true, true)
+            clearEditorAccessory()
+            if (fresh && owner == AccessoryPriorityPolicy.CompactOwner.EDITOR) action.run()
+        }
         binding.clipboardSuggestionChrome.apply {
             setCompoundDrawablesRelative(icon, null, null, null)
-            contentDescription = displayText
+            contentDescription = if (secondaryAction == null) displayText else resources.getString(R.string.open_proton_pass)
+            if (showLabel && secondaryAction == null) importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             isVisible = true
-            setOnClickListener {
-                if (editorAccessory !== accessory || !accessory.isShown || !accessory.hasLiveChrome) return@setOnClickListener
-                val fresh = AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(), editorAccessoryDeadline)
-                val owner = AccessoryPriorityPolicy.compactOwner(
-                    !toolbarContainer.isVisible && !isAccessPointMenuShowing() && !isPinnedToolbarDragActive,
-                    ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density),
-                    isExternalSuggestionVisible, clipboardAccessory?.hasLiveChrome == true, true)
-                clearEditorAccessory()
-                if (fresh && owner == AccessoryPriorityPolicy.CompactOwner.EDITOR) callback.run()
-            }
+            setOnClickListener { runCurrent(secondaryAction ?: callback) }
         }
-        accessory.setCompactMode(true)
+        accessory.setCompactMode(!showLabel)
+        if (showLabel) binding.clipboardSuggestionPaste.apply {
+            contentDescription = displayText
+            setOnClickListener { runCurrent(callback) }
+        }
         editorAccessory = accessory
         editorAccessoryLabel = 0
         contextualAccessoryKey = actionKey
@@ -1496,6 +1505,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         suggestionsChipScroll.isVisible = showChips
         updateCompactAccessory(showSuggestionContent && !isExternalSuggestionVisible &&
             (shouldShowSuggestionContent() || editorAccessory?.hasLiveChrome == true))
+        if (editorAccessory?.let { !it.compact && it.isVisible } == true) {
+            suggestionsStrip.isVisible = false
+            suggestionsChipScroll.isVisible = false
+        }
         pinnedKeys.isVisible = showSuggestions && allowPinnedKeys && !showSuggestionContent && hasPinnedKeys
     }
 

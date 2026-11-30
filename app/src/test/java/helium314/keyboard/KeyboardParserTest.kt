@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard
 
+import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import androidx.core.content.edit
@@ -733,6 +734,38 @@ f""", // no newline at the end
         } finally {
             params.mId = previousId
         }
+    }
+
+    @Test fun contextualEmailAndUrlLayoutsKeepHybridSearchSpacing() {
+        val subtype = RichInputMethodSubtype.get(
+            SubtypeUtilsAdditional.createEmojiCapableAdditionalSubtype(Locale.US, "qwerty", true)
+        )
+        fun keysFor(variation: Int, hint: String, action: Int = EditorInfo.IME_ACTION_GO): List<Key> {
+            val editor = EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT or variation
+                hintText = hint
+                imeOptions = action
+            }
+            return KeyboardLayoutSet.Builder(latinIME, editor)
+                .setKeyboardGeometry(500, 300)
+                .setSubtype(subtype)
+                .disableTouchPositionCorrectionData()
+                .build()
+                .getKeyboard(KeyboardId.ELEMENT_ALPHABET).sortedKeys
+        }
+        val email = keysFor(InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, "Email")
+        assertTrue(email.none { it.code == ' '.code })
+        val gmail = email.single { it.outputText == "@gmail.com" }
+        assertTrue(gmail.popupKeys.any { it.mOutputText == "@proton.me" })
+        assertTrue(email.any { it.code == '@'.code })
+        assertTrue(email.any { it.code == '.'.code })
+        val url = keysFor(InputType.TYPE_TEXT_VARIATION_URI, "Website URL")
+        assertTrue(url.none { it.code == ' '.code })
+        val dotCom = url.single { it.outputText == ".com" }
+        assertTrue(dotCom.popupKeys.any { it.mOutputText == ".gov.in" })
+        assertTrue(url.any { it.code == '/'.code })
+        assertTrue(keysFor(InputType.TYPE_TEXT_VARIATION_URI, "Search or enter address", EditorInfo.IME_ACTION_SEARCH)
+            .any { it.code == ' '.code })
     }
 
     private fun getFakeKeyboardId(elementId: Int): KeyboardId {

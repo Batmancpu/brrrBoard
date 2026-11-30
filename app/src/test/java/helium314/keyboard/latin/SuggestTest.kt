@@ -270,6 +270,20 @@ class SuggestTest {
         assert(!result.last()) // should not be corrected
     }
 
+    @Test fun `same locale from distinct dictionaries keeps the correction margin`() {
+        val primary = Locale.ENGLISH
+        val separateDictionaryLocale = Locale("en")
+        val result = shouldBeAutoCorrected(
+            "form",
+            listOf(suggestion("from", 1500000, primary), suggestion("form", 1500000, separateDictionaryLocale)),
+            suggestion("from", 200, primary),
+            suggestion("form", 200, separateDictionaryLocale),
+            primary,
+            thresholdAggressive
+        )
+        assertEquals(false, result.last())
+    }
+
     @Test fun `quotes are added to suggestions when needed`() {
         val result = Suggest.getTransformedSuggestedWordInfo(suggestion("word", 1, Locale.ENGLISH, true),
             Locale.ENGLISH, false, false, 1)
