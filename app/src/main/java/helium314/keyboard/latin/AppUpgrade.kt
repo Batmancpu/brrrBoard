@@ -56,6 +56,7 @@ private const val OLD_DEFAULT_EMOJI_FONT_SCALE = 1.3046509f
 private const val VERSION_FROSTED_DUST_DEFAULT_OFF = 2409
 private const val PREF_SHIFT_ICON_MIGRATION_APPLIED = "shift_icon_migration_applied"
 private const val PREF_SWIPE_DEFAULTS_APPLIED = "swipe_typing_defaults_applied_v1"
+private const val PREF_KEY_BORDERS_DISABLED = "key_borders_disabled_v1"
 
 internal fun enableSwipeTypingDefaults(prefs: SharedPreferences) {
     if (prefs.getBoolean(PREF_SWIPE_DEFAULTS_APPLIED, false)) return
@@ -67,6 +68,16 @@ internal fun enableSwipeTypingDefaults(prefs: SharedPreferences) {
         putBoolean(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT,
             Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)
         putBoolean(PREF_SWIPE_DEFAULTS_APPLIED, true)
+    }
+}
+
+internal fun disableKeyBordersForExistingInstalls(prefs: SharedPreferences) {
+    if (prefs.getBoolean(PREF_KEY_BORDERS_DISABLED, false)) return
+    prefs.edit {
+        // Remove the formerly enabled shipped default once, then leave any later
+        // explicit appearance choice under the owner's control.
+        putBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+        putBoolean(PREF_KEY_BORDERS_DISABLED, true)
     }
 }
 
@@ -127,6 +138,7 @@ private object AppUpgrade {
         val prefs = context.prefs()
         val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
         enableSwipeTypingDefaults(prefs)
+        disableKeyBordersForExistingInstalls(prefs)
         if (!prefs.getBoolean(PREF_EMOJI_GRID_COMPACT_DEFAULT_APPLIED, false)) {
             val savedEmojiScale = prefs.getFloat(Settings.PREF_EMOJI_FONT_SCALE, Defaults.PREF_EMOJI_FONT_SCALE)
             prefs.edit {

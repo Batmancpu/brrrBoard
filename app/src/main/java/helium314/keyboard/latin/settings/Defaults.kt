@@ -45,7 +45,7 @@ object Defaults {
     const val PREF_MOTION_PROFILE = "ios27"
     const val PREF_SUGGESTION_MOTION_STYLE = "scale"
     const val PREF_THEME_ACTION_TINT = true
-    const val PREF_THEME_KEY_BORDERS = true
+    const val PREF_THEME_KEY_BORDERS = false
     @JvmField
     val PREF_THEME_DAY_NIGHT = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     // No legacy Material/Holo overrides for new users. Saved custom values

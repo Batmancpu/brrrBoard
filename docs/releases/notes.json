@@ -1,34 +1,18 @@
 {
   "schema": 1,
-  "summary": "Reliable swipe typing and restored suggestion motion",
+  "summary": "Borderless keys and deliberate incognito switching",
   "changes": [
     {
-      "title": "Enable swipe typing and its live trail by default",
-      "detail": "Existing installs now start with swipe input, the gesture trail and floating word preview enabled. Optional decoder availability no longer prevents touch tracking, and later preference changes remain respected."
+      "title": "Remove key borders in light and dark themes",
+      "detail": "Key borders now default off for new installs, and existing installs migrate to the same borderless appearance. The optional appearance control remains available."
     },
     {
-      "title": "Restore suggestion transitions",
-      "detail": "Suggestion arrival and morph animations run across keyboard motion profiles while respecting system reduced motion and view visibility."
+      "title": "Restore the original filled Emoji icon",
+      "detail": "The filled smile returns in the footer and Emoji key assets. The existing privacy badge and glow animation are retained."
     },
     {
-      "title": "Light glass with clearer keycaps",
-      "detail": "Cool neutral tray, stronger white keycap separation, gentle rims and light-only recalibrated defaults. Dark profile values and stored custom preferences are retained."
-    },
-    {
-      "title": "Action-key light follows real presses",
-      "detail": "The actual contextual Return or Emoji Search key casts a subtle palette-aware spill and directional neighboring key edges. Presses brighten and expand the spill; release decays on elapsed time. Native hit geometry is unchanged."
-    },
-    {
-      "title": "Ruby voice lighting",
-      "detail": "Ruby and Red Harmony microphone styles use session-local PCM amplitude and existing voice state. A cached Canvas fallback covers older Android; nearby surface and key spill are independently configurable."
-    },
-    {
-      "title": "Local optical refraction and icons",
-      "detail": "Bounded keyboard-owned popup display lists and internal panel lenses provide API 33+ refraction, with no host capture. Refined keyboard and category vectors preserve native roles."
-    },
-    {
-      "title": "Glass Studio controls",
-      "detail": "Staged lighting controls, adaptive single-line action buttons and bounded scroll content preserve Apply and Cancel semantics."
+      "title": "Use a two-second hold to toggle incognito",
+      "detail": "Emoji and ABC taps only switch the keyboard. Holding the footer Emoji icon for two seconds toggles incognito; hold and slide still opens the clipboard and toolbar shortcuts."
     }
   ]
 }

@@ -122,16 +122,26 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
         fill.style = Paint.Style.FILL
         fill.color = ColorUtils.setAlphaComponent(tint, alpha)
         fill.colorFilter = suppliedFilter
-        fill.style = Paint.Style.STROKE
-        fill.strokeWidth = 1.85f
-        fill.strokeCap = Paint.Cap.ROUND
-        canvas.drawCircle(12f,12f,9f,fill)
-        fill.style=Paint.Style.FILL
-        canvas.drawCircle(9f,9.35f,1.15f,fill)
-        canvas.drawCircle(15f,9.35f,1.15f,fill)
-        fill.style=Paint.Style.STROKE
-        fill.strokeWidth=1.75f
-        canvas.drawArc(7.9f,10.2f,16.1f,16.4f,30f,120f,false,fill)
+        // Keep the original filled smile and transparent cutouts. The privacy
+        // halo below remains independent of the emoji's silhouette.
+        canvas.drawPath(Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addCircle(12f, 12f, 9.5f, Path.Direction.CW)
+            addCircle(8.4f, 10f, 1.05f, Path.Direction.CW)
+            addCircle(15.6f, 10f, 1.05f, Path.Direction.CW)
+            moveTo(6f, 12.8f)
+            quadTo(12f, 15.1f, 18f, 12.8f)
+            quadTo(16.8f, 19.2f, 12f, 19.2f)
+            quadTo(7.2f, 19.2f, 6f, 12.8f)
+            close()
+        }, fill)
+        canvas.drawPath(Path().apply {
+            moveTo(7.5f, 14.2f)
+            quadTo(12f, 16.4f, 16.5f, 14.2f)
+            lineTo(15.9f, 15.6f)
+            quadTo(12f, 17.2f, 8.1f, 15.6f)
+            close()
+        }, fill)
         if (frame.glow > .001f) {
             fill.style = Paint.Style.STROKE
             fill.strokeWidth = .75f

@@ -140,18 +140,23 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     private var tracking = false
     private var downX = 0f
     private var downY = 0f
+    private var emojiDownTime = 0L
+    private var emojiIncognitoHoldArmed = false
+    private var emojiIncognitoHoldConsumed = false
     private val screenLocation = IntArray(2)
     private val openShortcuts = Runnable { if (tracking && isShown) showShortcutArc() }
-    // Dispatch the first Emoji/ABC tap immediately. The next spatially close
-    // tap may still form a disjoint privacy-toggle pair; no 300ms UI wait.
-    private val emojiTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong()
-    private val emojiTapSlopPx = ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat()
-    private var firstEmojiTapRecognized = false
-    private var firstEmojiTapOpenedPanel = false
-    private var lastEmojiUpTime = 0L
-    private var lastEmojiUpX = 0f
-    private var lastEmojiUpY = 0f
-    private var secondEmojiTap = false
+    private val toggleIncognitoOnLongHold = Runnable {
+        val heldFor = android.os.SystemClock.uptimeMillis() - emojiDownTime
+        if (FooterEmojiHoldPolicy.shouldToggleIncognito(
+                tracking, emojiIncognitoHoldArmed, heldFor)) {
+            emojiIncognitoHoldConsumed = true
+            tracking = false
+            removeCallbacks(openShortcuts)
+            dismissShortcutArc()
+            emojiButton.isPressed = false
+            toggleFooterIncognito()
+        }
+    }
     private val privacyListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE || key == Settings.PREF_SECURE_APPS) {
             post {
@@ -237,49 +242,17 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     }
 
     private fun cancelEmojiGesture() {
-        firstEmojiTapRecognized = false
-        firstEmojiTapOpenedPanel = false
-        secondEmojiTap = false
+        removeCallbacks(openShortcuts)
+        removeCallbacks(toggleIncognitoOnLongHold)
+        tracking = false
+        emojiIncognitoHoldArmed = false
+        emojiIncognitoHoldConsumed = false
         emojiButton.isPressed = false
-    }
-
-    private fun emojiTapDown(event: MotionEvent) {
-        val elapsed = android.os.SystemClock.uptimeMillis() - lastEmojiUpTime
-        secondEmojiTap = FooterEmojiTapPolicy.isSecondTap(
-            firstEmojiTapRecognized, elapsed,
-            event.rawX - lastEmojiUpX, event.rawY - lastEmojiUpY,
-            emojiTapTimeoutMs, emojiTapSlopPx)
-    }
-
-    private fun emojiTapUp(event: MotionEvent) {
-        when (FooterEmojiTapPolicy.action(secondEmojiTap, firstEmojiTapOpenedPanel)) {
-            FooterEmojiTapPolicy.Action.PRIVACY_AND_RETURN -> {
-                cancelEmojiGesture()
-                // Restore the alphabet before starting the shared privacy
-                // artwork clock. Otherwise the emoji drawable is temporarily
-                // replaced by ABC for the first frames of its entrance.
-                send(KeyCode.ALPHA)
-                toggleFooterIncognito()
-                return
-            }
-            FooterEmojiTapPolicy.Action.CONSUME_SECOND -> {
-                cancelEmojiGesture() // ABC already returned on the first UP.
-                return
-            }
-            FooterEmojiTapPolicy.Action.PRIMARY_NOW -> Unit
-        }
-        firstEmojiTapRecognized = true
-        firstEmojiTapOpenedPanel = !returnToLetters
-        lastEmojiUpTime = android.os.SystemClock.uptimeMillis()
-        lastEmojiUpX = event.rawX
-        lastEmojiUpY = event.rawY
-        if (emojiButton.isShown && ViewCompat.isAttachedToWindow(emojiButton))
-            emojiButton.performClick()
     }
 
     private fun toggleFooterIncognito() {
         // Protected/password fields force private behavior regardless of the
-        // user's preference; never imply that a double tap disabled it there.
+        // user's preference; never imply that a hold disabled it there.
         val inputAttributes = Settings.getValues().mInputAttributes
         val secureApp = SecureAppsPolicy.isSecure(context.prefs(),
             inputAttributes.mTargetApplicationPackageName)
@@ -403,11 +376,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
                 else ambientInk)
             if (emojiButton.imageTintList != tint) emojiButton.imageTintList = tint
         }
-        // A double-tap starts on Emoji, whose footer currently displays ABC.
-        // The original !returnToLetters guard skipped the entire 760/700ms
-        // motion and snapped BOTH the smile and mic shield to their endpoints.
-        // The same drawable survives the panel return, so its clock must run
-        // regardless of which of the two footer icons is temporarily visible.
+        // Incognito can change while Emoji is open, when the footer currently
+        // displays ABC. The same drawable survives the panel return, so its
+        // clock must run regardless of which footer icon is temporarily visible.
         privateEmojiIcon.setIncognito(privateMode, animated =
             FooterIncognitoMotion.shouldAnimatePrivacyChange(animate, isShown))
         if (!returnToLetters) {
@@ -795,8 +766,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             toggleFooterIncognito()
             true
         }
-        // The ordinary touch gesture deliberately consumes long-press events to allow
-        // sliding through the arc. Expose each shortcut directly for touch exploration.
+        // Expose shortcuts and privacy control directly for touch exploration.
         shortcuts.forEach { shortcut ->
             ViewCompat.addAccessibilityAction(emojiButton, resources.getString(shortcut.label)) { _, _ ->
                 performShortcut(shortcut.action)
@@ -807,24 +777,45 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             if (isMicTouchExplorationEnabled()) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    emojiTapDown(event)
+                    cancelEmojiGesture()
                     tracking = true
+                    emojiDownTime = android.os.SystemClock.uptimeMillis()
+                    emojiIncognitoHoldArmed = true
                     downX = event.rawX
                     downY = event.rawY
                     view.isPressed = true
                     postDelayed(openShortcuts, ViewConfiguration.getLongPressTimeout().toLong())
+                    postDelayed(toggleIncognitoOnLongHold,
+                        FooterEmojiHoldPolicy.INCOGNITO_HOLD_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    val stillOnEmojiKey = event.x >= 0f && event.x < view.width &&
+                        event.y >= 0f && event.y < view.height
+                    if (!stillOnEmojiKey) {
+                        emojiIncognitoHoldArmed = false
+                        removeCallbacks(toggleIncognitoOnLongHold)
+                    }
                     if (popup != null) updateSelection(event.rawX, event.rawY)
                     else if (abs(event.rawX - downX) > ViewConfiguration.get(context).scaledTouchSlop ||
                         abs(event.rawY - downY) > ViewConfiguration.get(context).scaledTouchSlop) {
                         tracking = false
-                        if (secondEmojiTap) cancelEmojiGesture()
+                        emojiIncognitoHoldArmed = false
                         removeCallbacks(openShortcuts)
+                        removeCallbacks(toggleIncognitoOnLongHold)
                         view.isPressed = false
                     }
                 }
                 MotionEvent.ACTION_UP -> {
+                    val heldFor = android.os.SystemClock.uptimeMillis() - emojiDownTime
+                    val toggleOnRelease = !emojiIncognitoHoldConsumed &&
+                        FooterEmojiHoldPolicy.shouldToggleIncognito(
+                            tracking, emojiIncognitoHoldArmed, heldFor)
+                    if (emojiIncognitoHoldConsumed || toggleOnRelease) {
+                        cancelEmojiGesture()
+                        dismissShortcutArc()
+                        if (toggleOnRelease) toggleFooterIncognito()
+                        return@setOnTouchListener true
+                    }
                     val hadPopup = popup != null
                     if (hadPopup) updateSelection(event.rawX, event.rawY)
                     val actionToPerform = shortcuts.getOrNull(selected)?.action
@@ -832,10 +823,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
                         event.x >= 0f && event.x < view.width &&
                         event.y >= 0f && event.y < view.height
                     dismissShortcutArc()
+                    cancelEmojiGesture()
                     if (actionToPerform != null) {
-                        cancelEmojiGesture()
                         performShortcut(actionToPerform)
-                    } else if (tap) emojiTapUp(event)
+                    } else if (tap && view.isShown && ViewCompat.isAttachedToWindow(view)) {
+                        view.performClick()
+                    }
                 }
                 MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
                     cancelEmojiGesture()

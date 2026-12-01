@@ -1,6 +1,10 @@
 # brrBoard — active project context
 
-Snapshot: 2026-11-29. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
+Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
+
+## 2026-12-01 — Borderless keys and deliberate Emoji privacy hold (release pending)
+
+Owner asked to remove light/dark key borders, restore the previous filled Emoji smile while keeping the privacy glow, and replace the Emoji/ABC double-tap incognito shortcut with a two-second hold. Defaults now disable key borders; a one-time app-upgrade migration clears the old enabled preference. Regular Emoji/ABC taps remain immediate and independent; incognito toggles only after an armed two-second hold on the icon. Moving off the icon cancels the hold, and hold-and-slide shortcuts remain. Replaced `FooterEmojiTapPolicy` with `FooterEmojiHoldPolicy`; restored the old filled drawable and XML assets, retaining the drawable's glow. Local focused Obtainium unit suite passed (6 tests: hold policy, key-border migration, privacy motion). Source commit, CI, signed release, and physical Oppo visual/touch acceptance pending.
 
 ## 2026-11-30 — Ruby and press-reactive glass v1.0.407 published
 
