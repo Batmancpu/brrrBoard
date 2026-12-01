@@ -57,6 +57,7 @@ class QuickTypeMotionPolicyTest {
         assertEquals(.72f, improved.entryScale, 0f)
         assertEquals(1f, scale.compression, 0f)
         assertEquals(.35f, improved.compression, 0f)
+        assertEquals(scale, SuggestionMotionPreset.selected())
         assertEquals(0L, QuickTypeMotionPolicy.delay(scale, 100))
         assertEquals(10L, QuickTypeMotionPolicy.delay(improved, 100))
     }

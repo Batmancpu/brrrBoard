@@ -2,6 +2,10 @@
 
 Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
+## 2026-12-01 — Keep only original suggestion motion (release pending)
+
+Owner asked to restore the v1.0.391 default suggestion animation and remove the style selector from Settings. Live `QuickTypeMotion` now always selects `SCALE`, including installs carrying an older alternate-style preference; the playground and selector were removed. Focused `QuickTypeMotionPolicyTest` passed. Exact-source CI, signed release and device check pending.
+
 ## 2026-12-01 — Restore v1.0.391 keycaps
 
 Owner corrected the v1.0.409 appearance request: restore rounded keycap fills in both modes and remove the later per-key stroke and light-mode edge pass. `KeyboardView` uses the v1.0.391 fill-only draw path. `AppUpgrade` consumes the v1.0.409 migration marker and restores the enabled default for affected installs. The old migration overwrote the original value, so an explicit off choice saved while on v1.0.409 cannot be distinguished from the migration's off value. Installs without that marker retain their saved choices. Focused migration tests passed. Source `7ac4364df` passed [Debug CI](https://github.com/Batmancpu/brrrBoard/actions/runs/46569418058) and [signed release CI](https://github.com/Batmancpu/brrrBoard/actions/runs/46569418758). Downloaded v1.0.410 matches GitHub SHA-256 `d4daa7398629da4efbc45dd959144cf009313f3e69245a79b46cbdc98412466b`, previous signer, package and version code 410. Neither network permission is declared. Handset visual verification remains pending.

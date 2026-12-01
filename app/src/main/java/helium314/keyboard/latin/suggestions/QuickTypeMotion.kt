@@ -33,7 +33,7 @@ internal class QuickTypeMotion(
     private val dividers: List<View>,
     private val presetProvider: (() -> SuggestionMotionPreset)? = null,
 ) {
-    private fun selectedPreset() = presetProvider?.invoke() ?: SuggestionMotionPreset.selected(owner.context)
+    private fun selectedPreset() = presetProvider?.invoke() ?: SuggestionMotionPreset.selected()
     data class Ink(val character: String, val x: Float, val y: Float,
                    val opacity: Float, val paint: TextPaint, val color: Int,
                    val scale: Float = 1f, val advance: Float = 0f,

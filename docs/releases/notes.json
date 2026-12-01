@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Restore the original rounded keycaps",
+  "summary": "Restore the original suggestion animation",
   "changes": [
     {
-      "title": "Restore the v1.0.391 keycap style",
-      "detail": "Rounded keycap fills return in light and dark themes. The newer bright outlines and light-theme edge layer are removed."
+      "title": "Keep the original suggestion motion",
+      "detail": "The v1.0.391 Scale suggestion animation is restored as the single live style. Its animation selector and preview have been removed from Settings."
     }
   ]
 }

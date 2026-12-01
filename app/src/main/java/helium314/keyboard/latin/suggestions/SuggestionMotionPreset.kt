@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.suggestions
 
-import android.content.Context
-import helium314.keyboard.latin.settings.Defaults
-import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.prefs
 
 /** Independent suggestion-strip style; never changes decoding or global keyboard motion. */
 internal enum class SuggestionMotionPreset(
@@ -18,8 +14,6 @@ internal enum class SuggestionMotionPreset(
         fun fromId(id: String?): SuggestionMotionPreset =
             values().firstOrNull { it.id == id } ?: SCALE
 
-        fun selected(context: Context): SuggestionMotionPreset = fromId(
-            context.prefs().getString(Settings.PREF_SUGGESTION_MOTION_STYLE,
-                Defaults.PREF_SUGGESTION_MOTION_STYLE))
+        fun selected(): SuggestionMotionPreset = SCALE
     }
 }
