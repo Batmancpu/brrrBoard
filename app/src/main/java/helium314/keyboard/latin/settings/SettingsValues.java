@@ -168,6 +168,8 @@ public class SettingsValues {
     public final int mScoreLimitForAutocorrect;
     public final boolean mAutoCorrectShortcuts;
     private final boolean mSuggestionsEnabledPerUserSettings;
+    private final boolean mDictionaryPredictionsEnabled;
+    public final String mPredictionEligibilityReason;
     private final boolean mOverrideShowingSuggestions;
     public final boolean mSuggestClipboardContent;
     public final SettingsValuesForSuggestion mSettingsValuesForSuggestion;
@@ -292,9 +294,18 @@ public class SettingsValues {
                 && prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
                 && ((inputAttributes.mInputType & InputType.TYPE_MASK_VARIATION) != InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
                   || !prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT));
-        final boolean suggestionsEnabled = profile.suggestions(prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS));
-        mSuggestionsEnabledPerUserSettings = suggestionsEnabled && (mInputAttributes.mShouldShowSuggestions || mOverrideShowingSuggestions)
-                && !mSuggestionStripHiddenPerUserSettings;
+        final boolean globalSuggestions = prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS);
+        // The explicit preference is not learned editor text. Honor an opt-out
+        // even when private/no-learning rules prevent other profile adaptation.
+        final boolean suggestionsEnabled = !isLocked && configuredProfile.suggestions(globalSuggestions);
+        final boolean editorAllowsWords = mInputAttributes.mShouldShowSuggestions || mOverrideShowingSuggestions;
+        mDictionaryPredictionsEnabled = suggestionsEnabled && editorAllowsWords;
+        mSuggestionsEnabledPerUserSettings = mDictionaryPredictionsEnabled && !mSuggestionStripHiddenPerUserSettings;
+        mPredictionEligibilityReason = isLocked || mInputAttributes.mVaultPrivateEditor || mInputAttributes.mIsPasswordField
+                || mInputAttributes.mBrContext.isSensitive() ? "PRIVACY_RESTRICTION"
+                : !suggestionsEnabled ? (globalSuggestions ? "PER_APP_OVERRIDE" : "USER_DISABLED")
+                : !editorAllowsWords ? "EDITOR_RESTRICTION"
+                : mSuggestionStripHiddenPerUserSettings ? "TOOLBAR_MODE" : "WORDS";
         mSecondaryStripVisible = mToolbarMode != ToolbarMode.HIDDEN || ! mToolbarHidingGlobal;
         mIncognitoModeEnabled = configuredProfile.privateMode(prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE))
                 || mInputAttributes.mNoLearning || mInputAttributes.mIsPasswordField
@@ -372,7 +383,7 @@ public class SettingsValues {
 
     public boolean needsToLookupSuggestions() {
         return (mInputAttributes.mShouldShowSuggestions || mOverrideShowingSuggestions)
-                && (mAutoCorrectEnabled || mSuggestionsEnabledPerUserSettings);
+                && (mAutoCorrectEnabled || mDictionaryPredictionsEnabled);
     }
 
     public boolean isSuggestionsEnabledPerUserSettings() {

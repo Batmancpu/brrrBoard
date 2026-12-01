@@ -89,14 +89,21 @@ object BrContextPolicy {
         val fieldName = editor.fieldName.orEmpty().take(64)
         val hint = (hintText + " " + fieldName).lowercase(Locale.ROOT)
         val noLearn = editor.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
-        val multi = type and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+        val multi = type and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE) != 0
+        // Hints can contain prose instructions, not just a field label. Only
+        // recognize exact semantic labels or a single-line field identifier.
+        val label = hintText.trim().lowercase(Locale.ROOT)
+            .replace(Regex("^(?:enter your|type your|confirm your|enter|type|your|confirm) +"), "")
+            .trimEnd(':', '*', ' ')
+        fun semantic(pattern: Regex): Boolean = pattern.matches(label) ||
+            (!multi && pattern.containsMatchIn(fieldName.lowercase(Locale.ROOT)))
         fun snapshot(field: Field) = Snapshot(field, clazz, variation, flags, action,
             !editor.actionLabel.isNullOrEmpty(), multi, noLearn)
         if (clazz == InputType.TYPE_CLASS_TEXT && variation in passwordVariations) return snapshot(Field.PASSWORD)
         if (clazz == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) return snapshot(Field.PIN)
         if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) &&
-            pin.containsMatchIn(hint) && !credentialExclusions.containsMatchIn(hint)) return snapshot(Field.PIN)
-        if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) && otp.containsMatchIn(hint) &&
+            semantic(pin) && !credentialExclusions.containsMatchIn(hint)) return snapshot(Field.PIN)
+        if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) && semantic(otp) &&
             !otpExclusions.containsMatchIn(hint)) return snapshot(Field.OTP)
         if (clazz == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI) {
             val browserOmnibox = editor.packageName in supportedBrowsers && fieldName.lowercase(Locale.ROOT) in omniboxFields
@@ -113,11 +120,11 @@ object BrContextPolicy {
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
                 ((variation == InputType.TYPE_TEXT_VARIATION_NORMAL || variation == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT) &&
                     !multi && (email.matches(hintText.trim()) || email.matches(fieldName)))) return snapshot(Field.EMAIL)
-            if (variation == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS || address.containsMatchIn(hint)) return snapshot(Field.POSTAL_ADDRESS)
-            if (username.containsMatchIn(hint)) return snapshot(Field.USERNAME)
-            if (identifier.containsMatchIn(hint)) return snapshot(if (tracking.containsMatchIn(hint)) Field.TRACKING else Field.IDENTIFIER)
-            if (personName.containsMatchIn(hint) || variation == InputType.TYPE_TEXT_VARIATION_PERSON_NAME) return snapshot(Field.PERSON_NAME)
-            if (search.containsMatchIn(hint) || action == EditorInfo.IME_ACTION_SEARCH || variation == InputType.TYPE_TEXT_VARIATION_FILTER) return snapshot(Field.SEARCH)
+            if (variation == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS || semantic(address)) return snapshot(Field.POSTAL_ADDRESS)
+            if (semantic(username) || (!multi && label in setOf("username or email", "email or username", "username or email address", "email address or username"))) return snapshot(Field.USERNAME)
+            if (semantic(identifier)) return snapshot(if (semantic(tracking)) Field.TRACKING else Field.IDENTIFIER)
+            if (semantic(personName) || variation == InputType.TYPE_TEXT_VARIATION_PERSON_NAME) return snapshot(Field.PERSON_NAME)
+            if (semantic(search) || action == EditorInfo.IME_ACTION_SEARCH || variation == InputType.TYPE_TEXT_VARIATION_FILTER) return snapshot(Field.SEARCH)
             return snapshot(Field.GENERAL)
         }
         if (clazz == InputType.TYPE_CLASS_PHONE) return snapshot(Field.PHONE)

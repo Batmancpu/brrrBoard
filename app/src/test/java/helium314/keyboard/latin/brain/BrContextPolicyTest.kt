@@ -69,6 +69,16 @@ class BrContextPolicyTest {
         assertFalse(BrContextPolicy.isLiteralContextSuffix("ordinary words "))
     }
 
+    @Test fun proseHintsDoNotTurnMessagesIntoCredentialFields() {
+        for (hint in listOf("Write a comment mentioning a username", "Ask about a tracking number", "Enter a message about your PIN", "Write a caption about a verification code")) {
+            val input = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, hint = hint)
+            assertEquals(BrContextPolicy.Field.GENERAL, BrContextPolicy.classify(input).field)
+            assertTrue(BrContextPolicy.classify(input).allowsProsePredictions)
+        }
+        assertEquals(BrContextPolicy.Field.USERNAME, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "Username or email")).field)
+        assertEquals(BrContextPolicy.Field.PIN, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "Enter your PIN")).field)
+    }
+
     @Test fun snapshotIsContentFreeAndBehaviorIsConservative() {
         val nonPersonalized = editor(InputType.TYPE_CLASS_TEXT).apply {
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING

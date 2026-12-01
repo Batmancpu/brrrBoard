@@ -2,7 +2,9 @@
 
 Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
-## 2026-12-01 — Batch 3 P0 combined repair: initial source audit (NOT implemented or released)
+## 2026-12-01 — Batch 3 P0 combined repair: source candidate (CI and device acceptance pending)
+
+Combined candidate after owner GO: retain unlocked strip reference even when word row hidden; keep toolbar preference independent, restore ordinary and accessory geometry through existing switcher, accept current provider responses before view readiness with bounded retries and release unavailable inflation after 2s. Do not launch provider app or extract secrets; provider supplies actual native chip/icon and fill. Bound external inference recovery at 500ms for isolated host edits and 1200ms for repeated composing updates; schedule recovery for both, leave actual board dictation unchanged. Constrain override to prose-eligible non-sensitive fields, use explicit semantic labels rather than arbitrary multiline hint keywords, respect sparse per-app suggestion opt-out in no-learning cases; independent generation and visibility, content-free reason transitions. Added origin/metadata regressions. Pending exact-source CI and physical Proton Pass/Instagram/other host tests; no claim of footer-specific icon parity, measured recovery timings, full acceptance or APK publication. Baseline audit follows.
 
 Owner scope extension BRR-B03-SUGGEST-20261201 joins BRR-B03-AUTOFILL-20261201 in a single release. Baseline main `da62c6e2624bfbf418eae0d28e0dadb56ec10bc5`; preceding v1.0.431 debug run 46693318238 build and Obtainium run 46693318376 release jobs independently returned completed/success. No mandatory ten-minute delay unless explicitly requested; preserve exact-parent non-force updates and check concurrency. Do not start Glass Studio or voice recovery.
 

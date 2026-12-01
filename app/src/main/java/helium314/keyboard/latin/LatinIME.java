@@ -234,6 +234,15 @@ public class LatinIME extends InputMethodService implements
     private boolean mVaultUidVerified;
     public long getVaultSelectionEpoch() { return mVaultSelectionEpoch; }
     private long mInlineRequestEpoch = -1;
+    private long mInlineEditorViewReadyEpoch = -1;
+    private String mLastPredictionReason = "";
+
+    private void notePredictionReason(final String reason) {
+        if (!reason.equals(mLastPredictionReason)) {
+            mLastPredictionReason = reason;
+            Log.d(TAG, "prediction_state=" + reason);
+        }
+    }
 
     private RichInputMethodManager mRichImm;
     final KeyboardSwitcher mKeyboardSwitcher;
@@ -1417,7 +1426,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void updateSuggestionStripView(View view) {
-        mSuggestionStripView = mSettings.getCurrent().mToolbarMode == ToolbarMode.HIDDEN ? null
+        mSuggestionStripView = helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this) ? null
                 : view.findViewById(R.id.suggestion_strip_view);
         if (hasSuggestionStripView()) {
             mSuggestionStripView.setRtl(mRichImm.getCurrentSubtype().isRtlSubtype());
@@ -1451,6 +1460,9 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
         mInlineProviderViewActive = false;
         mInlineRequestEpoch = -1;
+        mInlineEditorViewReadyEpoch = -1;
+        ++mInlineRenderGeneration;
+        mLastPredictionReason = "";
         mInlineDictation.cancel();
         // Entering a protected editor is a privacy boundary, not a recoverable
         // destination change. Do not keep an old audio decode running there.
@@ -1488,6 +1500,9 @@ public class LatinIME extends InputMethodService implements
         mVaultSelectionEpoch++;
         mInlineProviderViewActive = false;
         mInlineRequestEpoch = -1;
+        mInlineEditorViewReadyEpoch = -1;
+        ++mInlineRenderGeneration;
+        mLastPredictionReason = "";
         mInlineDictation.cancel();
         mOfflineDictation.onEditorLost();
         if (mInputView instanceof InputView) ((InputView) mInputView).resetBoardGesture();
@@ -1514,6 +1529,9 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
         mInlineProviderViewActive = false;
         mInlineRequestEpoch = -1;
+        mInlineEditorViewReadyEpoch = -1;
+        ++mInlineRenderGeneration;
+        mLastPredictionReason = "";
         mInlineDictation.cancel();
         mOfflineDictation.onEditorLost();
         mHandler.onFinishInput();
@@ -1844,6 +1862,7 @@ public class LatinIME extends InputMethodService implements
             if (focusedEditor == mEditorFocusEpoch && isInputViewShown()) loadPersonalFieldSuggestions();
         });
         mainKeyboardView.setMainDictionaryAvailability(mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
+        mInlineEditorViewReadyEpoch = mEditorFocusEpoch;
         if (SwipeTestSession.isKeyboardRecording())
             SwipeTestSession.keyboardEvent("editor_dictionary_gate", "ready=" + mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
         mainKeyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
@@ -1998,8 +2017,7 @@ public class LatinIME extends InputMethodService implements
                     mInputLogic.onExternalTextUpdate(newSelStart, newSelEnd);
                     if (!wasSuppressed) discardPredictionStateForDictation();
                     mHandler.removeCallbacks(mSettleExternalHostEdit);
-                    if (origin == ChatGptVoiceSuggestionStability.Origin.HOST_EDIT)
-                        mHandler.postDelayed(mSettleExternalHostEdit, ChatGptVoiceSuggestionStability.SETTLE_MS);
+                    mHandler.postDelayed(mSettleExternalHostEdit, mSuggestionOrigin.recoveryDelayMillis());
                 } else if (origin == ChatGptVoiceSuggestionStability.Origin.CURSOR) {
                     mHandler.removeCallbacks(mSettleExternalHostEdit);
                 }
@@ -2290,51 +2308,66 @@ public class LatinIME extends InputMethodService implements
     @RequiresApi(api = Build.VERSION_CODES.R)
     public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(@NonNull Bundle uiExtras) {
         Log.d(TAG, "onCreateInlineSuggestionsRequest called");
-        if (WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), getCurrentInputEditorInfo())
-                || Settings.getValues().mToolbarMode == ToolbarMode.HIDDEN
-                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) {
+        if (!canShowNativeInlineAutofill()) {
             return null;
         }
         mInlineRequestEpoch = mEditorFocusEpoch;
         return InlineAutofillUtils.createInlineSuggestionRequest(mDisplayContext);
     }
 
+    private boolean canShowNativeInlineAutofill() {
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        return editor != null && !mIsDestroyed
+                && !WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editor)
+                && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
     @Override
     @RequiresApi(api = Build.VERSION_CODES.R)
     public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response) {
-        Log.d(TAG, "onInlineSuggestionsResponse called");
-        if (WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), getCurrentInputEditorInfo())
-                || Settings.getValues().mToolbarMode == ToolbarMode.HIDDEN
-                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)
-                || !AccessoryPriorityPolicy.responseBelongsToVisibleEditor(
-                        mInlineRequestEpoch, mEditorFocusEpoch, isInputViewShown())) {
-            return false;
-        }
-
+        if (!canShowNativeInlineAutofill() || mInlineRequestEpoch < 0
+                || mInlineRequestEpoch != mEditorFocusEpoch) return false;
         final List<InlineSuggestion> inlineSuggestions = response.getInlineSuggestions();
+        final long epoch = mEditorFocusEpoch;
         if (inlineSuggestions.isEmpty()) {
+            ++mInlineRenderGeneration;
             if (mInlineProviderViewActive) removeExternalSuggestions();
             return false;
         }
+        final long generation = ++mInlineRenderGeneration;
+        // A provider response can precede the first visible input frame. Retain
+        // only the current platform response, never extract credential data.
+        mHandler.post(() -> renderNativeInlineSuggestions(inlineSuggestions, epoch, generation, 20));
+        return true;
+    }
 
-        if (mSuggestionStripView == null) {
-            mInlineProviderViewActive = false;
-            return false;
+    @RequiresApi(api = Build.VERSION_CODES.R)
+    private void renderNativeInlineSuggestions(final List<InlineSuggestion> inlineSuggestions,
+            final long epoch, final long generation, final int remaining) {
+        if (!canShowNativeInlineAutofill() || epoch != mEditorFocusEpoch
+                || generation != mInlineRenderGeneration || mInlineRequestEpoch != epoch) return;
+        if (mInlineEditorViewReadyEpoch != epoch || !isInputViewShown()
+                || mSuggestionStripView == null || !mKeyboardSwitcher.restoreSuggestionStripForAccessory()) {
+            if (remaining > 0) {
+                mHandler.postDelayed(() -> renderNativeInlineSuggestions(inlineSuggestions,
+                        epoch, generation, remaining - 1), 100L);
+            } else {
+                notePredictionReason("PROVIDER_RENDER_UNAVAILABLE");
+                if (mInlineProviderViewActive) removeExternalSuggestions();
+            }
+            return;
         }
-        final long responseEpoch = mEditorFocusEpoch;
-        final long renderGeneration = ++mInlineRenderGeneration;
         mHandler.cancelResumeSuggestions();
         mInlineProviderViewActive = true;
+        notePredictionReason("NATIVE_AUTOFILL");
         mClipboardHistoryManager.releaseClipboardAccessory();
         final java.util.function.BooleanSupplier stillCurrent = () ->
-                AccessoryPriorityPolicy.renderBelongsToVisibleEditor(mInlineProviderViewActive,
-                        responseEpoch, mEditorFocusEpoch, renderGeneration, mInlineRenderGeneration,
-                        isInputViewShown());
+                canShowNativeInlineAutofill()
+                && AccessoryPriorityPolicy.renderBelongsToVisibleEditor(mInlineProviderViewActive,
+                        epoch, mEditorFocusEpoch, generation, mInlineRenderGeneration, isInputViewShown());
         final View inlineSuggestionView = InlineAutofillUtils.createView(inlineSuggestions, mDisplayContext,
                 stillCurrent, () -> { if (stillCurrent.getAsBoolean()) removeExternalSuggestions(); });
         mSuggestionStripView.setExternalSuggestionView(inlineSuggestionView, true);
-
-        return true;
     }
 
     public int getCurrentAutoCapsState() {
@@ -2975,7 +3008,15 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         if (!onEvaluateInputViewShown()) {
+            notePredictionReason("RENDER_NOT_VISIBLE");
             return;
+        }
+        if (currentSettingsValues.isSuggestionsEnabledPerUserSettings()) {
+            mKeyboardSwitcher.restoreSuggestionStripForTyping();
+            notePredictionReason(!mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary()
+                    ? "DICTIONARY_UNAVAILABLE" : suggestedWords.isEmpty() ? "PREDICTION_PENDING_OR_EMPTY" : "WORDS");
+        } else {
+            notePredictionReason(currentSettingsValues.mPredictionEligibilityReason);
         }
 
         final boolean isEmptyApplicationSpecifiedCompletions = currentSettingsValues
@@ -3399,6 +3440,7 @@ public class LatinIME extends InputMethodService implements
         if (suppressWordSuggestions()
                 && suggestedWords.mInputStyle != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED) {
             ChatGptVoiceSuggestionStability.recordDeferredSuggestion();
+            notePredictionReason("DICTATION_SUPPRESSION");
             return;
         }
         // A dictionary warming up may emit an empty prediction callback. Keep
@@ -3680,7 +3722,12 @@ public class LatinIME extends InputMethodService implements
         final View clipboardView = mClipboardHistoryManager.getClipboardSuggestionView(getCurrentInputEditorInfo(),
                 mSuggestionStripView);
         if (clipboardView != null) {
+            if (!mKeyboardSwitcher.restoreSuggestionStripForAccessory()) {
+                mClipboardHistoryManager.releaseClipboardAccessory();
+                return false;
+            }
             mSuggestionStripView.setExternalSuggestionView(clipboardView, false);
+            notePredictionReason("CONTEXTUAL_ACCESSORY");
             return true;
         }
         return false;
@@ -3733,6 +3780,10 @@ public class LatinIME extends InputMethodService implements
             mSuggestionStripView.setExternalSuggestionView(null, false);
         }
         setNeutralSuggestionStrip();
+        if (mSettings.getCurrent().isSuggestionsEnabledPerUserSettings()) {
+            mKeyboardSwitcher.restoreSuggestionStripForTyping();
+            mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
+        }
         mHandler.postResumeSuggestions(false);
     }
 

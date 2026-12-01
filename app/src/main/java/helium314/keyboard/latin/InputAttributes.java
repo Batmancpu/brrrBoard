@@ -138,7 +138,8 @@ public final class InputAttributes {
         // Make sure that passwords are not displayed in {@link SuggestionStripView}.
         mShouldShowSuggestions = !vaultPrivateEditor && !mIsPasswordField && !flagNoSuggestions
                 && mBrContext.getAllowsProsePredictions();
-        mMayOverrideShowingSuggestions = !vaultPrivateEditor && !mIsPasswordField;
+        mMayOverrideShowingSuggestions = !vaultPrivateEditor && !mIsPasswordField
+                && mBrContext.getAllowsProsePredictions() && !mBrContext.isSensitive();
 
         mShouldInsertSpacesAutomatically = !vaultPrivateEditor && mBrContext.getShouldAutoSpace()
                 && InputTypeUtils.isAutoSpaceFriendlyType(mInputType);

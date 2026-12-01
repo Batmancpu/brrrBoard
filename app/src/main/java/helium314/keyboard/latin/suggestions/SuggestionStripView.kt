@@ -223,6 +223,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestedWords = SuggestedWords.getEmptyInstance()
             clear()
         }
+        updateSuggestionContainersVisibility(true)
     }
 
     init {
@@ -1523,7 +1524,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val toolbarMode = Settings.getValues().mToolbarMode
         val allowPinnedKeys = toolbarMode == ToolbarMode.EXPANDABLE || toolbarMode == ToolbarMode.TOOLBAR_KEYS
         val providerOwned = isExternalSuggestionVisible && clipboardAccessory == null
-        val allowSuggestions = providerOwned || (clipboardAccessory?.isSmartSnippet == true && clipboardAccessory?.retired == false) || toolbarMode == ToolbarMode.EXPANDABLE || toolbarMode == ToolbarMode.SUGGESTION_STRIP
+        val allowSuggestions = providerOwned || clipboardAccessory?.hasLiveChrome == true ||
+            editorAccessory?.hasLiveChrome == true || toolbarMode == ToolbarMode.EXPANDABLE || toolbarMode == ToolbarMode.SUGGESTION_STRIP
         val preferPinnedKeys = editorAccessory?.hasLiveChrome != true && showSuggestions &&
                 allowPinnedKeys &&
                 hasPinnedKeys &&

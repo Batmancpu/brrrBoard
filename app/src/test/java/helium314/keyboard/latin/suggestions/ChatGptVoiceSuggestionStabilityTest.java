@@ -13,14 +13,25 @@ public final class ChatGptVoiceSuggestionStabilityTest {
         assertTrue(p.settleHostEdit(1500));
         assertEquals(NONE,p.origin());
     }
-    @Test public void repeatedHostEditsSuppressUntilManualOrSwipe() {
+    @Test public void repeatedHostEditsSuppressUntilIdleOrManualOrSwipe() {
         for (var local : new ChatGptVoiceSuggestionStability.Origin[]{MANUAL,SWIPE}) {
             p.resetEditor(); p.anchor(10,10,true);
             p.noteUnexpectedSelection(10,10,15,15,true,false,1000);
             assertEquals(EXTERNAL_DICTATION,p.noteUnexpectedSelection(15,15,20,20,true,true,1600));
-            assertTrue(p.shouldSuppress(9000)); assertFalse(p.settleHostEdit(9000));
-            p.noteLocal(local,9001); assertFalse(p.shouldSuppress(9001));
+            assertTrue(p.shouldSuppress(2799));
+            assertFalse(p.shouldSuppress(2800));
+            p.noteLocal(local,1700); assertFalse(p.shouldSuppress(1700));
         }
+    }
+    @Test public void inferredSpeechRecoversAfterIdleAndOrdinaryEchoDoesNotLatch() {
+        p.anchor(10,10,true);
+        p.noteUnexpectedSelection(10,10,15,15,true,false,1000);
+        assertEquals(EXTERNAL_DICTATION,p.noteUnexpectedSelection(15,15,20,20,true,true,1600));
+        assertTrue(p.settleHostEdit(2800));
+        assertEquals(NONE,p.origin());
+        assertEquals(HOST_EDIT,p.noteUnexpectedSelection(20,20,21,21,true,false,3000));
+        assertEquals(HOST_EDIT,p.noteUnexpectedSelection(21,21,22,22,true,false,3200));
+        assertTrue(p.settleHostEdit(3700));
     }
     @Test public void cursorAndUnknownEndAreNotVoiceEvidence() {
         p.anchor(4,4,false);

@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Synchronized cyan transcription lighting and refined private footer icons",
+  "summary": "Restore native inline autofill and ordinary text prediction reliability (Batch 3)",
   "changes": [
     {
-      "title": "Full-strength cyan transcription",
-      "detail": "Keep the approved ruby recording glow and switch directly to bright cyan when actual capture ends. Synchronize the microphone, underlight, pulse and keyboard lighting; clear immediately on completion, error, cancellation or editor dismissal."
+      "title": "Native credential provider chips",
+      "detail": "Keep the strip attached independently of word settings; accept current native inline responses that arrive before the visible keyboard and release unavailable provider surfaces. Preserve native provider-owned fill actions and privacy vetoes."
     },
     {
-      "title": "Premium filled footer icons",
-      "detail": "Use licensed Material and Phosphor SVG paths for the filled smile, sunglasses privacy transition and microphone, with integrated danger-red private accents and the existing privacy halo."
+      "title": "Ordinary typing and editor classification",
+      "detail": "Constrain suggestion overrides to eligible editors, honor explicit per-app preferences, distinguish semantic field labels from ordinary prose hints and restore attached prediction geometry on delivery."
     },
     {
-      "title": "Lifecycle and motion safeguards",
-      "detail": "Preserve touch targets, discard gesture, privacy hold, themes and Batch 1 prediction improvements. Respect reduced motion without leaving stale lighting."
+      "title": "Bounded external dictation recovery",
+      "detail": "Recover after inferred host speech goes idle, restore on manual/swipe input and distinguish non-composing host edits. Preserve own-dictation behavior and add content-free transition diagnostics."
     }
   ]
 }

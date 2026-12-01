@@ -254,7 +254,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             if (mKeyboardView != null)
                 mLatinIME.setInputView(onCreateInputView(displayContext, mIsHardwareAcceleratedDrawingEnabled));
         } else if (mCurrentInputView != null
-                && mLatinIME.hasSuggestionStripView() == (Settings.getValues().mToolbarMode == ToolbarMode.HIDDEN
+                && mLatinIME.hasSuggestionStripView() == (helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(mLatinIME)
                         || mLatinIME.isEmojiSearch())) {
             mLatinIME.updateSuggestionStripView(mCurrentInputView);
         }
@@ -1220,12 +1220,21 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     /** Restore strip geometry without changing panels or replaying keyboard motion. */
     public boolean restoreSuggestionStripForTyping() {
+        return restoreSuggestionStrip(Settings.getValues().isSuggestionsEnabledPerUserSettings());
+    }
+
+    /** A live provider/accessory is independent of dictionary and toolbar preferences. */
+    public boolean restoreSuggestionStripForAccessory() {
+        return restoreSuggestionStrip(true);
+    }
+
+    private boolean restoreSuggestionStrip(final boolean contentEligible) {
         final boolean panelActive = isShowingEmojiPalettes() || isShowingKlipyPalettes()
                 || isShowingClipboardHistory() || isShowingAiWritingTools()
                 || (mAccessPointMenuView != null && mAccessPointMenuView.getVisibility() == View.VISIBLE);
         if (!SuggestionStripRestorePolicy.canRestoreOnTyping(mLatinIME.hasSuggestionStripView(),
                 mMainKeyboardFrame != null && mMainKeyboardFrame.getVisibility() == View.VISIBLE,
-                panelActive, Settings.getValues().isSuggestionsEnabledPerUserSettings())
+                panelActive, contentEligible)
                 || mStripContainer == null || mSuggestionStripView == null) return false;
         if (mStripContainer.getVisibility() != View.VISIBLE) mStripContainer.setVisibility(View.VISIBLE);
         if (mSuggestionStripView.getVisibility() != View.VISIBLE) mSuggestionStripView.setVisibility(View.VISIBLE);

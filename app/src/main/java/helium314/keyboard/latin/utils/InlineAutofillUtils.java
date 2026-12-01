@@ -86,7 +86,8 @@ public class InlineAutofillUtils {
         Bundle stylesBundle = stylesBuilder.build();
 
         final int height = context.getResources().getDimensionPixelSize(R.dimen.config_suggestions_strip_height);
-        final Size min = new Size(100, height);
+        // Accept provider-owned single-icon presentations as well as text chips.
+        final Size min = new Size(Math.min(height, 100), height);
         final Size max = new Size(740, height);
 
         // Three InlinePresentationSpec are required for some password managers
@@ -108,19 +109,27 @@ public class InlineAutofillUtils {
         container.setGravity(android.view.Gravity.CENTER);
         final int[] pending = {inlineSuggestions.size()};
         final int[] rendered = {0};
+        final boolean[] expired = {false};
+        final Runnable failIfUnavailable = () -> {
+            if (!expired[0] && rendered[0] == 0 && stillCurrent.getAsBoolean()) {
+                expired[0] = true;
+                onAllUnavailable.run();
+            }
+        };
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(failIfUnavailable, 2000L);
         for (InlineSuggestion inlineSuggestion : inlineSuggestions) {
             final FrameLayout slot = new FrameLayout(context);
             slot.setVisibility(View.GONE);
             container.addView(slot, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             final java.util.function.Consumer<InlineContentView> attach = view -> {
-                if (!stillCurrent.getAsBoolean()) return;
+                if (expired[0] || !stillCurrent.getAsBoolean()) return;
                 if (view != null) {
                     slot.addView(view);
                     slot.setVisibility(View.VISIBLE);
                     rendered[0]++;
                 }
-                if (--pending[0] == 0 && rendered[0] == 0) onAllUnavailable.run();
+                if (--pending[0] == 0 && rendered[0] == 0) failIfUnavailable.run();
             };
             try {
                 inlineSuggestion.inflate(context, new Size(ViewGroup.LayoutParams.WRAP_CONTENT,

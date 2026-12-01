@@ -5,7 +5,7 @@ package helium314.keyboard.latin.suggestions;
 public final class ChatGptVoiceSuggestionStability {
     public enum Origin { NONE, MANUAL, SWIPE, CLIPBOARD, CURSOR, HOST_EDIT, EXTERNAL_DICTATION, BOARD_DICTATION }
     public static final long SETTLE_MS = 500L;
-    private static final long STREAM_GAP_MS = 1200L;
+    public static final long STREAM_GAP_MS = 1200L;
     private static final long LOCAL_ECHO_MS = 250L;
     private Origin origin = Origin.NONE;
     private boolean boardActive;
@@ -54,24 +54,30 @@ public final class ChatGptVoiceSuggestionStability {
         if (boardActive && origin == Origin.BOARD_DICTATION) return origin;
         if (lastLocal >= 0 && now >= lastLocal && now-lastLocal < LOCAL_ECHO_MS) return origin;
         boolean append = oldAtEnd && verifiedEnd && oldEnd >= 0 && newStart == newEnd && newEnd > oldEnd;
-        boolean replacement = origin == Origin.EXTERNAL_DICTATION && oldAtEnd && verifiedEnd
+        boolean replacement = origin == Origin.EXTERNAL_DICTATION && now < holdUntil && oldAtEnd && verifiedEnd
                 && hostComposing && newStart == newEnd && newEnd >= 0;
         if (!append && !replacement) {
             origin = Origin.CURSOR; holdUntil = 0L; lastHost = -1L; hostComposition = false; return origin;
         }
         boolean repeated = lastHost >= 0 && now >= lastHost && now-lastHost <= STREAM_GAP_MS;
-        origin = repeated || origin == Origin.EXTERNAL_DICTATION ? Origin.EXTERNAL_DICTATION : Origin.HOST_EDIT;
+        // Repeated composing updates are only evidence, not proof of speech.
+        // An idle gap always releases inferred ownership, including replacements.
+        origin = repeated && (hostComposing || hostComposition)
+                ? Origin.EXTERNAL_DICTATION : Origin.HOST_EDIT;
         hostComposition = hostComposing;
-        lastHost = now; holdUntil = now + SETTLE_MS; hostEdits.incrementAndGet();
+        lastHost = now; holdUntil = now + recoveryDelayMillis(); hostEdits.incrementAndGet();
         return origin;
     }
     public boolean shouldSuppress(long now) {
-        return origin == Origin.BOARD_DICTATION || origin == Origin.EXTERNAL_DICTATION
-                || (origin == Origin.HOST_EDIT && now < holdUntil);
+        return origin == Origin.BOARD_DICTATION
+                || ((origin == Origin.EXTERNAL_DICTATION || origin == Origin.HOST_EDIT) && now < holdUntil);
+    }
+    public long recoveryDelayMillis() {
+        return origin == Origin.EXTERNAL_DICTATION ? STREAM_GAP_MS : SETTLE_MS;
     }
     public boolean settleHostEdit(long now) {
-        if (origin != Origin.HOST_EDIT || now < holdUntil) return false;
-        origin = Origin.NONE; return true;
+        if ((origin != Origin.HOST_EDIT && origin != Origin.EXTERNAL_DICTATION) || now < holdUntil) return false;
+        origin = Origin.NONE; hostComposition = false; lastHost = -1L; holdUntil = 0L; return true;
     }
     public static void recordDeferredSuggestion() { deferred.incrementAndGet(); }
     public static Snapshot snapshot() { return new Snapshot(hostEdits.get(), deferred.get()); }
