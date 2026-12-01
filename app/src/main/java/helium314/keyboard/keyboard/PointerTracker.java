@@ -44,6 +44,7 @@ import helium314.keyboard.latin.utils.Log;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class PointerTracker implements PointerTrackerQueue.Element,
         BatchInputArbiterListener {
@@ -101,6 +102,31 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private static final GestureEnabler sGestureEnabler = new GestureEnabler();
+    // Aggregate counters only; never retain paths, coordinates, key codes,
+    // words, editor text or any other typed content for diagnostics.
+    private static final AtomicLong sGesturePointerDowns = new AtomicLong();
+    private static final AtomicLong sGestureGateBlockedDowns = new AtomicLong();
+    private static final AtomicLong sGestureTrackingArmed = new AtomicLong();
+    private static final AtomicLong sGestureTrackingMoves = new AtomicLong();
+    private static final AtomicLong sGestureInvalidAreaCancels = new AtomicLong();
+    private static final AtomicLong sGestureStarts = new AtomicLong();
+    private static final AtomicLong sGestureTrailDispatches = new AtomicLong();
+    private static final AtomicLong sGestureBatchEnds = new AtomicLong();
+    private static final AtomicLong sGestureBatchCancels = new AtomicLong();
+
+    /** Safe runtime gate/counter snapshot for an explicit diagnostic copy. */
+    public static String getGestureRuntimeDiagnostics() {
+        return "gesture_gate{" + sGestureEnabler.diagnosticState() + "}"
+                + " pointer_downs=" + sGesturePointerDowns.get()
+                + " gate_blocked_downs=" + sGestureGateBlockedDowns.get()
+                + " tracking_armed=" + sGestureTrackingArmed.get()
+                + " tracking_moves=" + sGestureTrackingMoves.get()
+                + " invalid_area_cancels=" + sGestureInvalidAreaCancels.get()
+                + " gestures_started=" + sGestureStarts.get()
+                + " trail_dispatches=" + sGestureTrailDispatches.get()
+                + " batch_ends=" + sGestureBatchEnds.get()
+                + " batch_cancels=" + sGestureBatchCancels.get();
+    }
 
     // Parameters for pointer handling.
     private static PointerTrackerParams sParams;
@@ -572,7 +598,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         // A gesture floating preview text will be shown at the oldest pointer/finger on the screen.
-        sDrawingProxy.showGestureTrail(this, isOldestTrackerInQueue());
+        if (sDrawingProxy != null) {
+            sGestureTrailDispatches.incrementAndGet();
+            sDrawingProxy.showGestureTrail(this, isOldestTrackerInQueue());
+        }
     }
 
     public void updateBatchInputByTimer(final long syntheticMoveEventTime) {
@@ -598,6 +627,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // Implements {@link BatchInputArbiterListener}.
     @Override
     public void onEndBatchInput(final InputPointers aggregatedPointers, final long eventTime) {
+        sGestureBatchEnds.incrementAndGet();
         sTypingTimeRecorder.onEndBatchInput(eventTime);
         sTimerProxy.cancelAllUpdateBatchInputTimers();
         if (mIsTrackingForActionDisabled) {
@@ -616,6 +646,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (!sInGesture) {
             return;
         }
+        sGestureBatchCancels.incrementAndGet();
         sInGesture = false;
         if (DEBUG_LISTENER) {
             Log.d(TAG, String.format(Locale.US, "[%d] onCancelBatchInput", mPointerId));
@@ -684,6 +715,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
 
         final Key key = getKeyOn(x, y);
+        sGesturePointerDowns.incrementAndGet();
         mBogusMoveEventDetector.onActualDownEvent(x, y);
         if (key != null && key.isModifier()) {
             if (sInGesture) {
@@ -698,6 +730,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         sPointerTrackerQueue.add(this);
         onDownEventInternal(x, y, eventTime);
         if (!sGestureEnabler.shouldHandleGesture()) {
+            sGestureGateBlockedDowns.incrementAndGet();
             return;
         }
         // A gesture should start only from a non-modifier key. Note that the gesture detection is
@@ -705,6 +738,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mIsDetectingGesture = (mKeyboard != null) && mKeyboard.mId.isAlphabetKeyboard()
                 && key != null && !key.isModifier() && !mKeySwipeAllowed && !sInKeySwipe;
         if (mIsDetectingGesture) {
+            sGestureTrackingArmed.incrementAndGet();
             mBatchInputArbiter.addDownEventPoint(x, y, eventTime,
                     sTypingTimeRecorder.getLastLetterTypingTime(), getActivePointerTrackerCount());
             mGestureStrokeDrawingPoints.onDownEvent(
@@ -798,10 +832,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (!mIsDetectingGesture || sInKeySwipe) {
             return;
         }
+        sGestureTrackingMoves.incrementAndGet();
         final boolean onValidArea = mBatchInputArbiter.addMoveEventPoint(
                 x, y, eventTime, isMajorEvent, this);
         // If the move event goes out from valid batch input area, cancel batch input.
         if (!onValidArea) {
+            sGestureInvalidAreaCancels.incrementAndGet();
             cancelBatchInput();
             return;
         }
@@ -816,6 +852,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 && mBatchInputArbiter.mayStartBatchInput(this)) {
             sListener.resetMetaState(); // avoid metaState getting stuck, doesn't work with gesture typing anyway
             sInGesture = true;
+            sGestureStarts.incrementAndGet();
         }
         if (sInGesture) {
             if (key != null) {

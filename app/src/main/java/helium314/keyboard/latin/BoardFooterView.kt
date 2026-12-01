@@ -547,17 +547,18 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         applyPanelGlassSource(source,emojiSource)
     }
     private fun applyPanelGlassSource(source: View?, emojiSource: Boolean) {
-        glass.visibility = if (source == null) GONE else VISIBLE
-        if (source != null) {
-            PanelMaterial.apply(context, Settings.getValues().mColors, null, glass, source)
+        // Emoji's own lower overlay is extended through this footer. A second
+        // RenderNode here creates a visible blur seam at the shell/footer edge.
+        val footerGlassVisible = source != null && !emojiSource
+        glass.visibility = if (footerGlassVisible) VISIBLE else GONE
+        if (footerGlassVisible) {
+            PanelMaterial.apply(context, Settings.getValues().mColors, null, glass, source!!)
         } else {
             glass.configure(null, PanelGlassOverlayView.Edge.BOTTOM, Color.TRANSPARENT)
         }
-        // The footer continues the *same* Emoji scroll source beneath ABC/mic.
-        // Apply identical source-only tone to avoid a colored seam, and always
-        // turn it off for Clipboard/Toolbar/typing content.
-        glass.setEmojiContentTone(source != null && emojiSource && context.prefs().getBoolean(
-            Settings.PREF_EMOJI_GLASS_TONE, Defaults.PREF_EMOJI_GLASS_TONE),
+        // Emoji's lower surface carries its tone through the footer; never leave
+        // an old footer tone enabled for another panel.
+        glass.setEmojiContentTone(false,
             KeyboardTheme.isDarkThemeActive(context))
     }
 

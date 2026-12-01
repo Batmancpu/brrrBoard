@@ -117,19 +117,6 @@ fun GestureTypingScreen(
         title = stringResource(R.string.settings_screen_gesture),
         settings = items
     ) {
-        Button(
-            onClick = {
-                val report = SwipeDiagnostics.report(context)
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                if (clipboard != null) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
-                    Toast.makeText(context, "Swipe diagnostics copied", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
-                }
-            },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        ) { Text("Copy swipe diagnostics") }
         Text(
             text = stringResource(R.string.brr_futo_swipe_attribution),
             style = MaterialTheme.typography.bodySmall,
@@ -198,6 +185,42 @@ fun GestureLibrarySetupGuide() {
             .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Swipe diagnostics",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Reproduce a swipe or import issue, then copy the runtime gate, trail, engine, ABI and load-status report. It never includes typed text or touch coordinates.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+                )
+                Button(
+                    onClick = {
+                        val report = SwipeDiagnostics.report(context)
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
+                            Toast.makeText(context, "Swipe diagnostics copied", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Copy swipe diagnostics") }
+            }
+        }
 
         Card(
             colors = CardDefaults.cardColors(

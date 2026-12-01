@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Process
 import android.system.Os
 import android.system.OsConstants
+import helium314.keyboard.keyboard.PointerTracker
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.settings.Settings
 import java.io.File
@@ -60,9 +61,19 @@ internal object SwipeDiagnostics {
         val key = if (source == "google_system") PREF_NATIVE_GOOGLE else PREF_NATIVE_USER
         val value = if (error == null) "loaded" else {
             val detail = failure(error)
-            if (error is UnsatisfiedLinkError && Os.sysconf(OsConstants._SC_PAGESIZE) == 16_384L &&
-                error.message.orEmpty().contains("align", ignoreCase = true)) {
-                "The library has incompatible ELF segment alignment on a 16 KB page device. $detail"
+            if (source == "user_library" && error is UnsatisfiedLinkError) {
+                val pageSize = Os.sysconf(OsConstants._SC_PAGESIZE)
+                val library = File(DeviceProtectedUtils.getFilesDir(context) ?: context.filesDir,
+                    JniUtils.JNI_LIB_IMPORT_FILE_NAME)
+                val elf = ElfLoadAlignmentDiagnostics.inspect(library, pageSize)
+                val expectedBits = if (Process.is64Bit()) 64 else 32
+                when {
+                    elf.classBits != null && elf.classBits != expectedBits ->
+                        "The imported library ELF class is ${elf.classBits}-bit but this app process is $expectedBits-bit. $detail"
+                    pageSize >= 16_384L && elf.pageSizeCompatible == false ->
+                        "The imported ELF PT_LOAD alignment is below the device's 16 KB page size; the native loader may reject it. $detail"
+                    else -> detail
+                }
             } else detail
         }
         runCatching { context.protectedPrefs().edit().putString(key, value).apply() }
@@ -104,6 +115,7 @@ internal object SwipeDiagnostics {
         val appPrefs = context.prefs()
         val googleSelected = appPrefs.getBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
         val gestureEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_INPUT, true)
+        val trailEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
 
         appendLine("brrBoard swipe diagnostics v1")
         appendLine("app_version=" + BuildConfig.VERSION_NAME + " source_revision=" + BuildConfig.SOURCE_REVISION + " build_type=" + BuildConfig.BUILD_TYPE)
@@ -111,7 +123,11 @@ internal object SwipeDiagnostics {
         appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") + " supported_abis=" + Build.SUPPORTED_ABIS.joinToString(","))
         appendLine("process_bitness=" + (if (Process.is64Bit()) 64 else 32) +
             " device_page_bytes=" + Os.sysconf(OsConstants._SC_PAGESIZE))
-        appendLine("gesture_input_enabled=" + gestureEnabled + " selected_engine=" + if (googleSelected) "google" else "futo")
+        appendLine(ElfLoadAlignmentDiagnostics.inspect(library,
+            Os.sysconf(OsConstants._SC_PAGESIZE)).diagnosticLine())
+        appendLine("gesture_input_enabled=" + gestureEnabled + " trail_enabled=" + trailEnabled
+            + " selected_engine=" + if (googleSelected) "google" else "futo")
+        appendLine("runtime=" + PointerTracker.getGestureRuntimeDiagnostics())
         appendLine("google_compatible_decoder_loaded=" + JniUtils.sHaveGestureLib)
         appendLine("imported_library_present=" + library.isFile + " bytes=" + (if (library.isFile) library.length() else 0) + " sha256=" + (actualChecksum ?: "unavailable"))
         appendLine("abi_default_sha256=" + expectedChecksum + " active_approved_sha256=" + activeChecksum + " checksum_matches=" + (actualChecksum != null && actualChecksum == activeChecksum))

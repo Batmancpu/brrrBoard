@@ -42,10 +42,10 @@ public final class GestureStrokeRecognitionParams {
         // These parameter values are default and intended for testing.
         mStaticTimeThresholdAfterFastTyping = 500; // msec
         mDetectFastMoveSpeedThreshold = 1.5f; // keyWidth/sec
-        mDynamicThresholdDecayDuration = 450; // msec
-        mDynamicTimeThresholdFrom = 300; // msec
+        mDynamicThresholdDecayDuration = 250; // msec
+        mDynamicTimeThresholdFrom = 100; // msec
         mDynamicTimeThresholdTo = 20; // msec
-        mDynamicDistanceThresholdFrom = 6.0f; // keyWidth
+        mDynamicDistanceThresholdFrom = 1.5f; // keyWidth
         mDynamicDistanceThresholdTo = 0.35f; // keyWidth
         // The following parameters' change will affect the result of regression test.
         mSamplingMinimumDistance = 1.0f / 6.0f; // keyWidth

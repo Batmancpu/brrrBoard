@@ -412,14 +412,7 @@ public final class EmojiPalettesView extends LinearLayout
         mBottomRowKeyboard.addOnLayoutChangeListener((v, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
             if (bottom <= top) return;
-            final View glass = findViewById(R.id.emoji_bottom_glass);
-            final int height = bottom - top
-                    + (int) (8 * getResources().getDisplayMetrics().density);
-            final ViewGroup.LayoutParams params = glass.getLayoutParams();
-            if (params.height != height) {
-                params.height = height;
-                glass.setLayoutParams(params);
-            }
+            updateBottomGlassFooterExtension(bottom - top);
         });
         mContextSmartSection = findViewById(R.id.emoji_context_smart_section);
         mContextSmartRow = findViewById(R.id.emoji_context_smart_row);
@@ -438,6 +431,22 @@ public final class EmojiPalettesView extends LinearLayout
         setupInlineSearchViews();
         setCurrentCategoryId(mEmojiCategory.getCurrentCategoryId(), true);
         initialized = true;
+    }
+
+    private void updateBottomGlassFooterExtension(final int bottomRowHeight) {
+        final View glass = findViewById(R.id.emoji_bottom_glass);
+        if (glass == null || bottomRowHeight <= 0) return;
+        final int bleed = (int) (8 * getResources().getDisplayMetrics().density + 0.5f);
+        final int footer = getResources().getDimensionPixelSize(R.dimen.config_board_footer_height);
+        final EmojiFooterGlassPlacement placement = EmojiFooterGlassPlacementPolicy.calculate(
+                bottomRowHeight, bleed, footer);
+        final ViewGroup.LayoutParams params = glass.getLayoutParams();
+        if (params.height != placement.getHeightPx()) {
+            params.height = placement.getHeightPx();
+            glass.setLayoutParams(params);
+        }
+        if (glass.getTranslationY() != placement.getTranslationYPx())
+            glass.setTranslationY(placement.getTranslationYPx());
     }
 
     /** One header in one viewport. Does not introduce a Browse Search overlay. */
@@ -748,6 +757,8 @@ public final class EmojiPalettesView extends LinearLayout
         initialize();
         // A new Emoji session always starts compact; expansion is user-driven.
         mExpandedMode = false;
+        if (mBottomRowKeyboard != null && mBottomRowKeyboard.getHeight() > 0)
+            updateBottomGlassFooterExtension(mBottomRowKeyboard.getHeight());
         updateContextSmartVisibility();
         if (!mSearchMode && mSearchBarContainer != null) {
             mSearchBarContainer.setVisibility(View.GONE);

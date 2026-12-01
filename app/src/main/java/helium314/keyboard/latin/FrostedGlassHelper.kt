@@ -934,11 +934,15 @@ object FrostedGlassHelper {
         val color = solidFallbackColor(context)
         if (lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
         val dark = ColorUtils.calculateLuminance(color) < 0.35
+        val baseAlpha = if (dark) 218 else 232
         val lighting = intArrayOf(
-            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.16f else 0.10f),
-            ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.07f else 0.04f),
-            color,
-            ColorUtils.blendARGB(color, Color.BLACK, if (dark) 0.18f else 0.07f)
+            ColorUtils.setAlphaComponent(
+                ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.20f else 0.13f), baseAlpha + 8),
+            ColorUtils.setAlphaComponent(
+                ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.08f else 0.05f), baseAlpha),
+            ColorUtils.setAlphaComponent(color, baseAlpha - 4),
+            ColorUtils.setAlphaComponent(
+                ColorUtils.blendARGB(color, Color.BLACK, if (dark) 0.18f else 0.09f), baseAlpha + 4)
         )
         window.setBackgroundDrawable(roundedWindowBackground(context, color).apply {
             orientation = GradientDrawable.Orientation.TOP_BOTTOM
@@ -947,6 +951,50 @@ object FrostedGlassHelper {
         })
         inputView?.setBackgroundColor(Color.TRANSPARENT)
         samsungBlurTarget(inputView)?.takeIf { it !== inputView }?.setBackgroundColor(Color.TRANSPARENT)
+    }
+
+    /** Detailed compositor/window snapshot copied only when the user requests diagnostics. */
+    @JvmStatic
+    fun blurDiagnostics(context: Context): String = buildString {
+        val service = LatinIME.getInstance()
+        val window = service?.window?.window
+        val layout = window?.attributes
+        val decor = window?.decorView
+        val inputFrame = decor?.findViewById<View>(R.id.main_keyboard_frame)
+        val location = IntArray(2)
+        if (inputFrame != null) inputFrame.getLocationInWindow(location)
+        val windowManager = context.getSystemService(WindowManager::class.java)
+        val crossWindowBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val crossWindowBlur = if (crossWindowBlurSupported) runCatching {
+            windowManager?.isCrossWindowBlurEnabled
+        }.getOrNull() else false
+        val translucentTheme = service?.let { ime ->
+            val values = ime.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
+            try { values.getBoolean(0, false) } finally { values.recycle() }
+        }
+        val defaultState = window?.let { defaultBlurStates[it] }
+        val nativeState = window?.let { nativeBlurStates[it] }
+        val overrideMode = (service ?: context).prefs()
+            .getString(Settings.PREF_BLUR_RENDER_OVERRIDE, "auto")
+            ?.takeIf { it in setOf("auto", "force_native", "force_samsung", "force_solid") }
+            ?: "unknown"
+        appendLine("brrBoard blur diagnostics v1")
+        appendLine("android_api=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} manufacturer=${Build.MANUFACTURER} model=${Build.MODEL}")
+        appendLine("cross_window_blur_supported=$crossWindowBlurSupported cross_window_blur_enabled=$crossWindowBlur optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
+        appendLine("theme_is_frosted=${runCatching { isFrostedTheme(service ?: context) }.getOrDefault(false)} override=$overrideMode renderer=$lastRenderer")
+        appendLine("ime_instance_available=${service != null} input_view_shown=${service?.isInputViewShown ?: false} window_available=${window != null}")
+        appendLine("window_translucent_theme=$translucentTheme background_alpha=${decor?.background?.alpha ?: -1}")
+        appendLine("window_width=${layout?.width ?: -1} window_height=${layout?.height ?: -1} gravity=${layout?.gravity ?: -1} soft_input_mode=${layout?.softInputMode ?: -1} flags=0x${layout?.flags?.toUInt()?.toString(16) ?: "unknown"}")
+        val blurBehindFlag = if (layout == null) false else
+            (layout.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0
+        val blurBehindRadius = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            layout?.blurBehindRadius ?: -1 else -1
+        appendLine("blur_behind_flag=$blurBehindFlag blur_behind_radius_px=$blurBehindRadius background_blur_requested_radius_px=${if (service != null) blurRadius(service) else -1}")
+        appendLine("default_blur_enabled=${defaultState?.enabled ?: false} default_blur_radius_px=${defaultState?.radius ?: -1} default_blur_only=${defaultState?.backgroundBlurOnly ?: false} default_corner_radius_px=${defaultState?.cornerRadiusPx ?: -1f}")
+        appendLine("native_blur_ready=${nativeState?.ready ?: false} native_blur_requested_radius_px=${nativeState?.blurRadius ?: -1} native_corner_radius_px=${nativeState?.cornerRadiusPx ?: -1f} native_cleanup_pending=${nativeState?.pendingCleanup != null}")
+        appendLine("input_frame_visible=${inputFrame?.isShown ?: false} input_frame_bounds_in_window=${if (inputFrame == null) "unavailable" else "${location[0]},${location[1]},${inputFrame.width},${inputFrame.height}"} input_frame_clip_to_outline=${inputFrame?.clipToOutline ?: false} input_frame_background_alpha=${inputFrame?.background?.alpha ?: -1}")
+        appendLine("samsung_sem_blur_reflection_initialized=${SemBlurInfoReflect.initialized}")
+        appendLine("Report contains no host-app text, clipboard contents, file paths, or logcat.")
     }
 
     private fun solidFallbackColor(context: Context): Int {

@@ -10,16 +10,19 @@ import helium314.keyboard.accessibility.AccessibilityUtils;
 
 public final class GestureEnabler {
     /** True if we should handle gesture events. */
-    private boolean mShouldHandleGesture;
-    private boolean mMainDictionaryAvailable;
-    private boolean mGestureHandlingEnabledByInputField;
-    private boolean mGestureHandlingEnabledByUser;
+    private volatile boolean mShouldHandleGesture;
+    private volatile boolean mMainDictionaryAvailable;
+    private volatile boolean mGestureHandlingEnabledByInputField;
+    private volatile boolean mGestureHandlingEnabledByUser;
+    private volatile boolean mTouchExplorationEnabled;
 
     private void updateGestureHandlingMode() {
+        mTouchExplorationEnabled = AccessibilityUtils.Companion.getInstance()
+                .isTouchExplorationEnabled();
         mShouldHandleGesture = mMainDictionaryAvailable
                 && mGestureHandlingEnabledByInputField
                 && mGestureHandlingEnabledByUser
-                && !AccessibilityUtils.Companion.getInstance().isTouchExplorationEnabled();
+                && !mTouchExplorationEnabled;
     }
 
     // Note that this method is called from a non-UI thread.
@@ -40,5 +43,14 @@ public final class GestureEnabler {
 
     public boolean shouldHandleGesture() {
         return mShouldHandleGesture;
+    }
+
+    /** Content-free gate state for the user-triggered swipe diagnostics report. */
+    public String diagnosticState() {
+        return "main_dictionary_available=" + mMainDictionaryAvailable
+                + " user_enabled=" + mGestureHandlingEnabledByUser
+                + " field_allows_gesture=" + mGestureHandlingEnabledByInputField
+                + " touch_exploration=" + mTouchExplorationEnabled
+                + " effective=" + mShouldHandleGesture;
     }
 }

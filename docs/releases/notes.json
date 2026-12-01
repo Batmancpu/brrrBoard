@@ -1,10 +1,14 @@
 {
   "schema": 1,
-  "summary": "Polish contextual keyboard actions and recovery",
+  "summary": "Restore swipe recognition and unify emoji glass",
   "changes": [
     {
-      "title": "Improve field-specific controls and recovery",
-      "detail": "Email punctuation now flanks the @gmail.com key; fields that do not use Emoji get a keyboard-dismiss chevron. Failed screenshot previews show a clear unavailable state without changing ordinary text cards, and the previous voice transcript can be reinserted for up to one minute in the same editor. Password fields also expose a confirmed, paste-only clipboard action without showing saved history."
+      "title": "Restore swipe detection and add diagnostics",
+      "detail": "Normal glides can now enter swipe mode after recent typing without crossing the previous six-key distance gate. Swipe diagnostics include content-free runtime gates, gesture and trail counters, native ABI and ELF page-alignment details, import state, and FUTO fallback status."
+    },
+    {
+      "title": "Unify Emoji and glass diagnostics",
+      "detail": "Emoji’s lower live-glass overlay now continues through the fixed footer as one surface, removing the divider seam. Glass Studio reports blur support and the active rendering path, offers a detailed copyable compositor snapshot, and uses a more translucent layered fallback when live blur is unavailable."
     }
   ]
 }

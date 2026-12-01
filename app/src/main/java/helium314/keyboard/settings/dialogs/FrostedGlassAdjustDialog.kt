@@ -5,6 +5,9 @@ import helium314.keyboard.settings.preferences.SettingsSwitch
 import helium314.keyboard.settings.preferences.SettingsSlider
 import helium314.keyboard.settings.preferences.SettingsSegments
 import helium314.keyboard.settings.SettingsVisuals
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
@@ -923,12 +926,25 @@ private fun GlassBlurStatus(modifier: Modifier = Modifier) {
         "not_requested" -> R.string.glass_blur_path_inactive
         else -> R.string.glass_blur_path_fallback
     }
-    Text(
-        stringResource(R.string.glass_blur_status, stringResource(platform), stringResource(path)),
-        modifier = modifier,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    Column(modifier = modifier) {
+        Text(
+            stringResource(R.string.glass_blur_status, stringResource(platform), stringResource(path)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(onClick = {
+            val report = FrostedGlassHelper.blurDiagnostics(context)
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            if (clipboard != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard blur diagnostics", report))
+                Toast.makeText(context, "Blur diagnostics copied", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
+            }
+        }) {
+            Text("Copy blur diagnostics")
+        }
+    }
 }
 
 @Composable
