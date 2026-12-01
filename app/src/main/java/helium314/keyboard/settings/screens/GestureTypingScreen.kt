@@ -200,7 +200,8 @@ internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
                 putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
             }
             KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            Toast.makeText(context, "Bundled swipe selected. Try swiping now.", Toast.LENGTH_LONG).show()
+            helium314.keyboard.latin.LatinIME.getInstance()?.requestSwipeDictionaryRepair()
+            Toast.makeText(context, "Bundled swipe selected; dictionary reload requested. Try swiping again.", Toast.LENGTH_LONG).show()
         }
     )
 }

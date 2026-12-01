@@ -11,6 +11,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.SwipeDiagnostics
+import helium314.keyboard.latin.utils.SwipeLibraryStorage
 import helium314.keyboard.latin.utils.protectedPrefs
 import java.io.File
 import java.io.IOException
@@ -110,17 +111,29 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
     val oldChecksum = prefs.getString(Settings.PREF_LIBRARY_CHECKSUM, JniUtils.expectedDefaultChecksum())
     val previous = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".previous")
     SwipeDiagnostics.recordImportStage(context, "checking previous transaction and active library")
+    // A verified re-import of the same already approved bytes only needs to
+    // repair the recovery copy; it must not replace the loaded inode.
+    if (oldChecksum == checksum && destination.isFile && ChecksumCalculator.checksum(destination) == checksum) {
+        SwipeDiagnostics.recordImportStage(context, "identical approved library; refreshing recovery copy")
+        SwipeLibraryStorage.copyVerified(destination, recovery, checksum)
+        staged.delete()
+        SwipeDiagnostics.recordImportSuccess(context, checksum)
+        return
+    }
     if (previous.exists()) throw IOException("Previous library recovery pending")
-    if (destination.exists()) Os.link(destination.absolutePath, previous.absolutePath)
+    if (destination.isFile && !oldChecksum.isNullOrBlank() &&
+        ChecksumCalculator.checksum(destination) == oldChecksum) {
+        SwipeDiagnostics.recordImportStage(context, "copying previous approved library")
+        SwipeLibraryStorage.copyVerified(destination, previous, oldChecksum)
+    }
     var destinationReplaced = false
     try {
-        // Commit a durable, checksum-addressed recovery inode before replacing the
+        // Commit a durable, checksum-addressed independent recovery copy before replacing the
         // active file. Both files live in device-protected storage so it survives
         // ordinary app updates and can be used before first unlock.
         SwipeDiagnostics.recordImportStage(context, "creating durable recovery copy")
         recoveryTemp.delete()
-        Os.link(staged.absolutePath, recoveryTemp.absolutePath)
-        Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
+        SwipeLibraryStorage.copyVerified(staged, recovery, checksum)
         SwipeDiagnostics.recordImportStage(context, "replacing active library")
         Os.rename(staged.absolutePath, destination.absolutePath)
         destinationReplaced = true
@@ -135,8 +148,7 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
             // selection, otherwise startup correctly rejects the stale checksum.
             runCatching {
                 recoveryTemp.delete()
-                Os.link(destination.absolutePath, recoveryTemp.absolutePath)
-                Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
+                SwipeLibraryStorage.copyVerified(destination, recovery, oldChecksum.orEmpty())
             }
         } else if (destinationReplaced) {
             destination.delete()
@@ -146,8 +158,7 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
             // if staging the new copy had already advanced the recovery path.
             if (destination.isFile) runCatching {
                 recoveryTemp.delete()
-                Os.link(destination.absolutePath, recoveryTemp.absolutePath)
-                Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
+                SwipeLibraryStorage.copyVerified(destination, recovery, oldChecksum.orEmpty())
             }
         }
         prefs.edit().putString(Settings.PREF_LIBRARY_CHECKSUM, oldChecksum)

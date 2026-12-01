@@ -22,6 +22,8 @@ internal object SwipeDiagnostics {
     private const val PREF_IMPORT_SHA = "swipe_diag_import_sha256"
     private const val PREF_NATIVE_USER = "swipe_diag_native_user"
     private const val PREF_NATIVE_GOOGLE = "swipe_diag_native_google"
+    private const val PREF_DICTIONARY_STATE = "swipe_diag_dictionary_state"
+    private const val PREF_DICTIONARY_ERROR = "swipe_diag_dictionary_error"
     private const val PREF_FUTO_STATE = "swipe_diag_futo_state"
     private const val PREF_FUTO_ERROR = "swipe_diag_futo_error"
     private const val PREF_FUTO_DECODE_ERROR = "swipe_diag_futo_decode_error"
@@ -141,6 +143,17 @@ internal object SwipeDiagnostics {
         runCatching { context.protectedPrefs().edit().putString(key, value).apply() }
     }
 
+    @JvmStatic
+    fun recordDictionaryState(context: Context, state: String, error: Throwable?) {
+        runCatching {
+            // Exception class only: dictionary errors can contain filenames or user content.
+            context.protectedPrefs().edit()
+                .putString(PREF_DICTIONARY_STATE, safe(state))
+                .putString(PREF_DICTIONARY_ERROR, error?.javaClass?.simpleName.orEmpty())
+                .apply()
+        }
+    }
+
     fun recordFuto(context: Context, state: String, error: Throwable? = null) {
         processContext = context.applicationContext
         runCatching {
@@ -181,7 +194,7 @@ internal object SwipeDiagnostics {
         val gestureEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_INPUT, true)
         val trailEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
 
-        appendLine("brrBoard swipe diagnostics v2")
+        appendLine("brrBoard swipe diagnostics v3")
         appendLine("app_version=" + BuildConfig.VERSION_NAME + " source_revision=" + BuildConfig.SOURCE_REVISION + " build_type=" + BuildConfig.BUILD_TYPE)
         appendLine("android_api=" + Build.VERSION.SDK_INT + " android_release=" + safe(Build.VERSION.RELEASE) + " manufacturer=" + safe(Build.MANUFACTURER) + " model=" + safe(Build.MODEL))
         appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") + " supported_abis=" + Build.SUPPORTED_ABIS.joinToString(","))
@@ -205,6 +218,8 @@ internal object SwipeDiagnostics {
         appendLine("last_import_trace=" + prefs.getString(PREF_IMPORT_TRACE, "not recorded").orEmpty().replace("\n", " -> "))
         appendLine("last_user_library_load=" + prefs.getString(PREF_NATIVE_USER, "not recorded"))
         appendLine("last_system_google_load=" + prefs.getString(PREF_NATIVE_GOOGLE, "not recorded"))
+        appendLine("main_dictionary_state=" + prefs.getString(PREF_DICTIONARY_STATE, "not recorded"))
+        appendLine("main_dictionary_error_class=" + prefs.getString(PREF_DICTIONARY_ERROR, "").orEmpty().ifBlank { "none" })
         appendLine("futo_runtime_state=" + prefs.getString(PREF_FUTO_STATE, "not recorded"))
         appendLine("futo_runtime_error=" + prefs.getString(PREF_FUTO_ERROR, "").orEmpty().ifBlank { "none" })
         appendLine("futo_decode_last_error=" + prefs.getString(PREF_FUTO_DECODE_ERROR, futoDecodeFailure).orEmpty().ifBlank { "none" } + " futo_decode_candidates=" + futoSuccesses + " futo_decode_empty=" + futoEmpty)

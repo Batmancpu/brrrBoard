@@ -85,8 +85,7 @@ public final class JniUtils {
                     final File recoveryTemp = new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp");
                     try {
                         recoveryTemp.delete();
-                        android.system.Os.link(recovery.getAbsolutePath(), recoveryTemp.getAbsolutePath());
-                        android.system.Os.rename(recoveryTemp.getAbsolutePath(), userSuppliedLibrary.getAbsolutePath());
+                        SwipeLibraryStorage.copyVerified(recovery, userSuppliedLibrary, wantedChecksum);
                         checksum = ChecksumCalculator.INSTANCE.checksum(userSuppliedLibrary);
                     } catch (Exception recoveryError) {
                         // A damaged/unwritable recovery copy must not prevent the
@@ -129,8 +128,7 @@ public final class JniUtils {
                                     final File recoveryTemp = new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp");
                                     try {
                                         recoveryTemp.delete();
-                                        android.system.Os.link(userSuppliedLibrary.getAbsolutePath(), recoveryTemp.getAbsolutePath());
-                                        android.system.Os.rename(recoveryTemp.getAbsolutePath(), recovery.getAbsolutePath());
+                                        SwipeLibraryStorage.copyVerified(userSuppliedLibrary, recovery, oldChecksum);
                                         SwipeDiagnostics.recordImportRollback(app, "previous approved library loaded; recovery restored");
                                     } catch (Exception recoveryError) {
                                         recoveryTemp.delete();

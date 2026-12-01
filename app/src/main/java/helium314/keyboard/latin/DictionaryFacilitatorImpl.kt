@@ -39,6 +39,8 @@ import helium314.keyboard.latin.personalization.UserHistoryDictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.SwipeDiagnostics
+import android.os.SystemClock
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SuggestionResults
 import helium314.keyboard.latin.utils.getSecondaryLocales
@@ -106,6 +108,20 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     @Volatile
     private var mLatchForWaitingLoadingMainDictionaries = CountDownLatch(0)
+    private var lastMainDictionaryRetryMs = -10_000L
+
+    /** Retry missing groups without replacing the live groups or learned dictionaries. */
+    fun retryMissingMainDictionaries(context: Context, listener: DictionaryInitializationListener?, userRequested: Boolean) =
+        withDictionaryResetLock {
+            if (mLatchForWaitingLoadingMainDictionaries.count != 0L ||
+                hasAtLeastOneInitializedMainDictionary()) return@withDictionaryResetLock
+            val locales = dictionaryGroups.map { it.locale }.filter { it.language.isNotEmpty() }
+            if (locales.isEmpty()) return@withDictionaryResetLock
+            val now = SystemClock.elapsedRealtime()
+            if (!userRequested && now - lastMainDictionaryRetryMs < 10_000L) return@withDictionaryResetLock
+            lastMainDictionaryRetryMs = now
+            asyncReloadUninitializedMainDictionaries(context, locales, listener)
+        }
 
     // The library does not deal well with ngram history for auto-capitalized words, so we adjust
     // the ngram context to store next word suggestions for such cases.
@@ -288,6 +304,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         context: Context, locales: Collection<Locale>, listener: DictionaryInitializationListener?
     ) {
         val targetGroups = dictionaryGroups
+        if (listener is LatinIME) SwipeDiagnostics.recordDictionaryState(context, "loading", null)
         val latchForWaitingLoadingMainDictionary = CountDownLatch(1)
         mLatchForWaitingLoadingMainDictionaries = latchForWaitingLoadingMainDictionary
         scope.launch {
@@ -309,10 +326,19 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                         }
                     }
                 }
+                var loadFailure: Throwable? = null
                 for ((locale, group) in groupsToLoad) {
-                    loadedMainDictionaries.add(
-                        group to DictionaryFactory.createMainDictionaryCollection(context, locale, useEmojiDict)
-                    )
+                    try {
+                        loadedMainDictionaries.add(
+                            group to DictionaryFactory.createMainDictionaryCollection(context, locale, useEmojiDict)
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        loadFailure = e
+                    } catch (e: LinkageError) {
+                        loadFailure = e
+                    }
                 }
                 val wasInstalled = withDictionaryResetLock {
                     withDictionaryWriteLock {
@@ -330,13 +356,20 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 if (!wasInstalled) return@launch
                 installed = true
 
-                listener?.onUpdateMainDictionaryAvailability(hasAtLeastOneInitializedMainDictionary())
+                val ready = hasAtLeastOneInitializedMainDictionary()
+                if (listener is LatinIME) SwipeDiagnostics.recordDictionaryState(context,
+                    if (ready) "ready" else if (loadFailure != null) "load_failed" else "no_initialized_dictionary", loadFailure)
+                listener?.onUpdateMainDictionaryAvailability(ready)
                 scheduleFutoSwipePreparation(context, targetGroups)
             } catch (e: CancellationException) {
                 if (!installed) loadedMainDictionaries.forEach { (_, mainDict) -> mainDict.close() }
                 throw e
             } catch (e: Throwable) {
                 if (!installed) loadedMainDictionaries.forEach { (_, mainDict) -> mainDict.close() }
+                if (dictionaryGroups === targetGroups && listener is LatinIME) {
+                    SwipeDiagnostics.recordDictionaryState(context, "load_failed", e)
+                    listener.onUpdateMainDictionaryAvailability(hasAtLeastOneInitializedMainDictionary())
+                }
                 Log.e(TAG, "could not initialize main dictionaries for $locales", e)
             } finally {
                 latchForWaitingLoadingMainDictionary.countDown()
@@ -589,7 +622,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 withDictionaryReadLock {
                     if (dictionaryGroups !== targetGroups) return@withDictionaryReadLock
                     val main = primary.getDict(Dictionary.TYPE_MAIN) as? DictionaryCollection ?: return@withDictionaryReadLock
-                    futoSwipeRuntime.prepare(context.applicationContext, main)
+                    if (main.isInitialized) futoSwipeRuntime.prepare(context.applicationContext, main)
                 }
             } catch (e: CancellationException) {
                 throw e

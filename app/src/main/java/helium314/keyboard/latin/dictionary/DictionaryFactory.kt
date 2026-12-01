@@ -26,11 +26,15 @@ object DictionaryFactory {
     //  allow users to block certain dictionaries (not sure how this should work exactly)
     fun createMainDictionaryCollection(context: Context, locale: Locale, useEmojiDict: Boolean): DictionaryCollection {
         val dictList = LinkedList<Dictionary>()
-        val (extracted, nonExtracted) = getAvailableDictsForLocale(locale, context, useEmojiDict)
+        val (extracted, _) = getAvailableDictsForLocale(locale, context, useEmojiDict)
         extracted.sortedBy { !it.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX) }.forEach {
             // we sort to have user dicts first, so they have priority over internal dicts of the same type
             checkAndAddDictionaryToListIfNewType(it, dictList, locale)
         }
+        // Cached entries may fail validation and be removed. Re-evaluate
+        // available assets after opening the cache so a rejected cache entry
+        // cannot hide its bundled replacement for this entire editor session.
+        val (_, nonExtracted) = getAvailableDictsForLocale(locale, context, useEmojiDict)
         nonExtracted.forEach { filename ->
             val type = filename.substringBefore("_")
             if (dictList.any { it.mDictType == type }) return@forEach

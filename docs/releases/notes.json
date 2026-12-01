@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Dedicated swipe repair and complete import diagnostics",
+  "summary": "Repair swipe dictionary readiness and native library import",
   "changes": [
     {
-      "title": "Swipe troubleshooting in Settings",
-      "detail": "Open the new searchable Swipe troubleshooting page directly from Settings or Typing & intelligence. Restore bundled FUTO swipe and the gesture trail without deleting the optional imported library or learned words, test with the existing private keyboard tryout, and import or copy a complete report."
+      "title": "Restore swipe dictionary readiness",
+      "detail": "Refresh the live dictionary gate even when focus changes during asynchronous loading; retry missing dictionaries without deleting learned data, reload bundled dictionary assets after cache validation fails, and report dictionary initialization state separately."
     },
     {
-      "title": "Preserve import and rollback evidence",
-      "detail": "Record selected candidate ELF and page alignment, bounded import stages, checksum approval, restart-safe native load result and rollback independently. Restore the recovery inode after a successful rollback and record checksum rejection."
-    },
-    {
-      "title": "Fix approval of compatible non-default Google libraries",
-      "detail": "The confirmation dialog also invokes its dismiss callback after approval. Transfer ownership of the staged file before installation so that dismissal no longer deletes the library or records a false cancellation while the install runs."
+      "title": "Fix Android permission-denied library import",
+      "detail": "Replace hard links with bounded, checksummed, read-only copies published atomically. A re-import of identical approved bytes repairs the recovery copy without replacing the existing library. Preserve native rollback and checksum validation."
     }
   ]
 }

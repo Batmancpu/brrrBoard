@@ -97,6 +97,8 @@ import helium314.keyboard.latin.utils.FoldableUtils;
 import helium314.keyboard.latin.utils.InlineAutofillUtils;
 import helium314.keyboard.latin.utils.InputMethodPickerKt;
 import helium314.keyboard.latin.utils.JniUtils;
+import helium314.keyboard.latin.utils.SwipeDiagnostics;
+import helium314.keyboard.keyboard.PointerTracker;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LeakGuardHandlerWrapper;
 import helium314.keyboard.latin.utils.Log;
@@ -1153,11 +1155,13 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
         final long generation = mHandler.editorGeneration();
         mHandler.post(() -> {
-            if (!mEditorSessionGeneration.accepts(generation) || mIsDestroyed) return;
-            final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
-            if (mainKeyboardView != null) {
-                mainKeyboardView.setMainDictionaryAvailability(isMainDictionaryAvailable);
-            }
+            if (mIsDestroyed) return;
+            // Dictionary readiness belongs to the current facilitator, not the
+            // editor which initiated the load. Re-read current state even if
+            // focus changed before this callback ran. Only editor UI work is gated.
+            final boolean currentDictionaryReady = mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary();
+            PointerTracker.setMainDictionaryAvailability(currentDictionaryReady);
+            if (!mEditorSessionGeneration.accepts(generation)) return;
             if (mHandler.hasPendingWaitForDictionaryLoad()) {
                 mHandler.cancelWaitForDictionaryLoad();
                 mHandler.postResumeSuggestions(false /* shouldDelay */);
@@ -1165,7 +1169,7 @@ public class LatinIME extends InputMethodService implements
             // An initial lookup can have returned only the typed prefix while
             // main dictionaries were cold. Re-evaluate the visible editor once
             // the dictionary becomes usable; never reuse a cached blank result.
-            if (isMainDictionaryAvailable && mSettings.getCurrent().needsToLookupSuggestions()
+            if (currentDictionaryReady && mSettings.getCurrent().needsToLookupSuggestions()
                     && !mSettings.getCurrent().isApplicationSpecifiedCompletionsOn()
                     && onEvaluateInputViewShown()) {
                 mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
@@ -1205,9 +1209,28 @@ public class LatinIME extends InputMethodService implements
                 mSettings.getCurrent().mUseContactsDictionary,
                 mSettings.getCurrent().mUseAppsDictionary,
                 mSettings.getCurrent().mUsePersonalizedDicts)) {
+            if (mDictionaryFacilitator instanceof DictionaryFacilitatorImpl facilitator) {
+                facilitator.retryMissingMainDictionaries(this, this, false);
+            }
             return;
         }
         resetDictionaryFacilitator(subtypeLocale);
+    }
+
+    /** User-requested non-destructive swipe repair; use the current locale and existing dictionaries. */
+    public void requestSwipeDictionaryRepair() {
+        mHandler.post(() -> {
+            if (mIsDestroyed) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                final UserManager userManager = getSystemService(UserManager.class);
+                if (userManager == null || !userManager.isUserUnlocked()) return;
+            }
+            resetDictionaryFacilitatorIfNecessary();
+            if (mDictionaryFacilitator instanceof DictionaryFacilitatorImpl facilitator) {
+                facilitator.retryMissingMainDictionaries(this, this, true);
+            }
+            onUpdateMainDictionaryAvailability(mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
+        });
     }
 
     /**
@@ -1227,6 +1250,7 @@ public class LatinIME extends InputMethodService implements
         } catch (Throwable e) {
             // this should not happen, but in case it does we at least want to show a
             // keyboard
+            SwipeDiagnostics.recordDictionaryState(this, "reset_failed", e);
             Log.e(TAG, "Could not reset dictionary facilitator, please fix ASAP", e);
         }
         mInputLogic.mSuggest.setAutoCorrectionThreshold(settingsValues.mAutoCorrectionThreshold);
