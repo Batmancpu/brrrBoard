@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Remove the Emoji lower glass divider",
+  "summary": "Render lower Emoji glass once",
   "changes": [
     {
-      "title": "Continuous Emoji lower blur",
-      "detail": "Align the live Emoji action-row and ABC/microphone footer blur by removing their independent local lens distortion and sampling a wider shared blur neighborhood. Preserve the real moving emoji blur, key layout and tone setting."
+      "title": "Unified Emoji glass rendering",
+      "detail": "Use one continuous GPU blur recording beneath the Emoji action and ABC/microphone rows in compatible Browse geometry, avoiding redundant footer blur work. Preserve real live blur, tone and native controls; retain bounded fallback for incompatible geometry or transitions."
     }
   ]
 }

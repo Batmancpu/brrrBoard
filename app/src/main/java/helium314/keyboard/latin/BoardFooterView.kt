@@ -559,6 +559,11 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             KeyboardTheme.isDarkThemeActive(context))
     }
 
+    /** Only normal Emoji Browse may share the lower frame underlay. */
+    internal fun emojiGlassForSharedFrame(): PanelGlassOverlayView? =
+        glass.takeIf { snippetNavigationOwner == null && requestedEmojiGlass &&
+            requestedGlassSource != null && it.visibility == VISIBLE }
+
     /** The expanded workspace borrows the real footer without mutating its normal controls. */
     fun setSnippetNavigation(owner: Any, controls: View) {
         if (snippetNavigationOwner !== owner) {

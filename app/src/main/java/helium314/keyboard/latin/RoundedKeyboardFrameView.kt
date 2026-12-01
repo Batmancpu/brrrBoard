@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.keyboard.PanelGlassOverlayView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -66,6 +67,38 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     // frame (including its rows/footer/inset), never a guessed dp offset.
     private val nativeTypingFrame = KeyboardViewportHeightMemory()
     private val staticDustOverlay = StaticSparkleDustOverlay()
+    private var sharedEmojiAction: PanelGlassOverlayView? = null
+    private var sharedEmojiFooter: PanelGlassOverlayView? = null
+
+    private fun setSharedEmojiGlass(action: PanelGlassOverlayView?, footer: PanelGlassOverlayView?) {
+        if (sharedEmojiAction === action && sharedEmojiFooter === footer) return
+        sharedEmojiAction?.setSharedHost(null)
+        sharedEmojiFooter?.setSharedHost(null)
+        sharedEmojiAction = action
+        sharedEmojiFooter = footer
+        action?.setSharedHost(this, owner = true)
+        footer?.setSharedHost(this)
+    }
+
+    private fun drawSharedEmojiGlass(canvas: Canvas) {
+        val emoji = findViewById<EmojiPalettesView>(R.id.emoji_palettes_view)
+        val footer = findViewById<BoardFooterView>(R.id.board_footer)
+        val actionGlass = if (canvas.isHardwareAccelerated && emoji?.visibility == View.VISIBLE &&
+            emoji.isShown && emoji.alpha == 1f && !emoji.isSearchMode &&
+            emoji.translationX == 0f && emoji.translationY == 0f &&
+            emoji.scaleX == 1f && emoji.scaleY == 1f && footer?.visibility == View.VISIBLE &&
+            footer.alpha == 1f)
+            emoji.findViewById<PanelGlassOverlayView>(R.id.emoji_bottom_glass) else null
+        val footerGlass = if (actionGlass != null) footer?.emojiGlassForSharedFrame() else null
+        val sharedHeight = if (actionGlass != null && footerGlass != null)
+            actionGlass.sharedHeightWith(footerGlass) else 0
+        if (sharedHeight <= 0 || actionGlass == null || footerGlass == null) {
+            setSharedEmojiGlass(null, null)
+            return
+        }
+        setSharedEmojiGlass(actionGlass, footerGlass)
+        actionGlass.drawShared(canvas, this, sharedHeight)
+    }
     private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.PREF_KEYBOARD_CORNER_RADIUS) {
             cachedRadiusPx = -1f
@@ -202,6 +235,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        setSharedEmojiGlass(null, null)
         glassLighting.close()
         super.onDetachedFromWindow()
         context.prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
@@ -250,6 +284,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
             staticDustOverlay.clear()
         }
         glassLighting.drawBed(canvas)
+        drawSharedEmojiGlass(canvas)
         super.dispatchDraw(canvas)
         drawTopGlassHighlight(canvas)
     }

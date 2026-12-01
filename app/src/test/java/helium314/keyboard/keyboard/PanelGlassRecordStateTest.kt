@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelGlassRecordStateTest {
+    @Test fun sharedEmojiGeometryUsesOneContinuousOutputAndRejectsMismatchedBounds() {
+        fun height(footerX: Int = 10, footerY: Int = 260, footerWidth: Int = 600) =
+            PanelGlassSamplingPolicy.sharedHeight(10, 100, 600, 160,
+                footerX, footerY, footerWidth, 120, 8)
+        org.junit.Assert.assertEquals(280, height())
+        org.junit.Assert.assertEquals(283, height(footerY = 263))
+        org.junit.Assert.assertEquals(0, height(footerX = 11))
+        org.junit.Assert.assertEquals(0, height(footerWidth = 599))
+        org.junit.Assert.assertEquals(0, height(footerY = 259))
+        org.junit.Assert.assertEquals(0, height(footerY = 269))
+    }
     @Test fun adjoiningEmojiSlicesUseUnwarpedSamplesAndFullBlurNeighborhood() {
         assertFalse(PanelGlassSamplingPolicy.useLocalLens(35, continuousEmoji = true))
         assertTrue(PanelGlassSamplingPolicy.useLocalLens(35, continuousEmoji = false))

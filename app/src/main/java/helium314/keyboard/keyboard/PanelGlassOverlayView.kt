@@ -42,6 +42,18 @@ internal class PanelGlassRecordState {
 
 /** Keep the adjoining Emoji action and footer slices in one undistorted source space. */
 internal object PanelGlassSamplingPolicy {
+    // A common parent can paint one contiguous rectangle only when the two
+    // native control surfaces share horizontal bounds and have no large gap.
+    fun sharedHeight(actionX: Int, actionY: Int, actionWidth: Int, actionHeight: Int,
+                     footerX: Int, footerY: Int, footerWidth: Int, footerHeight: Int,
+                     maxGap: Int): Int {
+        if (actionWidth <= 0 || actionHeight <= 0 || footerHeight <= 0 ||
+            actionX != footerX || actionWidth != footerWidth) return 0
+        val gap = footerY - (actionY + actionHeight)
+        if (gap !in 0..maxGap) return 0
+        return footerY + footerHeight - actionY
+    }
+
     fun useLocalLens(api: Int, continuousEmoji: Boolean): Boolean =
         api >= 33 && !continuousEmoji
 
@@ -80,6 +92,62 @@ class PanelGlassOverlayView @JvmOverloads constructor(
     private var blurHeight = 0
     private var blurBleed = -1
     private var sceneRefraction = false
+    private var sharedHost: View? = null
+    private var sharedOwner = false
+    private val footerPosition = IntArray(2)
+    private val hostPosition = IntArray(2)
+    private var recordedSourceX = Int.MIN_VALUE
+    private var recordedSourceY = Int.MIN_VALUE
+
+    /** Both views retain native layout and touch exclusion; only the owner records. */
+    internal fun setSharedHost(host: View?, owner: Boolean = false) {
+        if (sharedHost === host && sharedOwner == owner) return
+        val previous = sharedHost
+        sharedHost = host
+        sharedOwner = owner
+        unobserve()
+        removeCallbacks(redrawFrame)
+        recordState.frameStarted()
+        dropNode()
+        observe()
+        invalidate()
+        previous?.invalidate()
+        host?.invalidate()
+        invalidateSource()
+    }
+
+    internal fun sharedHeightWith(footer: PanelGlassOverlayView): Int {
+        val content = source ?: return 0
+        if (Build.VERSION.SDK_INT < 31 || edge != Edge.BOTTOM ||
+            footer.edge != Edge.BOTTOM || footer.source !== content ||
+            content.id != R.id.emoji_pager || !content.isShown ||
+            !canDraw() || !footer.canDraw() || content.width <= 0 || content.height <= 0 ||
+            alpha != 1f || footer.alpha != 1f ||
+            emojiToneEnabled != footer.emojiToneEnabled || emojiToneDark != footer.emojiToneDark)
+            return 0
+        getLocationInWindow(overlayPosition)
+        footer.getLocationInWindow(footerPosition)
+        return PanelGlassSamplingPolicy.sharedHeight(
+            overlayPosition[0], overlayPosition[1], width, height,
+            footerPosition[0], footerPosition[1], footer.width, footer.height,
+            (8 * resources.displayMetrics.density).toInt())
+    }
+
+    /** Draw exactly one effect once, in the common frame beneath both sets of controls. */
+    internal fun drawShared(canvas: Canvas, host: View, sharedHeight: Int) {
+        val content = source ?: return
+        if (sharedHost !== host || !sharedOwner || sharedHeight <= 0) return
+        getLocationInWindow(overlayPosition)
+        host.getLocationInWindow(hostPosition)
+        val saved = canvas.save()
+        try {
+            canvas.translate((overlayPosition[0] - hostPosition[0]).toFloat(),
+                (overlayPosition[1] - hostPosition[1]).toFloat())
+            drawBlurredSource(canvas, content, sharedHeight)
+        } finally {
+            canvas.restoreToCount(saved)
+        }
+    }
 
     /** Opt-in only for the selected clipboard scene; never changes existing panel glass. */
     fun setSceneRefraction(enabled: Boolean) {
@@ -96,7 +164,11 @@ class PanelGlassOverlayView @JvmOverloads constructor(
     // onDraw (hidden view, reused display list or interrupted traversal).
     private val redrawFrame = Runnable {
         recordState.frameStarted()
-        if (canDraw()) invalidate()
+        if (canDraw()) {
+            val host = sharedHost
+            if (host != null && sharedOwner) host.invalidate()
+            else if (host == null) invalidate()
+        }
     }
     private val sourceLayoutListener = OnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
         if (l != ol || t != ot || r != or || b != ob) invalidateSource()
@@ -121,6 +193,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         val sourceChanged = source !== content
         if (!recordState.configurationChanged(sourceChanged, this.edge != edge, baseColor != newBase)) return
         if (sourceChanged) {
+            sharedHost?.invalidate()
             unobserve()
             removeCallbacks(redrawFrame)
             recordState.frameStarted()
@@ -152,13 +225,17 @@ class PanelGlassOverlayView @JvmOverloads constructor(
                 colorFilter = ColorMatrixColorFilter(matrix)
             }
         }
-        if (canDraw()) postInvalidateOnAnimation()
+        if (canDraw()) {
+            sharedHost?.postInvalidateOnAnimation()
+            postInvalidateOnAnimation()
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         headerMaskShader = null
         recordState.invalidate()
+        sharedHost?.invalidate()
     }
 
     override fun onAttachedToWindow() {
@@ -183,6 +260,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
     }
 
     private fun releaseHiddenRecording() {
+        sharedHost?.invalidate()
         unobserve()
         dropNode()
         removeCallbacks(redrawFrame)
@@ -197,11 +275,14 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         blurWidth = 0
         blurHeight = 0
         blurBleed = -1
+        recordedSourceX = Int.MIN_VALUE
+        recordedSourceY = Int.MIN_VALUE
         recordState.invalidate()
     }
 
     private fun observe() {
-        if (!isAttachedToWindow || !isShown || windowVisibility != VISIBLE ||
+        if ((sharedHost != null && !sharedOwner) ||
+            !isAttachedToWindow || !isShown || windowVisibility != VISIBLE ||
             source == null || registeredObserver != null) return
         val observer = source!!.viewTreeObserver
         if (observer.isAlive) {
@@ -225,6 +306,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
 
     /** Mark only content/geometry changes dirty; unchanged frames reuse the GPU display list. */
     fun invalidateSource() {
+        if (sharedHost != null && !sharedOwner) return
         recordState.invalidate()
         if (source != null && canDraw() && recordState.requestFrame()) {
             postOnAnimation(redrawFrame)
@@ -233,7 +315,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
+        if (sharedHost != null || width <= 0 || height <= 0) return
 
         // IME-window glass blurs the host. This second layer blurs ONLY our own
         // Emoji/Clipboard/Toolbar scroll pixels. Empty regions remain identical
@@ -271,7 +353,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         }
     }
 
-    private fun drawBlurredSource(canvas: Canvas, content: View) {
+    private fun drawBlurredSource(canvas: Canvas, content: View, outputHeight: Int = height) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val renderNode = node ?: RenderNode("brrBoard internal panel glass").also { node = it }
         val blur = (if (sceneRefraction) 30f else 18f) * resources.displayMetrics.density
@@ -288,10 +370,10 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         // Include the Gaussian's full practical neighborhood across the join,
         // so neither slice samples its own transparent recording boundary.
         val bleed = PanelGlassSamplingPolicy.bleedPx(edge == Edge.BOTTOM, blur, continuousEmoji)
-        val recordedHeight = height + bleed * 2
-        if (blurWidth != width || blurHeight != height || blurBleed != bleed) {
+        val recordedHeight = outputHeight + bleed * 2
+        if (blurWidth != width || blurHeight != outputHeight || blurBleed != bleed) {
             blurWidth = width
-            blurHeight = height
+            blurHeight = outputHeight
             blurBleed = bleed
             recordState.invalidate()
             renderNode.setPosition(0, 0, width, recordedHeight)
@@ -303,15 +385,17 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         // RecordingCanvas captures GPU drawing commands only; no bitmap or
         // clipboard screenshot is stored. Both bottom strips now use the same
         // continuous source sampling neighborhood around their shared edge.
+        content.getLocationInWindow(sourcePosition)
+        getLocationInWindow(overlayPosition)
+        val sourceX = sourcePosition[0] - overlayPosition[0]
+        val sourceY = sourcePosition[1] - overlayPosition[1]
+        if (sourceX != recordedSourceX || sourceY != recordedSourceY) recordState.invalidate()
         if (recordState.needsRecording(renderNode.hasDisplayList())) {
-            content.getLocationInWindow(sourcePosition)
-            getLocationInWindow(overlayPosition)
             val recording = renderNode.beginRecording(width, recordedHeight)
             try {
                 val save = recording.save()
                 try {
-                    recording.translate((sourcePosition[0] - overlayPosition[0]).toFloat(),
-                        (sourcePosition[1] - overlayPosition[1] + bleed).toFloat())
+                    recording.translate(sourceX.toFloat(), (sourceY + bleed).toFloat())
                     content.draw(recording)
                 } finally {
                     recording.restoreToCount(save)
@@ -319,6 +403,8 @@ class PanelGlassOverlayView @JvmOverloads constructor(
             } finally {
                 renderNode.endRecording()
             }
+            recordedSourceX = sourceX
+            recordedSourceY = sourceY
             recordState.recordingCompleted()
         }
         // saveLayer's filter is applied only to nontransparent RenderNode
@@ -326,10 +412,10 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         // IME's existing host wallpaper blur is never tinted a second time.
         val tonePaint = emojiTonePaint
         val saved = if (tonePaint != null)
-            canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), tonePaint)
+            canvas.saveLayer(0f, 0f, width.toFloat(), outputHeight.toFloat(), tonePaint)
         else canvas.save()
         try {
-            canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+            canvas.clipRect(0f, 0f, width.toFloat(), outputHeight.toFloat())
             canvas.translate(0f, -bleed.toFloat())
             canvas.drawRenderNode(renderNode)
         } finally {
