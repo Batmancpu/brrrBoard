@@ -1,14 +1,10 @@
 {
   "schema": 1,
-  "summary": "Fix clipboard opening crash and restore Emoji glass",
+  "summary": "Remove the Emoji lower glass divider",
   "changes": [
     {
-      "title": "Fix clipboard crash",
-      "detail": "Stop repeated empty recovery-store notifications and register editor ownership before refreshing recovered voice transcripts. Preserve clipboard entries and private editor safeguards."
-    },
-    {
-      "title": "Restore Emoji live glass",
-      "detail": "Restore bounded Emoji action-row and matching ABC/microphone footer blur surfaces using the same live emoji source and tone. Keep swipe and diagnostics improvements from the previous release."
+      "title": "Continuous Emoji lower blur",
+      "detail": "Align the live Emoji action-row and ABC/microphone footer blur by removing their independent local lens distortion and sampling a wider shared blur neighborhood. Preserve the real moving emoji blur, key layout and tone setting."
     }
   ]
 }

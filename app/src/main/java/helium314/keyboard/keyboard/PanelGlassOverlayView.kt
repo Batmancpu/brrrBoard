@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewTreeObserver
 import kotlin.math.ceil
 import androidx.core.graphics.ColorUtils
+import helium314.keyboard.latin.R
 
 /** Small state machine that avoids re-recording an unchanged panel source. */
 internal class PanelGlassRecordState {
@@ -37,6 +38,15 @@ internal class PanelGlassRecordState {
     fun frameStarted() { framePending = false }
     fun needsRecording(hasDisplayList: Boolean): Boolean = dirty || !hasDisplayList
     fun recordingCompleted() { dirty = false }
+}
+
+/** Keep the adjoining Emoji action and footer slices in one undistorted source space. */
+internal object PanelGlassSamplingPolicy {
+    fun useLocalLens(api: Int, continuousEmoji: Boolean): Boolean =
+        api >= 33 && !continuousEmoji
+
+    fun bleedPx(bottom: Boolean, blurPx: Float, continuousEmoji: Boolean): Int =
+        if (!bottom) 0 else ceil(blurPx * if (continuousEmoji) 3f else 1.5f).toInt()
 }
 
 /**
@@ -271,7 +281,13 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         // Add *source pixels* above/below each window, then crop only the
         // final composited result. The host backdrop, tint and sharp keys are
         // unchanged. Top fading remains deliberately clipped to its header.
-        val bleed = if (edge == Edge.BOTTOM) ceil(blur * 1.5f).toInt() else 0
+        // Both Emoji bottom strips receive the same pager, regardless of the
+        // optional color-tone preference. A lens centered separately in each
+        // strip warps opposite sides of the join in opposite directions.
+        val continuousEmoji = edge == Edge.BOTTOM && content.id == R.id.emoji_pager
+        // Include the Gaussian's full practical neighborhood across the join,
+        // so neither slice samples its own transparent recording boundary.
+        val bleed = PanelGlassSamplingPolicy.bleedPx(edge == Edge.BOTTOM, blur, continuousEmoji)
         val recordedHeight = height + bleed * 2
         if (blurWidth != width || blurHeight != height || blurBleed != bleed) {
             blurWidth = width
@@ -280,7 +296,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
             recordState.invalidate()
             renderNode.setPosition(0, 0, width, recordedHeight)
             val baseEffect = RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL)
-            renderNode.setRenderEffect(if (Build.VERSION.SDK_INT >= 33)
+            renderNode.setRenderEffect(if (PanelGlassSamplingPolicy.useLocalLens(Build.VERSION.SDK_INT, continuousEmoji) && Build.VERSION.SDK_INT >= 33)
                 ClipboardSceneLens.effect(baseEffect,width,recordedHeight,bleed,resources.displayMetrics.density)
                 else baseEffect)
         }

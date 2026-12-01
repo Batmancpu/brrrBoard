@@ -6,6 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelGlassRecordStateTest {
+    @Test fun adjoiningEmojiSlicesUseUnwarpedSamplesAndFullBlurNeighborhood() {
+        assertFalse(PanelGlassSamplingPolicy.useLocalLens(35, continuousEmoji = true))
+        assertTrue(PanelGlassSamplingPolicy.useLocalLens(35, continuousEmoji = false))
+        assertFalse(PanelGlassSamplingPolicy.useLocalLens(31, continuousEmoji = false))
+        // 18dp at 3x density: both slices sample 3 radii on either side.
+        org.junit.Assert.assertEquals(162, PanelGlassSamplingPolicy.bleedPx(true, 54f, true))
+        org.junit.Assert.assertEquals(81, PanelGlassSamplingPolicy.bleedPx(true, 54f, false))
+        org.junit.Assert.assertEquals(0, PanelGlassSamplingPolicy.bleedPx(false, 54f, true))
+    }
     @Test fun unchangedConfigurationDoesNotDirtyAValidRecording() {
         val state = PanelGlassRecordState()
         state.recordingCompleted()
