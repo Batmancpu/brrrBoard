@@ -12,7 +12,7 @@
     },
     {
       "title": "Safe delivery and cleanup",
-      "detail": "Confirm ambiguous destinations, never auto-send a recovery, retain failed insertions, and remove verified successes or expired recordings. Private contexts are excluded."
+      "detail": "Confirm ambiguous destinations, never auto-send a recovery, retain failed insertions, and remove verified successes or expired recordings. Private contexts are excluded. Existing temporary transcript recovery remains separate."
     }
   ]
 }

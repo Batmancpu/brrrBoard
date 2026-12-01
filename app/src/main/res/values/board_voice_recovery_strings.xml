@@ -9,5 +9,5 @@
     <string name="board_voice_recovery_conflict">Saved recordings are full. This new take cannot be recovered.</string>
     <string name="board_voice_recovery_confirm_title">Insert recovered voice?</string>
     <string name="board_voice_recovery_confirm_message">The original text may already be present or this may be a different editor. Check your draft before inserting the recovered text at the current cursor.</string>
-    <string name="board_voice_recovery_insert">Insert text</string>
+    <string name="board_voice_audio_recovery_insert">Insert text</string>
 </resources>

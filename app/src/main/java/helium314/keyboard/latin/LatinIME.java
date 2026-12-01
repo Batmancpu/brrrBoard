@@ -407,7 +407,7 @@ public class LatinIME extends InputMethodService implements
         final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.board_voice_recovery_confirm_title)
                 .setMessage(R.string.board_voice_recovery_confirm_message)
-                .setPositiveButton(R.string.board_voice_recovery_insert, (d, which) -> {
+                .setPositiveButton(R.string.board_voice_audio_recovery_insert, (d, which) -> {
                     confirmed[0] = true;
                     d.dismiss();
                     accepted.run();
