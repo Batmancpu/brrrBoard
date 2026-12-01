@@ -25,6 +25,7 @@ import helium314.keyboard.latin.utils.TransitionDiagnostics
 /** One visual owner for shared public controls, with native layout and touch targets unchanged. */
 object EmojiPanelKeyMorph {
     private const val DURATION = 180L
+    private const val SEARCH_KEY_DURATION = 260L
     private const val MAX_GEOMETRY_RETARGETS = 2
     internal fun canRetargetGeometry(count: Int): Boolean = count < MAX_GEOMETRY_RETARGETS
     internal fun position(start: Float, end: Float, progress: Float): Float =
@@ -40,7 +41,17 @@ object EmojiPanelKeyMorph {
     class KeyImage(val code: Int, val bounds: RectF, val artwork: Bitmap,
                    val velocity: RectF? = null, val composite: Boolean = false)
     class Snapshot(val keys: List<KeyImage>)
-    private class Track(val from: KeyImage, val to: KeyImage)
+    private class Track(val from: KeyImage, val to: KeyImage) {
+        val duration: Long = durationFor(from.code, to.code)
+    }
+
+    internal fun durationFor(fromCode: Int, toCode: Int): Long =
+        if (fromCode == KeyCode.EMOJI_SEARCH || toCode == KeyCode.EMOJI_SEARCH)
+            SEARCH_KEY_DURATION else DURATION
+
+    internal fun trackProgress(progress: Float, totalDuration: Long, trackDuration: Long): Float =
+        if (trackDuration <= 0L) 1f else
+            (progress.coerceIn(0f, 1f) * totalDuration.toFloat() / trackDuration.toFloat()).coerceIn(0f, 1f)
     private class Session(val root: ViewGroup, val destination: MainKeyboardView, val source: Snapshot,
                           val geometryRetargets: Int) {
         var listener: ViewTreeObserver.OnPreDrawListener? = null
@@ -208,7 +219,8 @@ object EmojiPanelKeyMorph {
                     if (a == b && from.bounds == to.bounds && !from.composite) null else Track(from,to)
                 }
                 if (tracks.isEmpty()) { TransitionDiagnostics.event(TransitionDiagnostics.Event.MORPH_NO_TRACKS); cancel(); return true }
-                val drawable = MovingKeys(tracks, KeyboardMotionSpec.easing(root.context))
+                val duration = tracks.maxOf { it.duration }
+                val drawable = MovingKeys(tracks, duration, KeyboardMotionSpec.easing(root.context))
                 drawable.setBounds(0,0,root.width,root.height)
                 session.overlay = drawable
                 root.overlay.add(drawable)
@@ -225,7 +237,7 @@ object EmojiPanelKeyMorph {
                 val animator = ValueAnimator.ofFloat(0f,1f)
                 val budget = MorphFrameBudget(root.display?.refreshRate ?: 60f)
                 session.animator = animator
-                animator.duration = DURATION
+                animator.duration = duration
                 animator.interpolator = android.view.animation.LinearInterpolator()
                 animator.addUpdateListener {
                     if (current !== session) return@addUpdateListener
@@ -267,7 +279,7 @@ object EmojiPanelKeyMorph {
         root.invalidate()
     }
 
-    private class MovingKeys(val tracks: List<Track>,
+    private class MovingKeys(val tracks: List<Track>, val duration: Long,
                              val ease: android.animation.TimeInterpolator?) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val add = PorterDuffXfermode(PorterDuff.Mode.ADD)
@@ -280,26 +292,28 @@ object EmojiPanelKeyMorph {
         private fun eased(p: Float): Float = ease?.getInterpolation(p.coerceIn(0f,1f))
             ?: MotionContinuity.smooth(p)
         private fun bounds(track: Track, p: Float, out: RectF) {
+            val localProgress = trackProgress(p, duration, track.duration)
             val a = track.from.bounds; val b = track.to.bounds
             val v = track.from.velocity
             fun axis(from: Float, to: Float, velocity: Float): Float =
-                if (v == null) position(from,to,eased(p))
-                else MotionContinuity.position(from,to,velocity,p,DURATION)
+                if (v == null) position(from,to,eased(localProgress))
+                else MotionContinuity.position(from,to,velocity,localProgress,track.duration)
             out.set(axis(a.left,b.left,v?.left ?: 0f),axis(a.top,b.top,v?.top ?: 0f),
                 axis(a.right,b.right,v?.right ?: 0f),axis(a.bottom,b.bottom,v?.bottom ?: 0f))
             if (out.right <= out.left) out.right = out.left + 1f
             if (out.bottom <= out.top) out.bottom = out.top + 1f
         }
         private fun drawTrack(canvas: Canvas, track: Track, p: Float, area: RectF) {
+            val localProgress = trackProgress(p, duration, track.duration)
             paint.alpha = 255
             paint.xfermode = null
-            if (p <= 0f) {
+            if (localProgress <= 0f) {
                 canvas.drawBitmap(track.from.artwork,null,area,paint)
-            } else if (p >= 1f || (track.from.code == track.to.code && !track.from.composite)) {
+            } else if (localProgress >= 1f || (track.from.code == track.to.code && !track.from.composite)) {
                 canvas.drawBitmap(track.to.artwork,null,area,paint)
             } else {
                 val layer = canvas.saveLayer(area,null)
-                val alpha = Math.round(255*eased(p))
+                val alpha = Math.round(255*eased(localProgress))
                 paint.alpha = 255-alpha
                 canvas.drawBitmap(track.from.artwork,null,area,paint)
                 paint.alpha = alpha
@@ -321,8 +335,9 @@ object EmojiPanelKeyMorph {
                 velocity.set((visible.left-prior.left)*rate,(visible.top-prior.top)*rate,
                     (visible.right-prior.right)*rate,(visible.bottom-prior.bottom)*rate)
             }
+            val localProgress = trackProgress(drawnProgress, duration, track.duration)
             val composite = (track.from.code != track.to.code || track.from.composite) &&
-                drawnProgress > 0f && drawnProgress < 1f
+                localProgress > 0f && localProgress < 1f
             val artwork = if (composite) {
                 val w = visible.width().toInt().coerceAtLeast(1)
                 val h = visible.height().toInt().coerceAtLeast(1)
@@ -332,9 +347,9 @@ object EmojiPanelKeyMorph {
                         drawTrack(Canvas(it),track,drawnProgress,RectF(0f,0f,w.toFloat(),h.toFloat()))
                     }
                 } else track.to.artwork
-            } else if (drawnProgress <= 0f) track.from.artwork else track.to.artwork
+            } else if (localProgress <= 0f) track.from.artwork else track.to.artwork
             return KeyImage(track.to.code,visible,artwork,velocity,composite ||
-                (drawnProgress <= 0f && (track.from.composite || track.from.code != track.to.code)))
+                (localProgress <= 0f && (track.from.composite || track.from.code != track.to.code)))
         }
         val ownedCodes: Set<Int> = tracks.map { it.to.code }.toSet()
         fun presentedAll(): List<KeyImage> = tracks.map(::presented)

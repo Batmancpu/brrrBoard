@@ -77,4 +77,16 @@ class EmojiPanelKeyMorphTest {
         assertEquals(0f, EmojiPanelKeyMorph.position(0f, 100f, -1f), 0f)
         assertEquals(100f, EmojiPanelKeyMorph.position(0f, 100f, 2f), 0f)
     }
+
+    @Test fun emojiSearchKeyGetsASettledLongerTravelWithoutSlowingOtherKeys() {
+        val search = helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.EMOJI_SEARCH
+        val enter = helium314.keyboard.latin.common.Constants.CODE_ENTER
+        val delete = helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.DELETE
+        assertEquals(260L, EmojiPanelKeyMorph.durationFor(enter, search))
+        assertEquals(260L, EmojiPanelKeyMorph.durationFor(search, enter))
+        assertEquals(180L, EmojiPanelKeyMorph.durationFor(delete, delete))
+        assertEquals(1f, EmojiPanelKeyMorph.trackProgress(.7f, 260L, 180L), 0f)
+        assertEquals(.5f, EmojiPanelKeyMorph.trackProgress(.5f, 260L, 260L), 0f)
+        assertEquals(0f, EmojiPanelKeyMorph.trackProgress(-1f, 260L, 260L), 0f)
+    }
 }

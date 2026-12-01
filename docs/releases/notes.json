@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Restore swipe-down dismissal from the compact toolbar",
+  "summary": "Smooth Emoji search-key transitions",
   "changes": [
     {
-      "title": "Dismiss the keyboard from the compact toolbar",
-      "detail": "Swipe-down dismissal remains available after an unused suggestion strip collapses to its short top-clearance area."
+      "title": "Settle the Emoji search key smoothly",
+      "detail": "The Search key now glides into place with a deliberate 260 ms transition while shared keys keep their original 180 ms timing."
     }
   ]
 }
