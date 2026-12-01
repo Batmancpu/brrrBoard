@@ -170,7 +170,8 @@ fun SettingsNavHost(
         composable(SettingsDestination.GlassEditor) {
             if (helium314.keyboard.latin.FrostedGlassHelper.isFrostedTheme(LocalContext.current)) {
                 helium314.keyboard.settings.dialogs.FrostedGlassAdjustDialog(
-                    hazeState = remember { dev.chrisbanes.haze.HazeState() }, onDismissRequest = ::goBack)
+                    hazeState = remember { dev.chrisbanes.haze.HazeState() }, onDismissRequest = ::goBack,
+                    hasBackdropSource = false)
             } else AppearanceScreen(onClickBack = ::goBack, section = "glass")
         }
         composable(SettingsDestination.Glass) { AppearanceScreen(onClickBack = ::goBack, section = "glass") }

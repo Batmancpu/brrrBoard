@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Restore native inline autofill and ordinary text prediction reliability (Batch 3)",
+  "summary": "Repair Glass Studio opening crash (Batch 4)",
   "changes": [
     {
-      "title": "Native credential provider chips",
-      "detail": "Keep the strip attached independently of word settings; accept current native inline responses that arrive before the visible keyboard and release unavailable provider surfaces. Preserve native provider-owned fill actions and privacy vetoes."
+      "title": "Glass Studio layout reliability",
+      "detail": "Replace the weighted FlowRow intrinsic-measurement crash path with a responsive row or stacked column; retain Reset, Cancel and Apply."
     },
     {
-      "title": "Ordinary typing and editor classification",
-      "detail": "Constrain suggestion overrides to eligible editors, honor explicit per-app preferences, distinguish semantic field labels from ordinary prose hints and restore attached prediction geometry on delivery."
-    },
-    {
-      "title": "Bounded external dictation recovery",
-      "detail": "Recover after inferred host speech goes idle, restore on manual/swipe input and distinguish non-composing host edits. Preserve own-dictation behavior and add content-free transition diagnostics."
+      "title": "Safe initialization",
+      "detail": "Normalize only existing malformed Glass Studio preferences before opening the live keyboard; preserve valid settings and use a readable settings surface when no preview blur source exists."
     }
   ]
 }

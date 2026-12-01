@@ -76,4 +76,11 @@ assert "selectableGroup()" in CHOICE and "Role.Tab" in CHOICE
 assert "SettingsChoiceMark" in PICKER and "Role.RadioButton" in PICKER
 assert "Role.Checkbox" in MULTI and "Checkbox(checked = item in selected" in MULTI
 assert "SettingsSegments" in GLASS
+# GL-T01/09/15: prevent the weighted intrinsic measurement crash path.
+assert "FlowRow(" not in GLASS, "Weighted flow intrinsic measurement crashes Glass Studio"
+assert "val actions: @Composable (Modifier) -> Unit" in GLASS
+assert "actions(Modifier.fillMaxWidth())" in GLASS and "actions(Modifier.weight(1f))" in GLASS
+assert "glassRailStacks(maxWidth.value, fontScale)" in GLASS
+assert GLASS.count("modifier = actionModifier") == 3
+assert "glassPrefs.repair(prefs)" in GLASS and "hasBackdropSource = false" in NAV
 print("Premium Settings source contract: PASS")

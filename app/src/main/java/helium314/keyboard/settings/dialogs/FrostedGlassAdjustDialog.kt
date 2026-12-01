@@ -96,7 +96,8 @@ private data class FrostedSettingsSnapshot(
 fun FrostedGlassAdjustDialog(
     hazeState: HazeState,
     onDismissRequest: () -> Unit,
-    startAtHighlight: Boolean = false
+    startAtHighlight: Boolean = false,
+    hasBackdropSource: Boolean = true
 ) {
     val context = LocalContext.current
     val prefs = context.prefs()
@@ -110,46 +111,51 @@ fun FrostedGlassAdjustDialog(
     var activeProfile by remember { mutableStateOf(if (helium314.keyboard.latin.utils.ResourceUtils.isNight(context.resources)) "dark" else "light") }
 
 
+    val glassPrefs = remember(prefs) { GlassStudioPreferences(prefs.all) }
     // 1. Snapshot the initial state when the dialog opens
     val initialSnapshot = remember {
-        val legacyDustAlpha = prefs.getFloat(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA)
+        val legacyDustAlpha = glassPrefs.float(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA, 1f, 10f)
         FrostedSettingsSnapshot(
             light = FrostedProfileSnapshot(
-                blurRadius = prefs.getInt(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS),
-                keyTransparency = prefs.getInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY),
-                bgTransparency = prefs.getInt(Settings.PREF_FROSTED_BG_TRANSPARENCY, Defaults.PREF_FROSTED_BG_TRANSPARENCY),
-                colorBlend = prefs.getInt(Settings.PREF_FROSTED_COLOR_BLEND, Defaults.PREF_FROSTED_COLOR_BLEND),
-                saturation = prefs.getInt(Settings.PREF_FROSTED_SATURATION, Defaults.PREF_FROSTED_SATURATION),
-                specialVibrancy = prefs.getInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY),
-                alphabetVibrancy = prefs.getInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY),
+                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS, 10, 150),
+                keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY, 0, 255),
+                bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY, Defaults.PREF_FROSTED_BG_TRANSPARENCY, 0, 255),
+                colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND, Defaults.PREF_FROSTED_COLOR_BLEND, 0, 100),
+                saturation = glassPrefs.int(Settings.PREF_FROSTED_SATURATION, Defaults.PREF_FROSTED_SATURATION, 50, 250),
+                specialVibrancy = glassPrefs.int(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY, 0, 500),
+                alphabetVibrancy = glassPrefs.int(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY, 0, 500),
                 dustAlpha = legacyDustAlpha.coerceIn(1f, 10f)
             ),
             dark = FrostedProfileSnapshot(
-                blurRadius = prefs.getInt(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT),
-                keyTransparency = prefs.getInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT),
-                bgTransparency = prefs.getInt(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT),
-                colorBlend = prefs.getInt(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT),
-                saturation = prefs.getInt(Settings.PREF_FROSTED_SATURATION_NIGHT, Defaults.PREF_FROSTED_SATURATION_NIGHT),
-                specialVibrancy = prefs.getInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT),
-                alphabetVibrancy = prefs.getInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT),
-                dustAlpha = prefs.getFloat(
+                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT, 10, 150),
+                keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, 0, 255),
+                bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, 0, 255),
+                colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT, 0, 100),
+                saturation = glassPrefs.int(Settings.PREF_FROSTED_SATURATION_NIGHT, Defaults.PREF_FROSTED_SATURATION_NIGHT, 50, 250),
+                specialVibrancy = glassPrefs.int(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, 0, 500),
+                alphabetVibrancy = glassPrefs.int(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, 0, 500),
+                dustAlpha = glassPrefs.float(
                     Settings.PREF_FROSTED_DUST_ALPHA_NIGHT,
-                    legacyDustAlpha
+                    legacyDustAlpha, 1f, 10f
                 ).coerceIn(1f, 10f)
             ),
-            dustEnabled = prefs.getBoolean(Settings.PREF_FROSTED_DUST_ENABLED, Defaults.PREF_FROSTED_DUST_ENABLED)
+            dustEnabled = glassPrefs.boolean(Settings.PREF_FROSTED_DUST_ENABLED, Defaults.PREF_FROSTED_DUST_ENABLED)
         )
     }
 
     // 2. The temporary live state for the sliders
     var snapshot by remember { mutableStateOf(initialSnapshot) }
-    var lighting by remember { mutableStateOf(helium314.keyboard.latin.GlassLightingOptions.saved(context)) }
+    var lighting by remember { mutableStateOf(helium314.keyboard.latin.GlassLightingOptions(
+        glassPrefs.boolean("pref_glass_accent_bleed", true),
+        glassPrefs.int("pref_glass_accent_intensity", 45, 0, 100),
+        glassPrefs.boolean("pref_glass_ruby_harmony", false),
+        glassPrefs.boolean("pref_glass_mic_bleed", true))) }
     var isSaved by remember { mutableStateOf(false) }
     var previewTouched by remember { mutableStateOf(false) }
     // Edge reflection uses a transient renderer override; Cancel/process death writes nothing.
     val initialHighlightStyle = remember {
-        prefs.getInt(Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
-            Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE).coerceIn(0, 3)
+        glassPrefs.int(Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
+            Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE, 0, 3)
     }
     var selectedHighlightStyle by remember { mutableIntStateOf(initialHighlightStyle) }
 
@@ -280,7 +286,7 @@ fun FrostedGlassAdjustDialog(
 
     val testFieldState = rememberTextFieldState("", TextRange(0))
 
-    val initialImageUriString = remember { prefs.getString("pref_frosted_preview_wallpaper_uri", null) }
+    val initialImageUriString = remember { glassPrefs.string("pref_frosted_preview_wallpaper_uri") }
     var selectedImageUri by remember {
         mutableStateOf(
             initialImageUriString?.let {
@@ -391,7 +397,7 @@ fun FrostedGlassAdjustDialog(
                     .padding(8.dp)
                     .clip(panelShape)
                     .then(
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (hasBackdropSource || wallpaperBitmap != null)) {
                             Modifier.hazeChild(
                                 state = hazeState,
                                 shape = panelShape,
@@ -440,6 +446,7 @@ fun FrostedGlassAdjustDialog(
                         val focusRequester = remember { FocusRequester() }
                         // Keep the actual keyboard onscreen while comparing reflections.
                         LaunchedEffect(focusRequester) {
+                            glassPrefs.repair(prefs)
                             kotlinx.coroutines.delay(180)
                             focusRequester.requestFocus()
                         }
@@ -789,10 +796,8 @@ fun FrostedGlassAdjustDialog(
                     ) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val fontScale=LocalDensity.current.fontScale
-                            val columns=if(maxWidth < 264.dp || fontScale>1.45f) 1 else 3
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(modifier=Modifier.fillMaxWidth(),maxItemsInEachRow=columns,
-                                horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            // Weighted FlowRow requests intrinsics; BoxWithConstraints labels reject them.
+                            val actions: @Composable (Modifier) -> Unit = { actionModifier ->
                             OutlinedButton(
                                 onClick = {
                                     val resetProfile = if (activeProfile == "light") {
@@ -836,8 +841,7 @@ fun FrostedGlassAdjustDialog(
                                     previewHighlightStyle(Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE)
                                     previewLighting(helium314.keyboard.latin.GlassLightingOptions())
                                 },
-                                modifier = Modifier
-                                    .weight(1f)
+                                modifier = actionModifier
                                     .heightIn(min=48.dp),
                                 contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),
                                 shape = SettingsVisuals.actionShape,
@@ -854,8 +858,7 @@ fun FrostedGlassAdjustDialog(
 
                             FilledTonalButton(
                                 onClick = onDismissRequest,
-                                modifier = Modifier
-                                    .weight(1f)
+                                modifier = actionModifier
                                     .heightIn(min=48.dp),
                                 contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),
                                 shape = SettingsVisuals.actionShape,
@@ -873,8 +876,7 @@ fun FrostedGlassAdjustDialog(
                                     isSaved = true
                                     onDismissRequest()
                                 },
-                                modifier = Modifier
-                                    .weight(1f)
+                                modifier = actionModifier
                                     .heightIn(min=48.dp),
                                 contentPadding=PaddingValues(horizontal=4.dp,vertical=8.dp),
                                 shape = SettingsVisuals.actionShape,
@@ -885,6 +887,15 @@ fun FrostedGlassAdjustDialog(
                             ) {
                                 GlassRailLabel("Apply",FontWeight.Bold)
                             }
+                            }
+                            if (glassRailStacks(maxWidth.value, fontScale)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    actions(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    actions(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -909,7 +920,7 @@ private fun GlassBlurStatus(modifier: Modifier = Modifier) {
                 manager != null
             }.getOrDefault(false)
             onDispose {
-                if (registered) manager?.removeCrossWindowBlurEnabledListener(listener)
+                if (registered) runCatching { manager?.removeCrossWindowBlurEnabledListener(listener) }
             }
         }
     }
