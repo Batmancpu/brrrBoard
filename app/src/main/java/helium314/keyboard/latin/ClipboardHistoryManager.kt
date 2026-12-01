@@ -793,12 +793,14 @@ class ClipboardHistoryManager(
     }
 
     fun toggleClipPinned(id: Long) {
+        if (!canEditHistory()) return
         val live = getHistoryEntryContent(id) ?: return
         if (live.isPinned && !smartSnippets.beforeUnpin(id)) return
         clipboardDao?.togglePinned(id)
     }
 
     fun clearHistory() {
+        if (!canEditHistory()) return
         clipboardDao?.clearNonPinned()
         clearRecoveredTranscripts()
         // User explicitly cleared *brrBoard history*, not some other app's
@@ -997,7 +999,7 @@ class ClipboardHistoryManager(
         }
     }
 
-    fun canRemove(index: Int) = clipboardDao?.isPinned(index) == false
+    fun canRemove(index: Int) = canEditHistory() && clipboardDao?.isPinned(index) == false
 
     fun removeEntry(index: Int): ClipboardHistoryEntry? {
         return if (canRemove(index))
@@ -1009,16 +1011,18 @@ class ClipboardHistoryManager(
         if (!mayConfigureSmartSnippets()) null else clipboardDao?.deleteUnpinnedById(id)
 
     fun restoreEntry(entry: ClipboardHistoryEntry, index: Int): Int {
-        return clipboardDao?.restoreClip(entry, index) ?: -1
+        return if (canEditHistory()) clipboardDao?.restoreClip(entry, index) ?: -1 else -1
     }
 
     fun sortHistoryEntries() {
-        clipboardDao?.sort()
+        if (canEditHistory()) clipboardDao?.sort()
     }
 
     // We do not want to update history while user is visualizing it, so we check retention only
     // when history is about to be shown
-    fun prepareClipboardHistory() = clipboardDao?.clearOldClips(true)
+    fun prepareClipboardHistory() {
+        if (canEditHistory()) clipboardDao?.clearOldClips(true)
+    }
 
     /** Only the actual final recognition dispatch may populate recovery. */
     fun rememberFinalVoiceTranscript(text: String) {
@@ -1040,19 +1044,34 @@ class ClipboardHistoryManager(
 
     fun clearRecoveredTranscripts() = recoveryRepository.clear()
 
-    fun searchHistoryIds(query: String): List<Long> = if(isHistoryPrivate()) emptyList() else clipboardDao?.searchIds(query).orEmpty()
-    fun hasUnpinnedHistory() = !isHistoryPrivate() && clipboardDao?.hasUnpinned()==true
+    fun searchHistoryIds(query: String): List<Long> = if(canBrowseHistory()) clipboardDao?.searchIds(query).orEmpty() else emptyList()
+    fun hasUnpinnedHistory() = canEditHistory() && clipboardDao?.hasUnpinned()==true
 
-    fun getHistorySize() = if (isHistoryPrivate()) 0 else clipboardDao?.count() ?: 0
+    fun getHistorySize() = if (canBrowseHistory()) clipboardDao?.count() ?: 0 else 0
 
-    fun getHistoryEntry(position: Int) = if (isHistoryPrivate()) null else clipboardDao?.getAt(position)
+    fun getHistoryEntry(position: Int) = if (canBrowseHistory()) clipboardDao?.getAt(position) else null
 
-    fun getHistoryEntryContent(id: Long) = if (isHistoryPrivate()) null else clipboardDao?.get(id)
+    fun getHistoryEntryContent(id: Long) = if (canBrowseHistory()) clipboardDao?.get(id) else null
+
+    private fun historyAccess() = ClipboardPrivacyPolicy.historyAccess(
+        latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled)
+
+    private fun canBrowseHistory(): Boolean = !isDeviceLocked(latinIME) &&
+        !latinIME.mSettings.current.mInputAttributes.mNoLearning &&
+        !latinIME.mSettings.current.mInputAttributes.mVaultPrivateEditor &&
+        historyAccess() != ClipboardPrivacyPolicy.HistoryAccess.BLOCKED
+
+    private fun canEditHistory(): Boolean = !isDeviceLocked(latinIME) &&
+        !latinIME.mSettings.current.mInputAttributes.mNoLearning &&
+        !latinIME.mSettings.current.mInputAttributes.mVaultPrivateEditor &&
+        historyAccess() == ClipboardPrivacyPolicy.HistoryAccess.FULL
+
+    fun isHistoryReadOnly(): Boolean = canBrowseHistory() && !canEditHistory()
 
     private fun isHistoryPrivate(): Boolean = isDeviceLocked(latinIME) ||
         latinIME.mSettings.current.mInputAttributes.mNoLearning ||
         latinIME.mSettings.current.mInputAttributes.mVaultPrivateEditor ||
-        ClipboardPrivacyPolicy.isPrivateEditor(
+        !ClipboardPrivacyPolicy.mayPasteHistoryEntry(
             latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled)
 
     fun clearDecryptedHistory() { cachedClipboardDao?.clearDecryptedHistory() }

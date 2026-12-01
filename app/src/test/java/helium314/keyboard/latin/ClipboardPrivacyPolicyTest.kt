@@ -15,6 +15,17 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ClipboardPrivacyPolicyTest {
+    @Test fun incognitoClipboardCanBrowseSavedHistoryWithoutAuthorizingAnyPaste() {
+        val normal = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        assertEquals(ClipboardPrivacyPolicy.HistoryAccess.FULL,
+            ClipboardPrivacyPolicy.historyAccess(normal, incognito = false))
+        assertEquals(ClipboardPrivacyPolicy.HistoryAccess.BROWSE_ONLY,
+            ClipboardPrivacyPolicy.historyAccess(normal, incognito = true))
+        assertTrue(ClipboardPrivacyPolicy.mayPasteHistoryEntry(normal, incognito = false))
+        assertFalse(ClipboardPrivacyPolicy.mayPasteHistoryEntry(normal, incognito = true))
+        assertTrue(ClipboardPrivacyPolicy.isPrivateEditor(normal, incognito = true))
+    }
+
     @Test fun noEditorMeansNoAmbientClipboardCollection() {
         assertTrue(ClipboardPrivacyPolicy.isPrivateEditor(null, false))
         assertFalse(ClipboardPrivacyPolicy.mayCollect(null, false, false))
@@ -52,6 +63,8 @@ class ClipboardPrivacyPolicyTest {
         listOf(password, visible, web, noLearning).forEach { editor ->
             assertTrue(ClipboardPrivacyPolicy.isPrivateEditor(editor, false))
             assertFalse(ClipboardPrivacyPolicy.mayCollect(editor, false, false))
+            assertEquals(ClipboardPrivacyPolicy.HistoryAccess.BLOCKED,
+                ClipboardPrivacyPolicy.historyAccess(editor, incognito = true))
         }
     }
 }

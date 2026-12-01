@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Smooth Emoji search-key transitions",
+  "summary": "Browse saved clips safely in Incognito",
   "changes": [
     {
-      "title": "Settle the Emoji search key smoothly",
-      "detail": "The Search key now glides into place with a deliberate 260 ms transition while shared keys keep their original 180 ms timing."
+      "title": "View clipboard history without pasting",
+      "detail": "Incognito can browse and search saved clipboard entries in a clearly marked view-only panel. Selecting text or screenshot entries cannot paste; clipboard learning, edits, and deletion remain disabled. Password and no-learning fields stay blocked."
     }
   ]
 }

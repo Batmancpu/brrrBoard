@@ -440,6 +440,7 @@ class ClipboardAdapter(
             ) { _, _ ->
                 val clipId = itemView.tag as? Long ?: return@replaceAccessibilityAction false
                 val manager = clipboardHistoryManager ?: return@replaceAccessibilityAction false
+                if (manager.isHistoryReadOnly()) return@replaceAccessibilityAction false
                 manager.openClipboardItemMenu(clipId,itemView)
                 true
             }
@@ -478,6 +479,7 @@ class ClipboardAdapter(
         override fun onLongClick(view: View): Boolean {
             val id = view.tag as? Long ?: return false
             val manager = clipboardHistoryManager ?: return false
+            if (manager.isHistoryReadOnly()) return true
             AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(view.rootView,HapticEvent.KEY_LONG_PRESS)
             manager.openClipboardItemMenu(id,view)
             return true

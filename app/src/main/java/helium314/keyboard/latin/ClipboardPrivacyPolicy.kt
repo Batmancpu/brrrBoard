@@ -8,6 +8,8 @@ import helium314.keyboard.latin.utils.InputTypeUtils
 
 /** Applies one policy to collection, history panels, and clipboard suggestions. */
 object ClipboardPrivacyPolicy {
+    enum class HistoryAccess { BLOCKED, BROWSE_ONLY, FULL }
+
     @JvmStatic
     fun isPrivateEditor(editor: EditorInfo?, incognito: Boolean): Boolean {
         if (incognito) return true
@@ -17,6 +19,17 @@ object ClipboardPrivacyPolicy {
         return InputTypeUtils.isAnyPasswordInputType(input.inputType) ||
             input.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
     }
+
+    /** Incognito may inspect already saved clips, but never authorizes insertion or edits. */
+    @JvmStatic
+    fun historyAccess(editor: EditorInfo?, incognito: Boolean): HistoryAccess {
+        if (editor == null || isPrivateEditor(editor, false)) return HistoryAccess.BLOCKED
+        return if (incognito) HistoryAccess.BROWSE_ONLY else HistoryAccess.FULL
+    }
+
+    @JvmStatic
+    fun mayPasteHistoryEntry(editor: EditorInfo?, incognito: Boolean): Boolean =
+        historyAccess(editor, incognito) == HistoryAccess.FULL
 
     /** Ambient text paths must never coerce provider URIs, HTML or intents into text. */
     fun boundedPlainText(clip: ClipData): String? {

@@ -1366,8 +1366,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     @Override
     public void setClipboardKeyboard() {
         if (helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(mLatinIME)) return;
-        if (helium314.keyboard.latin.ClipboardPrivacyPolicy.isPrivateEditor(
-                mLatinIME.getCurrentInputEditorInfo(), Settings.getValues().mIncognitoModeEnabled)) {
+        final helium314.keyboard.latin.settings.SettingsValues values = Settings.getValues();
+        if (values.mInputAttributes.mNoLearning || values.mInputAttributes.mVaultPrivateEditor ||
+                helium314.keyboard.latin.ClipboardPrivacyPolicy.historyAccess(
+                    mLatinIME.getCurrentInputEditorInfo(), values.mIncognitoModeEnabled) ==
+                    helium314.keyboard.latin.ClipboardPrivacyPolicy.HistoryAccess.BLOCKED) {
             showToast(mLatinIME.getString(R.string.clipboard_private_unavailable), true);
             return;
         }

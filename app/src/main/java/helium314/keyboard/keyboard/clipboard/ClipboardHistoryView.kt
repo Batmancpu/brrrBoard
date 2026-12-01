@@ -451,19 +451,28 @@ class ClipboardHistoryView @JvmOverloads constructor(
             android.graphics.Typeface.defaultFromStyle(android.graphics.Typeface.BOLD)
         )
         titleView.setTextColor(colors.get(ColorType.KEY_TEXT))
-        titleView.text = "Clipboard · Extract"
-        titleView.contentDescription = "Extract items from the current clipboard. Long press for Smart snippets."
+        val viewOnly = clipboardHistoryManager.isHistoryReadOnly()
+        titleView.text = if (viewOnly) "Clipboard · View only" else "Clipboard · Extract"
+        titleView.contentDescription = if (viewOnly)
+            "Clipboard history is view only in Incognito. Selecting an item will not paste it."
+        else "Extract items from the current clipboard. Long press for Smart snippets."
+        clearButton.visibility = if (viewOnly) View.INVISIBLE else View.VISIBLE
         titleView.setOnClickListener {
-            if (!searchMode && ::clipboardHistoryManager.isInitialized)
+            if (!searchMode && ::clipboardHistoryManager.isInitialized &&
+                !clipboardHistoryManager.isHistoryReadOnly())
                 clipboardHistoryManager.requestExtractCurrentClip()
         }
         titleView.setOnLongClickListener {
-            if (searchMode || !::clipboardHistoryManager.isInitialized) false else {
+            if (searchMode || !::clipboardHistoryManager.isInitialized ||
+                clipboardHistoryManager.isHistoryReadOnly()) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
         }
+        titleView.isClickable = !viewOnly
+        titleView.isLongClickable = !viewOnly
         androidx.core.view.ViewCompat.addAccessibilityAction(titleView,"Manage Smart snippets") { _,_ ->
-            if (searchMode || !::clipboardHistoryManager.isInitialized) false else {
+            if (searchMode || !::clipboardHistoryManager.isInitialized ||
+                clipboardHistoryManager.isHistoryReadOnly()) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
         }
@@ -1042,7 +1051,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     fun requestClearWithSlide() {
-        if (searchMode || !::clipboardHistoryManager.isInitialized) return
+        if (searchMode || !::clipboardHistoryManager.isInitialized ||
+            clipboardHistoryManager.isHistoryReadOnly()) return
         val keyboard = clipboardRowKeyboard ?: return
         val manager = clipboardHistoryManager
         // ID-only snapshot: a clip arriving or being pinned during the animation
@@ -1055,7 +1065,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             val nowIds = (0 until manager.getHistorySize()).mapNotNull { index ->
                 manager.getHistoryEntry(index)?.takeIf { !it.isPinned }?.id
             }
-            if (unpinnedIds == nowIds && !searchMode && clipboardHistoryManager === manager) {
+            if (unpinnedIds == nowIds && !searchMode && clipboardHistoryManager === manager &&
+                !manager.isHistoryReadOnly()) {
                 // Existing implementation preserves pinned clips and clears only
                 // proven same-origin, same-timestamp/digest OS clipboard content.
                 manager.clearHistory()
