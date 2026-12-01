@@ -10,6 +10,10 @@ public final class SuggestionStripRestorePolicy {
         return stripConfigured && !searchPanelActive && (!containerVisible || !stripVisible);
     }
 
+    public static boolean canRestoreOnTyping(boolean configured, boolean alphabetVisible,
+            boolean panelActive, boolean wordsEnabled) {
+        return configured && alphabetVisible && !panelActive && wordsEnabled;
+    }
     /** A posted Emoji Browse callback must never steal the alphabet's strip. */
     public static boolean canEmojiBrowseHideStrip(final boolean emojiPanelVisible,
             final boolean emojiSearchActive) {

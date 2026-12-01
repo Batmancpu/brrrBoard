@@ -983,6 +983,7 @@ public final class InputLogic {
                 composingSpanEnd)) {
             return false;
         }
+        invalidateSuggestionRequests();
         clearTransientCorrectionMemory();
         clearVerifiedEdits();
         clearRecallDisplay();
@@ -2578,6 +2579,29 @@ public final class InputLogic {
         }
     }
 
+    /** Revoke candidates without rewriting composing text owned by the host. */
+    public void discardSuggestionCandidates() {
+        invalidateSuggestionRequests();
+        mSuggestedWords = SuggestedWords.getEmptyInstance();
+        mWordComposer.setAutoCorrection(null);
+        mIsAutoCorrectionIndicatorOn = false;
+    }
+
+    /** Verified unexpected host text growth is neither recorrection nor local learning. */
+    public void onExternalTextUpdate(final int newSelStart, final int newSelEnd) {
+        clearVerifiedEdits();
+        clearCorrectionRecall();
+        clearTransientCorrectionMemory();
+        resetComposingState(true);
+        mWordBeingCorrectedByCursor = null;
+        mEnteredText = null;
+        mSpaceState = SpaceState.NONE;
+        mConnection.resetCachesUponCursorMoveAndReturnSuccess(newSelStart, newSelEnd, false);
+        mRecapitalizeStatus.enable();
+        mRecapitalizeStatus.stop();
+        discardSuggestionCandidates();
+    }
+
     /** Called on the UI thread when any newer input invalidates pending decoder results. */
     public void invalidateSuggestionRequests() {
         ++mSuggestionRequestSerial;
@@ -2618,6 +2642,7 @@ public final class InputLogic {
     }
 
     public void performUpdateSuggestionStripAsync(final SettingsValues settingsValues, final int inputStyle) {
+        if (mLatinIME.suppressWordSuggestions()) return;
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -2663,7 +2688,8 @@ public final class InputLogic {
      * ordinary typed-letter updates never wait for dictionary work.
      */
     private void refreshPendingCorrectionBeforeCommit(final SettingsValues settingsValues) {
-        if (!settingsValues.needsToLookupSuggestions() || !mWordComposer.isComposingWord()) return;
+        if (mLatinIME.suppressWordSuggestions()
+                || !settingsValues.needsToLookupSuggestions() || !mWordComposer.isComposingWord()) return;
         final String expectedTyped = mWordComposer.getTypedWord();
         final long requestSerial = mSuggestionRequestSerial;
         final long editorGeneration = mLatinIME.mHandler.editorGeneration();
@@ -2697,7 +2723,8 @@ public final class InputLogic {
                 expectedSelectionStart, mConnection.getExpectedSelectionStart(),
                 expectedSelectionEnd, mConnection.getExpectedSelectionEnd())) return;
         final SettingsValues values = Settings.getValues();
-        if (values == null || !values.needsToLookupSuggestions()
+        if (mLatinIME.suppressWordSuggestions()
+                || values == null || !values.needsToLookupSuggestions()
                 || values.isApplicationSpecifiedCompletionsOn()) return;
         // Do not resurrect obsolete completions from a previous prefix when the
         // dictionary genuinely has no candidate. The typed-word fallback stays.
@@ -2723,6 +2750,7 @@ public final class InputLogic {
     public void restartSuggestionsOnWordTouchedByCursor(final SettingsValues settingsValues,
             // TODO: remove this argument, put it into settingsValues
             final String currentKeyboardScript) {
+        if (mLatinIME.suppressWordSuggestions()) return;
         // HACK: We may want to special-case some apps that exhibit bad behavior in case
         // of
         // recorrection. This is a temporary, stopgap measure that will be removed
@@ -2748,8 +2776,7 @@ public final class InputLogic {
 
         updateInlineEmojiSearch();
         if (isInlineEmojiSearchAction()) {
-            mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(SuggestedWords.INPUT_STYLE_TYPING,
-                    SuggestedWords.NOT_A_SEQUENCE_NUMBER, this::doShowSuggestionsAndClearAutoCorrectionIndicator));
+            requestGuardedRecorrection();
             return;
         }
 
@@ -2848,8 +2875,7 @@ public final class InputLogic {
             // if shouldIncludeResumedWordInSuggestions is true, 0 otherwise. In this case,
             // we
             // have no useful suggestions, so we will try to compute some for it instead.
-            mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(SuggestedWords.INPUT_STYLE_TYPING,
-                    SuggestedWords.NOT_A_SEQUENCE_NUMBER, this::doShowSuggestionsAndClearAutoCorrectionIndicator));
+            requestGuardedRecorrection();
         } else {
             // We found suggestion spans in the word. We'll create the SuggestedWords out of
             // them, and make willAutoCorrect false. We make typedWordValid false, because
@@ -2861,13 +2887,32 @@ public final class InputLogic {
                     null /* rawSuggestions */, typedWordInfo, false /* typedWordValid */,
                     false /* willAutoCorrect */, false /* isObsoleteSuggestions */,
                     SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER);
-            doShowSuggestionsAndClearAutoCorrectionIndicator(suggestedWords);
+            guardedRecorrectionCallback().onGetSuggestedWords(suggestedWords);
         }
     }
 
-    private void doShowSuggestionsAndClearAutoCorrectionIndicator(final SuggestedWords suggestedWords) {
-        mIsAutoCorrectionIndicatorOn = false;
-        mLatinIME.mHandler.setSuggestions(suggestedWords);
+    private void requestGuardedRecorrection() {
+        final long serial = mSuggestionRequestSerial;
+        final OnGetSuggestedWordsCallback callback = guardedRecorrectionCallback();
+        mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(SuggestedWords.INPUT_STYLE_TYPING,
+                SuggestedWords.NOT_A_SEQUENCE_NUMBER, serial, callback));
+    }
+
+    private OnGetSuggestedWordsCallback guardedRecorrectionCallback() {
+        final long generation = mLatinIME.mHandler.editorGeneration();
+        final long serial = mSuggestionRequestSerial;
+        final String expected = mWordComposer.getTypedWord();
+        final int start = mConnection.getExpectedSelectionStart();
+        final int end = mConnection.getExpectedSelectionEnd();
+        return words -> mLatinIME.mHandler.post(() -> {
+            if (mLatinIME.suppressWordSuggestions()
+                    || !SuggestionDeliveryPolicy.isCurrent(generation, mLatinIME.mHandler.editorGeneration(),
+                    serial, mSuggestionRequestSerial, expected, mWordComposer.getTypedWord(),
+                    start, mConnection.getExpectedSelectionStart(), end, mConnection.getExpectedSelectionEnd()))
+                return;
+            mIsAutoCorrectionIndicatorOn = false;
+            mSuggestionStripViewAccessor.setSuggestions(words);
+        });
     }
 
     /**
@@ -3490,6 +3535,7 @@ public final class InputLogic {
     private void commitCurrentAutoCorrection(final SettingsValues settingsValues,
             final String separator, final LatinIME.UIHandler handler) {
         // Complete any pending suggestions query first
+        if (mLatinIME.suppressWordSuggestions()) discardSuggestionCandidates();
         if (handler.hasPendingUpdateSuggestions()) {
             handler.cancelUpdateSuggestionStrip();
             // To know the input style here, we should retrieve the in-flight "update
@@ -3729,6 +3775,14 @@ public final class InputLogic {
 
     private void getSuggestedWords(final int inputStyle, final int sequenceNumber,
             final long requestSerial, final boolean forCommit, final OnGetSuggestedWordsCallback callback) {
+        // Skip obsolete queued word work before accessing composing/context state.
+        // Gesture batches retain their native sequence/cancellation rules.
+        if (!forCommit && inputStyle != SuggestedWords.INPUT_STYLE_UPDATE_BATCH
+                && inputStyle != SuggestedWords.INPUT_STYLE_TAIL_BATCH
+                && requestSerial != mSuggestionRequestSerial) {
+            callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
+            return;
+        }
         final Keyboard keyboard = KeyboardSwitcher.getInstance().getKeyboard();
         if (keyboard == null) {
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());

@@ -117,6 +117,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         })
         streaming = pipeline
         phase = Phase.STARTING
+        ime.onBoardDictationLifecycle(true)
         VoiceSessionCrashTrail.begin(ime) // No-op unless the owner armed one real-mic test.
         currentFooter.clearContextAction()
         currentFooter.clearDictationError()
@@ -266,6 +267,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         liveDraftRejected = false
         generation++
         phase = Phase.IDLE
+        if (wasActive) ime.onBoardDictationLifecycle(false)
         streaming?.cancel()
         streaming = null
         source?.close()
@@ -335,6 +337,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         // user cursor move. InputLogic then finishes the composition and the next
         // batch cancels the whole microphone session. Keep the editor and cache in
         // the same transaction, so an interim result never acts as Stop.
+        ime.onBoardDictationDraft()
         val rich = ime.mInputLogic.mConnection
         rich.beginBatchEdit()
         try {

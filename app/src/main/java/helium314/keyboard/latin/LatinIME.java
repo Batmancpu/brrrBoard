@@ -220,20 +220,8 @@ public class LatinIME extends InputMethodService implements
     private final BackspaceSuggestionHold mBackspaceSuggestionHold = new BackspaceSuggestionHold();
     private final Runnable mSettleBackspaceSuggestions = this::settleBackspaceSuggestions;
     private final Runnable mExpireBackspaceFrame = this::expireBackspaceFrame;
-    private SuggestedWords mPendingChatGptVoiceSuggestions;
-    private final Runnable mFlushChatGptVoiceSuggestions = new Runnable() {
-        @Override public void run() {
-            final long remaining = ChatGptVoiceSuggestionStability.remainingHoldMs(
-                    android.os.SystemClock.uptimeMillis());
-            if (remaining > 0L) {
-                mHandler.postDelayed(this, remaining);
-                return;
-            }
-            final SuggestedWords pending = mPendingChatGptVoiceSuggestions;
-            mPendingChatGptVoiceSuggestions = null;
-            if (pending != null) setSuggestions(pending);
-        }
-    };
+    private final ChatGptVoiceSuggestionStability mSuggestionOrigin = new ChatGptVoiceSuggestionStability();
+    private final Runnable mSettleExternalHostEdit = this::settleExternalHostEdit;
     private long mEditorFocusEpoch;
     private java.util.List<PersonalLearningVault.Entry> mPersonalEntries = java.util.Collections.emptyList();
     private boolean mPersonalFieldEdited;
@@ -449,8 +437,9 @@ public class LatinIME extends InputMethodService implements
                     cancelUpdateSuggestionStrip();
                     if (!(msg.obj instanceof Long)
                             || !latinIme.mEditorSessionGeneration.accepts((Long) msg.obj)) break;
-                    latinIme.mInputLogic.performUpdateSuggestionStripAsync(
-                            latinIme.mSettings.getCurrent(), msg.arg1 /* inputStyle */);
+                    if (!latinIme.suppressWordSuggestions())
+                        latinIme.mInputLogic.performUpdateSuggestionStripAsync(
+                                latinIme.mSettings.getCurrent(), msg.arg1 /* inputStyle */);
                     break;
                 case MSG_UPDATE_SHIFT_STATE:
                     latinIme.mKeyboardSwitcher.requestUpdatingShiftState(latinIme.getCurrentAutoCapsState(),
@@ -468,9 +457,10 @@ public class LatinIME extends InputMethodService implements
                 case MSG_RESUME_SUGGESTIONS:
                     if (!(msg.obj instanceof Long)
                             || !latinIme.mEditorSessionGeneration.accepts((Long) msg.obj)) break;
-                    latinIme.mInputLogic.restartSuggestionsOnWordTouchedByCursor(
-                            latinIme.mSettings.getCurrent(),
-                            latinIme.mKeyboardSwitcher.getCurrentKeyboardScript());
+                    if (!latinIme.suppressWordSuggestions())
+                        latinIme.mInputLogic.restartSuggestionsOnWordTouchedByCursor(
+                                latinIme.mSettings.getCurrent(),
+                                latinIme.mKeyboardSwitcher.getCurrentKeyboardScript());
                     break;
                 case MSG_REOPEN_DICTIONARIES:
                     // We need to re-evaluate the currently composing word in case the script has
@@ -515,6 +505,10 @@ public class LatinIME extends InputMethodService implements
             final LatinIME ime = getOwnerInstance();
             if (ime == null) return;
             ime.mInputLogic.invalidateSuggestionRequests();
+            if (ime.suppressWordSuggestions()) {
+                removeMessages(MSG_UPDATE_SUGGESTION_STRIP);
+                return;
+            }
             if (ime.isBackspaceSuggestionHoldActive()) return;
             if (inputStyle == SuggestedWords.INPUT_STYLE_TYPING) {
                 ime.mInputLogic.showImmediateTypedWordIfNeeded(ime.mSettings.getCurrent(),
@@ -539,9 +533,8 @@ public class LatinIME extends InputMethodService implements
             if (latinIme == null) {
                 return;
             }
-            if (!latinIme.mSettings.getCurrent().needsToLookupSuggestions()) {
-                return;
-            }
+            if (!latinIme.mSettings.getCurrent().needsToLookupSuggestions()
+                    || latinIme.suppressWordSuggestions()) return;
             removeMessages(MSG_RESUME_SUGGESTIONS);
             final int message = MSG_RESUME_SUGGESTIONS;
             if (shouldDelay) {
@@ -1280,6 +1273,7 @@ public class LatinIME extends InputMethodService implements
         stopCrossWindowBlurListener();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
+        resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mInlineDictation.cancel();
         mOfflineDictation.cancel();
@@ -1586,10 +1580,9 @@ public class LatinIME extends InputMethodService implements
         SecureAppTemporaryOptOut.clear();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
+        resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mHandler.cancelUpdateSuggestionStrip();
-        mHandler.removeCallbacks(mFlushChatGptVoiceSuggestions);
-        mPendingChatGptVoiceSuggestions = null;
         mHandler.cancelResumeSuggestions();
         super.onStartInput(editorInfo, restarting);
         // A booted IME may have been created before user unlock; retry the
@@ -1616,6 +1609,7 @@ public class LatinIME extends InputMethodService implements
         // sends onStartInputInternal between two visible editor sessions.
         SecureAppTemporaryOptOut.clear();
         mStartupSuggestionSeedVisible = false;
+        resetSuggestionOrigin();
         cancelBackspacePresentation();
         cancelPendingEmptyPredictionClear();
         mKeyboardSwitcher.cancelPanelTransition();
@@ -1799,6 +1793,11 @@ public class LatinIME extends InputMethodService implements
         }
         mClipboardHistoryManager.beginSmartSnippetEditor(editorInfo);
         if (hasSuggestionStripView()) mSuggestionStripView.onNewEditorSession();
+        if (mayUseTransientCorrectionMemory(currentSettingsValues)) {
+            final CharSequence after = mInputLogic.mConnection.getTextAfterCursor(1, 0);
+            mSuggestionOrigin.anchor(mInputLogic.mConnection.getExpectedSelectionStart(),
+                    mInputLogic.mConnection.getExpectedSelectionEnd(), after != null && after.length() == 0);
+        }
         // Set neutral suggestions and show the toolbar if the "Auto show toolbar"
         // setting is enabled.
         if (!mHandler.hasPendingResumeSuggestions()) {
@@ -1891,6 +1890,7 @@ public class LatinIME extends InputMethodService implements
         if (mInputView instanceof InputView) ((InputView) mInputView).cancelSlideConfirmation();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
+        resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mKeyboardSwitcher.cancelPanelTransition();
         // Hiding the IME also ends the visible typing session, including OEMs
@@ -1925,6 +1925,7 @@ public class LatinIME extends InputMethodService implements
         SecureAppTemporaryOptOut.clear();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
+        resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mKeyboardSwitcher.cancelPanelTransition();
         super.onFinishInput();
@@ -1952,6 +1953,7 @@ public class LatinIME extends InputMethodService implements
         SecureAppTemporaryOptOut.clear();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
+        resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         // Remove pending messages related to update suggestions
         mHandler.cancelUpdateSuggestionStrip();
@@ -1974,17 +1976,37 @@ public class LatinIME extends InputMethodService implements
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         final SettingsValues selectionSettings = mSettings.getCurrent();
-        final EditorInfo selectionEditor = getCurrentInputEditorInfo();
-        if (!selectionSettings.mIncognitoModeEnabled
-                && selectionSettings.mInputAttributes.mIsGeneralTextInput
-                && selectionSettings.mInputAttributes.mIsPasswordField == false
-                && !ClipboardPrivacyPolicy.isPrivateEditor(selectionEditor,
-                        selectionSettings.mIncognitoModeEnabled)
-                && ChatGptVoiceSuggestionStability.noteSelectionUpdate(selectionEditor,
-                        oldSelEnd, newSelStart, newSelEnd, android.os.SystemClock.uptimeMillis())) {
-            mHandler.removeCallbacks(mFlushChatGptVoiceSuggestions);
-            mHandler.postDelayed(mFlushChatGptVoiceSuggestions,
-                    ChatGptVoiceSuggestionStability.SETTLE_MS);
+        boolean hostTextUpdate = false;
+        if (isInputViewShown()) {
+            final boolean expected = mInputLogic.mConnection.isBelatedExpectedUpdate(
+                    oldSelStart, newSelStart, oldSelEnd, newSelEnd, composingSpanStart, composingSpanEnd);
+            if (expected) {
+                mSuggestionOrigin.noteExpectedSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd);
+            } else if (mayUseTransientCorrectionMemory(selectionSettings)
+                    && !selectionSettings.isApplicationSpecifiedCompletionsOn()) {
+                // Only a bounded end-caret observation; no host text is retained.
+                final CharSequence after = newSelStart == newSelEnd && newSelEnd >= 0
+                        ? mInputLogic.mConnection.getTextAfterCursor(1, 0) : null;
+                final boolean wasSuppressed = suppressWordSuggestions();
+                final var origin = mSuggestionOrigin.noteUnexpectedSelection(oldSelStart, oldSelEnd,
+                        newSelStart, newSelEnd, after != null && after.length() == 0,
+                        composingSpanStart >= 0 && composingSpanEnd >= composingSpanStart,
+                        android.os.SystemClock.uptimeMillis());
+                hostTextUpdate = origin == ChatGptVoiceSuggestionStability.Origin.HOST_EDIT
+                        || origin == ChatGptVoiceSuggestionStability.Origin.EXTERNAL_DICTATION;
+                if (hostTextUpdate) {
+                    mInputLogic.onExternalTextUpdate(newSelStart, newSelEnd);
+                    if (!wasSuppressed) discardPredictionStateForDictation();
+                    mHandler.removeCallbacks(mSettleExternalHostEdit);
+                    if (origin == ChatGptVoiceSuggestionStability.Origin.HOST_EDIT)
+                        mHandler.postDelayed(mSettleExternalHostEdit, ChatGptVoiceSuggestionStability.SETTLE_MS);
+                } else if (origin == ChatGptVoiceSuggestionStability.Origin.CURSOR) {
+                    mHandler.removeCallbacks(mSettleExternalHostEdit);
+                }
+            } else if (!mSuggestionOrigin.isBoardActive()) {
+                mSuggestionOrigin.noteLocal(ChatGptVoiceSuggestionStability.Origin.CURSOR,
+                        android.os.SystemClock.uptimeMillis());
+            }
         }
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd
@@ -1995,8 +2017,8 @@ public class LatinIME extends InputMethodService implements
         // This call happens whether our view is displayed or not, but if it's not then
         final SettingsValues settingsValues = mSettings.getCurrent();
         final boolean userSelectionChanged = isInputViewShown()
-                && mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
-                        composingSpanStart, composingSpanEnd, settingsValues);
+                && (hostTextUpdate || mInputLogic.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
+                        composingSpanStart, composingSpanEnd, settingsValues));
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
             mClipboardHistoryManager.onSmartSnippetSelectionChanged(newSelStart,newSelEnd);
             updateSelectionToolsAccessory(newSelStart, newSelEnd);
@@ -2420,7 +2442,6 @@ public class LatinIME extends InputMethodService implements
     public void onEvent(@NonNull final Event event) {
         if (LockedKeyboardActionPolicy.isRestricted(event.getKeyCode())
                 && helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) return;
-        ChatGptVoiceSuggestionStability.noteKeyboardInput(android.os.SystemClock.uptimeMillis());
         // Keep only the time value: never retain the entered character, editor,
         // package, or language. Private/protected fields are excluded.
         final boolean measureKeyLatency = !event.isFunctionalKeyEvent()
@@ -2459,8 +2480,13 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         if (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE
-                || event.getCodePoint() == Constants.CODE_ENTER)
+                || event.getCodePoint() == Constants.CODE_ENTER) {
+            noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.MANUAL);
             mClipboardHistoryManager.onSmartSnippetTyping();
+        } else if (event.getKeyCode() == KeyCode.WORD_LEFT || event.getKeyCode() == KeyCode.WORD_RIGHT
+                || event.getKeyCode() == KeyCode.MOVE_START_OF_PAGE || event.getKeyCode() == KeyCode.MOVE_END_OF_PAGE) {
+            noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.CURSOR);
+        }
         final boolean hadBackspaceHold = isBackspaceSuggestionHoldActive();
         if (event.getKeyCode() == KeyCode.DELETE) {
             beginBackspaceSuggestionHold();
@@ -2491,10 +2517,18 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onTextInput(final String rawText) {
+        onTextInputWithOrigin(rawText, ChatGptVoiceSuggestionStability.Origin.MANUAL);
+    }
+
+    public void onClipboardTextInput(final String rawText) {
+        onTextInputWithOrigin(rawText, ChatGptVoiceSuggestionStability.Origin.CLIPBOARD);
+    }
+
+    private void onTextInputWithOrigin(final String rawText, final ChatGptVoiceSuggestionStability.Origin origin) {
         if (rawText == null) return;
+        noteLocalSuggestionInput(origin);
         mClipboardHistoryManager.onSmartSnippetTyping();
         cancelBackspaceSuggestionHold();
-        ChatGptVoiceSuggestionStability.noteKeyboardInput(android.os.SystemClock.uptimeMillis());
         // TODO: have the keyboard pass the correct key code when we need it.
         final Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         final InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(), event,
@@ -2513,6 +2547,8 @@ public class LatinIME extends InputMethodService implements
     void onFinalizedVoiceTextInput(final String text, final boolean replaceVoiceDraft) {
         // Capture before dispatch: a host editor can disappear during commitText.
         mClipboardHistoryManager.rememberFinalVoiceTranscript(text);
+        mSuggestionOrigin.noteBoardText();
+        discardPredictionStateForDictation();
         onPrivateVoiceTextInput(text, replaceVoiceDraft);
     }
 
@@ -2601,8 +2637,7 @@ public class LatinIME extends InputMethodService implements
                 // including the case where an ordinary WhatsApp editor has no stable ID.
                 if (!WhatsAppVaultPolicy.protectBeforeInsert(KtxKt.prefs(this), getCurrentInputEditorInfo())) return;
                 clearPendingPrivateLearning();
-                mHandler.removeCallbacks(mFlushChatGptVoiceSuggestions);
-                mPendingChatGptVoiceSuggestions = null;
+                resetSuggestionOrigin();
                 mInlineDictation.cancel();
                 mOfflineDictation.cancel();
                 mInlineProviderViewActive = false;
@@ -2683,6 +2718,7 @@ public class LatinIME extends InputMethodService implements
         if (text == null || text.isEmpty() || text.length() > 512 || !isInputViewShown()
                 || connection == null || connection != getCurrentInputConnection()
                 || epoch != editorGeneration() || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return false;
+        noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.CLIPBOARD);
         mInputLogic.preparePrivateCredential();
         if (connection != getCurrentInputConnection() || epoch != editorGeneration()
                 || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return false;
@@ -2700,6 +2736,7 @@ public class LatinIME extends InputMethodService implements
     public boolean insertRecoveredVoiceText(final String text) {
         if (text == null || text.isEmpty() || !isInputViewShown()
                 || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return false;
+        noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.CLIPBOARD);
         onPrivateVoiceTextInput(text);
         return true;
     }
@@ -2728,6 +2765,7 @@ public class LatinIME extends InputMethodService implements
         mKeyboardActionListener.onCancelDeletePointer();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
+        resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mHandler.cancelUpdateSuggestionStrip();
         mHandler.cancelResumeSuggestions();
@@ -2841,6 +2879,7 @@ public class LatinIME extends InputMethodService implements
     public long voiceRecoveryEditorEpoch() { return mEditorFocusEpoch; }
 
     public void onStartBatchInput() {
+        noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.SWIPE);
         mClipboardHistoryManager.onSmartSnippetTyping();
         cancelBackspacePresentation();
         mInputLogic.onStartBatchInput(mSettings.getCurrent(), mKeyboardSwitcher, mHandler);
@@ -2857,6 +2896,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void onCancelBatchInput() {
+        if (mSuggestionStripView != null) mSuggestionStripView.finishTypingPredictionFrame();
         mInputLogic.onCancelBatchInput(mHandler);
         mGestureConsumer.onGestureCanceled();
     }
@@ -2911,6 +2951,9 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void setSuggestedWords(final SuggestedWords suggestedWords) {
+        if (suppressWordSuggestions() && !suggestedWords.isEmpty()
+                && !suggestedWords.isPunctuationSuggestions()
+                && suggestedWords.mInputStyle != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED) return;
         if (mIsDestroyed || isBackspaceSuggestionHoldActive()) {
             return;
         }
@@ -3353,21 +3396,9 @@ public class LatinIME extends InputMethodService implements
                 return;
             }
         }
-        if (ChatGptVoiceSuggestionStability.shouldHold(getCurrentInputEditorInfo(),
-                android.os.SystemClock.uptimeMillis())) {
-            // ChatGPT's voice dictation streams host edits through the text connection. Keep
-            // the visible strip steady during the stream while retaining the newest real
-            // candidate internally and revoking stale tap targets until the stream settles.
-            mPendingChatGptVoiceSuggestions = suggestedWords;
-            mInputLogic.setSuggestedWords(suggestedWords);
+        if (suppressWordSuggestions()
+                && suggestedWords.mInputStyle != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED) {
             ChatGptVoiceSuggestionStability.recordDeferredSuggestion();
-            if (!mInlineProviderViewActive && mSuggestionStripView != null)
-                mSuggestionStripView.holdUnselectablePredictions();
-            mHandler.removeCallbacks(mFlushChatGptVoiceSuggestions);
-            mHandler.postDelayed(mFlushChatGptVoiceSuggestions,
-                    ChatGptVoiceSuggestionStability.remainingHoldMs(
-                            android.os.SystemClock.uptimeMillis()));
-            AccessibilityUtils.Companion.getInstance().setAutoCorrection(suggestedWords);
             return;
         }
         // A dictionary warming up may emit an empty prediction callback. Keep
@@ -3421,6 +3452,80 @@ public class LatinIME extends InputMethodService implements
         // user
         // touches a key that will insert it.
         AccessibilityUtils.Companion.getInstance().setAutoCorrection(suggestedWords);
+    }
+
+    public boolean suppressWordSuggestions() {
+        return mSuggestionOrigin.shouldSuppress(android.os.SystemClock.uptimeMillis());
+    }
+
+    private void settleExternalHostEdit() {
+        if (mSuggestionOrigin.settleHostEdit(android.os.SystemClock.uptimeMillis())
+                && !mIsDestroyed && isInputViewShown())
+            mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
+    }
+
+    private void resetSuggestionOrigin() {
+        mSuggestionOrigin.resetEditor();
+        mHandler.removeCallbacks(mSettleExternalHostEdit);
+        mInputLogic.invalidateSuggestionRequests();
+        if (mSuggestionStripView != null) mSuggestionStripView.finishTypingPredictionFrame();
+    }
+
+    private void noteLocalSuggestionInput(final ChatGptVoiceSuggestionStability.Origin origin) {
+        final boolean wasSuppressed = suppressWordSuggestions();
+        // A local mutation must not replace a host-owned composing transcript.
+        if (mSuggestionOrigin.hasHostComposition()
+                && origin != ChatGptVoiceSuggestionStability.Origin.CURSOR)
+            mInputLogic.mConnection.finishComposingText();
+        mSuggestionOrigin.noteLocal(origin, android.os.SystemClock.uptimeMillis());
+        mHandler.removeCallbacks(mSettleExternalHostEdit);
+        if (wasSuppressed) {
+            mHandler.cancelUpdateSuggestionStrip();
+            mHandler.cancelResumeSuggestions();
+            mInputLogic.discardSuggestionCandidates();
+        }
+        if (origin == ChatGptVoiceSuggestionStability.Origin.MANUAL
+                || origin == ChatGptVoiceSuggestionStability.Origin.SWIPE) {
+            final SettingsValues values = mSettings.getCurrent();
+            if (values != null && values.isSuggestionsEnabledPerUserSettings()
+                    && !values.isApplicationSpecifiedCompletionsOn()
+                    && !values.mInputAttributes.mIsPasswordField
+                    && !values.mInputAttributes.mVaultPrivateEditor
+                    && mKeyboardSwitcher.restoreSuggestionStripForTyping()
+                    && !mInlineProviderViewActive && mSuggestionStripView != null)
+                mSuggestionStripView.beginTypingPredictionFrame();
+        }
+    }
+
+    private void discardPredictionStateForDictation() {
+        cancelBackspacePresentation();
+        cancelPendingEmptyPredictionClear();
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        mInputLogic.discardSuggestionCandidates();
+        mStartupSuggestionSeedVisible = false;
+        AccessibilityUtils.Companion.getInstance().setAutoCorrection(SuggestedWords.getEmptyInstance());
+        if (!mInlineProviderViewActive && mSuggestionStripView != null && isInputViewShown()
+                && !mSettings.getCurrent().isApplicationSpecifiedCompletionsOn())
+            mSuggestionStripView.clearWordSuggestionsForDictation();
+    }
+
+    void onBoardDictationLifecycle(final boolean active) {
+        if (active) {
+            mSuggestionOrigin.beginBoardDictation();
+            mHandler.removeCallbacks(mSettleExternalHostEdit);
+            discardPredictionStateForDictation();
+        } else if (mSuggestionOrigin.endBoardDictation() && !mIsDestroyed && isInputViewShown()) {
+            // A final speech commit immediately cancels this fresh query.
+            mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
+        }
+    }
+
+    void onBoardDictationDraft() {
+        if (mSuggestionOrigin.origin() != ChatGptVoiceSuggestionStability.Origin.BOARD_DICTATION) {
+            mSuggestionOrigin.noteBoardText();
+            discardPredictionStateForDictation();
+        }
     }
 
     public boolean isBackspaceSuggestionHoldActive() {
@@ -3509,6 +3614,7 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
+        noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.MANUAL);
         mClipboardHistoryManager.onSmartSnippetTyping();
         // A deliberate tap is observable; it is NOT proof that the prediction was correct.
         // Never count interactions in incognito, password or non-prose editor fields.

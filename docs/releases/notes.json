@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Simplify Voice settings and show active typing and voice engines",
+  "summary": "Restore typing suggestions and stabilize dictation-aware predictions",
   "changes": [
     {
-      "title": "About: engines & models",
-      "detail": "Read the selected swipe engine, loaded native typing core, FUTO runtime state, most recent primary swipe candidate contribution and verified offline voice model. Distinguishes a configured preference from loaded runtime state; no words or editor information are stored."
+      "title": "Reliable suggestion strip",
+      "detail": "Restore the eligible word strip immediately for manual and swipe input, independently of keyboard layout transitions. Bound pending empty prediction presentation and preserve clipboard, snippets, OTP, autofill and contextual accessories."
     },
     {
-      "title": "Remove temporary swipe troubleshooting",
-      "detail": "Remove its root, Typing hub, navigation and search entry; stop restoring the temporary test recorder. Preserve swipe dictionary fix, both decoders, import and learning; switching the swipe engine now offers restart directly."
+      "title": "Editor-scoped dictation awareness",
+      "detail": "Use actual brrBoard voice lifecycle and conservative host selection evidence to distinguish dictation, typing, swiping, clipboard insertion and cursor movement. Avoid unnecessary word queries during inferred speech and resume on genuine typing."
     },
     {
-      "title": "Advanced voice controls",
-      "detail": "Move adaptive speech batching, double-tap mic switching, brrClean, hold-to-talk and send-after-hold to Manage brrBoard > Advanced. All default on; explicit saved overrides remain respected. Voice processing, privacy checks and send conditions remain unchanged."
+      "title": "Reject stale suggestions and corrections",
+      "detail": "Discard pending prediction and autocorrection state on input-origin and editor changes; validate delayed recorrection delivery against its request and editor state. Preserve voice models, swipe engines, themes and existing icons and animation."
     }
   ]
 }

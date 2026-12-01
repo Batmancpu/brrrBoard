@@ -1,68 +1,83 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.suggestions;
 
-import android.view.inputmethod.EditorInfo;
-
-/** Volatile counters and a short debounce for ChatGPT's host-driven voice transcript stream. */
+/** Editor-local, content-free prediction policy. Host dictation is inferred, never observed directly. */
 public final class ChatGptVoiceSuggestionStability {
-    private static final String CHATGPT_PACKAGE = "com.openai.chatgpt";
-    private static final long LOCAL_INPUT_GRACE_MS = 450L;
-    public static final long SETTLE_MS = 260L;
-    private static long lastKeyboardInputMs = -1L;
-    private static long holdUntilMs;
-    private static long hostEditCount;
-    private static long deferredSuggestionCount;
+    public enum Origin { NONE, MANUAL, SWIPE, CLIPBOARD, CURSOR, HOST_EDIT, EXTERNAL_DICTATION, BOARD_DICTATION }
+    public static final long SETTLE_MS = 500L;
+    private static final long STREAM_GAP_MS = 1200L;
+    private static final long LOCAL_ECHO_MS = 250L;
+    private Origin origin = Origin.NONE;
+    private boolean boardActive;
+    private int caret = -1;
+    private boolean atEnd;
+    private boolean hostComposition;
+    private long lastLocal = -1L, lastHost = -1L, holdUntil;
+    private static final java.util.concurrent.atomic.AtomicLong hostEdits = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.atomic.AtomicLong deferred = new java.util.concurrent.atomic.AtomicLong();
 
-    private ChatGptVoiceSuggestionStability() { }
-
-    public static synchronized void noteKeyboardInput(long nowMs) {
-        lastKeyboardInputMs = nowMs;
+    public void resetEditor() {
+        origin = Origin.NONE; boardActive = false; caret = -1; atEnd = false; hostComposition = false;
+        lastLocal = -1L; lastHost = -1L; holdUntil = 0L;
     }
-
-    /** Detect only cursor-at-end text growth in ChatGPT without a recent keyboard event. */
-    public static synchronized boolean noteSelectionUpdate(EditorInfo editor,
-            int oldSelectionEnd, int newSelectionStart, int newSelectionEnd, long nowMs) {
-        if (editor == null || !CHATGPT_PACKAGE.equals(editor.packageName)
-                || newSelectionStart < 0 || newSelectionStart != newSelectionEnd
-                || newSelectionEnd <= oldSelectionEnd
-                || (lastKeyboardInputMs >= 0 && nowMs - lastKeyboardInputMs < LOCAL_INPUT_GRACE_MS)) {
-            return false;
-        }
-        hostEditCount++;
-        holdUntilMs = Math.max(holdUntilMs, nowMs + SETTLE_MS);
+    public Origin origin() { return origin; }
+    public boolean isBoardActive() { return boardActive; }
+    public boolean hasHostComposition() { return hostComposition; }
+    public void anchor(int start, int end, boolean verifiedEnd) {
+        caret = start >= 0 && start == end ? end : -1;
+        atEnd = caret >= 0 && verifiedEnd;
+    }
+    public void noteLocal(Origin local, long now) {
+        if (local != Origin.MANUAL && local != Origin.SWIPE && local != Origin.CLIPBOARD
+                && local != Origin.CURSOR) throw new IllegalArgumentException("local origin");
+        origin = local; lastLocal = now; lastHost = -1L; holdUntil = 0L; hostComposition = false;
+        if (local == Origin.CURSOR) atEnd = false;
+    }
+    public void noteExpectedSelection(int oldStart, int oldEnd, int newStart, int newEnd) {
+        if (oldStart == oldEnd && oldEnd == caret && atEnd && newStart == newEnd
+                && newEnd >= 0 && origin != Origin.CURSOR) anchor(newStart,newEnd,true);
+        else if (newStart != caret || newEnd != caret) anchor(newStart,newEnd,false);
+    }
+    public void beginBoardDictation() { boardActive = true; noteBoardText(); }
+    public void noteBoardText() { hostComposition = false; origin = Origin.BOARD_DICTATION; lastHost = -1L; holdUntil = 0L; }
+    public boolean endBoardDictation() {
+        if (!boardActive) return false;
+        boardActive = false;
+        if (origin != Origin.BOARD_DICTATION) return false;
+        origin = Origin.NONE;
         return true;
     }
-
-    public static synchronized boolean shouldHold(EditorInfo editor, long nowMs) {
-        return editor != null && CHATGPT_PACKAGE.equals(editor.packageName) && nowMs < holdUntilMs;
-    }
-
-    public static synchronized long remainingHoldMs(long nowMs) {
-        return Math.max(0L, holdUntilMs - nowMs);
-    }
-
-    public static synchronized void recordDeferredSuggestion() {
-        deferredSuggestionCount++;
-    }
-
-    public static synchronized Snapshot snapshot() {
-        return new Snapshot(hostEditCount, deferredSuggestionCount);
-    }
-
-    public static synchronized void reset() {
-        lastKeyboardInputMs = -1L;
-        holdUntilMs = 0L;
-        hostEditCount = 0L;
-        deferredSuggestionCount = 0L;
-    }
-
-    public static final class Snapshot {
-        public final long hostEditCount;
-        public final long deferredSuggestionCount;
-
-        private Snapshot(long hostEditCount, long deferredSuggestionCount) {
-            this.hostEditCount = hostEditCount;
-            this.deferredSuggestionCount = deferredSuggestionCount;
+    public Origin noteUnexpectedSelection(int oldStart,int oldEnd,int newStart,int newEnd,
+            boolean verifiedEnd,boolean hostComposing,long now) {
+        boolean oldAtEnd = atEnd && caret == oldEnd && oldStart == oldEnd;
+        anchor(newStart,newEnd,verifiedEnd);
+        if (boardActive && origin == Origin.BOARD_DICTATION) return origin;
+        if (lastLocal >= 0 && now >= lastLocal && now-lastLocal < LOCAL_ECHO_MS) return origin;
+        boolean append = oldAtEnd && verifiedEnd && oldEnd >= 0 && newStart == newEnd && newEnd > oldEnd;
+        boolean replacement = origin == Origin.EXTERNAL_DICTATION && oldAtEnd && verifiedEnd
+                && hostComposing && newStart == newEnd && newEnd >= 0;
+        if (!append && !replacement) {
+            origin = Origin.CURSOR; holdUntil = 0L; lastHost = -1L; hostComposition = false; return origin;
         }
+        boolean repeated = lastHost >= 0 && now >= lastHost && now-lastHost <= STREAM_GAP_MS;
+        origin = repeated || origin == Origin.EXTERNAL_DICTATION ? Origin.EXTERNAL_DICTATION : Origin.HOST_EDIT;
+        hostComposition = hostComposing;
+        lastHost = now; holdUntil = now + SETTLE_MS; hostEdits.incrementAndGet();
+        return origin;
+    }
+    public boolean shouldSuppress(long now) {
+        return origin == Origin.BOARD_DICTATION || origin == Origin.EXTERNAL_DICTATION
+                || (origin == Origin.HOST_EDIT && now < holdUntil);
+    }
+    public boolean settleHostEdit(long now) {
+        if (origin != Origin.HOST_EDIT || now < holdUntil) return false;
+        origin = Origin.NONE; return true;
+    }
+    public static void recordDeferredSuggestion() { deferred.incrementAndGet(); }
+    public static Snapshot snapshot() { return new Snapshot(hostEdits.get(), deferred.get()); }
+    public static void reset() { hostEdits.set(0); deferred.set(0); }
+    public static final class Snapshot {
+        public final long hostEditCount, deferredSuggestionCount;
+        private Snapshot(long a,long b) { hostEditCount=a; deferredSuggestionCount=b; }
     }
 }

@@ -1,54 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.suggestions;
-
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-
-import android.view.inputmethod.EditorInfo;
-import org.junit.After;
+import static org.junit.Assert.*;
+import static helium314.keyboard.latin.suggestions.ChatGptVoiceSuggestionStability.Origin.*;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.annotation.Config;
-
-@RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
 public final class ChatGptVoiceSuggestionStabilityTest {
-    @After public void resetMetrics() { ChatGptVoiceSuggestionStability.reset(); }
-
-    @Test public void chatGptVoiceGrowthHoldsSuggestionsUntilTheTranscriptSettles() {
-        final EditorInfo editor = editor("com.openai.chatgpt");
-        assertTrue(ChatGptVoiceSuggestionStability.noteSelectionUpdate(editor,
-                20, 28, 28, 1_000));
-        ChatGptVoiceSuggestionStability.recordDeferredSuggestion();
-        assertTrue(ChatGptVoiceSuggestionStability.shouldHold(editor, 1_259));
-        assertFalse(ChatGptVoiceSuggestionStability.shouldHold(editor, 1_260));
-        assertEquals(1, ChatGptVoiceSuggestionStability.snapshot().hostEditCount);
-        assertEquals(1, ChatGptVoiceSuggestionStability.snapshot().deferredSuggestionCount);
+    private final ChatGptVoiceSuggestionStability p = new ChatGptVoiceSuggestionStability();
+    @Test public void isolatedHostEditSettlesWithoutReplayingWords() {
+        p.anchor(20,20,true);
+        assertEquals(HOST_EDIT,p.noteUnexpectedSelection(20,20,28,28,true,false,1000));
+        assertTrue(p.shouldSuppress(1499));
+        assertFalse(p.shouldSuppress(1500));
+        assertTrue(p.settleHostEdit(1500));
+        assertEquals(NONE,p.origin());
     }
-
-    @Test public void localKeyboardTypingAndOtherAppsNeverEnterTheVoiceGate() {
-        final EditorInfo chatGpt = editor("com.openai.chatgpt");
-        ChatGptVoiceSuggestionStability.noteKeyboardInput(1_000);
-        assertFalse(ChatGptVoiceSuggestionStability.noteSelectionUpdate(chatGpt,
-                20, 28, 28, 1_300));
-        assertFalse(ChatGptVoiceSuggestionStability.noteSelectionUpdate(editor("example.other"),
-                20, 28, 28, 2_000));
-        assertEquals(0, ChatGptVoiceSuggestionStability.snapshot().hostEditCount);
+    @Test public void repeatedHostEditsSuppressUntilManualOrSwipe() {
+        for (var local : new ChatGptVoiceSuggestionStability.Origin[]{MANUAL,SWIPE}) {
+            p.resetEditor(); p.anchor(10,10,true);
+            p.noteUnexpectedSelection(10,10,15,15,true,false,1000);
+            assertEquals(EXTERNAL_DICTATION,p.noteUnexpectedSelection(15,15,20,20,true,true,1600));
+            assertTrue(p.shouldSuppress(9000)); assertFalse(p.settleHostEdit(9000));
+            p.noteLocal(local,9001); assertFalse(p.shouldSuppress(9001));
+        }
     }
-
-    @Test public void selectionReplacementsAndNonCollapsedSelectionsAreIgnored() {
-        final EditorInfo chatGpt = editor("com.openai.chatgpt");
-        assertFalse(ChatGptVoiceSuggestionStability.noteSelectionUpdate(chatGpt,
-                40, 22, 22, 1_000));
-        assertFalse(ChatGptVoiceSuggestionStability.noteSelectionUpdate(chatGpt,
-                20, 28, 27, 2_000));
+    @Test public void cursorAndUnknownEndAreNotVoiceEvidence() {
+        p.anchor(4,4,false);
+        assertEquals(CURSOR,p.noteUnexpectedSelection(4,4,20,20,true,false,1000));
+        assertEquals(CURSOR,p.noteUnexpectedSelection(20,20,5,5,false,false,1300));
+        assertEquals(CURSOR,p.noteUnexpectedSelection(5,5,2,8,false,false,1600));
+        assertFalse(p.shouldSuppress(1600));
     }
-
-    private static EditorInfo editor(String packageName) {
-        final EditorInfo editor = new EditorInfo();
-        editor.packageName = packageName;
-        return editor;
+    @Test public void clipboardAndExpectedLocalEchoAreDistinct() {
+        p.anchor(2,2,true); p.noteLocal(CLIPBOARD,1000);
+        p.noteExpectedSelection(2,2,42,42);
+        assertEquals(CLIPBOARD,p.origin());
+        assertFalse(p.shouldSuppress(1001));
+        assertEquals(CLIPBOARD,p.noteUnexpectedSelection(42,42,43,43,true,false,1100));
+    }
+    @Test public void actualBoardLifecycleAndFinalText() {
+        p.beginBoardDictation(); assertTrue(p.shouldSuppress(100000));
+        assertTrue(p.endBoardDictation()); assertFalse(p.shouldSuppress(100001));
+        p.noteBoardText(); assertTrue(p.shouldSuppress(100002));
+        p.noteLocal(MANUAL,100003); assertFalse(p.shouldSuppress(100003));
+    }
+    @Test public void resetRevokesEditorAndPrivacyState() {
+        p.anchor(2,2,true);
+        p.noteUnexpectedSelection(2,2,10,10,true,false,1000);
+        p.noteUnexpectedSelection(10,10,15,15,true,false,1200);
+        p.resetEditor(); assertFalse(p.shouldSuppress(1201));
+        assertEquals(CURSOR,p.noteUnexpectedSelection(15,15,20,20,true,false,1300));
+        p.beginBoardDictation(); p.resetEditor(); assertFalse(p.isBoardActive());
+        assertFalse(p.endBoardDictation());
     }
 }

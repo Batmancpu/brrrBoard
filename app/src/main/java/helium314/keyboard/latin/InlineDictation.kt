@@ -79,6 +79,7 @@ internal class InlineDictation(private val ime: LatinIME) {
             return
         }
         state.begin()
+        ime.onBoardDictationLifecycle(true)
         generation++
         val currentGeneration = generation
         val backup = if (VoiceModelInstaller.isInstalled(ime)) HybridVoiceBackup(
@@ -236,7 +237,9 @@ internal class InlineDictation(private val ime: LatinIME) {
         clearDeadline()
         clearSlowBackup()
         generation++
+        val wasActive = state.phase != InlineVoiceSessionState.Phase.IDLE
         state.reset()
+        if (wasActive) ime.onBoardDictationLifecycle(false)
         client?.close()
         client = null
         source?.close()

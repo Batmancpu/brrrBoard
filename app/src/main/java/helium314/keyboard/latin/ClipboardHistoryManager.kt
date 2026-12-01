@@ -961,7 +961,7 @@ class ClipboardHistoryManager(
         when (action) {
             ClipboardPasteSafety.Action.REJECT -> return
             ClipboardPasteSafety.Action.INSERT -> {
-                latinIME.onTextInput(sourceText!!)
+                latinIME.onClipboardTextInput(sourceText!!)
                 return
             }
             ClipboardPasteSafety.Action.CONFIRM -> Unit
@@ -996,7 +996,7 @@ class ClipboardHistoryManager(
                         else confirmedClip.getItemAt(0).text?.toString()
                     }
                         catch (_: Exception) { null }
-                    if (!confirmedText.isNullOrEmpty()) latinIME.onTextInput(confirmedText)
+                    if (!confirmedText.isNullOrEmpty()) latinIME.onClipboardTextInput(confirmedText)
                 }
                 .create()
             val window = dialog.window ?: return
@@ -1394,7 +1394,7 @@ class ClipboardHistoryManager(
                     recordPasteDecision(true)
                     markClipDismissed(clip)
                     releaseRecentClipboardAccessory()
-                    latinIME.onTextInput(clip.content.toString())
+                    latinIME.onClipboardTextInput(clip.content.toString())
                 }
             } else if (rich != null) {
                 if (!latinIME.commitKlipyContent(rich.uri, label.toString(), rich.mimeType)) return@setOnClickListener

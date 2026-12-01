@@ -13,6 +13,13 @@ public class SuggestionStripRestorePolicyTest {
         assertFalse(SuggestionStripRestorePolicy.shouldRestore(true, true, true, false));
     }
 
+    @Test public void actualTypingRestoresOnlyEligibleAlphabetStrip() {
+        assertTrue(SuggestionStripRestorePolicy.canRestoreOnTyping(true,true,false,true));
+        assertFalse(SuggestionStripRestorePolicy.canRestoreOnTyping(false,true,false,true));
+        assertFalse(SuggestionStripRestorePolicy.canRestoreOnTyping(true,false,false,true));
+        assertFalse(SuggestionStripRestorePolicy.canRestoreOnTyping(true,true,true,true));
+        assertFalse(SuggestionStripRestorePolicy.canRestoreOnTyping(true,true,false,false));
+    }
     @Test public void delayedEmojiSearchExitMustNotHideActiveTypingSuggestions() {
         assertTrue(SuggestionStripRestorePolicy.canEmojiBrowseHideStrip(true, false));
         assertFalse(SuggestionStripRestorePolicy.canEmojiBrowseHideStrip(true, true));

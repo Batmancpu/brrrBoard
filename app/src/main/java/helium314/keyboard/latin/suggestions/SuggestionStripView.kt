@@ -182,9 +182,33 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var hasTypedInCurrentSession = false
     private var wordMotionHasEditorFrame = false
     private var heldBackspaceFrame = false
+    private var typingPredictionInFlight = false
+    private val expireTypingPredictionFrame = Runnable { finishTypingPredictionFrame() }
+
+    /** Bounded presentation reservation, not an extra candidate or tap target. */
+    fun beginTypingPredictionFrame() {
+        if (typingPredictionInFlight || shouldShowSuggestionContent() || isExternalSuggestionVisible ||
+            clipboardAccessory?.hasLiveChrome == true || editorAccessory?.hasLiveChrome == true) return
+        typingPredictionInFlight = true
+        updateSuggestionContainersVisibility(true)
+        postDelayed(expireTypingPredictionFrame, 320L)
+    }
+    fun finishTypingPredictionFrame() {
+        if (!typingPredictionInFlight) return
+        typingPredictionInFlight = false
+        removeCallbacks(expireTypingPredictionFrame)
+        updateSuggestionContainersVisibility(!toolbarContainer.isVisible)
+    }
+    fun clearWordSuggestionsForDictation() {
+        finishTypingPredictionFrame()
+        if (Settings.getValues().isApplicationSpecifiedCompletionsOn() ||
+            (isExternalSuggestionVisible && clipboardAccessory == null)) return
+        setSuggestions(SuggestedWords.getEmptyInstance(), direction != 1)
+    }
 
     /** A keyboard-open prediction is present as part of the keyboard, not revealed by motion. */
     fun onNewEditorSession() {
+        finishTypingPredictionFrame()
         discardHeldBackspaceFrame()
         clearEditorAccessory()
         clearClipboardAccessory()
@@ -846,6 +870,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
+        if (!suggestions.isEmpty || suggestions.mInputStyle != SuggestedWords.INPUT_STYLE_UPDATE_BATCH) {
+            typingPredictionInFlight = false
+            removeCallbacks(expireTypingPredictionFrame)
+        }
         // An asynchronous startup or next-word response is not a typing action.
         // Do not collapse a fresh full capsule before the user can see it.
         val accessory = clipboardAccessory
@@ -1501,9 +1529,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 hasPinnedKeys &&
                 !isExternalSuggestionVisible &&
                 shouldPreferPinnedKeysOverPredictions()
+        val reserveTyping = typingPredictionInFlight &&
+                Settings.getValues().isSuggestionsEnabledPerUserSettings() &&
+                clipboardAccessory?.hasLiveChrome != true && editorAccessory?.hasLiveChrome != true
         val showSuggestionContent = showSuggestions && allowSuggestions &&
                 !preferPinnedKeys &&
-                (isExternalSuggestionVisible || shouldShowSuggestionContent() || editorAccessory?.hasLiveChrome == true)
+                (isExternalSuggestionVisible || shouldShowSuggestionContent() || editorAccessory?.hasLiveChrome == true || reserveTyping)
         val showChips = showSuggestionContent && !isExternalSuggestionVisible && shouldUseChipSuggestions()
         suggestionsStrip.isVisible = showSuggestionContent && !showChips
         suggestionsChipScroll.isVisible = showChips

@@ -28,6 +28,10 @@
 ## Emoji lower glass — owner decision 2026-12-01
 - Owner explicitly authorizes replacing duplicate lower Emoji blur recordings with one common-frame continuous underlay. Preserve the accepted live source, native action/footer hit targets, tone, header blur and host backdrop. Do not extend a child view outside its panel again. If geometry or transitions cannot safely share, retain the working bounded renderer rather than blanking the footer. No claimed device battery or visual improvement without measurements.
 
+## Suggestion and dictation invariants (Batch 1)
+- Separate word-generation eligibility from strip presentation. Restore eligible ordinary word UI on real manual/swipe input; never displace OTP, Smart Clipboard/Snippets, provider completions, contextual accessories, or explicit panels. Preserve existing animation and dismissal behavior.
+- Treat host speech as an inference from bounded editor-local selection evidence, never as an observed microphone event. Use actual own-dictation lifecycle, discard obsolete predictions rather than replay them, and reset transient input-origin state at editor/privacy boundaries. Do not add monitoring permissions, retain transcript content, or change voice models/swipe decoding for this purpose. Batch 2 icon/effect changes require separate owner authorization.
+
 ## Build, release and verification
 - Preserve application ID `com.mangoloads.board`, original signing certificate/key, monotonic versioning and Obtainium update continuity. Never reveal signing secrets or replace signer. Use GitHub Actions when local Gradle network/compiler unavailable; do not pretend a local build succeeded.
 - Every material application change MUST update `docs/releases/notes.json` in the same commit with precise cumulative NEW delta since last signed release. Do not bypass the debug notes gate or weaken unit/privacy/model checks. See [Version History policy](docs/VERSION_HISTORY_POLICY_2026_11_20.md). About → Version History distinguishes Release build started from actual GitHub publication; never guess version/time.

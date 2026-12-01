@@ -1218,6 +1218,20 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         return settingsValues.mHasHardwareKeyboard && toggleState == KeyboardSwitchState.HIDDEN;
     }
 
+    /** Restore strip geometry without changing panels or replaying keyboard motion. */
+    public boolean restoreSuggestionStripForTyping() {
+        final boolean panelActive = isShowingEmojiPalettes() || isShowingKlipyPalettes()
+                || isShowingClipboardHistory() || isShowingAiWritingTools()
+                || (mAccessPointMenuView != null && mAccessPointMenuView.getVisibility() == View.VISIBLE);
+        if (!SuggestionStripRestorePolicy.canRestoreOnTyping(mLatinIME.hasSuggestionStripView(),
+                mMainKeyboardFrame != null && mMainKeyboardFrame.getVisibility() == View.VISIBLE,
+                panelActive, Settings.getValues().isSuggestionsEnabledPerUserSettings())
+                || mStripContainer == null || mSuggestionStripView == null) return false;
+        if (mStripContainer.getVisibility() != View.VISIBLE) mStripContainer.setVisibility(View.VISIBLE);
+        if (mSuggestionStripView.getVisibility() != View.VISIBLE) mSuggestionStripView.setVisibility(View.VISIBLE);
+        return true;
+    }
+
     private void setMainKeyboardFrame(
             @NonNull final SettingsValues settingsValues,
             @NonNull final KeyboardSwitchState toggleState) {
