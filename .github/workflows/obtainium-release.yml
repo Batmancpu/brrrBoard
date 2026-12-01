@@ -62,7 +62,19 @@ jobs:
               fi
             fi
           else
-            changed_files="$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" | grep -Ev '^app/src/test/' || true)"
+            # A failed publication followed by a test-only repair still has
+            # unpublished application changes. Compare against the newest
+            # published signed Obtainium tag, never merely the previous push.
+            # Keep the exact-current-SHA debug/signing/privacy gates below.
+            last_signed_tag="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false and any(.assets[]?; .name == "brrBoard.apk") and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))' \
+              | sort -V | tail -n 1)"
+            release_base="$BEFORE_SHA"
+            if [[ -n "$last_signed_tag" ]]; then
+              release_base="$(git rev-parse --verify "refs/tags/$last_signed_tag^{commit}")"
+              git merge-base --is-ancestor "$release_base" "$GITHUB_SHA"
+            fi
+            changed_files="$(git diff --name-only "$release_base" "$GITHUB_SHA" | grep -Ev '^app/src/test/' || true)"
             if grep -Eq '^(app/|buildSrc/|gradle/|tools/make-emoji-keys/|tools/fetch-board-|tools/audit_public_apk\.py$|tools/test_ultra_voice_packaging\.py$|tools/verify_clean_dictionary_assets\.py$|tools/clean_dictionary_assets\.json$|tools/verify-(voice-model|gtcrn|brrclean|voice-endpoints)-packaging\.sh$|build.gradle.kts$|settings.gradle.kts$|gradle.properties$|gradlew(\.bat)?$)' <<< "$changed_files"; then
               echo "product_changed=true" >> "$GITHUB_OUTPUT"
             else

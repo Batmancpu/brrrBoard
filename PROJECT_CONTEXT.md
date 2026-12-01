@@ -420,3 +420,8 @@ v1.0.423 published from 3a61dc1e1eb5294f8f551422a005616d86205c41, debug 46605709
 ### CI repair for swipe dictionary recovery
 
 Exact source 2cc2860a86c4a5bd00f7fe5deffc6258c1ce7ce1 compiled debug and unsigned Obtainium APKs; debug 46608668567 failed 5 of 853 InputLogicTest cases at line 1009 (null delayed message); release 46608668533 correctly refused signing on the exact-source debug gate. Test shadow used unsynchronized mutable lists for Handler messages while dictionary loading posts asynchronously. Replace both queues with ConcurrentLinkedQueue, consume each message once using atomic poll, preserve immediate-before-delayed processing and the existing suggestion-timeout exclusion. Remove only the racy queue-emptiness assumption, not input behavior assertions or tests. App code and release notes unchanged; all original checks remain mandatory. Replacement CI pending.
+
+
+### Retain unpublished app changes through a CI-only repair
+
+The existing release scope compares only BEFORE_SHA with GITHUB_SHA; if application source failed debug CI, a subsequent test-only fix can build but skip signing and publication. Compare the candidate against the latest non-draft/non-prerelease published Obtainium release tag with the expected APK asset, verify the tag is an ancestor, retain the existing shipped-path allowlist and all exact-source debug, signing, privacy and packaging checks. This is a release-scope correction, not a gate bypass. Candidate prepared against exact parent 4b84eb0de9c29f9c09ab87cdaebd41f126b1eeb2; no main update while its workflows are active.
