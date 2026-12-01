@@ -119,6 +119,7 @@ object TransitionDiagnostics {
         appendLine("voice_chunks=${voice.streamingChunks} last_chunk_ms=${voice.lastChunkLatencyMs} queued_chunks=${voice.queuedChunks}")
         appendLine("denoise_last_ms=${voice.lastEnhancementMs} enhanced=${voice.enhancedWindows} fallback=${voice.fallbacks}")
         append(PredictionDiagnostics.report())
+        appendLine(helium314.keyboard.latin.VoiceAudioRecoveryDiagnostics.report())
         appendLine("--- recent transitions (RAM only) ---")
         appendLine(traceText())
         appendLine("--- safe crash and configuration ---")

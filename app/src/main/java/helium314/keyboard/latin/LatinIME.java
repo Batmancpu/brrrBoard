@@ -295,6 +295,7 @@ public class LatinIME extends InputMethodService implements
     final RestartAfterDeviceUnlockReceiver mRestartAfterDeviceUnlockReceiver = new RestartAfterDeviceUnlockReceiver();
 
     private AlertDialog mOptionsDialog;
+    private AlertDialog mAudioRecoveryDialog;
 
     private final boolean mIsHardwareAcceleratedDrawingEnabled;
 
@@ -348,13 +349,102 @@ public class LatinIME extends InputMethodService implements
         showVoiceRetryAccessoryForId(recoveredId);
     }
 
-    /** Reappears after accidental IME dismissal while the same editor's RAM-only item is alive. */
+    /** Saved PCM is checked on real lifecycle boundaries, never on each keystroke. */
     public void showRecoveredVoiceAccessory() {
-        if (mSuggestionStripView == null || mInlineProviderViewActive || !isInputViewShown()
-                || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
-        final java.util.List<helium314.keyboard.latin.voice.RecoveredTranscript> items =
-                mClipboardHistoryManager.getRecoveredTranscripts();
-        if (!items.isEmpty()) showVoiceRetryAccessoryForId(items.get(0).getId());
+        mOfflineDictation.scanRecovery();
+        mOfflineDictation.refreshRecoveryAccessory();
+    }
+
+    public boolean isVoiceRecoveryDeviceLocked() {
+        return helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
+    public boolean mayRecoverVoiceAudio() {
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        final SettingsValues values = mSettings.getCurrent();
+        return !mIsDestroyed && isInputViewShown() && mayUseTransientCorrectionMemory(values)
+                && editor != null && !BrContextPolicy.classify(editor).isSensitive()
+                && !helium314.keyboard.latin.brain.SmartPastePolicy.isOtpEditor(editor)
+                && !isCredentialShortcutEditor(editor)
+                && !AppProfileStore.get(this, editor.packageName).getPrivateMode();
+    }
+
+    public boolean mayShowVoiceAudioRecovery() {
+        final MainKeyboardView keyboard = mKeyboardSwitcher.getMainKeyboardView();
+        return mayRecoverVoiceAudio() && !mInlineProviderViewActive && mPendingInlineSuggestions == null
+                && mSuggestionStripView != null && keyboard != null && keyboard.isShown()
+                && !mKeyboardSwitcher.isShowingEmojiPalettes() && !mKeyboardSwitcher.isShowingClipboardHistory()
+                && !mKeyboardSwitcher.isShowingAiWritingTools() && !mKeyboardSwitcher.isShowingAccessPointMenu()
+                && !mKeyboardSwitcher.isShowingKlipyPalettes() && !mKeyboardSwitcher.isResizeOverlayVisible()
+                && !mSuggestionStripView.isShowingMoreSuggestionPanel();
+    }
+
+    public long voiceRecoverySelectionGeneration() { return mVaultSelectionEpoch; }
+
+    public BoardFooterView voiceRecoveryFooter() {
+        return mInputView == null ? null : mInputView.findViewById(R.id.board_footer);
+    }
+
+    public boolean showAudioRecoveryAccessory(final String key, final boolean processing,
+            final Runnable action, final Runnable discard) {
+        return mayShowVoiceAudioRecovery() && mSuggestionStripView.showAudioRecoveryAccessory(
+                key, processing, action, discard);
+    }
+
+    public void clearAudioRecoveryAccessory() {
+        if (mSuggestionStripView != null) mSuggestionStripView.clearAudioRecoveryAccessory();
+    }
+
+    public void refreshAudioRecoveryAccessory() {
+        mOfflineDictation.refreshRecoveryAccessory();
+    }
+
+    /** Confirmation uses the existing IME-owned dialog pattern. Never reveal audio/text in the dialog. */
+    public boolean confirmAudioRecoveryInsert(final Runnable accepted, final Runnable rejected) {
+        if (!mayShowVoiceAudioRecovery() || mInputView == null || mInputView.getWindowToken() == null
+                || isShowingOptionDialog()) return false;
+        final boolean[] confirmed = {false};
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.board_voice_recovery_confirm_title)
+                .setMessage(R.string.board_voice_recovery_confirm_message)
+                .setPositiveButton(R.string.board_voice_recovery_insert, (d, which) -> {
+                    confirmed[0] = true;
+                    d.dismiss();
+                    accepted.run();
+                })
+                .setNegativeButton(android.R.string.cancel, null).create();
+        final android.view.Window window = dialog.getWindow();
+        if (window == null) return false;
+        final WindowManager.LayoutParams lp = window.getAttributes();
+        lp.token = mInputView.getWindowToken();
+        lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+        window.setAttributes(lp);
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM | WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.setOnDismissListener(d -> {
+            if (mOptionsDialog == dialog) mOptionsDialog = null;
+            if (mAudioRecoveryDialog == dialog) mAudioRecoveryDialog = null;
+            if (!confirmed[0]) rejected.run();
+        });
+        try {
+            mOptionsDialog = dialog;
+            mAudioRecoveryDialog = dialog;
+            dialog.show();
+            return true;
+        } catch (RuntimeException unavailable) {
+            mOptionsDialog = null;
+            mAudioRecoveryDialog = null;
+            return false;
+        }
+    }
+
+    public void dismissAudioRecoveryConfirmation() {
+        final AlertDialog dialog = mAudioRecoveryDialog;
+        mAudioRecoveryDialog = null;
+        if (dialog != null) dialog.dismiss();
+    }
+
+    public void invalidateAudioRecoveryForPrivacy() {
+        mOfflineDictation.invalidatePrivateRecovery();
     }
 
     private void showVoiceRetryAccessoryForId(final long id) {
@@ -1291,8 +1381,8 @@ public class LatinIME extends InputMethodService implements
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mInlineDictation.cancel();
-        mOfflineDictation.cancel();
         mIsDestroyed = true;
+        mOfflineDictation.onEditorLost();
         SwipeTestSession.leaveTestEditor();
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
@@ -1476,9 +1566,13 @@ public class LatinIME extends InputMethodService implements
                 || ClipboardPrivacyPolicy.isPrivateEditor(editorInfo,
                 mSettings.getCurrent().mIncognitoModeEnabled)
                 || SecureAppsPolicy.isSecure(KtxKt.prefs(this),
-                        editorInfo == null ? null : editorInfo.packageName)) {
-            if (editorInfo != null) mClipboardHistoryManager.clearRecoveredTranscripts();
-            mOfflineDictation.cancel();
+                        editorInfo == null ? null : editorInfo.packageName)
+                || (editorInfo != null && BrContextPolicy.classify(editorInfo).isSensitive())
+                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) {
+            if (editorInfo != null) {
+                mClipboardHistoryManager.clearRecoveredTranscripts();
+                mOfflineDictation.invalidatePrivateRecovery();
+            } else mOfflineDictation.onEditorLost();
         } else mOfflineDictation.onEditorLost();
         mHandler.onStartInput(editorInfo, restarting);
     }
@@ -1895,6 +1989,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowShown() {
         super.onWindowShown();
+        showRecoveredVoiceAccessory();
         mClipboardHistoryManager.resumeSmartSnippetEditor(getCurrentInputEditorInfo());
         FrostedGlassHelper.onVisibleWindow(this);
         startCrossWindowBlurListener();
@@ -2126,6 +2221,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void hideWindow() {
+        mOfflineDictation.onEditorLost();
         Log.i(TAG, "hideWindow");
         if (hasSuggestionStripView() && mSettings.getCurrent().mToolbarMode == ToolbarMode.EXPANDABLE)
             mSuggestionStripView.setToolbarVisibility(false);
@@ -2142,6 +2238,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void requestHideSelf(int flags) {
+        mOfflineDictation.onEditorLost();
         super.requestHideSelf(flags);
         Log.i(TAG, "requestHideSelf: " + flags);
     }
@@ -2637,6 +2734,50 @@ public class LatinIME extends InputMethodService implements
         if (!mPersonalEntries.isEmpty()) updateBrContextActionAccessory();
     }
 
+    /** A host receipt is conservative: true commit dispatch and actual host suffix readback.
+     * An unavailable or stale receipt is ambiguous, never permission to delete saved audio. */
+    boolean commitFinalVoiceWithReceipt(final String text, final boolean replaceVoiceDraft,
+            final InputConnection connection, final long epoch, final int start) {
+        if (connection == null || connection != getCurrentInputConnection()
+                || epoch != editorGeneration() || !isInputViewShown()) return false;
+        mInputLogic.mConnection.resetVoiceCommitReceipt();
+        onFinalizedVoiceTextInput(text, replaceVoiceDraft);
+        return voiceCommitVerified(text, connection, epoch, start);
+    }
+
+    public boolean commitAudioRecoveryText(final String text, final InputConnection connection,
+            final long epoch, final int start) {
+        if (!mayShowVoiceAudioRecovery() || connection == null || connection != getCurrentInputConnection()
+                || epoch != editorGeneration() || start < 0
+                || mInputLogic.mConnection.getExpectedSelectionStart() != start
+                || mInputLogic.mConnection.getExpectedSelectionEnd() != start) return false;
+        mInputLogic.mConnection.resetVoiceCommitReceipt();
+        mSuggestionOrigin.noteBoardText();
+        discardPredictionStateForDictation();
+        onPrivateVoiceTextInput(text, false);
+        return voiceCommitVerified(text, connection, epoch, start);
+    }
+
+    private boolean voiceCommitVerified(final String text, final InputConnection connection, final long epoch, final int start) {
+        if (!mInputLogic.mConnection.wasLastVoiceCommitAccepted()
+                || connection != getCurrentInputConnection() || epoch != editorGeneration()
+                || !isInputViewShown()) return false;
+        try {
+            final int expected = mInputLogic.mConnection.getExpectedSelectionStart();
+            if (start < 0 || expected < start + text.length() || expected > start + text.length() + 1
+                    || mInputLogic.mConnection.getExpectedSelectionEnd() != expected) return false;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                final android.view.inputmethod.SurroundingText surrounding = connection.getSurroundingText(text.length(), 0, 0);
+                if (surrounding != null && surrounding.getOffset() >= 0) {
+                    if (surrounding.getSelectionStart() != surrounding.getSelectionEnd()
+                            || surrounding.getOffset() + surrounding.getSelectionStart() != expected) return false;
+                }
+            }
+            final CharSequence actual = connection.getTextBeforeCursor(text.length(), 0);
+            return actual != null && text.contentEquals(actual);
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
     /** Actual final dictation only; never called by credential or recovery paste paths. */
     void onFinalizedVoiceTextInput(final String text, final boolean replaceVoiceDraft) {
         // Capture before dispatch: a host editor can disappear during commitText.
@@ -2849,6 +2990,7 @@ public class LatinIME extends InputMethodService implements
 
     /** Manual incognito switch: forget any unfinished cross-mode swipe receipts. */
     void clearPendingPrivateLearning() {
+        mOfflineDictation.invalidatePrivateRecovery();
         if (mSuggestionStripView != null) mSuggestionStripView.clearEditorAccessory();
         mClipboardHistoryManager.onClipboardPrivacyBoundary();
         mClipboardHistoryManager.clearRecoveredTranscripts();
@@ -3094,7 +3236,7 @@ public class LatinIME extends InputMethodService implements
                 // We should clear the contextual strip if there is no suggestion from
                 // dictionaries.
                 || noSuggestionsFromDictionaries) {
-            if (tryShowSmartSnippet()) return;
+            if (!mOfflineDictation.refreshRecoveryAccessory() && tryShowSmartSnippet()) return;
             if (mClipboardHistoryManager.hasActiveSmartPaste())
                 mClipboardHistoryManager.updateSmartPasteIntent(cachedSmartPasteSuffix(), smartPasteIsComposing());
             updateBrContextActionAccessory();
@@ -3310,12 +3452,17 @@ public class LatinIME extends InputMethodService implements
     /** Bounded cached suffix evaluation; action writes are revalidated against the live host on tap. */
     private void updateBrContextActionAccessory() {
         if (mSuggestionStripView == null) return;
-        if (mInlineProviderViewActive || mClipboardHistoryManager.hasActiveSmartPaste()
-                || mSuggestionStripView.hasHigherPriorityEditorAccessory()) {
+        if (mInlineProviderViewActive) {
+            mSuggestionStripView.clearAudioRecoveryAccessory();
             mSuggestionStripView.clearContextualEditorAccessory();
             return;
         }
         if (showPersonalOrProtonAccessory(getCurrentInputEditorInfo())) return;
+        if (mOfflineDictation.refreshRecoveryAccessory()) return;
+        if (mClipboardHistoryManager.hasActiveSmartPaste() || mSuggestionStripView.hasHigherPriorityEditorAccessory()) {
+            mSuggestionStripView.clearContextualEditorAccessory();
+            return;
+        }
         final SettingsValues values = mSettings.getCurrent();
         if (values == null || !values.isSuggestionsEnabledPerUserSettings()) {
             mSuggestionStripView.clearContextualEditorAccessory();
@@ -3838,6 +3985,7 @@ public class LatinIME extends InputMethodService implements
     public void removeExternalSuggestions() {
         clearNativeInlineState();
         setNeutralSuggestionStrip();
+        mOfflineDictation.refreshRecoveryAccessory();
         if (mSettings.getCurrent().shouldReserveOrdinarySuggestionStrip()
                 || mSettings.getCurrent().isSuggestionsEnabledPerUserSettings())
             mKeyboardSwitcher.restoreSuggestionStripForTyping();

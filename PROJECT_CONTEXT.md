@@ -2,6 +2,10 @@
 
 Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
+## 2026-12-01 — BRR-B05-VOICE-20261201 / BRR-B05-C01-20261201 (candidate; verification pending)
+
+Owner GO to resume tested checkpoint components and integrate into production, no Batch 6. Exact predecessor main 3776aaf4b4b7be3799281cf14d5938483531446d; v1.0.435 source 5369d11ca6ab0f7a331cfc70196f8861cdc1b267, debug 46705987526 and original-signed Obtainium 46705987640 successful. Repository-wide active queues checked empty. AGENTS and all existing PROJECT_CONTEXT read. Implementation and coverage: [Batch 5 contract](docs/BR_VOICE_RECOVERY_2026_12_01.md). No change to models, signing, permissions or previous releases. Exact-source CI and physical VR-T01–38 remain unverified at candidate creation.
+
 ## 2026-12-01 — BRR-B03-R01-20261201 (v1.0.435 published; physical acceptance pending)
 
 Follow-up source audit: route the bounded prediction and inline-autofill report through the common TransitionDiagnostics.reportText path for ordinary Obtainium and compatibility editions, rather than the compatibility-only detail section. The first candidate's workflows were already active; the regular report correction supersedes that candidate for final acceptance. No device acceptance claimed.

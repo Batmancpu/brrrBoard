@@ -57,3 +57,6 @@ Full pre-compaction [agent history](https://github.com/Batmancpu/brrrBoard/blob/
 
 ## Public APK privacy (2026-11-27)
 Never embed the maintainer's phone/accessory identity, personal paths, email, test captures, private backups or credentials in runtime source, packaged assets or generated history. Retain public branding, legal attribution, platform compatibility and signer. Use neutral technical descriptions; keep sensitive historical references outside APK inputs pending separate cleanup. Debug and signed release scan known test identifiers; do not treat a passing targeted scanner as complete anonymity verification.
+
+## Voice audio recovery (2026-12-01)
+- Keep captured original PCM before software cleanup; use only authenticated bounded CE/no-backup checkpoints and a dedicated Android Keystore alias. No raw fallback, added permission, network or transcript learning. Preserve the 170-second cap; two slots, oldest first, never silently replace. Expire by monotonic and wall time, fail closed on reboot/invalid clock or protected/locked destination. Recovery is explicit, never auto-send, uses the existing contextual slot and original offline engine. Ambiguous/cross-editor delivery requires confirmation and verified receipt before removal. Physical acceptance is distinct from CI.

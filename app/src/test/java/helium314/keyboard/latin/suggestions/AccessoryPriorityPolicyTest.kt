@@ -6,6 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccessoryPriorityPolicyTest {
+    @Test fun VR_T11_T12_T13_T14_recoveryOwnsOnlyEligibleCompactSlot() {
+        val p = AccessoryPriorityPolicy
+        org.junit.Assert.assertEquals(AccessoryPriorityPolicy.CompactOwner.EDITOR,
+            p.compactOwner(true, true, false, true, true, true))
+        org.junit.Assert.assertEquals(AccessoryPriorityPolicy.CompactOwner.NONE,
+            p.compactOwner(true, true, true, true, true, true))
+        org.junit.Assert.assertEquals(AccessoryPriorityPolicy.CompactOwner.CLIPBOARD,
+            p.compactOwner(true, true, false, true, true, false))
+        org.junit.Assert.assertEquals(AccessoryPriorityPolicy.CompactOwner.NONE,
+            p.compactOwner(false, true, false, true, true, true))
+        org.junit.Assert.assertEquals(AccessoryPriorityPolicy.CompactOwner.NONE,
+            p.compactOwner(true, false, false, true, true, true))
+    }
+
     @Test fun ordinaryEmptyRowAndProviderAreIndependentOfDecoderResults() {
         assertTrue(AccessoryPriorityPolicy.showContentRow(false, true, true, false, false, true))
         assertFalse(AccessoryPriorityPolicy.showContentRow(false, true, true, false, false, false))

@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.inputmethod.InputConnection
+import android.widget.Toast
+import helium314.keyboard.latin.voice.AndroidVoiceRecoveryStoreFactory
+import helium314.keyboard.latin.voice.OfflineVoiceEngine
+import helium314.keyboard.latin.voice.PrivateVoiceStreamingPipeline
+import helium314.keyboard.latin.voice.VoiceModelChoice
+import helium314.keyboard.latin.voice.VoiceNoiseChoice
+import helium314.keyboard.latin.voice.VoiceRecoveryCheckpointCodec
+import helium314.keyboard.latin.voice.VoiceRecoveryCheckpointStore
+import helium314.keyboard.latin.voice.VoiceRecoveryCheckpointWriter
+import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Main-looper owner of saved-audio affordance and one explicit recovery job.
+ * Storage and original PCM replay are serialized off main. No editor text or
+ * identity is written to disk. An unmatchable destination always needs consent.
+ */
+internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
+    private val main = Handler(Looper.getMainLooper())
+    private var writer: VoiceRecoveryCheckpointWriter? = null
+    private var writerPrivacy: AtomicBoolean? = null
+    private var recording = false
+    private var scanPending = false
+    private var records = emptyList<VoiceRecoveryCheckpointStore.Recording>()
+    private val revoked = LinkedHashSet<UUID>()
+    private var origin: Origin? = null
+    private var cachedResult: Pair<UUID, String>? = null
+    private var pipeline: PrivateVoiceStreamingPipeline? = null
+    private var recovering: UUID? = null
+    private var confirmationPending = false
+    @Volatile private var generation = 0L
+    private var footer: BoardFooterView? = null
+    private var expiryId: UUID? = null
+    private val expiry = Runnable { expiryId = null; cancelRecovery(); refresh(); scan() }
+
+    private data class Origin(val id: UUID, val epoch: Long, val selection: Int, var partial: Boolean)
+    private data class Destination(val connection: InputConnection, val epoch: Long,
+        val selectionEpoch: Long, val start: Int, val suffix: String?)
+    val busy: Boolean get() = recovering != null || confirmationPending
+
+    fun beginCapture(selection: Int) : VoiceRecoveryCheckpointWriter? {
+        if (busy) return null
+        recording = true
+        ime.clearAudioRecoveryAccessory()
+        if (!ime.mayRecoverVoiceAudio()) return null
+        val permitted = AtomicBoolean(true)
+        val capturedWall = System.currentTimeMillis()
+        val capturedElapsed = SystemClock.elapsedRealtime()
+        val w = VoiceRecoveryCheckpointWriter(
+            { AndroidVoiceRecoveryStoreFactory.open(ime) { permitted.get() } },
+            { AndroidVoiceRecoveryStoreFactory.clock(ime).copy(wall = capturedWall, elapsed = capturedElapsed) }, storage,
+            { outcome -> main.post {
+                VoiceAudioRecoveryDiagnostics.outcome = outcome.status.name
+                if (outcome.status == VoiceRecoveryCheckpointWriter.Status.CONFLICT && recording)
+                    toast(R.string.board_voice_recovery_conflict)
+                if (!recording) scan()
+            } })
+        writer = w
+        writerPrivacy = permitted
+        origin = Origin(w.id, ime.editorGeneration(), selection, false)
+        cachedResult = null
+        if (!w.start()) {
+            writer = null
+            writerPrivacy = null
+            origin = null
+            toast(R.string.board_voice_recovery_failed)
+            return null
+        }
+        return w
+    }
+
+    fun partialWritten() { origin?.partial = true }
+    fun captureFinished() { writer?.finish() }
+
+    /** Capture has already been stopped. Keep only a valid complete result in RAM. */
+    fun endCapture(remove: Boolean, completeText: String? = null, privacy: Boolean = false) {
+        val w = writer
+        writer = null
+        recording = false
+        if (privacy) writerPrivacy?.set(false)
+        writerPrivacy = null
+        if (w != null) {
+            if (remove || privacy) {
+                w.discard()
+                revoke(w.id)
+                if (origin?.id == w.id) origin = null
+                cachedResult = null
+            } else {
+                w.finish()
+                cachedResult = completeText?.takeIf { it.length <= 262144 }?.let { w.id to it }
+            }
+        }
+        scan()
+    }
+
+    fun onEditorLost() {
+        main.removeCallbacks(expiry)
+        expiryId = null
+        cancelRecovery()
+        origin = null
+        cachedResult = null
+        ime.clearAudioRecoveryAccessory()
+    }
+
+    fun privacyBoundary() {
+        main.removeCallbacks(expiry)
+        expiryId = null
+        cancelRecovery()
+        cachedResult = null
+        origin = null
+        ime.clearAudioRecoveryAccessory()
+    }
+
+    /** Lifecycle/terminal calls only; the suggestion hot path uses cached metadata. */
+    fun scan() {
+        if (recording || scanPending || !ime.mayRecoverVoiceAudio()) return
+        scanPending = true
+        if (!submit {
+            val result = runCatching { AndroidVoiceRecoveryStoreFactory.scan(ime) }
+            main.post {
+                scanPending = false
+                val available = result.getOrNull()
+                if (available != null) revoked.retainAll(available.map { it.id }.toSet())
+                records = available.orEmpty().filterNot { it.id in revoked }
+                VoiceAudioRecoveryDiagnostics.count = records.size
+                VoiceAudioRecoveryDiagnostics.checkpoints = records.firstOrNull()?.checkpointCount ?: 0
+                VoiceAudioRecoveryDiagnostics.durationMs = (records.firstOrNull()?.sampleCount ?: 0) * 1000L / 16000L
+                refresh()
+            }
+        }) scanPending = false
+    }
+
+    private fun isFresh(record: VoiceRecoveryCheckpointStore.Recording): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        return now >= record.created.elapsed && now - record.created.elapsed < VoiceRecoveryCheckpointCodec.RETENTION_MS &&
+            VoiceRecoveryCheckpointCodec.eligible(record.created,
+                VoiceRecoveryCheckpointCodec.Clock(System.currentTimeMillis(), now, record.created.boot))
+    }
+
+    fun refresh(): Boolean {
+        val item = records.firstOrNull { it.id !in revoked && isFresh(it) }
+        if (recording || item == null || !ime.mayShowVoiceAudioRecovery()) {
+            ime.clearAudioRecoveryAccessory()
+            return false
+        }
+        if (expiryId != item.id) {
+            main.removeCallbacks(expiry)
+            expiryId = item.id
+            main.postDelayed(expiry, (item.created.elapsed + VoiceRecoveryCheckpointCodec.RETENTION_MS -
+                SystemClock.elapsedRealtime()).coerceAtLeast(1))
+        }
+        return ime.showAudioRecoveryAccessory(item.id.toString(), recovering != null && !confirmationPending,
+            Runnable { recover(item) }, Runnable { discard(item) })
+    }
+
+    private fun destination(): Destination? {
+        if (!ime.mayShowVoiceAudioRecovery()) return null
+        val c = ime.currentInputConnection ?: return null
+        val rich = ime.mInputLogic.mConnection
+        val start = rich.expectedSelectionStart
+        if (start < 0 || start != rich.expectedSelectionEnd) return null
+        val suffix = runCatching { c.getTextBeforeCursor(32, 0)?.toString() }.getOrNull()
+        return Destination(c, ime.editorGeneration(), ime.voiceRecoverySelectionGeneration(), start, suffix)
+    }
+    private fun current(d: Destination): Boolean {
+        if (!ime.mayShowVoiceAudioRecovery() || ime.currentInputConnection !== d.connection ||
+            ime.editorGeneration() != d.epoch || ime.voiceRecoverySelectionGeneration() != d.selectionEpoch) return false
+        val rich = ime.mInputLogic.mConnection
+        return rich.expectedSelectionStart == d.start && rich.expectedSelectionEnd == d.start &&
+            runCatching { d.connection.getTextBeforeCursor(32, 0)?.toString() == d.suffix }.getOrDefault(false)
+    }
+
+    private fun recover(item: VoiceRecoveryCheckpointStore.Recording) {
+        if (recording || busy || item.id in revoked || !isFresh(item) || item !in records) return
+        val d = destination() ?: return
+        val known = cachedResult?.takeIf { it.first == item.id }?.second
+        val model = if (known == null) VoiceModelChoice.active(ime) else null
+        if (known == null && model == null) { toast(R.string.board_voice_offline_model_missing); return }
+        recovering = item.id
+        val job = ++generation
+        footer = ime.voiceRecoveryFooter()
+        footer?.showDictationProcessing(offline = true)
+        VoiceAudioRecoveryDiagnostics.outcome = "DECODING"
+        refresh()
+        var incomplete = false
+        val decoder = model?.let { pack -> PrivateVoiceStreamingPipeline(ime, OfflineVoiceEngine.forKeyboard(ime, pack),
+            VoiceNoiseChoice.selected(ime), onDone = { answer ->
+                if (generation == job && recovering == item.id) {
+                    pipeline = null
+                    val text = answer.getOrNull()?.trim().orEmpty()
+                    if (incomplete || text.isBlank() || text.length > 262144 ||
+                        text.any { it in '\u0900'..'\u097F' || it in '\uA8E0'..'\uA8FF' }) {
+                        failed(job)
+                    } else deliver(item, d, text, job)
+                }
+            }, onIncomplete = { incomplete = true }) }
+        pipeline = decoder
+        if (!submit {
+            var frames: List<ByteArray> = emptyList()
+            try {
+                // Verify every checkpoint, even when a complete in-memory result can be reused.
+                frames = AndroidVoiceRecoveryStoreFactory.open(ime) { generation == job }.read(item)
+                if (generation != job) return@submit
+                if (known != null && known.isNotBlank()) {
+                    main.post {
+                        if (generation == job && recovering == item.id) {
+                            decoder?.cancel()
+                            pipeline = null
+                            deliver(item, d, known, job)
+                        }
+                    }
+                } else {
+                    for (frame in frames) {
+                        if (generation != job) return@submit
+                        checkNotNull(decoder).append(frame, frame.size)
+                    }
+                    if (generation == job) checkNotNull(decoder).finishCapture()
+                }
+            } catch (_: Exception) {
+                main.post { if (generation == job) failed(job) }
+            } finally { frames.forEach { it.fill(0) } }
+        }) failed(job)
+    }
+
+    private fun deliver(item: VoiceRecoveryCheckpointStore.Recording, d: Destination, text: String, job: Long) {
+        if (generation != job || item.id in revoked || !isFresh(item) || !current(d)) {
+            failed(job); return
+        }
+        val o = origin
+        // A process restart, moved destination, or possibly committed live draft is
+        // ambiguous. Never append the full paragraph without deliberate consent.
+        val ambiguous = VoiceRecoveryDeliverySafety.requiresConfirmation(
+            o != null && o.id == item.id && o.epoch == d.epoch && o.selection == d.start,
+            o?.partial != false, d.suffix == null,
+            d.suffix?.endsWith(text.takeLast(minOf(32, text.length))) == true)
+        footer?.showDictationProcessing(false)
+        footer = null
+        fun insert() {
+            if (generation != job || recovering != item.id || item.id in revoked || !isFresh(item) || !current(d)) {
+                failed(job); return
+            }
+            val verified = runCatching { ime.commitAudioRecoveryText(text, d.connection, d.epoch, d.start) }.getOrDefault(false)
+            finishJob()
+            if (verified) {
+                VoiceAudioRecoveryDiagnostics.outcome = "INSERTED"
+                revoke(item.id)
+                cachedResult = null
+            } else {
+                origin?.takeIf { it.id == item.id }?.partial = true
+                VoiceAudioRecoveryDiagnostics.outcome = "INSERT_UNCERTAIN"
+                toast(R.string.board_voice_recovery_uncertain)
+            }
+            refresh()
+        }
+        if (ambiguous) {
+            confirmationPending = true
+            refresh()
+            if (!ime.confirmAudioRecoveryInsert(Runnable { insert() }, Runnable { failed(job, false) })) failed(job, false)
+        } else insert()
+    }
+
+    private fun failed(job: Long, feedback: Boolean = true) {
+        if (generation != job) return
+        finishJob()
+        VoiceAudioRecoveryDiagnostics.outcome = "RETRY_AVAILABLE"
+        if (feedback && ime.isInputViewShown) toast(R.string.board_voice_recovery_failed)
+        refresh()
+    }
+
+    private fun finishJob() {
+        generation++
+        pipeline?.cancel()
+        pipeline = null
+        recovering = null
+        confirmationPending = false
+        ime.dismissAudioRecoveryConfirmation()
+        footer?.showDictationProcessing(false)
+        footer = null
+    }
+    fun cancelRecovery() {
+        if (busy) finishJob()
+    }
+
+    private fun discard(item: VoiceRecoveryCheckpointStore.Recording) {
+        if (records.none { it.id == item.id } || !ime.mayShowVoiceAudioRecovery()) return
+        cancelRecovery()
+        if (origin?.id == item.id) origin = null
+        if (cachedResult?.first == item.id) cachedResult = null
+        AudioAndHapticFeedbackManager.getInstance().performImportantActionConfirmation()
+        revoke(item.id)
+    }
+
+    private fun revoke(id: UUID) {
+        revoked.add(id)
+        records = records.filterNot { it.id == id }
+        ime.clearAudioRecoveryAccessory()
+        if (!submit {
+            val result = runCatching { AndroidVoiceRecoveryStoreFactory.revoke(ime, id) }
+            main.post {
+                VoiceAudioRecoveryDiagnostics.outcome = if (result.isSuccess) "REVOKED" else "REVOKE_FAILED"
+                if (result.isSuccess) revoked.remove(id)
+                if (result.isFailure && ime.isInputViewShown) toast(R.string.board_voice_recovery_cleanup_failed)
+                scan()
+            }
+        }) {
+            VoiceAudioRecoveryDiagnostics.outcome = "REVOKE_FAILED"
+            toast(R.string.board_voice_recovery_cleanup_failed)
+        }
+        refresh()
+    }
+    private fun toast(message: Int) { Toast.makeText(ime, message, Toast.LENGTH_SHORT).show() }
+
+    companion object {
+        // One process-wide executor prevents simultaneous writer/scan/delete races.
+        private val storage = ThreadPoolExecutor(1, 1, 30L, TimeUnit.SECONDS,
+            ArrayBlockingQueue(16), { work ->
+                Thread(work, "brrBoard-audio-recovery").apply { isDaemon = true }
+            }).apply { allowCoreThreadTimeOut(true) }
+        private fun submit(work: () -> Unit): Boolean = try {
+            storage.execute { work() }
+            true
+        } catch (_: RejectedExecutionException) { false }
+    }
+}
+
+internal object VoiceRecoveryDeliverySafety {
+    fun requiresConfirmation(originalDestination: Boolean, priorInsertionPossible: Boolean,
+                             unknownSuffix: Boolean, matchingSuffix: Boolean): Boolean =
+        !originalDestination || priorInsertionPossible || unknownSuffix || matchingSuffix
+}
+
+/** Content-free bounded diagnostics only. */
+internal object VoiceAudioRecoveryDiagnostics {
+    @Volatile var outcome = "IDLE"
+    @Volatile var count = 0
+    @Volatile var checkpoints = 0
+    @Volatile var durationMs = 0L
+    fun report() = "voice_recovery=" + outcome + " available=" + count +
+        " checkpoints=" + checkpoints + " duration_ms=" + durationMs + " format=pcm16_mono_16000"
+}

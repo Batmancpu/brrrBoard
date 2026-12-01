@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Correct prediction strip and native autofill reliability (Batch 3 R01)",
+  "summary": "Private offline voice recording recovery (Batch 5)",
   "changes": [
     {
-      "title": "Default-visible ordinary predictions",
-      "detail": "Reserve natural-language chat and search suggestion geometry through idle and pending results; keep explicit hidden modes, protected fields and user prediction choices independent."
+      "title": "Recover interrupted voice recordings",
+      "detail": "Keep eligible original PCM in authenticated, device-private checkpoints for explicit offline replay after interruptions. Two bounded slots preserve older recordings instead of replacing them."
     },
     {
-      "title": "Native inline autofill lifecycle",
-      "detail": "Accept platform-owned responses without a premature request-epoch veto, bind rendering to the current editor and actual view readiness, and support flexible provider chip dimensions."
+      "title": "Contextual recovery action",
+      "detail": "Use the existing suggestion accessory slot, with provider and protected-field priority, cyan processing feedback and long-press discard."
     },
     {
-      "title": "Device diagnostics",
-      "detail": "Include bounded content-free prediction, dictionary, geometry, ownership and native autofill outcomes in the copyable report for both regular Obtainium and compatibility editions."
+      "title": "Safe delivery and cleanup",
+      "detail": "Confirm ambiguous destinations, never auto-send a recovery, retain failed insertions, and remove verified successes or expired recordings. Private contexts are excluded."
     }
   ]
 }

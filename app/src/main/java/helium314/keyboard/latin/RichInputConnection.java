@@ -357,7 +357,12 @@ public final class RichInputConnection implements PrivateCommandPerformer {
      * @param text The text to commit. This may include styles.
      * @param newCursorPosition The new cursor position around the text.
      */
+    private boolean mLastVoiceCommitAccepted;
+    public void resetVoiceCommitReceipt() { mLastVoiceCommitAccepted = false; }
+    public boolean wasLastVoiceCommitAccepted() { return mLastVoiceCommitAccepted; }
+
     public void commitText(final CharSequence text, final int newCursorPosition) {
+        mLastVoiceCommitAccepted = false;
         if (DEBUG_BATCH_NESTING) checkBatchEdit();
         if (DEBUG_PREVIOUS_TEXT) checkConsistencyForDebug();
         if (DebugFlags.DEBUG_ENABLED)
@@ -392,7 +397,7 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 }
             }
             try {
-                mIC.commitText(mTempObjectForCommitText, newCursorPosition);
+                mLastVoiceCommitAccepted = mIC.commitText(mTempObjectForCommitText, newCursorPosition);
             } catch (Exception e) {
                 Log.w(TAG, "Exception in commitText", e);
             }

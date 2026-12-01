@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="board_voice_recover_audio">Recover saved voice recording</string>
+    <string name="board_voice_recovery_processing">Transcribing saved recording</string>
+    <string name="board_voice_recovery_discard">Discard saved recording</string>
+    <string name="board_voice_recovery_failed">Could not recover voice. Tap to retry.</string>
+    <string name="board_voice_recovery_uncertain">Voice insertion could not be verified. Recording kept.</string>
+    <string name="board_voice_recovery_cleanup_failed">Could not confirm recording deletion.</string>
+    <string name="board_voice_recovery_conflict">Saved recordings are full. This new take cannot be recovered.</string>
+    <string name="board_voice_recovery_confirm_title">Insert recovered voice?</string>
+    <string name="board_voice_recovery_confirm_message">The original text may already be present or this may be a different editor. Check your draft before inserting the recovered text at the current cursor.</string>
+    <string name="board_voice_recovery_insert">Insert text</string>
+</resources>

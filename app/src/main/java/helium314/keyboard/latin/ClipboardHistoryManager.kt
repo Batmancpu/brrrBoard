@@ -255,6 +255,7 @@ class ClipboardHistoryManager(
     private val recoveryScreenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                latinIME.invalidateAudioRecoveryForPrivacy()
                 smartSnippets.privacyBoundary()
                 clearRecoveredTranscripts()
                 invalidateChrome()

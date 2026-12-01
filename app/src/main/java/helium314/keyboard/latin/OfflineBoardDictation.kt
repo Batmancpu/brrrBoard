@@ -33,6 +33,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     // singleton here dereferences a null applicationContext in Robolectric and cold startup.
     // Resolve it on first offline action, after the IME has an attached Android Context.
     private var phase = Phase.IDLE
+    private val recovery = VoiceAudioRecoveryController(ime)
     private var source: KeyboardPcmAudioSource? = null
     private var streaming: PrivateVoiceStreamingPipeline? = null
     private var footer: BoardFooterView? = null
@@ -55,7 +56,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     }
 
     fun start(root: View?, holdToTalk: Boolean = false) {
-        if (phase != Phase.IDLE) return
+        if (phase != Phase.IDLE || recovery.busy) return
         val requestedAt = android.os.SystemClock.elapsedRealtime()
         val info = ime.currentInputEditorInfo ?: return
         val connection = ime.currentInputConnection ?: return
@@ -126,6 +127,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         val meter=VoiceVisualMeter()
         currentFooter.installVoiceMeter(meter)
         val firstPcm = java.util.concurrent.atomic.AtomicBoolean(false)
+        val checkpoint = recovery.beginCapture(start)
         val capture = KeyboardPcmAudioSource(
             context = ime,
             onRecordingStarted = {
@@ -149,6 +151,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                 if (count > 0 && firstPcm.compareAndSet(false, true))
                     helium314.keyboard.latin.voice.VoiceDenoiseMetrics.microphoneStarted(
                         android.os.SystemClock.elapsedRealtime() - requestedAt)
+                checkpoint?.append(bytes, count)
                 pipeline.append(bytes, count)
             },
             onCaptureFinished = { if (generation == id) finishCapture() },
@@ -184,6 +187,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         VoiceStopMetrics.captureReleased()
         VoiceSessionCrashTrail.note(ime, "MIC_CAPTURE_STOPPED")
         source = null
+        recovery.captureFinished()
         streaming?.finishCapture()
     }
 
@@ -213,17 +217,22 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                 privateMode = Settings.getValues().mIncognitoModeEnabled,
                 imeOptions = originalEditorInfo?.imeOptions ?: 0,
             )
-            finish(OfflineDictationExit.OTHER, clearDraft = outcome != VoiceTranscriptDeliveryPolicy.Outcome.INSERT)
-            if (outcome == VoiceTranscriptDeliveryPolicy.Outcome.INSERT) {
-                ime.onFinalizedVoiceTextInput(phrase, hadLiveDraft)
-                VoiceStopMetrics.dispatchReturned()
-                if (shouldSend) connection.performEditorAction(EditorInfo.IME_ACTION_SEND)
+            val insert = outcome == VoiceTranscriptDeliveryPolicy.Outcome.INSERT
+            val verified = if (insert) {
+                recovery.partialWritten() // Dispatch can become ambiguous even before a host receipt.
+                runCatching { ime.commitFinalVoiceWithReceipt(phrase, hadLiveDraft, connection, originalEditorGeneration, originalSelectionStart) }.getOrDefault(false)
+            } else false
+            if (insert) VoiceStopMetrics.dispatchReturned()
+            finish(OfflineDictationExit.OTHER, clearDraft = !insert,
+                successful = verified && !incomplete,
+                completeText = phrase.takeIf { !incomplete && it.isNotBlank() && !containsDevanagari(it) })
+            if (insert) {
+                if (shouldSend && verified && ime.currentInputConnection === connection)
+                    connection.performEditorAction(EditorInfo.IME_ACTION_SEND)
                 if (incomplete) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
+                else if (!verified) statusFooter?.showDictationError(R.string.board_voice_recovery_uncertain)
             } else if (validEditor) {
                 statusFooter?.showDictationError(R.string.board_voice_offline_failed)
-                // Never retry automatically or retain PCM. A noninserted valid final
-                // result can be recovered explicitly in the same still-safe editor.
-                ime.showVoiceRetryAccessory(phrase.takeIf { it.isNotBlank() && !containsDevanagari(it) })
             }
     }
 
@@ -233,15 +242,28 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     /** Editor loss, IME dismissal, failures and successful commits never imply Cancel. */
     fun cancel() = finish(OfflineDictationExit.OTHER)
 
-    /** A changed or detached editor discards all pending audio and transcript data. */
+    /** Interrupt capture immediately; retain eligible checkpointed original PCM. */
     fun onEditorLost() {
-        cancel()
+        if (ime.isVoiceRecoveryDeviceLocked()) invalidatePrivateRecovery() else cancel()
+        recovery.onEditorLost()
     }
 
-    private fun finish(reason: OfflineDictationExit, clearDraft: Boolean = true) {
+    fun invalidatePrivateRecovery() {
+        finish(OfflineDictationExit.OTHER, privacy = true)
+        recovery.privacyBoundary()
+    }
+
+    fun scanRecovery() = recovery.scan()
+    fun refreshRecoveryAccessory(): Boolean = recovery.refresh()
+
+    private fun finish(reason: OfflineDictationExit, clearDraft: Boolean = true,
+                       successful: Boolean = false, completeText: String? = null,
+                       privacy: Boolean = false) {
         val wasActive = phase != Phase.IDLE
         val wasProcessing = phase == Phase.DECODING && source == null
         val explicitDiscard = OfflineDictationFeedbackPolicy.showDiscard(reason, wasActive)
+        source?.close() // Stop requesting microphone frames before touching a possibly dead editor.
+        source = null
         if (explicitDiscard) {
             VoiceSessionCrashTrail.note(ime, "CANCELLED")
             // One session-owned confirmation for tap, hold-release and TalkBack.
@@ -269,8 +291,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         if (wasActive) ime.onBoardDictationLifecycle(false)
         streaming?.cancel()
         streaming = null
-        source?.close()
-        source = null
+        if (wasActive) recovery.endCapture(explicitDiscard || successful, completeText, privacy)
         originalConnection = null
         originalEditorInfo = null
         originalEditorGeneration = -1L
@@ -295,7 +316,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         VoiceSessionCrashTrail.note(ime, "FAILED")
         cancel()
         f?.showDictationError(message)
-        if (eligible && message == R.string.board_voice_offline_failed) ime.showVoiceRetryAccessory(null)
+        if (eligible && message == R.string.board_voice_offline_failed) recovery.refresh()
     }
 
     private fun sameEditor(connection: InputConnection): Boolean =
@@ -343,6 +364,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             if (composingVoiceDraft.isEmpty()) ime.mInputLogic.preparePrivateVoiceDraft()
             if (rich.setVoiceComposingText(originalSelectionStart, composingVoiceDraft, text)) {
                 composingVoiceDraft = text
+                recovery.partialWritten()
                 if (phase == Phase.DECODING) VoiceStopMetrics.drainPartial()
             } else {
                 // Editors can reject composing spans. Keep recording and defer delivery

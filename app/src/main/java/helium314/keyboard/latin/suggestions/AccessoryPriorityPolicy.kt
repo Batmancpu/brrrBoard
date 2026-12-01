@@ -7,9 +7,11 @@ object AccessoryPriorityPolicy {
     enum class CompactOwner { NONE, CLIPBOARD, EDITOR }
 
     /** Full paste/provider content and explicit toolbar states never share the compact slot. */
+    @JvmOverloads
     fun compactOwner(show: Boolean, fits: Boolean, external: Boolean,
-                     clipboard: Boolean, editor: Boolean): CompactOwner = when {
+                     clipboard: Boolean, editor: Boolean, recoveryPriority: Boolean = false): CompactOwner = when {
         !show || !fits || external -> CompactOwner.NONE
+        recoveryPriority && editor -> CompactOwner.EDITOR
         clipboard -> CompactOwner.CLIPBOARD
         editor -> CompactOwner.EDITOR
         else -> CompactOwner.NONE

@@ -106,6 +106,31 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertIn("board_voice_partial_transcript", self.dictation)
         self.assertIn("onIncomplete()", self.pipeline)
 
+    def test_voice_recovery_production_integration(self):
+        recovery = (SOURCE / "latin/VoiceAudioRecoveryController.kt").read_text()
+        factory = (SOURCE / "latin/voice/AndroidVoiceRecoveryStoreFactory.kt").read_text()
+        ime = (SOURCE / "latin/LatinIME.java").read_text()
+        strip = (SOURCE / "latin/suggestions/SuggestionStripView.kt").read_text()
+        self.assertLess(self.dictation.index("checkpoint?.append(bytes, count)"),
+                        self.dictation.index("pipeline.append(bytes, count)"))
+        self.assertIn("source?.close()", self.dictation)
+        self.assertIn("recovery.endCapture(explicitDiscard || successful", self.dictation)
+        self.assertIn("PrivateVoiceStreamingPipeline", recovery)
+        self.assertIn("VoiceModelChoice.active", recovery)
+        self.assertNotIn("KeyboardPcmAudioSource", recovery)
+        self.assertNotIn("performEditorAction", recovery)
+        self.assertIn("generation != job", recovery)
+        self.assertIn("confirmAudioRecoveryInsert", recovery)
+        self.assertIn("if (verified)", recovery)
+        self.assertIn("noBackupFilesDir", factory)
+        self.assertIn("AndroidKeyStore", factory)
+        self.assertIn("isDeviceProtectedStorage", factory)
+        self.assertIn("isDeviceLocked", factory)
+        self.assertIn("mOfflineDictation.invalidatePrivateRecovery()", ime)
+        self.assertIn("mOfflineDictation.onEditorLost()", ime)
+        self.assertIn("ic_board_context_voice_retry", strip)
+        self.assertIn("symmetric = editVisible && audioRecoveryKey != null", strip)
+
     def test_removed_model_ab_test_has_no_live_app_entrypoint(self):
         self.assertFalse((SOURCE / "latin/voice/VoiceNoiseLab.kt").exists())
         self.assertFalse((SOURCE / "settings/screens/VoiceNoiseLabScreen.kt").exists())

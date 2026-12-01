@@ -305,19 +305,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var editorAccessoryExpiry: Runnable? = null
     private var editorAccessoryDeadline = 0L
     private var contextualAccessoryKey: String? = null
+    private var audioRecoveryKey: String? = null
+    private var audioRecoveryProcessing = false
 
-    private fun setAccessoryMargin(target: View, inset: Int) {
+    private fun setAccessoryMargin(target: View, inset: Int, symmetric: Boolean = false) {
         val params = target.layoutParams as FrameLayout.LayoutParams
         // Only the live right-edge action needs space. No phantom left paste slot.
-        if (params.marginStart == 0 && params.marginEnd == inset) return
-        params.marginStart = 0
+        val start = if (symmetric) inset else 0
+        if (params.marginStart == start && params.marginEnd == inset) return
+        params.marginStart = start
         params.marginEnd = inset
         target.layoutParams = params
     }
 
-    private fun setPredictionAccessoryMargins(inset: Int) {
-        setAccessoryMargin(suggestionsStrip, inset)
-        setAccessoryMargin(suggestionsChipScroll, inset)
+    private fun setPredictionAccessoryMargins(inset: Int, symmetric: Boolean = false) {
+        setAccessoryMargin(suggestionsStrip, inset, symmetric)
+        setAccessoryMargin(suggestionsChipScroll, inset, symmetric)
     }
 
     private fun clearClipboardAccessory() {
@@ -349,22 +352,52 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** Reuse the same compact slot, with no clipboard payload or second action. */
     fun showEditorAccessory(iconId: Int, labelId: Int, callback: Runnable) {
+        if (audioRecoveryKey != null) return
+        showEditorAccessoryInternal(iconId, labelId, callback, null, false, null)
+    }
+
+    fun showAudioRecoveryAccessory(key: String, processing: Boolean,
+                                   callback: Runnable, discard: Runnable): Boolean {
+        if (audioRecoveryKey == key && audioRecoveryProcessing == processing &&
+            editorAccessory?.isShown == true) return true
+        val mode = Settings.getValues().mToolbarMode
+        if (!isShown || toolbarContainer.isVisible || isAccessPointMenuShowing() || isPinnedToolbarDragActive ||
+            (mode != ToolbarMode.EXPANDABLE && mode != ToolbarMode.SUGGESTION_STRIP) ||
+            !ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density) ||
+            clipboardAccessory?.isVerificationCode == true || isShowingMoreSuggestionPanel ||
+            contextualAccessoryKey?.let { it.startsWith("personal:") || it.startsWith("proton:") } == true) return false
+        val clip = clipboardAccessory
+        if (clip != null && !clip.isVerificationCode && !clip.compact) moveClipboardToCompact()
+        return showEditorAccessoryInternal(R.drawable.ic_board_context_voice_retry,
+            if (processing) R.string.board_voice_recovery_processing else R.string.board_voice_recover_audio,
+            callback, key, processing, discard)
+    }
+
+    fun clearAudioRecoveryAccessory() {
+        if (audioRecoveryKey != null) clearEditorAccessory()
+    }
+
+    private fun showEditorAccessoryInternal(iconId: Int, labelId: Int, callback: Runnable,
+                                            recoveryKey: String?, processing: Boolean,
+                                            discard: Runnable?): Boolean {
         clearEditorAccessory()
         val mode = Settings.getValues().mToolbarMode
-        if (!isShown || isExternalSuggestionVisible || clipboardAccessory?.hasLiveChrome == true ||
+        if (!isShown || isExternalSuggestionVisible ||
+            (clipboardAccessory?.hasLiveChrome == true && (recoveryKey == null || clipboardAccessory?.isVerificationCode == true)) ||
             (mode != ToolbarMode.EXPANDABLE && mode != ToolbarMode.SUGGESTION_STRIP) ||
             toolbarContainer.isVisible || isAccessPointMenuShowing() || isPinnedToolbarDragActive ||
-            !ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density)) return
+            !ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density)) return false
         val binding = helium314.keyboard.latin.databinding.ClipboardSuggestionBinding.inflate(
             LayoutInflater.from(context), suggestionsMiddleContainer, false)
         val accessory = binding.root
         val colors = Settings.getValues().mColors
         accessory.layoutDirection = layoutDirection
         accessory.configure(colors, "", false)
-        val icon = androidx.core.content.ContextCompat.getDrawable(context, iconId)?.mutate() ?: return
+        val icon = androidx.core.content.ContextCompat.getDrawable(context, iconId)?.mutate() ?: return false
         val size = 22.dpToPx(resources)
         icon.setBounds(0, 0, size, size)
-        colors.setColor(icon, ColorType.SUGGESTION_AUTO_CORRECT)
+        if (processing) icon.setTint(helium314.keyboard.latin.FooterIndicatorPolicy.processingTint(KeyboardTheme.isDarkThemeActive(context)))
+        else colors.setColor(icon, ColorType.SUGGESTION_AUTO_CORRECT)
         binding.clipboardSuggestionChrome.apply {
             setCompoundDrawablesRelative(icon, null, null, null)
             contentDescription = resources.getString(labelId)
@@ -375,22 +408,44 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 val owner = AccessoryPriorityPolicy.compactOwner(
                     !toolbarContainer.isVisible && !isAccessPointMenuShowing() && !isPinnedToolbarDragActive,
                     ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density),
-                    isExternalSuggestionVisible, clipboardAccessory?.hasLiveChrome == true, true)
-                clearEditorAccessory()
-                if (fresh && owner == AccessoryPriorityPolicy.CompactOwner.EDITOR) callback.run()
+                    isExternalSuggestionVisible, clipboardAccessory?.hasLiveChrome == true, true,
+                    recoveryKey != null && clipboardAccessory?.isVerificationCode != true)
+                if (!fresh || owner != AccessoryPriorityPolicy.CompactOwner.EDITOR || processing) return@setOnClickListener
+                if (recoveryKey == null) clearEditorAccessory()
+                callback.run()
+            }
+            if (discard != null) {
+                setOnLongClickListener {
+                    if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome) {
+                        discard.run()
+                        true
+                    } else false
+                }
+                androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
+                    androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    resources.getString(R.string.board_voice_recovery_discard)) { _, _ ->
+                    if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome) {
+                        discard.run(); true
+                    } else false
+                }
             }
         }
         accessory.setCompactMode(true)
         editorAccessory = accessory
         editorAccessoryLabel = labelId
-        editorAccessoryDeadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+        audioRecoveryKey = recoveryKey
+        audioRecoveryProcessing = processing
+        editorAccessoryDeadline = if (recoveryKey != null) Long.MAX_VALUE else android.os.SystemClock.elapsedRealtime() + 10_000L
         suggestionsMiddleContainer.addView(accessory, FrameLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         updateSuggestionContainersVisibility(true)
         if (accessory.isVisible) accessory.reveal()
-        val expiry = Runnable { if (editorAccessory === accessory) clearEditorAccessory() }
-        editorAccessoryExpiry = expiry
-        postDelayed(expiry, 10_000L)
+        if (recoveryKey == null) {
+            val expiry = Runnable { if (editorAccessory === accessory) clearEditorAccessory() }
+            editorAccessoryExpiry = expiry
+            postDelayed(expiry, 10_000L)
+        }
+        return accessory.isVisible
     }
 
     /** Explicit, short-lived BR Context action in the existing suggestion accessory slot. */
@@ -398,6 +453,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun showContextualEditorAccessory(iconId: Int, displayText: String, actionKey: String,
                                       callback: Runnable, showLabel: Boolean = false,
                                       secondaryAction: Runnable? = null) {
+        if (audioRecoveryKey != null && !actionKey.startsWith("personal:") && !actionKey.startsWith("proton:")) return
         if (displayText.isBlank() || displayText.length > (if (showLabel) 96 else 48) ||
             actionKey.length > 96) {
             clearEditorAccessory()
@@ -476,6 +532,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         editorAccessoryLabel = 0
         editorAccessoryDeadline = 0L
         contextualAccessoryKey = null
+        audioRecoveryKey = null
+        audioRecoveryProcessing = false
         editorAccessoryExpiry?.let { removeCallbacks(it) }
         editorAccessoryExpiry = null
         suggestionsMiddleContainer.removeView(accessory)
@@ -491,14 +549,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val owner = AccessoryPriorityPolicy.compactOwner(show, fits, isExternalSuggestionVisible,
             clip?.compact == true && clip.hasLiveChrome,
             edit?.hasLiveChrome == true &&
-                AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(), editorAccessoryDeadline))
+                AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(), editorAccessoryDeadline),
+            audioRecoveryKey != null && clip?.isVerificationCode != true)
         val clipVisible = owner == AccessoryPriorityPolicy.CompactOwner.CLIPBOARD
         if (clip?.compact == true) clip.isVisible = clipVisible
         val editVisible = owner == AccessoryPriorityPolicy.CompactOwner.EDITOR
         edit?.isVisible = editVisible
         if (editVisible) edit?.reveal()
         setPredictionAccessoryMargins(if (clipVisible) clip?.sideWidth ?: 0
-            else if (editVisible) edit?.sideWidth ?: 0 else 0)
+            else if (editVisible) edit?.sideWidth ?: 0 else 0,
+            symmetric = editVisible && audioRecoveryKey != null)
     }
     private var isPinnedToolbarDragActive = false
     private var isAccessPointMenuOpen = false
@@ -1055,7 +1115,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {
-        if (view != null) clearEditorAccessory()
+        val recoveryOwnsOptional = audioRecoveryKey != null && view is ClipboardAccessoryView &&
+            !view.isVerificationCode && !addCloseButton
+        if (view != null && !recoveryOwnsOptional) clearEditorAccessory()
         if (view is ClipboardAccessoryView && !view.retired && !addCloseButton) {
             val same = clipboardAccessory === view
             if (same && view.parent === suggestionsStrip && !view.compact) {
@@ -1076,8 +1138,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             // must not retain disabled words indefinitely. Re-expand the same
             // bound view when there are no live word targets; never renew timers.
             val liveWords = wordViews.any { it.isEnabled && it.tag is Int }
-            if (!view.isSmartSnippet && !view.isVerificationCode && ClipboardAccessoryPolicy.preferCompact(hasTypedInCurrentSession,
-                    shouldShowSuggestionContent(), liveWords, isExternalSuggestionVisible)) {
+            if (recoveryOwnsOptional || (!view.isSmartSnippet && !view.isVerificationCode && ClipboardAccessoryPolicy.preferCompact(hasTypedInCurrentSession,
+                    shouldShowSuggestionContent(), liveWords, isExternalSuggestionVisible))) {
                 moveClipboardToCompact()
                 updateSuggestionContainersVisibility(true)
                 return
@@ -1217,7 +1279,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        post { if (isAttachedToWindow) recordPredictionGeometry() }
+        post {
+            if (isAttachedToWindow) {
+                recordPredictionGeometry()
+                if (::listener.isInitialized)
+                    (listener as? helium314.keyboard.latin.LatinIME)?.refreshAudioRecoveryAccessory()
+            }
+        }
         // Called by the framework when the size is known. Show the important notice if applicable.
         // This may be overridden by showing suggestions later, if applicable.
         pinnedKeys.post {
