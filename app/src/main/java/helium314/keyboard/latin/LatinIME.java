@@ -3071,7 +3071,7 @@ public class LatinIME extends InputMethodService implements
         }
         if (openProton == null) return false;
         mSuggestionStripView.showContextualEditorAccessory(R.drawable.ic_board_password_key,
-                getString(R.string.open_proton_pass), "proton:" + epoch, openProton, true);
+                getString(R.string.proton_pass_chip_label), "proton:" + epoch, openProton, true);
         return true;
     }
 

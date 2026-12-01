@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Browse saved clips safely in Incognito",
+  "summary": "Show Proton Pass once in the suggestion strip",
   "changes": [
     {
-      "title": "View clipboard history without pasting",
-      "detail": "Incognito can browse and search saved clipboard entries in a clearly marked view-only panel. Selecting text or screenshot entries cannot paste; clipboard learning, edits, and deletion remain disabled. Password and no-learning fields stay blocked."
+      "title": "Remove duplicate Proton Pass action",
+      "detail": "The suggestion strip now shows a single labeled Proton Pass action instead of a second launch icon for the same action. The separate footer shortcut and genuinely distinct secondary actions remain available."
     }
   ]
 }

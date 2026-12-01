@@ -275,6 +275,7 @@
     <string name="locales_with_dict">Languages with dictionaries</string>
     <!-- Preferences item for loading an external gesture typing library -->
     <string name="open_proton_pass">Open Proton Pass</string>
+    <string name="proton_pass_chip_label">Proton Pass</string>
     <string name="personal_vault_title">Personal Vault</string>
     <string name="personal_vault_description">Learns repeated keyboard submissions of email, name, and explicitly labeled PIN fields. Saved PINs are offered only in the original app.</string>
     <string name="personal_vault_unavailable">The vault is unavailable. You can erase it and start again.</string>

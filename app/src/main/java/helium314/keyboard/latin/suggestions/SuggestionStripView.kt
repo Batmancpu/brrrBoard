@@ -409,9 +409,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         binding.clipboardSuggestionChrome.apply {
             setCompoundDrawablesRelative(icon, null, null, null)
             contentDescription = if (secondaryAction == null) displayText else resources.getString(R.string.open_proton_pass)
-            if (showLabel && secondaryAction == null) importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            isVisible = true
-            setOnClickListener { runCurrent(secondaryAction ?: callback) }
+            isVisible = ContextualAccessoryActionPolicy.showTrailingAction(
+                showPrimaryLabel = showLabel,
+                hasDistinctSecondaryAction = secondaryAction != null)
+            importantForAccessibility = if (showLabel && secondaryAction == null)
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            if (isVisible) setOnClickListener { runCurrent(secondaryAction ?: callback) }
+            else setOnClickListener(null)
         }
         accessory.setCompactMode(!showLabel)
         if (showLabel) binding.clipboardSuggestionPaste.apply {
