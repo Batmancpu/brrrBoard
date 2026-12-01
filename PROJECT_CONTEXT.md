@@ -2,9 +2,9 @@
 
 Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
-## 2026-12-01 — Keep only original suggestion motion (release pending)
+## 2026-12-01 — Keep only original suggestion motion (v1.0.411 published)
 
-Owner asked to restore the v1.0.391 default suggestion animation and remove the style selector from Settings. Live `QuickTypeMotion` now always selects `SCALE`, including installs carrying an older alternate-style preference; the playground and selector were removed. Focused `QuickTypeMotionPolicyTest` passed. Exact-source CI, signed release and device check pending.
+Owner asked to restore the v1.0.391 default suggestion animation and remove the style selector from Settings. Live `QuickTypeMotion` now always selects `SCALE`, including installs carrying an older alternate-style preference; the playground and selector were removed. Focused `QuickTypeMotionPolicyTest` passed (12 tests). Source `e4a1f786d80f23d8b91254b15cc9cf0a09da380b`: [Debug CI #575](https://github.com/Batmancpu/brrrBoard/actions/runs/46575352687) and [Obtainium Release #411](https://github.com/Batmancpu/brrrBoard/actions/runs/46575352738) succeeded. Published [v1.0.411](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.411), asset `brrBoard.apk` (105,679,803 bytes, SHA-256 `5e9e8eaca270021eb45bb3605593fe4b66225f5867488fbfe4d908d12ee9518a`, [direct APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.411/brrBoard.apk)). Download verification confirms package/version 411, same Obtainium signer, valid APK v2/v3 signature and 16 KB alignment. Neither network permission appears in the APK. Handset animation pacing remains unverified.
 
 ## 2026-12-01 — Restore v1.0.391 keycaps
 
