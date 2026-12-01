@@ -175,7 +175,11 @@ public final class InputView extends FrameLayout {
             mToolbarDownY = event.getRawY();
             final View expandedToolbar = findViewById(R.id.access_point_menu_view);
             mDraggingExpandedToolbar = expandedToolbar != null && expandedToolbar.isShown();
-            final View swipeArea = mDraggingExpandedToolbar ? expandedToolbar : mSuggestionStrip;
+            // The inner suggestion view is measured to zero when its unused
+            // prediction strip collapses. The visible outer container retains
+            // its compact top-clearance touch area and owns this gesture.
+            final View swipeArea = mDraggingExpandedToolbar ? expandedToolbar
+                    : findViewById(R.id.strip_container);
             final View toolbarScroll = mDraggingExpandedToolbar
                     ? findViewById(R.id.access_point_scroll) : null;
             mMayDragToolbar = mOwner != null && swipeArea != null && swipeArea.isShown()
@@ -190,8 +194,8 @@ public final class InputView extends FrameLayout {
                 swipeArea.getLocationOnScreen(mStripLocation);
                 final float x = mToolbarDownX - mStripLocation[0];
                 final float y = mToolbarDownY - mStripLocation[1];
-                mMayDragToolbar = x >= 0 && x < swipeArea.getWidth()
-                        && y >= 0 && y < swipeArea.getHeight();
+                mMayDragToolbar = AccessoryHeaderGeometry.INSTANCE.containsPoint(
+                        x, y, swipeArea.getWidth(), swipeArea.getHeight());
                 if (mMayDragToolbar) {
                     mToolbarVelocity = VelocityTracker.obtain();
                     mToolbarVelocity.addMovement(event);

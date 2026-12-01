@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Restore the original suggestion animation",
+  "summary": "Restore swipe-down dismissal from the compact toolbar",
   "changes": [
     {
-      "title": "Keep the original suggestion motion",
-      "detail": "The v1.0.391 Scale suggestion animation is restored as the single live style. Its animation selector and preview have been removed from Settings."
+      "title": "Dismiss the keyboard from the compact toolbar",
+      "detail": "Swipe-down dismissal remains available after an unused suggestion strip collapses to its short top-clearance area."
     }
   ]
 }

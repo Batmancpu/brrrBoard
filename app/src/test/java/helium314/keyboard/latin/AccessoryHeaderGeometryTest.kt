@@ -19,4 +19,10 @@ class AccessoryHeaderGeometryTest {
         assertEquals(32, AccessoryHeaderGeometry.topClearancePx(100f, 2f))
         assertEquals(0, AccessoryHeaderGeometry.topClearancePx(24f, 0f))
     }
+    @Test fun compactCollapsedHeaderRemainsATouchableSwipeOrigin() {
+        val compactHeight = AccessoryHeaderGeometry.topClearancePx(24f, 1f)
+        assertTrue(compactHeight > 0)
+        assertTrue(AccessoryHeaderGeometry.containsPoint(120f, 4f, 360, compactHeight))
+        assertFalse(AccessoryHeaderGeometry.containsPoint(120f, 4f, 360, 0))
+    }
 }
