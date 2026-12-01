@@ -67,4 +67,46 @@ class ClipboardPrivacyPolicyTest {
                 ClipboardPrivacyPolicy.historyAccess(editor, incognito = true))
         }
     }
+
+    @Test fun passwordManagerPasteIsAnExplicitPrivateModeExceptionOnlyForPasswordFields() {
+        val password = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        assertTrue(ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            password, globalIncognito = false, appPrivateProfile = false,
+            secureApp = false, vaultPrivate = false))
+        assertFalse(ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            password, globalIncognito = true, appPrivateProfile = false,
+            secureApp = false, vaultPrivate = false))
+        assertFalse(ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            password, globalIncognito = false, appPrivateProfile = true,
+            secureApp = false, vaultPrivate = false))
+        assertFalse(ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            password, globalIncognito = false, appPrivateProfile = false,
+            secureApp = true, vaultPrivate = false))
+        assertFalse(ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            password, globalIncognito = false, appPrivateProfile = false,
+            secureApp = false, vaultPrivate = true))
+
+        val noLearning = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
+        assertFalse(ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            noLearning, globalIncognito = false, appPrivateProfile = false,
+            secureApp = false, vaultPrivate = false))
+    }
+
+    @Test fun passwordPasteReadsOnlyOnePlainTextItemAndNeverInterpretsScreenshotsAsText() {
+        assertEquals("copied secret", ClipboardPrivacyPolicy.passwordPasteText(
+            ClipData.newPlainText("label", "copied secret")))
+        assertNull(ClipboardPrivacyPolicy.passwordPasteText(
+            ClipData.newHtmlText("label", "text", "<b>text</b>")))
+        assertNull(ClipboardPrivacyPolicy.passwordPasteText(
+            ClipData.newRawUri("label", Uri.parse("content://example/screenshot"))))
+        val multiple = ClipData.newPlainText("label", "first").apply {
+            addItem(ClipData.Item("second"))
+        }
+        assertNull(ClipboardPrivacyPolicy.passwordPasteText(multiple))
+    }
 }

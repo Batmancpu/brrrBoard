@@ -106,6 +106,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private val hideUndoBarRunnable = Runnable { hideUndoBar() }
     private var searchMode = false
     private var snippetWorkspaceExpanded = false
+    private var passwordPasteOnlyPanel = false
 
     /** Share the established expanded Emoji/Search endpoint; never resize per page. */
     fun setSnippetWorkspaceExpanded(expanded: Boolean) {
@@ -441,9 +442,15 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private fun setupHeader(colors: Colors) {
         setupGlassLayers(colors)
         setupHeaderButton(clearButton, colors)
-        
-        val clearIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.CLEAR_CLIPBOARD.name, context)
-        clearButton.setImageDrawable(clearIcon)
+
+        val passwordPasteOnly = clipboardHistoryManager.isPasswordPasteOnly()
+        passwordPasteOnlyPanel = passwordPasteOnly
+        val headerAction = if (passwordPasteOnly) ToolbarKey.PASTE else ToolbarKey.CLEAR_CLIPBOARD
+        clearButton.setImageDrawable(
+            KeyboardIconsSet.instance.getNewDrawable(headerAction.name, context))
+        clearButton.contentDescription = context.getString(
+            if (passwordPasteOnly) R.string.clipboard_password_paste_action
+            else R.string.clear_clipboard)
 
         KeyboardTypeface.applyToTextView(
             titleView,
@@ -452,27 +459,33 @@ class ClipboardHistoryView @JvmOverloads constructor(
         )
         titleView.setTextColor(colors.get(ColorType.KEY_TEXT))
         val viewOnly = clipboardHistoryManager.isHistoryReadOnly()
-        titleView.text = if (viewOnly) "Clipboard · View only" else "Clipboard · Extract"
-        titleView.contentDescription = if (viewOnly)
+        titleView.text = when {
+            passwordPasteOnly -> context.getString(R.string.clipboard_password_paste_title)
+            viewOnly -> "Clipboard · View only"
+            else -> "Clipboard · Extract"
+        }
+        titleView.contentDescription = if (passwordPasteOnly)
+            context.getString(R.string.clipboard_password_paste_title)
+        else if (viewOnly)
             "Clipboard history is view only in Incognito. Selecting an item will not paste it."
         else "Extract items from the current clipboard. Long press for Smart snippets."
-        clearButton.visibility = if (viewOnly) View.INVISIBLE else View.VISIBLE
+        clearButton.visibility = if (viewOnly && !passwordPasteOnly) View.INVISIBLE else View.VISIBLE
         titleView.setOnClickListener {
             if (!searchMode && ::clipboardHistoryManager.isInitialized &&
-                !clipboardHistoryManager.isHistoryReadOnly())
+                !clipboardHistoryManager.isHistoryReadOnly() && !passwordPasteOnly)
                 clipboardHistoryManager.requestExtractCurrentClip()
         }
         titleView.setOnLongClickListener {
             if (searchMode || !::clipboardHistoryManager.isInitialized ||
-                clipboardHistoryManager.isHistoryReadOnly()) false else {
+                clipboardHistoryManager.isHistoryReadOnly() || passwordPasteOnly) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
         }
-        titleView.isClickable = !viewOnly
-        titleView.isLongClickable = !viewOnly
+        titleView.isClickable = !viewOnly && !passwordPasteOnly
+        titleView.isLongClickable = !viewOnly && !passwordPasteOnly
         androidx.core.view.ViewCompat.addAccessibilityAction(titleView,"Manage Smart snippets") { _,_ ->
             if (searchMode || !::clipboardHistoryManager.isInitialized ||
-                clipboardHistoryManager.isHistoryReadOnly()) false else {
+                clipboardHistoryManager.isHistoryReadOnly() || passwordPasteOnly) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
         }
@@ -598,9 +611,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val settings = Settings.getInstance()
         setupHeader(settings.current.mColors)
         setupUndoBar(settings.current.mColors)
+        val passwordPasteOnly = historyManager.isPasswordPasteOnly()
         historyManager.prepareClipboardHistory()
-        historyManager.setHistoryChangeListener(this)
-        clipboardAdapter.clipboardHistoryManager = historyManager
+        historyManager.setHistoryChangeListener(if (passwordPasteOnly) null else this)
+        clipboardAdapter.clipboardHistoryManager = if (passwordPasteOnly) null else historyManager
         if (searchMode) closeSearch(animate = false)
         clipboardAdapter.setSearchQuery("")
 
@@ -614,7 +628,19 @@ class ClipboardHistoryView @JvmOverloads constructor(
             KeyboardTypeface.applyToTextView(this)
             setTextColor(settings.current.mColors.get(ColorType.KEY_TEXT))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            if (passwordPasteOnly) {
+                setText(R.string.clipboard_password_paste_explanation)
+                visibility = View.VISIBLE
+            }
         }
+        clipboardRecyclerView.visibility = if (passwordPasteOnly) View.GONE else View.VISIBLE
+        recoveredSection.visibility = if (passwordPasteOnly) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.clipboard_search_header).visibility = View.GONE
+        findViewById<View>(R.id.clipboard_search_keyboard_host).visibility = View.GONE
+        findViewById<View>(R.id.bottom_row_keyboard).visibility =
+            if (passwordPasteOnly) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.clipboard_bottom_glass).visibility =
+            if (passwordPasteOnly) View.GONE else View.VISIBLE
         clipboardRecyclerView.apply {
             adapter = clipboardAdapter
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settings.current)
@@ -1077,7 +1103,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     override fun onClick(view: View) {
         if (view === clearButton) {
-            requestClearWithSlide()
+            if (!::clipboardHistoryManager.isInitialized) return
+            if (passwordPasteOnlyPanel) {
+                if (clipboardHistoryManager.isPasswordPasteOnly()) clipboardHistoryManager.requestPrimaryPaste()
+            } else if (!clipboardHistoryManager.isPasswordPasteOnly()) requestClearWithSlide()
         }
     }
 

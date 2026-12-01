@@ -938,10 +938,17 @@ class ClipboardHistoryManager(
         if (isDeviceLocked(latinIME)) return
         val editor = latinIME.currentInputEditorInfo
         val connection = latinIME.currentInputConnection
+        val passwordPasteOnly = isPasswordPasteOnly()
+        val attributes = latinIME.mSettings.current.mInputAttributes
+        // Password fields may expose only this user-initiated paste action.
+        // Other protected/no-learning fields and Incognito remain non-pasteable.
+        if (!passwordPasteOnly && (isHistoryPrivate() || attributes.mNoLearning ||
+                attributes.mVaultPrivateEditor)) return
         // Android may deny clipboard reads as focus changes; a denial is a no-op.
         val clip = try { clipboardManager.primaryClip } catch (_: Exception) { null } ?: return
         val sourceText = try {
-            if (clip.itemCount > 0 && clip.description?.hasMimeType("text/*") == true)
+            if (passwordPasteOnly) ClipboardPrivacyPolicy.passwordPasteText(clip)
+            else if (clip.itemCount > 0 && clip.description?.hasMimeType("text/*") == true)
                 clip.getItemAt(0).text?.toString() else null
         } catch (_: Exception) { null }
         val privateEditor = ClipboardPrivacyPolicy.isPrivateEditor(
@@ -970,7 +977,9 @@ class ClipboardHistoryManager(
                 .setPositiveButton(R.string.board_private_paste_confirm) { _, _ ->
                     if (isDeviceLocked(latinIME) || latinIME.editorGeneration() != expectedEpoch ||
                         latinIME.currentInputConnection !== connection ||
-                        latinIME.currentInputEditorInfo !== editor) return@setPositiveButton
+                        latinIME.currentInputEditorInfo !== editor ||
+                        isPasswordPasteOnly() != passwordPasteOnly ||
+                        (!passwordPasteOnly && isHistoryPrivate())) return@setPositiveButton
                     // Read one OS ClipData snapshot. Comparing and inserting from
                     // the same object closes a replacement race between two reads.
                     val confirmedClip = try { clipboardManager.primaryClip }
@@ -980,7 +989,10 @@ class ClipboardHistoryManager(
                     }
                         catch (_: Exception) { null }
                     if (confirmedReceipt != expectedReceipt) return@setPositiveButton
-                    val confirmedText = try { confirmedClip.getItemAt(0).text?.toString() }
+                    val confirmedText = try {
+                        if (passwordPasteOnly) ClipboardPrivacyPolicy.passwordPasteText(confirmedClip)
+                        else confirmedClip.getItemAt(0).text?.toString()
+                    }
                         catch (_: Exception) { null }
                     if (!confirmedText.isNullOrEmpty()) latinIME.onTextInput(confirmedText)
                 }
@@ -1056,7 +1068,23 @@ class ClipboardHistoryManager(
     private fun historyAccess() = ClipboardPrivacyPolicy.historyAccess(
         latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled)
 
+    fun isPasswordPasteOnly(): Boolean {
+        val editor = latinIME.currentInputEditorInfo
+        val packageName = editor?.packageName
+        val prefs = latinIME.prefs()
+        return ClipboardPrivacyPolicy.isPasswordPasteOnlyEditor(
+            editor,
+            globalIncognito = prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE,
+                Defaults.PREF_ALWAYS_INCOGNITO_MODE),
+            appPrivateProfile = helium314.keyboard.latin.settings.AppProfileStore
+                .get(latinIME, packageName).privateMode,
+            secureApp = helium314.keyboard.latin.settings.SecureAppsPolicy.isSecure(prefs, packageName),
+            vaultPrivate = latinIME.mSettings.current.mInputAttributes.mVaultPrivateEditor,
+        )
+    }
+
     private fun canBrowseHistory(): Boolean = !isDeviceLocked(latinIME) &&
+        !isPasswordPasteOnly() &&
         !latinIME.mSettings.current.mInputAttributes.mNoLearning &&
         !latinIME.mSettings.current.mInputAttributes.mVaultPrivateEditor &&
         historyAccess() != ClipboardPrivacyPolicy.HistoryAccess.BLOCKED
@@ -1077,8 +1105,14 @@ class ClipboardHistoryManager(
     fun clearDecryptedHistory() { cachedClipboardDao?.clearDecryptedHistory() }
 
     fun setHistoryChangeListener(listener: ClipboardDao.Listener?) {
-        clipboardDao?.listener = listener
-        if(listener==null) clearDecryptedHistory()
+        if (listener == null) {
+            // Closing a private panel must not instantiate the history database
+            // just to detach a listener that was never registered.
+            cachedClipboardDao?.let {
+                it.listener = null
+                it.clearDecryptedHistory()
+            }
+        } else clipboardDao?.listener = listener
     }
 
     private sealed class RecentClip(open val timeStamp: Long) {

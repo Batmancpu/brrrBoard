@@ -629,7 +629,10 @@
     <string name="board_recovered_transcript_remove_a11y">Remove recovered transcript</string>
     <string name="board_recovered_transcript_inserted">Recovered transcript inserted</string>
     <string name="board_show_more_suggestions">Show more suggestions</string>
-    <string name="clipboard_private_unavailable">Clipboard history is hidden in private or password fields. You can still paste explicitly.</string>
+    <string name="clipboard_private_unavailable">Clipboard history is unavailable for this field.</string>
+    <string name="clipboard_password_paste_title">Clipboard</string>
+    <string name="clipboard_password_paste_action">Paste from clipboard</string>
+    <string name="clipboard_password_paste_explanation">Saved clipboard history stays hidden in password fields. Tap Paste to insert the current plain text after confirmation.</string>
     <string name="subtype_en_GB">English (UK)</string>
     <!-- Description for English (US) keyboard subtype
          (US) should be an abbreviation of United States. -->
