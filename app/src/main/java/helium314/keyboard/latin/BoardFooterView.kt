@@ -75,6 +75,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     private var offlineHoldActive = false
     private var holdCancelArmed = false
     private var returnToLetters = false
+    private var dismissInsteadOfEmoji = false
+    private var renderedPrimaryIconMode: Int? = null
     private var toolbarNavigationActive = false
     private var renderedVoiceInk: Int? = null
     private var renderedVoiceDark: Boolean? = null
@@ -117,7 +119,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         if(ink==lastOpticalInk)return
         lastOpticalInk=ink
         privateEmojiIcon.setThemeInk(ink)
-        if(returnToLetters && !values.mIncognitoModeEnabled) emojiButton.imageTintList=ColorStateList.valueOf(ink)
+        if((returnToLetters || dismissInsteadOfEmoji) && !values.mIncognitoModeEnabled)
+            emojiButton.imageTintList=ColorStateList.valueOf(ink)
     }
     fun installVoiceMeter(meter: VoiceVisualMeter) { voiceVisualMeter=meter; smoothedVoice=0f; voiceFrameTime=0L }
     private fun presentVoiceLight(level:Float) { (parent as? RoundedKeyboardFrameView)?.glassLighting?.voiceFrame(level) }
@@ -381,7 +384,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         // clock must run regardless of which footer icon is temporarily visible.
         privateEmojiIcon.setIncognito(privateMode, animated =
             FooterIncognitoMotion.shouldAnimatePrivacyChange(animate, isShown))
-        if (!returnToLetters) {
+        if (dismissInsteadOfEmoji && !returnToLetters) {
+            val description = resources.getString(R.string.board_dismiss_keyboard)
+            if (emojiButton.contentDescription != description) emojiButton.contentDescription = description
+            val tint = ColorStateList.valueOf(baseInk)
+            if (emojiButton.imageTintList != tint) emojiButton.imageTintList = tint
+        } else if (!returnToLetters) {
             val description = resources.getString(
                 if (privateMode) R.string.board_emoji_private_desc else R.string.board_emoji_normal_desc)
             if (emojiButton.contentDescription != description) emojiButton.contentDescription = description
@@ -598,7 +606,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         refreshPrivateGestureAvailability()
         emojiButton.setOnClickListener {
             feedback(it)
-            if (returnToLetters) {
+            if (dismissInsteadOfEmoji && !returnToLetters) {
+                ime.requestHideSelf(0)
+            } else if (returnToLetters) {
                 // Search uses the same alphabet View for PRIVATE query editing;
                 // the footer ABC means leave the entire panel, not change its
                 // internal keyboard layout. Collapse first to avoid a hard cut.
@@ -884,25 +894,37 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     }
 
     fun render(show: Boolean, showMicrophone: Boolean, returnToAbc: Boolean,
-        toolbarActive: Boolean = false) {
+        toolbarActive: Boolean = false, dismissInsteadOfEmoji: Boolean = false) {
         val wasReturningToLetters = returnToLetters
+        val wasDismissInsteadOfEmoji = this.dismissInsteadOfEmoji
         val wasToolbarActive = toolbarNavigationActive
         visibility = if (show) VISIBLE else GONE
         returnToLetters = returnToAbc
+        this.dismissInsteadOfEmoji = dismissInsteadOfEmoji
         toolbarNavigationActive = toolbarActive
         refreshPrivateGestureAvailability()
         // onMeasure may run many times while the IME is resizing. Never
         // replace the same drawable or restart its animation on each pass.
-        if (returnToAbc) {
-            if (!wasReturningToLetters || emojiButton.drawable == null)
-                emojiButton.setImageResource(R.drawable.ic_board_abc)
-        } else if (emojiButton.drawable !== privateEmojiIcon) {
-            emojiButton.setImageDrawable(privateEmojiIcon)
+        val primaryIconMode = when {
+            returnToAbc -> 1
+            dismissInsteadOfEmoji -> 2
+            else -> 0
+        }
+        if (renderedPrimaryIconMode != primaryIconMode || emojiButton.drawable == null) {
+            when (primaryIconMode) {
+                1 -> emojiButton.setImageResource(R.drawable.ic_board_abc)
+                2 -> emojiButton.setImageResource(R.drawable.ic_chevron_down)
+                else -> emojiButton.setImageDrawable(privateEmojiIcon)
+            }
+            renderedPrimaryIconMode = primaryIconMode
         }
         if (returnToAbc) {
             val description = resources.getString(R.string.board_return_to_letters)
             if (emojiButton.contentDescription != description) emojiButton.contentDescription = description
-        } else if (wasReturningToLetters) {
+        } else if (dismissInsteadOfEmoji) {
+            val description = resources.getString(R.string.board_dismiss_keyboard)
+            if (emojiButton.contentDescription != description) emojiButton.contentDescription = description
+        } else if (wasReturningToLetters || wasDismissInsteadOfEmoji) {
             // Hidden state still gets its proper native role before the privacy sync.
             emojiButton.contentDescription = resources.getString(R.string.board_language_and_shortcuts)
         }
@@ -929,7 +951,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         renderedVoiceDark = dark
         // ABC's final privacy-aware tint is set once, not normal -> gold on
         // every measure. The smile drawable supplies its own theme ink.
-        if (!returnToAbc && emojiButton.imageTintList != null) emojiButton.imageTintList = null
+        if (!returnToAbc && !dismissInsteadOfEmoji && emojiButton.imageTintList != null)
+            emojiButton.imageTintList = null
         syncEmojiPrivacy(animate = false)
         if (voiceError.currentTextColor != ink) voiceError.setTextColor(ink)
         if (toolbarActive) {

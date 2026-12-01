@@ -49,6 +49,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.voice.RecoveredTranscript
+import helium314.keyboard.latin.voice.VoiceRecoveryEditorScope
 import helium314.keyboard.latin.voice.RecoveredTranscriptRepository
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -250,6 +251,7 @@ class ClipboardHistoryManager(
     private var ownedPrimaryClip: OwnedClip? = null
     // Finalized voice text is a separate RAM-only recovery item, never an OS clip.
     private val recoveryRepository by lazy { RecoveredTranscriptRepository(latinIME) }
+    private val recoveryEditorScope = VoiceRecoveryEditorScope()
     private val recoveryScreenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
@@ -1038,23 +1040,35 @@ class ClipboardHistoryManager(
 
     /** Only the actual final recognition dispatch may populate recovery. */
     fun rememberFinalVoiceTranscript(text: String) {
-        if (mayAccessVoiceRecovery()) recoveryRepository.add(text)
+        if (mayAccessVoiceRecovery() && recoveryRepository.add(text) != null)
+            recoveryEditorScope.remember(latinIME.voiceRecoveryEditorEpoch())
     }
 
     private fun mayAccessVoiceRecovery(): Boolean =
         latinIME.mSettings.current.mClipboardHistoryEnabled &&
             latinIME.mayUseTransientCorrectionMemory(latinIME.mSettings.current)
 
+    private fun recoveryBelongsToCurrentEditor(): Boolean {
+        if (!mayAccessVoiceRecovery()) return false
+        if (recoveryEditorScope.allows(latinIME.voiceRecoveryEditorEpoch())) return true
+        recoveryRepository.clear()
+        return false
+    }
+
     fun getRecoveredTranscripts(): List<RecoveredTranscript> =
-        if (mayAccessVoiceRecovery()) recoveryRepository.all() else emptyList()
+        if (recoveryBelongsToCurrentEditor()) recoveryRepository.all() else emptyList()
 
     fun getRecoveredTranscript(id: Long): RecoveredTranscript? =
-        if (mayAccessVoiceRecovery()) recoveryRepository.get(id) else null
+        if (recoveryBelongsToCurrentEditor()) recoveryRepository.get(id) else null
 
     /** Explicit dismissal only. Paste does not consume or extend the fixed lifetime. */
-    fun consumeRecoveredTranscript(id: Long): Boolean = recoveryRepository.consume(id)
+    fun consumeRecoveredTranscript(id: Long): Boolean =
+        recoveryBelongsToCurrentEditor() && recoveryRepository.consume(id)
 
-    fun clearRecoveredTranscripts() = recoveryRepository.clear()
+    fun clearRecoveredTranscripts() {
+        recoveryEditorScope.clear()
+        recoveryRepository.clear()
+    }
 
     fun searchHistoryIds(query: String): List<Long> = if(canBrowseHistory()) clipboardDao?.searchIds(query).orEmpty() else emptyList()
     fun hasUnpinnedHistory() = canEditHistory() && clipboardDao?.hasUnpinned()==true

@@ -754,8 +754,12 @@ f""", // no newline at the end
                 .getKeyboard(KeyboardId.ELEMENT_ALPHABET).sortedKeys
         }
         val email = keysFor(InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, "Email")
+        val emailAt = email.single { it.code == '@'.code }
+        val emailPeriod = email.single { it.code == '.'.code }
         assertTrue(email.none { it.code == ' '.code })
         val gmail = email.single { it.outputText == "@gmail.com" }
+        assertTrue(emailAt.x < gmail.x)
+        assertTrue(gmail.x < emailPeriod.x)
         assertTrue(gmail.popupKeys?.any { it.mOutputText == "@proton.me" } == true)
         assertTrue(email.any { it.code == '@'.code })
         assertTrue(email.any { it.code == '.'.code })

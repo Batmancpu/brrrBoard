@@ -247,6 +247,9 @@ class ClipboardAdapter(
 
         private val pinnedIconView: ImageView
         private val imageView: ImageView
+        private val imagePreviewError: View
+        private val imagePreviewErrorIcon: ImageView
+        private val imagePreviewErrorText: TextView
         private val contentView: TextView?
 
         init {
@@ -269,6 +272,11 @@ class ClipboardAdapter(
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             imageView = view.findViewById(R.id.clipboard_entry_image)
+            imagePreviewError = view.findViewById(R.id.clipboard_entry_image_error)
+            imagePreviewErrorIcon = view.findViewById(R.id.clipboard_entry_image_error_icon)
+            imagePreviewErrorText = view.findViewById(R.id.clipboard_entry_image_error_text)
+            imagePreviewErrorIcon.imageTintList = ColorStateList.valueOf(colors.get(ColorType.KEY_TEXT))
+            imagePreviewErrorText.setTextColor(colors.get(ColorType.KEY_TEXT))
             configureImagePreviewCorners()
             contentView = view.findViewById<TextView>(R.id.clipboard_entry_content)?.apply {
                 KeyboardTypeface.applyToTextView(this, null, itemTypeFace ?: android.graphics.Typeface.DEFAULT)
@@ -351,11 +359,32 @@ class ClipboardAdapter(
             }
 
             if (imageClip != null) {
+                imagePreviewError.isGone = true
                 imageView.isGone = false
+                val boundEntryId = historyEntry?.id
                 imageView.load(imageClip.uri) {
                     crossfade(false)
                     memoryCachePolicy(CachePolicy.DISABLED)
                     diskCachePolicy(CachePolicy.DISABLED)
+                    listener(
+                        onSuccess = { _, _ ->
+                            if (itemView.tag == boundEntryId) {
+                                imageView.isGone = false
+                                imagePreviewError.isGone = true
+                            }
+                        },
+                        onError = { _, _ ->
+                            // Never leave an empty gray card when an encrypted
+                            // screenshot provider or source grant is unavailable.
+                            // The error view contains no URI or clipboard data.
+                            if (itemView.tag == boundEntryId) {
+                                imageView.isGone = true
+                                imagePreviewError.isGone = false
+                                imageView.contentDescription = itemView.context.getString(
+                                    R.string.clipboard_image_unavailable)
+                            }
+                        },
+                    )
                 }
                 imageView.contentDescription = itemView.context.getString(R.string.clipboard_image_preview)
                 contentView?.text = imageClip.label
@@ -396,6 +425,7 @@ class ClipboardAdapter(
                 }
             } else {
                 imageView.isGone = true
+                imagePreviewError.isGone = true
                 // Cancels a pending Coil request before a recycled card is reused.
                 clearImage()
                 val text = historyEntry?.text?.let {
@@ -460,6 +490,7 @@ class ClipboardAdapter(
 
         fun clearImage() {
             imageView.load(null)
+            imagePreviewError.isGone = true
         }
 
         @SuppressLint("ClickableViewAccessibility")

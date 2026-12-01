@@ -315,7 +315,8 @@ public final class InputView extends FrameLayout {
             // All three internal panels expose the same direct ABC return route.
             mFooter.render(showFooter, showFooter && Settings.getValues().mShowsVoiceInputKey,
                     FooterPanelPolicy.returnToAbc(emojiPanel, clipboardPanel, toolbarActive),
-                    toolbarActive);
+                    toolbarActive, FooterKeyContextPolicy.shouldShowDismissKey(
+                            Settings.getValues().mInputAttributes.mInputType));
         }
         final View resizeOverlay = findViewById(R.id.keyboard_resize_overlay);
         final int overlayVisibility = resizeOverlay == null ? View.GONE : resizeOverlay.getVisibility();

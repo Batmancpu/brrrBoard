@@ -15,6 +15,32 @@
         android:scaleType="fitCenter"
         android:contentDescription="@string/show_screenshots_in_clipboard"/>
 
+    <LinearLayout
+        android:id="@+id/clipboard_entry_image_error"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/clipboard_entry_image_error_icon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_clipboard_image_unavailable" />
+
+        <TextView
+            android:id="@+id/clipboard_entry_image_error_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="@string/clipboard_image_unavailable"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <ImageView
         android:id="@+id/clipboard_entry_pinned_icon"
         android:contentDescription="@string/clipboard_history_pinned_first"

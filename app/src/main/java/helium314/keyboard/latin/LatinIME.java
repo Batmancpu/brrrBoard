@@ -328,6 +328,30 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void showVoiceRetryAccessory(final String recoverableText) {
+        // Keep only the repository ID in the callback, not a second transcript.
+        long recoveredId = -1;
+        if (recoverableText != null && !recoverableText.isEmpty()
+                && mSuggestionStripView != null && !mInlineProviderViewActive && isInputViewShown()
+                && mayUseTransientCorrectionMemory(mSettings.getCurrent())) {
+            mClipboardHistoryManager.rememberFinalVoiceTranscript(recoverableText);
+            final java.util.List<helium314.keyboard.latin.voice.RecoveredTranscript> items =
+                    mClipboardHistoryManager.getRecoveredTranscripts();
+            if (!items.isEmpty() && items.get(0).getText().equals(recoverableText))
+                recoveredId = items.get(0).getId();
+        }
+        showVoiceRetryAccessoryForId(recoveredId);
+    }
+
+    /** Reappears after accidental IME dismissal while the same editor's RAM-only item is alive. */
+    public void showRecoveredVoiceAccessory() {
+        if (mSuggestionStripView == null || mInlineProviderViewActive || !isInputViewShown()
+                || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
+        final java.util.List<helium314.keyboard.latin.voice.RecoveredTranscript> items =
+                mClipboardHistoryManager.getRecoveredTranscripts();
+        if (!items.isEmpty()) showVoiceRetryAccessoryForId(items.get(0).getId());
+    }
+
+    private void showVoiceRetryAccessoryForId(final long id) {
         if (mSuggestionStripView == null || mInlineProviderViewActive || !isInputViewShown()
                 || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
         final long epoch = editorGeneration();
@@ -335,16 +359,6 @@ public class LatinIME extends InputMethodService implements
         final int start = mInputLogic.mConnection.getExpectedSelectionStart();
         final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
         if (start < 0 || start != end) return;
-        // Keep only the repository ID in the callback, not a second transcript.
-        long recoveredId = -1;
-        if (recoverableText != null && !recoverableText.isEmpty()) {
-            mClipboardHistoryManager.rememberFinalVoiceTranscript(recoverableText);
-            final java.util.List<helium314.keyboard.latin.voice.RecoveredTranscript> items =
-                    mClipboardHistoryManager.getRecoveredTranscripts();
-            if (!items.isEmpty() && items.get(0).getText().equals(recoverableText))
-                recoveredId = items.get(0).getId();
-        }
-        final long id = recoveredId;
         mSuggestionStripView.showEditorAccessory(R.drawable.ic_board_context_voice_retry,
                 id >= 0 ? R.string.board_context_voice_reinsert : R.string.board_context_voice_retry, () -> {
                     if (epoch != editorGeneration() || ic != getCurrentInputConnection() ||
@@ -1810,6 +1824,10 @@ public class LatinIME extends InputMethodService implements
                 currentSettingsValues.mGestureInputEnabled,
                 currentSettingsValues.mGestureTrailEnabled,
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
+        // The IME can be dismissed after a successful transcription commit. The
+        // one-minute RAM-only recovery item remains bound to this editor and is
+        // offered again as soon as its keyboard is shown.
+        showRecoveredVoiceAccessory();
 
         if (TRACE)
             Debug.startMethodTracing("/data/trace/latinime");
@@ -2788,6 +2806,9 @@ public class LatinIME extends InputMethodService implements
     }
 
     public long editorGeneration() { return mEditorSessionGeneration.current(); }
+
+    /** RAM-only voice recovery is valid only in the editor that produced it. */
+    public long voiceRecoveryEditorEpoch() { return mEditorFocusEpoch; }
 
     public void onStartBatchInput() {
         mClipboardHistoryManager.onSmartSnippetTyping();
