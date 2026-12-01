@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "Repair Glass Studio opening crash (Batch 4)",
+  "summary": "Correct prediction strip and native autofill reliability (Batch 3 R01)",
   "changes": [
     {
-      "title": "Glass Studio layout reliability",
-      "detail": "Replace the weighted FlowRow intrinsic-measurement crash path with a responsive row or stacked column; retain Reset, Cancel and Apply."
+      "title": "Default-visible ordinary predictions",
+      "detail": "Reserve natural-language chat and search suggestion geometry through idle and pending results; keep explicit hidden modes, protected fields and user prediction choices independent."
     },
     {
-      "title": "Safe initialization",
-      "detail": "Normalize only existing malformed Glass Studio preferences before opening the live keyboard; preserve valid settings and use a readable settings surface when no preview blur source exists."
+      "title": "Native inline autofill lifecycle",
+      "detail": "Accept platform-owned responses without a premature request-epoch veto, bind rendering to the current editor and actual view readiness, and support flexible provider chip dimensions."
+    },
+    {
+      "title": "Device diagnostics",
+      "detail": "Include bounded content-free prediction, dictionary, geometry, ownership and native autofill outcomes in the copyable report."
     }
   ]
 }

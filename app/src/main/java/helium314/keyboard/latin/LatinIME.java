@@ -98,6 +98,7 @@ import helium314.keyboard.latin.utils.InlineAutofillUtils;
 import helium314.keyboard.latin.utils.InputMethodPickerKt;
 import helium314.keyboard.latin.utils.JniUtils;
 import helium314.keyboard.latin.utils.SwipeDiagnostics;
+import helium314.keyboard.latin.utils.PredictionDiagnostics;
 import helium314.keyboard.latin.utils.SwipeTestSession;
 import helium314.keyboard.keyboard.PointerTracker;
 import helium314.keyboard.latin.utils.KtxKt;
@@ -233,11 +234,16 @@ public class LatinIME extends InputMethodService implements
     private int mVaultCheckedUid = -1;
     private boolean mVaultUidVerified;
     public long getVaultSelectionEpoch() { return mVaultSelectionEpoch; }
-    private long mInlineRequestEpoch = -1;
+    // Android owns the request session (which may span multiple focused fields).
+    // Only a delivered response is bound to our editor epoch and render generation.
+    private List<InlineSuggestion> mPendingInlineSuggestions;
+    private long mPendingInlineEpoch = -1;
     private long mInlineEditorViewReadyEpoch = -1;
     private String mLastPredictionReason = "";
 
     private void notePredictionReason(final String reason) {
+        PredictionDiagnostics.prediction(reason, mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary(),
+                suppressWordSuggestions(), mInlineProviderViewActive);
         if (!reason.equals(mLastPredictionReason)) {
             mLastPredictionReason = reason;
             Log.d(TAG, "prediction_state=" + reason);
@@ -1458,11 +1464,10 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.clearCorrectionRecall();
         mInputLogic.clearTransientCorrectionMemory();
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
-        mInlineProviderViewActive = false;
-        mInlineRequestEpoch = -1;
+        clearNativeInlineState();
         mInlineEditorViewReadyEpoch = -1;
-        ++mInlineRenderGeneration;
         mLastPredictionReason = "";
+        PredictionDiagnostics.newEditor();
         mInlineDictation.cancel();
         // Entering a protected editor is a privacy boundary, not a recoverable
         // destination change. Do not keep an old audio decode running there.
@@ -1498,10 +1503,8 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.clearCorrectionRecall();
         mInputLogic.clearTransientCorrectionMemory();
         mVaultSelectionEpoch++;
-        mInlineProviderViewActive = false;
-        mInlineRequestEpoch = -1;
-        mInlineEditorViewReadyEpoch = -1;
-        ++mInlineRenderGeneration;
+        clearNativeInlineState();
+        if (finishingInput) mInlineEditorViewReadyEpoch = -1;
         mLastPredictionReason = "";
         mInlineDictation.cancel();
         mOfflineDictation.onEditorLost();
@@ -1527,10 +1530,8 @@ public class LatinIME extends InputMethodService implements
         clearPersonalFieldState();
         mVaultSelectionEpoch++;
         mInputLogic.mSuggest.clearNextWordSuggestionsCache();
-        mInlineProviderViewActive = false;
-        mInlineRequestEpoch = -1;
+        clearNativeInlineState();
         mInlineEditorViewReadyEpoch = -1;
-        ++mInlineRenderGeneration;
         mLastPredictionReason = "";
         mInlineDictation.cancel();
         mOfflineDictation.onEditorLost();
@@ -1810,7 +1811,17 @@ public class LatinIME extends InputMethodService implements
             switcher.requestUpdatingShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         }
         mClipboardHistoryManager.beginSmartSnippetEditor(editorInfo);
+        if (mInlineProviderViewActive) clearNativeInlineState();
         if (hasSuggestionStripView()) mSuggestionStripView.onNewEditorSession();
+        mKeyboardSwitcher.restoreSuggestionStripForTyping();
+        final InputAttributes attributes = currentSettingsValues.mInputAttributes;
+        PredictionDiagnostics.editor(attributes.mBrContext.getField(), attributes.mBrContext.getInputClass(),
+                attributes.mBrContext.getVariation(), attributes.mBrContext.getFlags(), attributes.mNoLearning,
+                attributes.mShouldShowSuggestions, attributes.mMayOverrideShowingSuggestions,
+                currentSettingsValues.isAlwaysShowSuggestionsOverrideActive(),
+                currentSettingsValues.isDictionaryPredictionEnabled(), currentSettingsValues.isSuggestionsEnabledPerUserSettings(),
+                currentSettingsValues.shouldReserveOrdinarySuggestionStrip());
+        notePredictionReason(currentSettingsValues.mPredictionEligibilityReason);
         if (mayUseTransientCorrectionMemory(currentSettingsValues)) {
             final CharSequence after = mInputLogic.mConnection.getTextAfterCursor(1, 0);
             mSuggestionOrigin.anchor(mInputLogic.mConnection.getExpectedSelectionStart(),
@@ -1825,7 +1836,7 @@ public class LatinIME extends InputMethodService implements
             // Clipboard/inline autofill, privacy and application completions win.
             final boolean shouldSeed = helium314.keyboard.latin.suggestions.StartupSuggestionPolicy
                     .eligible(mRichImm.getCurrentSubtypeLocale(),
-                            currentSettingsValues.mInputAttributes.mIsGeneralTextInput,
+                            currentSettingsValues.mInputAttributes.mBrContext.getReservesOrdinaryStrip(),
                             currentSettingsValues.needsToLookupSuggestions(),
                             currentSettingsValues.mBigramPredictionEnabled,
                             currentSettingsValues.isSuggestionsEnabledPerUserSettings(),
@@ -1875,6 +1886,7 @@ public class LatinIME extends InputMethodService implements
         // one-minute RAM-only recovery item remains bound to this editor and is
         // offered again as soon as its keyboard is shown.
         showRecoveredVoiceAccessory();
+        scheduleNativeInlineRender();
 
         if (TRACE)
             Debug.startMethodTracing("/data/trace/latinime");
@@ -1887,6 +1899,7 @@ public class LatinIME extends InputMethodService implements
         FrostedGlassHelper.onVisibleWindow(this);
         startCrossWindowBlurListener();
         mLifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
+        scheduleNativeInlineRender();
         if (isInputViewShown()) {
             setNavigationBarColor();
             workaroundForHuaweiStatusBarIssue();
@@ -1896,6 +1909,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        clearNativeInlineState();
         mClipboardHistoryManager.smartSnippetWindowHidden();
         stopCrossWindowBlurListener();
         mTextTools.dismiss();
@@ -2307,12 +2321,22 @@ public class LatinIME extends InputMethodService implements
     @Override
     @RequiresApi(api = Build.VERSION_CODES.R)
     public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(@NonNull Bundle uiExtras) {
-        Log.d(TAG, "onCreateInlineSuggestionsRequest called");
+        PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.REQUEST, 0);
+        // Framework calls the request supplier before onStartInput on some paths.
+        // The framework's current EditorInfo is authoritative, not the last loaded SettingsValues.
         if (!canShowNativeInlineAutofill()) {
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.REQUEST_BLOCKED, 0);
             return null;
         }
-        mInlineRequestEpoch = mEditorFocusEpoch;
-        return InlineAutofillUtils.createInlineSuggestionRequest(mDisplayContext);
+        try {
+            final InlineSuggestionsRequest request = InlineAutofillUtils.createInlineSuggestionRequest(
+                    mDisplayContext != null ? mDisplayContext : this);
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.REQUEST_CREATED, 0);
+            return request;
+        } catch (RuntimeException unavailable) {
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.REQUEST_FAILED, 0);
+            return null;
+        }
     }
 
     private boolean canShowNativeInlineAutofill() {
@@ -2322,41 +2346,72 @@ public class LatinIME extends InputMethodService implements
                 && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
     }
 
+    private void clearNativeInlineState() {
+        ++mInlineRenderGeneration;
+        mPendingInlineSuggestions = null;
+        mPendingInlineEpoch = -1;
+        final boolean hadProvider = mInlineProviderViewActive;
+        mInlineProviderViewActive = false;
+        if (hadProvider && mSuggestionStripView != null)
+            mSuggestionStripView.setExternalSuggestionView(null, false);
+        if (hadProvider) PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.CLOSED, 0);
+    }
+
     @Override
     @RequiresApi(api = Build.VERSION_CODES.R)
     public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response) {
-        if (!canShowNativeInlineAutofill() || mInlineRequestEpoch < 0
-                || mInlineRequestEpoch != mEditorFocusEpoch) return false;
-        final List<InlineSuggestion> inlineSuggestions = response.getInlineSuggestions();
-        final long epoch = mEditorFocusEpoch;
-        if (inlineSuggestions.isEmpty()) {
-            ++mInlineRenderGeneration;
-            if (mInlineProviderViewActive) removeExternalSuggestions();
+        if (!canShowNativeInlineAutofill()) {
+            clearNativeInlineState();
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.RESPONSE_BLOCKED, 0);
             return false;
         }
-        final long generation = ++mInlineRenderGeneration;
-        // A provider response can precede the first visible input frame. Retain
-        // only the current platform response, never extract credential data.
-        mHandler.post(() -> renderNativeInlineSuggestions(inlineSuggestions, epoch, generation, 20));
+        final List<InlineSuggestion> suggestions = response.getInlineSuggestions();
+        if (suggestions.isEmpty()) {
+            final boolean hadProvider = mInlineProviderViewActive;
+            clearNativeInlineState();
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.RESPONSE_EMPTY, 0);
+            if (hadProvider && isInputViewShown()) removeExternalSuggestions();
+            return false;
+        }
+        // Android already validates the current provider session/field. A request may
+        // precede onStartInput and may be reused for another field in the same component.
+        // Bind only this delivered response to our current editor and invalidate all older renders.
+        clearNativeInlineState();
+        mPendingInlineSuggestions = suggestions;
+        mPendingInlineEpoch = mEditorFocusEpoch;
+        PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.RESPONSE_ACCEPTED, suggestions.size());
+        scheduleNativeInlineRender();
         return true;
     }
 
+    /** Called by the response, real view startup, window show and ordinary panel restoration.
+     * No polling delay or dependence on prediction content. */
+    public void scheduleNativeInlineRender() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mPendingInlineSuggestions != null)
+            mHandler.post(this::renderPendingNativeInlineSuggestions);
+    }
+
     @RequiresApi(api = Build.VERSION_CODES.R)
-    private void renderNativeInlineSuggestions(final List<InlineSuggestion> inlineSuggestions,
-            final long epoch, final long generation, final int remaining) {
-        if (!canShowNativeInlineAutofill() || epoch != mEditorFocusEpoch
-                || generation != mInlineRenderGeneration || mInlineRequestEpoch != epoch) return;
-        if (mInlineEditorViewReadyEpoch != epoch || !isInputViewShown()
-                || mSuggestionStripView == null || !mKeyboardSwitcher.restoreSuggestionStripForAccessory()) {
-            if (remaining > 0) {
-                mHandler.postDelayed(() -> renderNativeInlineSuggestions(inlineSuggestions,
-                        epoch, generation, remaining - 1), 100L);
-            } else {
-                notePredictionReason("PROVIDER_RENDER_UNAVAILABLE");
-                if (mInlineProviderViewActive) removeExternalSuggestions();
-            }
+    private void renderPendingNativeInlineSuggestions() {
+        final List<InlineSuggestion> suggestions = mPendingInlineSuggestions;
+        if (suggestions == null) return;
+        final long epoch = mPendingInlineEpoch;
+        final long generation = mInlineRenderGeneration;
+        if (!canShowNativeInlineAutofill() || epoch != mEditorFocusEpoch) {
+            clearNativeInlineState();
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.RESPONSE_BLOCKED, 0);
             return;
         }
+        if (mInlineEditorViewReadyEpoch != epoch || !isInputViewShown() || mSuggestionStripView == null) {
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.WAIT_VIEW, suggestions.size());
+            return;
+        }
+        if (!mKeyboardSwitcher.restoreSuggestionStripForAccessory()) {
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.WAIT_PANEL, suggestions.size());
+            return;
+        }
+        mPendingInlineSuggestions = null;
+        mPendingInlineEpoch = -1;
         mHandler.cancelResumeSuggestions();
         mInlineProviderViewActive = true;
         notePredictionReason("NATIVE_AUTOFILL");
@@ -2365,9 +2420,15 @@ public class LatinIME extends InputMethodService implements
                 canShowNativeInlineAutofill()
                 && AccessoryPriorityPolicy.renderBelongsToVisibleEditor(mInlineProviderViewActive,
                         epoch, mEditorFocusEpoch, generation, mInlineRenderGeneration, isInputViewShown());
-        final View inlineSuggestionView = InlineAutofillUtils.createView(inlineSuggestions, mDisplayContext,
-                stillCurrent, () -> { if (stillCurrent.getAsBoolean()) removeExternalSuggestions(); });
-        mSuggestionStripView.setExternalSuggestionView(inlineSuggestionView, true);
+        try {
+            final View inlineSuggestionView = InlineAutofillUtils.createView(suggestions,
+                    mDisplayContext != null ? mDisplayContext : this, stillCurrent,
+                    () -> { if (stillCurrent.getAsBoolean()) removeExternalSuggestions(); });
+            mSuggestionStripView.setExternalSuggestionView(inlineSuggestionView, true);
+        } catch (RuntimeException unavailable) {
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.INFLATE_FAILED, suggestions.size());
+            if (stillCurrent.getAsBoolean()) removeExternalSuggestions();
+        }
     }
 
     public int getCurrentAutoCapsState() {
@@ -2673,8 +2734,7 @@ public class LatinIME extends InputMethodService implements
                 resetSuggestionOrigin();
                 mInlineDictation.cancel();
                 mOfflineDictation.cancel();
-                mInlineProviderViewActive = false;
-                mInlineRequestEpoch = -1;
+                clearNativeInlineState();
                 mInputLogic.preparePrivateCredential();
                 loadSettings();
                 if (!mSettings.getCurrent().mInputAttributes.mVaultPrivateEditor) return;
@@ -3011,8 +3071,11 @@ public class LatinIME extends InputMethodService implements
             notePredictionReason("RENDER_NOT_VISIBLE");
             return;
         }
-        if (currentSettingsValues.isSuggestionsEnabledPerUserSettings()) {
+        if (currentSettingsValues.shouldReserveOrdinarySuggestionStrip()
+                || currentSettingsValues.isSuggestionsEnabledPerUserSettings()) {
             mKeyboardSwitcher.restoreSuggestionStripForTyping();
+        }
+        if (currentSettingsValues.isSuggestionsEnabledPerUserSettings()) {
             notePredictionReason(!mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary()
                     ? "DICTIONARY_UNAVAILABLE" : suggestedWords.isEmpty() ? "PREDICTION_PENDING_OR_EMPTY" : "WORDS");
         } else {
@@ -3773,17 +3836,13 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void removeExternalSuggestions() {
-        ++mInlineRenderGeneration;
-        final boolean hadInlineProvider = mInlineProviderViewActive;
-        mInlineProviderViewActive = false;
-        if (hadInlineProvider && mSuggestionStripView != null) {
-            mSuggestionStripView.setExternalSuggestionView(null, false);
-        }
+        clearNativeInlineState();
         setNeutralSuggestionStrip();
-        if (mSettings.getCurrent().isSuggestionsEnabledPerUserSettings()) {
+        if (mSettings.getCurrent().shouldReserveOrdinarySuggestionStrip()
+                || mSettings.getCurrent().isSuggestionsEnabledPerUserSettings())
             mKeyboardSwitcher.restoreSuggestionStripForTyping();
+        if (mSettings.getCurrent().isSuggestionsEnabledPerUserSettings())
             mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
-        }
         mHandler.postResumeSuggestions(false);
     }
 

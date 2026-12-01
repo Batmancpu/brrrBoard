@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.settings;
+import org.junit.Test;
+import static org.junit.Assert.*;
+public class PredictionAvailabilityPolicyTest {
+    @Test public void noSuggestionsHintCanBeOverriddenOnlyForEligibleNonPrivateEditors() {
+        assertTrue(PredictionAvailabilityPolicy.dictionaryEligible(false,true,false,true));
+        assertTrue(PredictionAvailabilityPolicy.dictionaryEligible(false,true,true,false));
+        assertFalse(PredictionAvailabilityPolicy.dictionaryEligible(false,true,false,false));
+        assertFalse(PredictionAvailabilityPolicy.dictionaryEligible(true,true,true,true));
+        assertFalse(PredictionAvailabilityPolicy.dictionaryEligible(false,false,true,true));
+    }
+    @Test public void defaultHeaderDoesNotDependOnGenerationOrContent() {
+        assertTrue(PredictionAvailabilityPolicy.reserveOrdinaryHeader(false,true,false));
+        assertFalse(PredictionAvailabilityPolicy.reserveOrdinaryHeader(true,true,false));
+        assertFalse(PredictionAvailabilityPolicy.reserveOrdinaryHeader(false,false,false));
+        assertFalse(PredictionAvailabilityPolicy.reserveOrdinaryHeader(false,true,true));
+    }
+}

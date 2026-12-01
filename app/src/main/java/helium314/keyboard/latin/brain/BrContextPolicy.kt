@@ -32,6 +32,8 @@ object BrContextPolicy {
         val shouldAutoSpace: Boolean get() = this.field !in NO_SPACING
         val shouldLearnPersonalizedText: Boolean get() = !noPersonalizedLearning && this.field !in NO_LEARNING
         val allowsProsePredictions: Boolean get() = this.field in PROSE_PREDICTIONS
+        // Geometry is a semantic reservation, not evidence that the decoder has candidates.
+        val reservesOrdinaryStrip: Boolean get() = this.field in ORDINARY_PROSE
 
         /** Small stable cache identity; no hint text, package-private text, or user content. */
         val layoutIdentity: Int get() = (this.field.ordinal shl 24) or (inputClass shl 16) or
@@ -52,8 +54,9 @@ object BrContextPolicy {
     private val NO_LEARNING = setOf(Field.CONFIRMED_URL, Field.AMBIGUOUS_URI, Field.EMAIL, Field.USERNAME, Field.PERSON_NAME,
         Field.IDENTIFIER, Field.TRACKING, Field.OTP, Field.PHONE, Field.INTEGER, Field.DECIMAL,
         Field.SIGNED_NUMBER, Field.SIGNED_DECIMAL, Field.DATE, Field.TIME, Field.DATETIME, Field.PASSWORD, Field.PIN)
-    private val PROSE_PREDICTIONS = setOf(Field.GENERAL, Field.SEARCH, Field.AMBIGUOUS_URI,
-        Field.COMBINED_ADDRESS_SEARCH, Field.EMAIL, Field.PERSON_NAME)
+    private val ORDINARY_PROSE = setOf(Field.GENERAL, Field.SEARCH, Field.AMBIGUOUS_URI,
+        Field.COMBINED_ADDRESS_SEARCH)
+    private val PROSE_PREDICTIONS = ORDINARY_PROSE + setOf(Field.EMAIL, Field.PERSON_NAME)
 
     private val otp = Regex("(?i)(?:^|[^a-z0-9])(?:otp(?:[ _-]?code)?|one[ _-]?time[ _-]?(?:code|password|passcode)|verification[ _-]?code|authentication[ _-]?code|2fa[ _-]?code)(?:$|[^a-z0-9])")
     private val email = Regex("(?i)e[ _-]?mail(?:[ _-]?address)?")
@@ -66,8 +69,6 @@ object BrContextPolicy {
     private val urlOnly = Regex("(?i)(?:^|[^a-z0-9])(?:website[ _-]?url|url[ _-]?(?:only|address)?|web[ _-]?address|site[ _-]?url)(?:$|[^a-z0-9])")
     private val combinedAddress = Regex("(?i)(?:^|[^a-z0-9])(?:address[ _-]?or[ _-]?search|web[ _-]?search|address[ _-]?search)(?:$|[^a-z0-9])")
     private val omniboxFields = setOf("url_bar", "location_bar", "address_bar", "omnibox")
-    private val supportedBrowsers = setOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev",
-        "com.brave.browser", "com.brave.browser_beta", "com.brave.browser_nightly")
     private val pin = Regex("(?i)(?:^|[^a-z0-9])(?:pin|passcode)(?:$|[^a-z0-9])")
     private val credentialExclusions = Regex("(?i)credit|card|cvv|cvc|postal|zip")
     private val passwordVariations = setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
@@ -106,12 +107,12 @@ object BrContextPolicy {
         if ((clazz == InputType.TYPE_CLASS_TEXT || clazz == InputType.TYPE_CLASS_NUMBER) && semantic(otp) &&
             !otpExclusions.containsMatchIn(hint)) return snapshot(Field.OTP)
         if (clazz == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI) {
-            val browserOmnibox = editor.packageName in supportedBrowsers && fieldName.lowercase(Locale.ROOT) in omniboxFields
+            val browserOmnibox = fieldName.lowercase(Locale.ROOT) in omniboxFields
             val explicitCombined = browserOmnibox || combinedAddress.containsMatchIn(hint) ||
                 search.containsMatchIn(hint) || action == EditorInfo.IME_ACTION_SEARCH
             return snapshot(when {
                 explicitCombined -> Field.COMBINED_ADDRESS_SEARCH
-                urlOnly.containsMatchIn(hint) -> Field.CONFIRMED_URL
+                semantic(urlOnly) -> Field.CONFIRMED_URL
                 else -> Field.AMBIGUOUS_URI
             })
         }

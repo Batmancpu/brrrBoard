@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin.utils;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Process-local bounded diagnostics. Only fixed policy labels, flags, counts and geometry.
+ * Never accepts editor text, identifiers, package names, provider payloads or exception messages. */
+public final class PredictionDiagnostics {
+    public enum Owner { EMPTY, WORDS, TOOLBAR, CLIPBOARD, EDITOR, NATIVE_PROVIDER }
+    public enum InlineEvent { REQUEST, REQUEST_BLOCKED, REQUEST_FAILED, REQUEST_CREATED,
+        RESPONSE_BLOCKED, RESPONSE_EMPTY, RESPONSE_ACCEPTED, WAIT_VIEW, WAIT_PANEL,
+        INFLATE_STARTED, INFLATE_OK, INFLATE_NULL, INFLATE_FAILED, INFLATE_UNAVAILABLE, CLOSED }
+    public enum Delivery { REQUESTED, NOT_ELIGIBLE, SUPPRESSED, STALE, EMPTY, DELIVERED }
+    private static final int LIMIT = 48;
+    private static final ArrayDeque<String> events = new ArrayDeque<>(LIMIT);
+    private static final Map<String,String> last = new HashMap<>();
+    private PredictionDiagnostics() {}
+    private static synchronized void record(String category, String value) {
+        if (value.equals(last.put(category, value))) return;
+        if (events.size() >= LIMIT) events.removeFirst();
+        events.addLast(category + " " + value);
+    }
+    public static synchronized void newEditor() {
+        last.remove("editor"); last.remove("prediction"); last.remove("delivery"); last.remove("geometry");
+        last.remove("inline");
+        record("boundary", "editor_session");
+        last.remove("boundary");
+    }
+    public static void editor(helium314.keyboard.latin.brain.BrContextPolicy.Field field,
+            int inputClass, int variation, int flags, boolean noLearning, boolean hostAllows,
+            boolean overrideAllowed, boolean overrideActive, boolean dictionaryEligible, boolean wordsVisible, boolean reserved) {
+        record("editor", "class=" + field.name() + " input_class=" + inputClass + " variation=" + variation
+                + " flags=0x" + Integer.toHexString(flags) + " no_learning=" + noLearning
+                + " host_words=" + hostAllows + " override_eligible=" + overrideAllowed
+                + " override_active=" + overrideActive + " dictionary_eligible=" + dictionaryEligible + " words_visible=" + wordsVisible
+                + " reserved=" + reserved);
+    }
+    public static void prediction(String reason, boolean dictionaryReady, boolean suppressed, boolean provider) {
+        String safe = switch (reason) {
+            case "PRIVACY_RESTRICTION", "PER_APP_OVERRIDE", "USER_DISABLED", "EDITOR_RESTRICTION",
+                 "TOOLBAR_MODE", "WORDS", "DICTIONARY_UNAVAILABLE", "PREDICTION_PENDING_OR_EMPTY",
+                 "RENDER_NOT_VISIBLE", "DICTATION_SUPPRESSION", "NATIVE_AUTOFILL",
+                 "PROVIDER_RENDER_UNAVAILABLE", "CONTEXTUAL_ACCESSORY" -> reason;
+            default -> "OTHER";
+        };
+        record("prediction", "reason=" + safe + " dictionary_ready=" + dictionaryReady
+                + " origin_suppressed=" + suppressed + " native_owner=" + provider);
+    }
+    public static void delivery(Delivery event) { record("delivery", event.name()); }
+    public static void inline(InlineEvent event, int count) {
+        record("inline", event.name() + " count=" + Math.max(0, Math.min(100, count)));
+    }
+    public static void geometry(int width, int height, int containerHeight, int rowWidth,
+            int rowHeight, Owner owner, boolean compact) {
+        record("geometry", "strip=" + width + "x" + height + " container_h=" + containerHeight
+                + " row=" + rowWidth + "x" + rowHeight + " owner=" + owner.name() + " compact=" + compact);
+    }
+    public static synchronized String report() {
+        final StringBuilder out = new StringBuilder("--- prediction / native autofill (content-free, last ")
+                .append(LIMIT).append(" transitions) ---\n");
+        for (String event : events) out.append(event).append('\n');
+        return out.toString();
+    }
+}

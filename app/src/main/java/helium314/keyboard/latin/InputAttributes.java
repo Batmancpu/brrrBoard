@@ -136,10 +136,11 @@ public final class InputAttributes {
 
         // TODO: Have a helper method in InputTypeUtils
         // Make sure that passwords are not displayed in {@link SuggestionStripView}.
-        mShouldShowSuggestions = !vaultPrivateEditor && !mIsPasswordField && !flagNoSuggestions
-                && mBrContext.getAllowsProsePredictions();
         mMayOverrideShowingSuggestions = !vaultPrivateEditor && !mIsPasswordField
                 && mBrContext.getAllowsProsePredictions() && !mBrContext.isSensitive();
+        // NO_SUGGESTIONS is a host hint; NO_PERSONALIZED_LEARNING is a learning restriction.
+        // Neither changes the editor's semantic classification or header reservation.
+        mShouldShowSuggestions = mMayOverrideShowingSuggestions && !flagNoSuggestions;
 
         mShouldInsertSpacesAutomatically = !vaultPrivateEditor && mBrContext.getShouldAutoSpace()
                 && InputTypeUtils.isAutoSpaceFriendlyType(mInputType);

@@ -52,11 +52,11 @@ import helium314.keyboard.latin.settings.Settings;
 public class InlineAutofillUtils {
 
     public static InlineSuggestionsRequest createInlineSuggestionRequest(final Context context) {
-        final Colors colors = Settings.getValues().mColors;
+        final Colors colors = Settings.getValues() == null ? null : Settings.getValues().mColors;
         final int chipBgDrawableId = androidx.autofill.R.drawable.autofill_inline_suggestion_chip_background;
         final int chipBgColor = android.graphics.Color.TRANSPARENT;
-        final int chipTextColor = colors.get(ColorType.KEY_TEXT);
-        final int chipTextHintColor = colors.get(ColorType.KEY_HINT_TEXT);
+        final int chipTextColor = colors == null ? android.graphics.Color.GRAY : colors.get(ColorType.KEY_TEXT);
+        final int chipTextHintColor = colors == null ? android.graphics.Color.GRAY : colors.get(ColorType.KEY_HINT_TEXT);
 
         StylesBuilder stylesBuilder = UiVersions.newStylesBuilder();
         Style style = InlineSuggestionUi.newStyleBuilder()
@@ -85,10 +85,12 @@ public class InlineAutofillUtils {
         stylesBuilder.addStyle(style);
         Bundle stylesBundle = stylesBuilder.build();
 
-        final int height = context.getResources().getDimensionPixelSize(R.dimen.config_suggestions_strip_height);
-        // Accept provider-owned single-icon presentations as well as text chips.
-        final Size min = new Size(Math.min(height, 100), height);
-        final Size max = new Size(740, height);
+        final int height = Math.max(1, context.getResources().getDimensionPixelSize(R.dimen.config_suggestions_strip_height));
+        final android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        // Allow compact native icons and short provider chips, not one exact pixel height.
+        // The strip bounds still cap the provider's surface; no synthetic tap target.
+        final Size min = new Size(1, Math.min(height, Math.max(1, Math.round(24 * metrics.density))));
+        final Size max = new Size(Math.max(1, metrics.widthPixels - Math.round(84 * metrics.density)), height);
 
         // Three InlinePresentationSpec are required for some password managers
         final ArrayList<InlinePresentationSpec> presentationSpecs = new ArrayList<>();
@@ -107,12 +109,14 @@ public class InlineAutofillUtils {
                                                    final Runnable onAllUnavailable) {
         LinearLayout container = new LinearLayout(context);
         container.setGravity(android.view.Gravity.CENTER);
+        PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.INFLATE_STARTED, inlineSuggestions.size());
         final int[] pending = {inlineSuggestions.size()};
         final int[] rendered = {0};
         final boolean[] expired = {false};
         final Runnable failIfUnavailable = () -> {
             if (!expired[0] && rendered[0] == 0 && stillCurrent.getAsBoolean()) {
                 expired[0] = true;
+                PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.INFLATE_UNAVAILABLE, pending[0]);
                 onAllUnavailable.run();
             }
         };
@@ -128,6 +132,9 @@ public class InlineAutofillUtils {
                     slot.addView(view);
                     slot.setVisibility(View.VISIBLE);
                     rendered[0]++;
+                    PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.INFLATE_OK, rendered[0]);
+                } else {
+                    PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.INFLATE_NULL, pending[0]);
                 }
                 if (--pending[0] == 0 && rendered[0] == 0) failIfUnavailable.run();
             };
@@ -135,6 +142,7 @@ public class InlineAutofillUtils {
                 inlineSuggestion.inflate(context, new Size(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT), context.getMainExecutor(), attach);
             } catch (RuntimeException ignored) {
+                PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.INFLATE_FAILED, pending[0]);
                 context.getMainExecutor().execute(() -> attach.accept(null));
             }
         }
@@ -143,10 +151,12 @@ public class InlineAutofillUtils {
         inlineSuggestionView.setHorizontalScrollBarEnabled(false);
         inlineSuggestionView.setFillViewport(true);
         inlineSuggestionView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        inlineSuggestionView.addView(container);
+        inlineSuggestionView.addView(container, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         InlineContentClipView scrollableSuggestionsClip = new InlineContentClipView(context);
-        scrollableSuggestionsClip.addView(inlineSuggestionView);
+        scrollableSuggestionsClip.addView(inlineSuggestionView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return scrollableSuggestionsClip;
     }
 

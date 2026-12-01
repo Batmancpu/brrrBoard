@@ -79,6 +79,33 @@ class BrContextPolicyTest {
         assertEquals(BrContextPolicy.Field.PIN, BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT, hint = "Enter your PIN")).field)
     }
 
+    @Test fun ordinaryMessagingSearchAndWebMetadataReserveHeaderAcrossPackages() {
+        val samples = listOf(
+            editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_MULTI_LINE),
+            editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS),
+            editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, EditorInfo.IME_ACTION_SEARCH),
+            editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, EditorInfo.IME_ACTION_GO)
+        )
+        for (pkg in listOf("com.instagram.android", "com.google.android.googlequicksearchbox", "com.android.chrome", "unknown.editor")) {
+            for (info in samples) {
+                info.packageName = pkg
+                info.imeOptions = info.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                val state = BrContextPolicy.classify(info)
+                assertTrue(state.reservesOrdinaryStrip)
+                assertTrue(state.allowsProsePredictions)
+                assertFalse(state.shouldLearnPersonalizedText)
+            }
+        }
+        for (info in listOf(editor(InputType.TYPE_CLASS_TEXT, hint = "Username or email"),
+                editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD),
+                editor(InputType.TYPE_CLASS_TEXT, hint = "verification code"),
+                editor(InputType.TYPE_CLASS_NUMBER))) {
+            assertFalse(BrContextPolicy.classify(info).reservesOrdinaryStrip)
+        }
+        val ambiguous = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, hint = "Paste a URL or enter other text")
+        assertTrue(BrContextPolicy.classify(ambiguous).reservesOrdinaryStrip)
+    }
+
     @Test fun snapshotIsContentFreeAndBehaviorIsConservative() {
         val nonPersonalized = editor(InputType.TYPE_CLASS_TEXT).apply {
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING

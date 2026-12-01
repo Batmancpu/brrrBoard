@@ -1220,24 +1220,29 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     /** Restore strip geometry without changing panels or replaying keyboard motion. */
     public boolean restoreSuggestionStripForTyping() {
-        return restoreSuggestionStrip(Settings.getValues().isSuggestionsEnabledPerUserSettings());
+        final SettingsValues settings = Settings.getValues();
+        return restoreSuggestionStrip(settings.shouldReserveOrdinarySuggestionStrip(),
+                settings.isSuggestionsEnabledPerUserSettings());
     }
 
     /** A live provider/accessory is independent of dictionary and toolbar preferences. */
     public boolean restoreSuggestionStripForAccessory() {
-        return restoreSuggestionStrip(true);
+        return restoreSuggestionStrip(false, true);
     }
 
-    private boolean restoreSuggestionStrip(final boolean contentEligible) {
+    private boolean restoreSuggestionStrip(final boolean reserved, final boolean contentEligible) {
         final boolean panelActive = isShowingEmojiPalettes() || isShowingKlipyPalettes()
                 || isShowingClipboardHistory() || isShowingAiWritingTools()
                 || (mAccessPointMenuView != null && mAccessPointMenuView.getVisibility() == View.VISIBLE);
-        if (!SuggestionStripRestorePolicy.canRestoreOnTyping(mLatinIME.hasSuggestionStripView(),
+        if (!SuggestionStripRestorePolicy.canRestoreOrdinaryHeader(mLatinIME.hasSuggestionStripView(),
                 mMainKeyboardFrame != null && mMainKeyboardFrame.getVisibility() == View.VISIBLE,
-                panelActive, contentEligible)
+                panelActive, reserved, contentEligible)
                 || mStripContainer == null || mSuggestionStripView == null) return false;
         if (mStripContainer.getVisibility() != View.VISIBLE) mStripContainer.setVisibility(View.VISIBLE);
         if (mSuggestionStripView.getVisibility() != View.VISIBLE) mSuggestionStripView.setVisibility(View.VISIBLE);
+        // A compact child can be VISIBLE with zero height. Its parent owns geometry.
+        if (mSuggestionStripView.getLayoutParams() != null && mSuggestionStripView.getLayoutParams().height == 0)
+            mStripContainer.requestLayout();
         return true;
     }
 
@@ -1292,6 +1297,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         setKeyboardPanelOffsets(klipySearchActive || emojiSearchActive || clipboardSearchActive);
         updatePersistentEmojiRow();
         logTypingListenerInvariant("KeyboardSwitcher.setMainKeyboardFrame", false /* logWhenOk */);
+        mLatinIME.scheduleNativeInlineRender();
     }
 
     // Implements {@link KeyboardState.SwitchActions}.

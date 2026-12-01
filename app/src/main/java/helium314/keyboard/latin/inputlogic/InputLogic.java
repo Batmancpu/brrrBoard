@@ -2642,7 +2642,10 @@ public final class InputLogic {
     }
 
     public void performUpdateSuggestionStripAsync(final SettingsValues settingsValues, final int inputStyle) {
-        if (mLatinIME.suppressWordSuggestions()) return;
+        if (mLatinIME.suppressWordSuggestions()) {
+            helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.SUPPRESSED);
+            return;
+        }
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -2650,6 +2653,7 @@ public final class InputLogic {
         }
         // Check if we have a suggestion engine attached.
         if (!settingsValues.needsToLookupSuggestions()) {
+            helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.NOT_ELIGIBLE);
             if (mWordComposer.isComposingWord()) {
                 Log.w(TAG, "Called updateSuggestionsOrPredictions but suggestions were not "
                         + "requested!");
@@ -2664,6 +2668,7 @@ public final class InputLogic {
             return;
         }
 
+        helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.REQUESTED);
         final long requestSerial = mSuggestionRequestSerial;
         final long editorGeneration = mLatinIME.mHandler.editorGeneration();
         final String expectedTypedWord = mWordComposer.getTypedWord();
@@ -2721,13 +2726,19 @@ public final class InputLogic {
                 requestSerial, mSuggestionRequestSerial,
                 expectedTypedWord, mWordComposer.getTypedWord(),
                 expectedSelectionStart, mConnection.getExpectedSelectionStart(),
-                expectedSelectionEnd, mConnection.getExpectedSelectionEnd())) return;
+                expectedSelectionEnd, mConnection.getExpectedSelectionEnd())) {
+            helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.STALE);
+            return;
+        }
         final SettingsValues values = Settings.getValues();
         if (mLatinIME.suppressWordSuggestions()
                 || values == null || !values.needsToLookupSuggestions()
                 || values.isApplicationSpecifiedCompletionsOn()) return;
         // Do not resurrect obsolete completions from a previous prefix when the
         // dictionary genuinely has no candidate. The typed-word fallback stays.
+        helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(suggestedWords.isEmpty()
+                ? helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.EMPTY
+                : helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.DELIVERED);
         if (suggestedWords.isEmpty() && !expectedTypedWord.isEmpty()) return;
         // Clipboard/OS accessory suggestions retain their established priority.
         if (!(suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION

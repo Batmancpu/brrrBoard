@@ -24,6 +24,12 @@ object AccessoryPriorityPolicy {
                              externalContent: Boolean, explicitToolbar: Boolean): Boolean =
         !wordsEnabled && !appCompletions && !externalContent && !explicitToolbar
 
+    /** A provider row owns its native view; an eligible ordinary row remains reserved while empty. */
+    @JvmStatic
+    fun showContentRow(providerOwned: Boolean, requested: Boolean, allowed: Boolean,
+                       pinnedPreferred: Boolean, liveContent: Boolean, ordinaryReservation: Boolean): Boolean =
+        providerOwned || (requested && allowed && !pinnedPreferred && (liveContent || ordinaryReservation))
+
     @JvmStatic
     fun canReplaceVisible(providerActive: Boolean, incoming: Incoming): Boolean =
         !providerActive || incoming == Incoming.INLINE_AUTOFILL

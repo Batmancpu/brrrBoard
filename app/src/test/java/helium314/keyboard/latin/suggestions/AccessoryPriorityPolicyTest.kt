@@ -6,6 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccessoryPriorityPolicyTest {
+    @Test fun ordinaryEmptyRowAndProviderAreIndependentOfDecoderResults() {
+        assertTrue(AccessoryPriorityPolicy.showContentRow(false, true, true, false, false, true))
+        assertFalse(AccessoryPriorityPolicy.showContentRow(false, true, true, false, false, false))
+        assertFalse(AccessoryPriorityPolicy.showContentRow(false, true, false, false, true, true))
+        assertTrue(AccessoryPriorityPolicy.showContentRow(true, false, false, true, false, false))
+    }
+
     @Test fun activeProviderOwnsStripAgainstDictionaryAndClipboardRefresh() {
         assertFalse(AccessoryPriorityPolicy.canReplaceVisible(true, AccessoryPriorityPolicy.Incoming.WORDS))
         assertFalse(AccessoryPriorityPolicy.canReplaceVisible(true, AccessoryPriorityPolicy.Incoming.CLIPBOARD))
@@ -44,6 +51,14 @@ class AccessoryPriorityPolicyTest {
         for (incoming in AccessoryPriorityPolicy.Incoming.entries) {
             assertTrue(AccessoryPriorityPolicy.canReplaceVisible(false, incoming))
         }
+    }
+
+    @Test fun nativeInflationIsRevokedByNewResponseEditorHideOrClose() {
+        assertTrue(AccessoryPriorityPolicy.renderBelongsToVisibleEditor(true, 9, 9, 4, 4, true))
+        assertFalse(AccessoryPriorityPolicy.renderBelongsToVisibleEditor(true, 9, 10, 4, 4, true))
+        assertFalse(AccessoryPriorityPolicy.renderBelongsToVisibleEditor(true, 9, 9, 4, 5, true))
+        assertFalse(AccessoryPriorityPolicy.renderBelongsToVisibleEditor(true, 9, 9, 4, 4, false))
+        assertFalse(AccessoryPriorityPolicy.renderBelongsToVisibleEditor(false, 9, 9, 4, 4, true))
     }
 
     @Test fun lateResponseAfterEditorChangeOrHideCannotOwnStrip() {

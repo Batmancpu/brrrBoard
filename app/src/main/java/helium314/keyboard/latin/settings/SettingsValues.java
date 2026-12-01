@@ -169,6 +169,7 @@ public class SettingsValues {
     public final boolean mAutoCorrectShortcuts;
     private final boolean mSuggestionsEnabledPerUserSettings;
     private final boolean mDictionaryPredictionsEnabled;
+    private final boolean mReserveOrdinarySuggestionStrip;
     public final String mPredictionEligibilityReason;
     private final boolean mOverrideShowingSuggestions;
     public final boolean mSuggestClipboardContent;
@@ -299,10 +300,14 @@ public class SettingsValues {
         // even when private/no-learning rules prevent other profile adaptation.
         final boolean suggestionsEnabled = !isLocked && configuredProfile.suggestions(globalSuggestions);
         final boolean editorAllowsWords = mInputAttributes.mShouldShowSuggestions || mOverrideShowingSuggestions;
-        mDictionaryPredictionsEnabled = suggestionsEnabled && editorAllowsWords;
+        final boolean protectedEditor = isLocked || mInputAttributes.mVaultPrivateEditor
+                || mInputAttributes.mIsPasswordField || mInputAttributes.mBrContext.isSensitive();
+        mDictionaryPredictionsEnabled = PredictionAvailabilityPolicy.dictionaryEligible(protectedEditor,
+                suggestionsEnabled, mInputAttributes.mShouldShowSuggestions, mOverrideShowingSuggestions);
         mSuggestionsEnabledPerUserSettings = mDictionaryPredictionsEnabled && !mSuggestionStripHiddenPerUserSettings;
-        mPredictionEligibilityReason = isLocked || mInputAttributes.mVaultPrivateEditor || mInputAttributes.mIsPasswordField
-                || mInputAttributes.mBrContext.isSensitive() ? "PRIVACY_RESTRICTION"
+        mReserveOrdinarySuggestionStrip = PredictionAvailabilityPolicy.reserveOrdinaryHeader(protectedEditor,
+                mInputAttributes.mBrContext.getReservesOrdinaryStrip(), mSuggestionStripHiddenPerUserSettings);
+        mPredictionEligibilityReason = protectedEditor ? "PRIVACY_RESTRICTION"
                 : !suggestionsEnabled ? (globalSuggestions ? "PER_APP_OVERRIDE" : "USER_DISABLED")
                 : !editorAllowsWords ? "EDITOR_RESTRICTION"
                 : mSuggestionStripHiddenPerUserSettings ? "TOOLBAR_MODE" : "WORDS";
@@ -389,6 +394,12 @@ public class SettingsValues {
     public boolean isSuggestionsEnabledPerUserSettings() {
         return mSuggestionsEnabledPerUserSettings;
     }
+
+    public boolean isDictionaryPredictionEnabled() { return mDictionaryPredictionsEnabled; }
+
+    public boolean isAlwaysShowSuggestionsOverrideActive() { return mOverrideShowingSuggestions; }
+
+    public boolean shouldReserveOrdinarySuggestionStrip() { return mReserveOrdinarySuggestionStrip; }
 
     public boolean isWordSeparator(final int code) {
         return mSpacingAndPunctuations.isWordSeparator(code);

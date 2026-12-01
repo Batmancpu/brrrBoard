@@ -162,6 +162,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         val stripContainer = findViewById<View>(R.id.strip_container) as? android.widget.FrameLayout
         val strip = stripContainer?.findViewById<View>(R.id.suggestion_strip_view) as? helium314.keyboard.latin.suggestions.SuggestionStripView
         if (stripContainer != null && strip != null) {
+            // Never infer collapse from measured height or a transient decoder result.
             val compact = !exclusivePanelVisible && stripContainer.visibility == View.VISIBLE &&
                 strip.visibility == View.VISIBLE && strip.shouldCollapseUnusedStrip()
             val fullHeight = resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height)

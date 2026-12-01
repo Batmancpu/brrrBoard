@@ -14,6 +14,11 @@ public final class SuggestionStripRestorePolicy {
             boolean panelActive, boolean wordsEnabled) {
         return configured && alphabetVisible && !panelActive && wordsEnabled;
     }
+    /** A header reservation is independent of whether a word callback is ready. */
+    public static boolean canRestoreOrdinaryHeader(boolean attached, boolean typingVisible,
+            boolean panelActive, boolean reserved, boolean wordsEligible) {
+        return canRestoreOnTyping(attached, typingVisible, panelActive, reserved || wordsEligible);
+    }
     /** A posted Emoji Browse callback must never steal the alphabet's strip. */
     public static boolean canEmojiBrowseHideStrip(final boolean emojiPanelVisible,
             final boolean emojiSearchActive) {

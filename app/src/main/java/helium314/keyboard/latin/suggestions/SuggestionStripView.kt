@@ -68,6 +68,7 @@ import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.PredictionDiagnostics
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.MAX_PINNED_TOOLBAR_KEYS
@@ -218,11 +219,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         wordMorph.cancel(wordViews)
         // A provider's old remote view must not remain on the next field,
         // even before the first new prediction or provider callback arrives.
-        if (isExternalSuggestionVisible) {
-            isExternalSuggestionVisible = false
-            suggestedWords = SuggestedWords.getEmptyInstance()
-            clear()
-        }
+        isExternalSuggestionVisible = false
+        suggestedWords = SuggestedWords.getEmptyInstance()
+        clear()
         updateSuggestionContainersVisibility(true)
     }
 
@@ -1218,6 +1217,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        post { if (isAttachedToWindow) recordPredictionGeometry() }
         // Called by the framework when the size is known. Show the important notice if applicable.
         // This may be overridden by showing suggestions later, if applicable.
         pinnedKeys.post {
@@ -1493,7 +1493,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun shouldCollapseUnusedStrip(): Boolean {
         val settings = Settings.getValues() ?: return false
         return AccessoryPriorityPolicy.collapseUnusedHeader(
-            settings.isSuggestionsEnabledPerUserSettings(),
+            settings.shouldReserveOrdinarySuggestionStrip() || settings.isSuggestionsEnabledPerUserSettings(),
             settings.isApplicationSpecifiedCompletionsOn(),
             isExternalSuggestionVisible || clipboardAccessory?.hasLiveChrome == true || editorAccessory?.hasLiveChrome == true,
             settings.mToolbarMode == ToolbarMode.TOOLBAR_KEYS ||
@@ -1531,13 +1531,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 hasPinnedKeys &&
                 !isExternalSuggestionVisible &&
                 shouldPreferPinnedKeysOverPredictions()
-        val reserveTyping = typingPredictionInFlight &&
-                Settings.getValues().isSuggestionsEnabledPerUserSettings() &&
+        val settings = Settings.getValues()
+        val reserveOrdinary = settings.shouldReserveOrdinarySuggestionStrip()
+        val reserveTyping = typingPredictionInFlight && settings.isSuggestionsEnabledPerUserSettings() &&
                 clipboardAccessory?.hasLiveChrome != true && editorAccessory?.hasLiveChrome != true
-        val showSuggestionContent = showSuggestions && allowSuggestions &&
-                !preferPinnedKeys &&
-                (isExternalSuggestionVisible || shouldShowSuggestionContent() || editorAccessory?.hasLiveChrome == true || reserveTyping)
-        val showChips = showSuggestionContent && !isExternalSuggestionVisible && shouldUseChipSuggestions()
+        val wordsVisible = settings.isSuggestionsEnabledPerUserSettings() || settings.isApplicationSpecifiedCompletionsOn()
+        val showSuggestionContent = AccessoryPriorityPolicy.showContentRow(providerOwned, showSuggestions,
+            allowSuggestions, preferPinnedKeys,
+            isExternalSuggestionVisible || (wordsVisible && shouldShowSuggestionContent()) ||
+                editorAccessory?.hasLiveChrome == true || reserveTyping, reserveOrdinary)
+        val showChips = showSuggestionContent && wordsVisible && !isExternalSuggestionVisible && shouldUseChipSuggestions()
         suggestionsStrip.isVisible = showSuggestionContent && !showChips
         suggestionsChipScroll.isVisible = showChips
         updateCompactAccessory(showSuggestionContent && !isExternalSuggestionVisible &&
@@ -1547,6 +1550,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestionsChipScroll.isVisible = false
         }
         pinnedKeys.isVisible = showSuggestions && allowPinnedKeys && !showSuggestionContent && hasPinnedKeys
+        recordPredictionGeometry()
+    }
+
+    private fun recordPredictionGeometry() {
+        val owner = when {
+            isExternalSuggestionVisible && clipboardAccessory == null -> PredictionDiagnostics.Owner.NATIVE_PROVIDER
+            clipboardAccessory?.hasLiveChrome == true -> PredictionDiagnostics.Owner.CLIPBOARD
+            editorAccessory?.hasLiveChrome == true -> PredictionDiagnostics.Owner.EDITOR
+            pinnedKeys.isVisible -> PredictionDiagnostics.Owner.TOOLBAR
+            shouldShowSuggestionContent() && Settings.getValues().isSuggestionsEnabledPerUserSettings() -> PredictionDiagnostics.Owner.WORDS
+            else -> PredictionDiagnostics.Owner.EMPTY
+        }
+        PredictionDiagnostics.geometry(width, height, (parent as? View)?.height ?: 0,
+            suggestionsStrip.width, suggestionsStrip.height, owner, shouldCollapseUnusedStrip())
     }
 
     private fun populatePinnedKeys(
