@@ -163,7 +163,6 @@ fun MainSettingsScreen(
     onClickInteractionsHub: () -> Unit = onClickSound,
     onClickToolsHub: () -> Unit = onClickToolbar,
     onClickCustom: () -> Unit = onClickAppearance,
-    onClickSwipeTroubleshooting: () -> Unit = onClickGestureTyping,
 ) {
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -225,7 +224,6 @@ fun MainSettingsScreen(
         Md3ePreferenceGroup("Your keyboard") {
             Md3ePreference("keyboard", "Keyboard", "Glass, size, keys, languages and fonts", onClickKeyboardHub, isFirst = true)
             Md3ePreference("psychology", "Typing & intelligence", "Correction, predictions, swipe and BR Brain", onClickTypingHub)
-            Md3ePreference("gesture", "Swipe troubleshooting", "Repair swipe, import a library and copy diagnostics", onClickSwipeTroubleshooting)
             Md3ePreference("graphic_eq", "Interactions", "Gestures, haptics, sound and motion", onClickInteractionsHub)
             Md3ePreference("mic", "Voice",
                 if (offlineVoiceReady) "On-device dictation ready" else when (offlineInstallState) {

@@ -38,7 +38,6 @@ internal fun TypingSettingsHub(onClickBack: () -> Unit, navigate: (String) -> Un
     WorkspaceEntry("auto_awesome", "Predictions & suggestions", "Suggestion visibility and behaviour", D.Suggestions),
     WorkspaceEntry("text_fields", "Writing conventions", "Capitalization and automatic spacing", D.Writing),
     WorkspaceEntry("gesture", "Swipe typing", "Gesture input and trails", D.GestureTyping),
-    WorkspaceEntry("bug_report", "Swipe troubleshooting", "Repair, test, import and copy diagnostics", D.SwipeTroubleshooting),
     WorkspaceEntry("psychology", "BR Brain", "Local intelligence and adaptive touch", D.BrainDashboard),
     WorkspaceEntry("dictionary", "Personal dictionary", "Manage your words", D.PersonalDictionaries),
 )
@@ -69,5 +68,6 @@ internal fun AdvancedSettingsHub(onClickBack: () -> Unit, navigate: (String) -> 
     WorkspaceEntry("bug_report", "Troubleshooting", "Privacy-safe diagnostic reports", D.Diagnostics),
     WorkspaceEntry("settings", "Compatibility", "Device-specific options", D.Compatibility),
     WorkspaceEntry("restart_alt", "Reset settings", "Review destructive actions", D.Reset),
-    WorkspaceEntry("info", "About & licences", "brrBoard, setup and legal information", D.About),
+    WorkspaceEntry("settings", "Advanced", "Voice behaviour and developer controls", D.AdvancedVoice),
+    WorkspaceEntry("info", "About & licences", "Active engines, voice model and legal information", D.About),
 )

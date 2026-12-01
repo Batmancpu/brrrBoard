@@ -712,10 +712,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     if (composedData.mIsBatchMode && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)
                         SwipeTestSession.keyboardEvent("decoder_candidates", "native_main=$nativeMainResultPresent futo_count=" + (futoWords?.size ?: 0) + " count=" + suggestions.size)
                     val futoFallbackReady = !futoWords.isNullOrEmpty() && mainDictionary != null
+                    var futoAdded = false
                     if (futoFallbackReady && (!googleSelected || !nativeMainResultPresent)) {
                         val existingWords = suggestions.mapTo(HashSet()) { it.mWord.lowercase(Locale.ROOT) }
                         futoWords!!.forEachIndexed { index, word ->
                             if (existingWords.add(word.lowercase(Locale.ROOT))) {
+                                futoAdded = true
                                 val displayWord = if (ngramContext.isBeginningOfSentenceContext)
                                     StringUtils.capitalizeFirstAndDowncaseRest(word, groups[0].locale)
                                 else word
@@ -724,6 +726,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                                     SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
                             }
                         }
+                    }
+                    if (composedData.mIsBatchMode && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH &&
+                        settings != null && !settings.mIncognitoModeEnabled && !settings.mInputAttributes.mVaultPrivateEditor) {
+                        helium314.keyboard.latin.brain.SwipeEngineStatus.recordTail(
+                            helium314.keyboard.latin.utils.JniUtils.sLoadedNativeCore, nativeMainResultPresent, futoAdded)
                     }
                     suggestions
                 },

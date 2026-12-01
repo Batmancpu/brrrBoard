@@ -164,6 +164,7 @@ internal object SwipeDiagnostics {
 
     fun recordFuto(context: Context, state: String, error: Throwable? = null) {
         processContext = context.applicationContext
+        helium314.keyboard.latin.brain.SwipeEngineStatus.recordFutoState(state)
         SwipeTestSession.event("futo_state", state + " " + (error?.javaClass?.simpleName ?: ""))
         runCatching {
             context.applicationContext.protectedPrefs().edit()

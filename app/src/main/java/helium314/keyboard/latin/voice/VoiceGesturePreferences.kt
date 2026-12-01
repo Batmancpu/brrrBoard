@@ -11,7 +11,7 @@ object VoiceGesturePreferences {
     const val MIC_DOUBLE_TAP_SWITCH = "brr_voice_mic_double_tap_switch_v1"
 
     fun isMicDoubleTapSwitchEnabled(context: Context): Boolean =
-        context.prefs().getBoolean(MIC_DOUBLE_TAP_SWITCH, false)
+        context.prefs().getBoolean(MIC_DOUBLE_TAP_SWITCH, true)
 
     fun isHoldToTalkEnabled(context: Context): Boolean = context.prefs().getBoolean(HOLD_TO_TALK, true)
     fun isHoldAutoSendEnabled(context: Context): Boolean = context.prefs().getBoolean(AUTO_SEND_HOLD, true)

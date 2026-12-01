@@ -16,6 +16,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,6 +83,9 @@ fun AboutScreen(
             "about" -> items.filterNot { it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys || it == SettingsWithoutKey.INLINE_VOICE || it == SettingsWithoutKey.VOICE_SERVICE || it == SettingsWithoutKey.VERSION_HISTORY }
             else -> items
         },
+        header = {
+            if (section == "about" || section == "legacy") EngineOverview()
+        },
         footer = {
             if (section == "diagnostics") {
                 val context = LocalContext.current
@@ -91,6 +97,65 @@ fun AboutScreen(
             }
         }
     )
+}
+
+/** Current configuration and last observed contribution, not a promise about each swipe. */
+@Composable
+private fun EngineOverview() {
+    val ctx = LocalContext.current
+    var snapshot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(ctx) {
+        while (true) {
+            snapshot = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                val selected = helium314.keyboard.latin.settings.Settings.useGoogleSwipeEngine()
+                val core = runCatching { helium314.keyboard.latin.utils.JniUtils.sLoadedNativeCore }.getOrDefault("not_loaded")
+                val voice = runCatching { helium314.keyboard.latin.voice.VoiceModelChoice.active(ctx) }.getOrNull()
+                val voiceName = when (voice?.id) {
+                    helium314.keyboard.latin.voice.UltraVoiceModelManifest.ID -> "Parakeet Ultra 0.6B"
+                    helium314.keyboard.latin.voice.VoiceModelManifest.ID -> "Parakeet 110M"
+                    else -> "No verified offline model"
+                }
+                listOf(
+                    "Swipe preference" to (if (selected) "Google-compatible" else "Bundled FUTO"),
+                    "Native typing core" to when (core) {
+                        "google_imported" -> "Google-compatible · imported"
+                        "google_system" -> "Google-compatible · system"
+                        "bundled" -> "Bundled LatinIME"
+                        else -> "Not loaded"
+                    },
+                    "Engine activation" to when {
+                        !selected && core.startsWith("google_") -> "Restart needed to apply FUTO"
+                        selected && core == "bundled" -> "Bundled core loaded; Google unavailable or restart needed"
+                        else -> "Current native core shown above"
+                    },
+                    "FUTO decoder" to helium314.keyboard.latin.brain.SwipeEngineStatus.futoState.replace('_', ' '),
+                    "Last swipe candidates" to helium314.keyboard.latin.brain.SwipeEngineStatus.lastContribution,
+                    "Offline voice model" to voiceName,
+                    "Voice cleaning" to if (helium314.keyboard.latin.voice.VoiceNoiseChoice.isCleaningEnabled(ctx)) "brrClean · enabled" else "brrClean · disabled"
+                )
+            }
+            kotlinx.coroutines.delay(2000)
+        }
+    }
+    androidx.compose.material3.Card(
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(helium314.keyboard.settings.SettingsVisuals.groupRadius)
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = androidx.compose.ui.Modifier.padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+        ) {
+            androidx.compose.material3.Text("Engines & models", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            if (snapshot.isEmpty()) androidx.compose.material3.Text("Reading current engine state…")
+            snapshot.forEach { (label, value) ->
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.Text(value, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
 }
 
 fun createAboutSettings(context: Context) = listOf(

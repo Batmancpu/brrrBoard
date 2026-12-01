@@ -216,12 +216,6 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     val installed = remember(refresh) { VoiceModelChoice.installed(ctx) }
     val selected = remember(refresh) { VoiceModelChoice.active(ctx) }
-    var cleaningEnabled by remember(refresh) { mutableStateOf(VoiceNoiseChoice.isCleaningEnabled(ctx)) }
-    var adaptiveBatching by remember(refresh) { mutableStateOf(helium314.keyboard.latin.voice.VoiceEndpointPreference.enabled(ctx)) }
-    val voicePrefs = ctx.prefs()
-    var micDoubleTapSwitch by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isMicDoubleTapSwitchEnabled(ctx)) }
-    var holdToTalk by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isHoldToTalkEnabled(ctx)) }
-    var holdAutoSend by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isHoldAutoSendEnabled(ctx)) }
     val ultraBundled = remember(refresh) { VoiceModelInstaller.hasBundled(ctx, UltraVoiceModelManifest.pack) }
     val scope = rememberCoroutineScope()
     var installingModel by remember { mutableStateOf<String?>(null) }
@@ -251,38 +245,6 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius)) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Adaptive speech batching", style = MaterialTheme.typography.titleMedium)
-                        Text("Silero VAD + Smart Turn: prioritize completed thoughts, with a 12-second safety limit. Shorter batches under pressure; the microphone stays active. Off restores six-second batching.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    SettingsSwitch(checked = adaptiveBatching, onCheckedChange = {
-                        adaptiveBatching = it
-                        helium314.keyboard.latin.voice.VoiceEndpointPreference.setEnabled(ctx, it)
-                    })
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius)) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Double-tap mic to switch keyboards", style = MaterialTheme.typography.titleMedium)
-                        Text("Off by default for immediate tap-to-record. Enabling it restores the double-tap shortcut and its single-tap confirmation delay.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    SettingsSwitch(checked = micDoubleTapSwitch, onCheckedChange = {
-                        micDoubleTapSwitch = it
-                        voicePrefs.edit().putBoolean(VoiceGesturePreferences.MIC_DOUBLE_TAP_SWITCH, it).apply()
-                    })
-                }
-            }
-            val startupMs = helium314.keyboard.latin.voice.VoiceDenoiseMetrics.lastMicrophoneStartupMs()
-            if (startupMs >= 0) {
-                Text("Last voice request to first PCM: ${startupMs} ms (RAM-only timing)",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
             Text("Offline models", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
             if (installed.isEmpty()) {
@@ -305,6 +267,78 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 }
             }
 
+            SettingsActivity.settingsContainer[SettingsWithoutKey.INLINE_VOICE]?.Preference()
+            SettingsActivity.settingsContainer[SettingsWithoutKey.VOICE_SERVICE]?.Preference()
+            VoiceTestField()
+            Text("Voice recovery", style = MaterialTheme.typography.titleMedium)
+            Text("Last dictation is kept in RAM for 60 seconds; never saved to clipboard storage.", style = MaterialTheme.typography.bodySmall)
+            installMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (ultraBundled && UltraVoiceModelManifest.pack !in installed) {
+                Button(onClick = {
+                    val pack = UltraVoiceModelManifest.pack
+                    if (installingModel != null) return@Button
+                    installingModel = pack.id
+                    installMessage = "Verifying and installing ${modelTitle(pack)}… keep brrBoard open."
+                    scope.launch(Dispatchers.IO) {
+                        val success = VoiceModelInstaller.installBundledIfPresent(ctx, pack)
+                        withContext(Dispatchers.Main) {
+                            installingModel = null
+                            installMessage = if (success) "${modelTitle(pack)} is ready."
+                                else "Model install failed or its assets are not in this update."
+                            refresh++
+                        }
+                    }
+                }, enabled = installingModel == null) {
+                    Text(if (installingModel == null) "Install available model" else "Installing model…")
+                }
+            }
+
+        }
+    }
+}
+
+@Composable
+internal fun AdvancedVoiceSettingsScreen(onClickBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val refresh = 0
+    var cleaningEnabled by remember(refresh) { mutableStateOf(VoiceNoiseChoice.isCleaningEnabled(ctx)) }
+    var adaptiveBatching by remember(refresh) { mutableStateOf(helium314.keyboard.latin.voice.VoiceEndpointPreference.enabled(ctx)) }
+    val voicePrefs = ctx.prefs()
+    var micDoubleTapSwitch by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isMicDoubleTapSwitchEnabled(ctx)) }
+    var holdToTalk by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isHoldToTalkEnabled(ctx)) }
+    var holdAutoSend by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isHoldAutoSendEnabled(ctx)) }
+    SearchSettingsScreen(onClickBack, "Advanced", emptyList()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Voice behaviour", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("These features are enabled by default. Change them only if you prefer a different microphone workflow.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Adaptive speech batching", style = MaterialTheme.typography.titleMedium)
+                        Text("Silero VAD + Smart Turn: prioritize completed thoughts, with a 12-second safety limit. Shorter batches under pressure; the microphone stays active. Off restores six-second batching.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    SettingsSwitch(checked = adaptiveBatching, onCheckedChange = {
+                        adaptiveBatching = it
+                        helium314.keyboard.latin.voice.VoiceEndpointPreference.setEnabled(ctx, it)
+                    })
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Double-tap mic to switch keyboards", style = MaterialTheme.typography.titleMedium)
+                        Text("On by default. Double-tap switches keyboards; a single tap may have a short confirmation delay. Disable for immediate tap-to-record.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    SettingsSwitch(checked = micDoubleTapSwitch, onCheckedChange = {
+                        micDoubleTapSwitch = it
+                        voicePrefs.edit().putBoolean(VoiceGesturePreferences.MIC_DOUBLE_TAP_SWITCH, it).apply()
+                    })
+                }
+            }
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -362,30 +396,10 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 }
             }
 
-            SettingsActivity.settingsContainer[SettingsWithoutKey.INLINE_VOICE]?.Preference()
-            SettingsActivity.settingsContainer[SettingsWithoutKey.VOICE_SERVICE]?.Preference()
-            VoiceTestField()
-            Text("Voice recovery", style = MaterialTheme.typography.titleMedium)
-            Text("Last dictation is kept in RAM for 60 seconds; never saved to clipboard storage.", style = MaterialTheme.typography.bodySmall)
-            installMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            if (ultraBundled && UltraVoiceModelManifest.pack !in installed) {
-                Button(onClick = {
-                    val pack = UltraVoiceModelManifest.pack
-                    if (installingModel != null) return@Button
-                    installingModel = pack.id
-                    installMessage = "Verifying and installing ${modelTitle(pack)}… keep brrBoard open."
-                    scope.launch(Dispatchers.IO) {
-                        val success = VoiceModelInstaller.installBundledIfPresent(ctx, pack)
-                        withContext(Dispatchers.Main) {
-                            installingModel = null
-                            installMessage = if (success) "${modelTitle(pack)} is ready."
-                                else "Model install failed or its assets are not in this update."
-                            refresh++
-                        }
-                    }
-                }, enabled = installingModel == null) {
-                    Text(if (installingModel == null) "Install available model" else "Installing model…")
-                }
+            val startupMs = helium314.keyboard.latin.voice.VoiceDenoiseMetrics.lastMicrophoneStartupMs()
+            if (startupMs >= 0) {
+                Text("Last voice request to first PCM: ${startupMs} ms (RAM-only timing)",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
         }

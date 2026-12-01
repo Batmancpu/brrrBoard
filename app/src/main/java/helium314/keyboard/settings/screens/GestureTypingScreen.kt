@@ -136,161 +136,8 @@ fun GestureTypingScreen(
                 else R.string.brr_google_swipe_import
             ))
         }
-        Button(
-            onClick = { SettingsDestination.navigateTo(SettingsDestination.SwipeTroubleshooting) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        ) { Text(stringResource(R.string.brr_swipe_troubleshooting)) }
-        if (showGoogleLibrarySetup) GestureLibrarySetupGuide()
+        if (showGoogleLibrarySetup) GestureLibrarySetupGuide(showDiagnostics = false)
     }
-}
-
-@Composable
-internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var working by remember { mutableStateOf(false) }
-    var showRepair by rememberSaveable { mutableStateOf(false) }
-    var showRestart by rememberSaveable { mutableStateOf(false) }
-    var showDiscard by rememberSaveable { mutableStateOf(false) }
-    var showNew by rememberSaveable { mutableStateOf(false) }
-    var hasReport by remember { mutableStateOf(false) }
-    val recording by SwipeTestSession.active.collectAsState()
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { SwipeTestSession.initialize(context) }
-        hasReport = SwipeTestSession.hasReport()
-    }
-    LaunchedEffect(recording) { hasReport = SwipeTestSession.hasReport() }
-
-    fun startTest() {
-        scope.launch {
-            working = true
-            try {
-                val started = withContext(Dispatchers.IO) { SwipeTestSession.start(context) }
-                hasReport = SwipeTestSession.hasReport()
-                if (started) {
-                    SwipeTestSession.event("initial_state", "core=" +
-                        runCatching { JniUtils.sLoadedNativeCore }.getOrDefault("unavailable"))
-                } else Toast.makeText(context, "Could not save the test. Unlock the device and check storage.", Toast.LENGTH_LONG).show()
-            } finally { working = false }
-        }
-    }
-
-    fun copyReport() {
-        scope.launch {
-            working = true
-            try {
-                val report = withContext(Dispatchers.IO) {
-                    if (SwipeTestSession.isRecording()) SwipeTestSession.stop()
-                    SwipeTestSession.flush()
-                    runCatching { SwipeDiagnostics.report(context) }.getOrElse {
-                        "Swipe snapshot unavailable: " + it.javaClass.simpleName + "\n\n" + SwipeTestSession.report()
-                    }
-                }
-                hasReport = SwipeTestSession.hasReport()
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                if (clipboard != null) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
-                    Toast.makeText(context, "Report copied. Paste it into your support chat.", Toast.LENGTH_LONG).show()
-                } else Toast.makeText(context, "Clipboard unavailable. Your report is retained.", Toast.LENGTH_LONG).show()
-            } finally { working = false }
-        }
-    }
-
-    SearchSettingsScreen(onClickBack, stringResource(R.string.brr_swipe_troubleshooting), emptyList()) {
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Swipe test", style = MaterialTheme.typography.titleMedium)
-                Text(if (recording) "Recording · stays active after restart"
-                    else if (hasReport) "Report ready to copy" else "Ready to test",
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
-                Text("Start a test, try a swipe below, and optionally import Google. Finish by copying the report. No words or touch coordinates are recorded.",
-                    style = MaterialTheme.typography.bodySmall)
-                Button(onClick = {
-                    if (recording || hasReport) copyReport() else startTest()
-                }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (recording) "Stop & copy report" else if (hasReport) "Copy report" else "Start test")
-                }
-                if (hasReport && !recording) {
-                    androidx.compose.material3.OutlinedButton(onClick = { showNew = true },
-                        enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("Start new test") }
-                }
-                if (!recording && !hasReport) {
-                    androidx.compose.material3.TextButton(onClick = { copyReport() }, enabled = !working,
-                        modifier = Modifier.fillMaxWidth()) { Text("Copy diagnostics without test") }
-                }
-                if (hasReport && !recording) {
-                    androidx.compose.material3.TextButton(onClick = { showDiscard = true },
-                        enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("Discard saved report") }
-                }
-            }
-        }
-        KeyboardTryoutCard(swipeDiagnostic = true)
-        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Swipe engine", style = MaterialTheme.typography.titleMedium)
-                Text(if (Settings.useGoogleSwipeEngine()) "Selected: Google Swipe" else "Selected: bundled FUTO",
-                    style = MaterialTheme.typography.bodyMedium)
-                Text("Repair restores the bundled engine and reloads the dictionary without removing your imports or learning.",
-                    style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.OutlinedButton(onClick = { showRepair = true }, enabled = !working,
-                    modifier = Modifier.fillMaxWidth()) { Text("Repair / use FUTO") }
-                GestureLibrarySetupGuide(showDiagnostics = false, compact = true)
-                androidx.compose.material3.TextButton(onClick = { showRestart = true }, enabled = !working,
-                    modifier = Modifier.fillMaxWidth()) { Text("Restart keyboard") }
-            }
-        }
-    }
-    if (showNew) ConfirmationDialog(
-        onDismissRequest = { showNew = false },
-        title = { Text("Replace previous test?") },
-        content = { Text("Starting another test replaces the saved report. Copy it first if you need it.") },
-        onConfirmed = { showNew = false; startTest() }
-    )
-    if (showDiscard) ConfirmationDialog(
-        onDismissRequest = { showDiscard = false },
-        title = { Text("Discard saved report?") },
-        content = { Text("Only the diagnostic session is removed.") },
-        onConfirmed = {
-            showDiscard = false
-            scope.launch {
-                withContext(Dispatchers.IO) { SwipeTestSession.discard() }
-                hasReport = false
-            }
-        }
-    )
-    if (showRestart) ConfirmationDialog(
-        onDismissRequest = { showRestart = false },
-        title = { Text("Restart brrBoard?") },
-        content = { Text("Reopen Swipe troubleshooting after the app closes. Your test remains saved.") },
-        onConfirmed = {
-            showRestart = false
-            scope.launch {
-                withContext(Dispatchers.IO) {
-                    SwipeTestSession.event("explicit_restart", if (Settings.useGoogleSwipeEngine()) "google" else "futo")
-                    SwipeTestSession.flush()
-                }
-                Runtime.getRuntime().exit(0)
-            }
-        }
-    )
-    if (showRepair) ConfirmationDialog(
-        onDismissRequest = { showRepair = false },
-        title = { Text("Restore bundled swipe?") },
-        content = { Text("Select FUTO and reload the dictionary. No saved libraries or learning are erased.") },
-        onConfirmed = {
-            showRepair = false
-            context.prefs().edit(commit = true) {
-                putBoolean(Settings.PREF_GESTURE_INPUT, true)
-                putBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
-                putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
-            }
-            SwipeTestSession.event("repair_requested", "futo")
-            KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            helium314.keyboard.latin.LatinIME.getInstance()?.requestSwipeDictionaryRepair()
-            if (JniUtils.sHaveGestureLib) showRestart = true
-            Toast.makeText(context, "FUTO selected. Try swiping after the dictionary loads.", Toast.LENGTH_LONG).show()
-        }
-    )
 }
 
 @Composable
@@ -558,7 +405,21 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true, compact: Boolean =
 fun createGestureTypingSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_USE_GOOGLE_SWIPE_ENGINE,
         R.string.brr_google_swipe_engine, R.string.brr_google_swipe_engine_summary) {
-        SwitchPreference(it, false)
+        val ctx = LocalContext.current
+        var restart by rememberSaveable { mutableStateOf(false) }
+        SwitchPreference(it, false, onCheckedChange = { restart = true })
+        if (restart) ConfirmationDialog(
+            onDismissRequest = { restart = false },
+            title = { Text("Apply swipe engine?") },
+            content = { Text("Restart brrBoard to apply the selected native engine. Your library and learned words are retained.") },
+            onConfirmed = {
+                restart = false
+                // Persist current preference before the explicit process exit.
+                val selected = ctx.prefs().getBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
+                ctx.prefs().edit(commit = true) { putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, selected) }
+                Runtime.getRuntime().exit(0)
+            }
+        )
     },
     Setting(context, Settings.PREF_LEARN_SWIPE_CORRECTIONS,
         R.string.brr_learn_swipe_corrections, R.string.brr_learn_swipe_corrections_summary) {

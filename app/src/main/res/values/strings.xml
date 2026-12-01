@@ -1484,8 +1484,10 @@ New dictionary:
     <string name="compat_diagnostic_title">Copy complete diagnostic report</string>
     <string name="compat_diagnostic_summary">Copy detailed app health, rendering, voice, crashes and safe technical counters without private text.</string>
     <string name="brr_google_swipe_engine">Use Google-compatible swipe library</string>
-    <string name="brr_google_swipe_engine_summary">FUTO Swipe supports English QWERTY and Roman Hindi using the bundled English lexicon. Turn this on for an imported Google-compatible decoder, then restart from Swipe troubleshooting.</string>
+    <string name="brr_google_swipe_engine_summary">FUTO Swipe supports English QWERTY and Roman Hindi using the bundled English lexicon. Turn this on for an imported Google-compatible decoder, then confirm the restart to apply the engine.</string>
     <string name="brr_google_swipe_import">Set up Google-compatible swipe library</string>
     <string name="brr_google_swipe_hide_setup">Hide Google-compatible setup</string>
     <string name="brr_futo_swipe_attribution">Powered by FUTO Swipe. English QWERTY swipe decoding and its language models run on this device.</string>
+    <string name="brr_advanced_voice_title">Advanced voice controls</string>
+    <string name="brr_advanced_voice_summary">Adaptive batching, microphone gestures, voice cleaning and send after hold-to-talk</string>
 </resources>

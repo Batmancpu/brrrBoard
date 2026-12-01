@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Fix Roman-Hindi swipe dictionary and simplify troubleshooting",
+  "summary": "Simplify Voice settings and show active typing and voice engines",
   "changes": [
     {
-      "title": "Restore swipe on the default Roman-Hindi keyboard",
-      "detail": "When Hindi (Latin) has no matching main dictionary, load the existing bundled English dictionary while retaining the selected subtype and language-specific learning. Allow FUTO preparation and tail decoding for the Roman-Hindi Latin layout; other scripts keep their existing behavior."
+      "title": "About: engines & models",
+      "detail": "Read the selected swipe engine, loaded native typing core, FUTO runtime state, most recent primary swipe candidate contribution and verified offline voice model. Distinguishes a configured preference from loaded runtime state; no words or editor information are stored."
     },
     {
-      "title": "One clear swipe test flow",
-      "detail": "Start, stop and copy from the top of Swipe troubleshooting. See the saved report after restart, test the keyboard, import a Google library directly and repair or restart the engine. Replacing or discarding a saved report requires confirmation."
+      "title": "Remove temporary swipe troubleshooting",
+      "detail": "Remove its root, Typing hub, navigation and search entry; stop restoring the temporary test recorder. Preserve swipe dictionary fix, both decoders, import and learning; switching the swipe engine now offers restart directly."
     },
     {
-      "title": "Clearer dictionary diagnostics",
-      "detail": "Report whether the Roman-Hindi English lexicon fallback was selected and the current dictionary locale category, without recording typed text or raw touches."
+      "title": "Advanced voice controls",
+      "detail": "Move adaptive speech batching, double-tap mic switching, brrClean, hold-to-talk and send-after-hold to Manage brrBoard > Advanced. All default on; explicit saved overrides remain respected. Voice processing, privacy checks and send conditions remain unchanged."
     }
   ]
 }
