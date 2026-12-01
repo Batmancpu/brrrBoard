@@ -118,6 +118,7 @@ object TransitionDiagnostics {
         appendLine("stop_to_result_ms=${stop.resultReadyMs} stop_to_commit_dispatch_return_ms=${stop.commitDispatchReturnedMs}")
         appendLine("voice_chunks=${voice.streamingChunks} last_chunk_ms=${voice.lastChunkLatencyMs} queued_chunks=${voice.queuedChunks}")
         appendLine("denoise_last_ms=${voice.lastEnhancementMs} enhanced=${voice.enhancedWindows} fallback=${voice.fallbacks}")
+        append(PredictionDiagnostics.report())
         appendLine("--- recent transitions (RAM only) ---")
         appendLine(traceText())
         appendLine("--- safe crash and configuration ---")

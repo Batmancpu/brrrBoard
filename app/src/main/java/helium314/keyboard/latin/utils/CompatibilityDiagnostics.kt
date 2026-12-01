@@ -41,7 +41,6 @@ internal object CompatibilityDiagnostics {
         appendLine("gesture_library_file=${library.isFile} gesture_library_bytes=${if (library.isFile) library.length() else 0} gesture_library_recovery_file=${recoveryLibrary.isFile} gesture_library_recovery_bytes=${if (recoveryLibrary.isFile) recoveryLibrary.length() else 0} gesture_decoder_available=${JniUtils.sHaveGestureLib}")
         appendLine("custom_emoji_font=${font.isFile} custom_emoji_font_bytes=${if(font.isFile) font.length() else 0}")
         appendLine("voice_model_install_state=${VoiceModelInstaller.installState} percent=${VoiceModelInstaller.installPercent}")
-        append(PredictionDiagnostics.report())
         appendLine("--- own-package historical exit codes (no descriptions or traces) ---")
         if (Build.VERSION.SDK_INT >= 30 && am != null) {
             runCatching {
