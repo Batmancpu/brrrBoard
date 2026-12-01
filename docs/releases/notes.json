@@ -4,7 +4,7 @@
   "changes": [
     {
       "title": "Improve field-specific controls and recovery",
-      "detail": "Email punctuation now flanks the @gmail.com key; fields that do not use Emoji get a keyboard-dismiss chevron. Failed screenshot previews show a clear unavailable state, and the previous voice transcript can be reinserted for up to one minute in the same editor. Password fields also expose a confirmed, paste-only clipboard action without showing saved history."
+      "detail": "Email punctuation now flanks the @gmail.com key; fields that do not use Emoji get a keyboard-dismiss chevron. Failed screenshot previews show a clear unavailable state without changing ordinary text cards, and the previous voice transcript can be reinserted for up to one minute in the same editor. Password fields also expose a confirmed, paste-only clipboard action without showing saved history."
     }
   ]
 }

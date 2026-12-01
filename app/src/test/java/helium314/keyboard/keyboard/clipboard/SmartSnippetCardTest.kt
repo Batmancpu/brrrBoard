@@ -26,6 +26,9 @@ class SmartSnippetCardTest {
         list.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(ime)
         list.adapter = adapter
         val holder = adapter.onCreateViewHolder(list,0) as ClipboardAdapter.ViewHolder
+        assertNull(holder.itemView.findViewById<View>(R.id.clipboard_entry_image_error))
+        val imageHolder = adapter.onCreateViewHolder(list,1) as ClipboardAdapter.ViewHolder
+        assertNotNull(imageHolder.itemView.findViewById<View>(R.id.clipboard_entry_image_error))
         for (pinned in listOf(true,false)) {
             holder.setContent(ClipboardHistoryEntry(42L,0L,pinned,"Example template"))
             assertTrue(holder.itemView.performLongClick())
