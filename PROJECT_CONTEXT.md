@@ -2,9 +2,9 @@
 
 Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
-## 2026-12-01 — Compact toolbar swipe-down dismissal (release pending)
+## 2026-12-01 — Compact toolbar swipe-down dismissal (v1.0.412 published)
 
-Owner reports swipe-down dismissal stops when an empty suggestion strip collapses. `RoundedKeyboardFrameView` keeps a compact outer `strip_container` but sets the inner `SuggestionStripView` height to zero. `InputView.dispatchTouchEvent` was using that zero-height child for its start hit test. It now uses the visible outer strip container in compact mode while preserving the expanded toolbar path. Added compact-region hit-test coverage. Focused test, exact-source workflows, signed release and handset check pending.
+Owner reports swipe-down dismissal stops when an empty suggestion strip collapses. `RoundedKeyboardFrameView` keeps a compact outer `strip_container` but sets the inner `SuggestionStripView` height to zero. `InputView.dispatchTouchEvent` was using that zero-height child for its start hit test. It now uses the visible outer strip container in compact mode while preserving the expanded toolbar path. Three `AccessoryHeaderGeometryTest` cases pass. Source `91d7bbce54ca309dd2da3d33f568b13988baba00`: [Debug CI #576](https://github.com/Batmancpu/brrrBoard/actions/runs/46576573814) and [Obtainium Release #412](https://github.com/Batmancpu/brrrBoard/actions/runs/46576573811) succeeded. Published [v1.0.412](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.412), `brrBoard.apk` (105,679,803 bytes, SHA-256 `34b70267eb2609701aa255a06f46f6b0c4d424bd1fe89e2fcb1510d169d0dcae`, [direct APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.412/brrBoard.apk)). Download verification confirms package/version 412, previous signer, and valid alignment. Neither network permission appears in the APK. Real-device gesture acceptance remains pending.
 
 ## 2026-12-01 — Keep only original suggestion motion (v1.0.411 published)
 
