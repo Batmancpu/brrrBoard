@@ -31,6 +31,7 @@ import helium314.keyboard.latin.dictionary.ContactsBinaryDictionary
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.DictionaryCollection
 import helium314.keyboard.latin.dictionary.DictionaryFactory
+import helium314.keyboard.latin.dictionary.SwipeLexiconPolicy
 import helium314.keyboard.latin.dictionary.DictionaryStats
 import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
@@ -617,7 +618,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     // TODO: Revise the way to fusion suggestion results.
     private fun scheduleFutoSwipePreparation(context: Context, targetGroups: List<DictionaryGroup>) {
         val primary = targetGroups.firstOrNull() ?: return
-        if (primary.locale.language != Locale.ENGLISH.language) return
+        if (!SwipeLexiconPolicy.supportsFuto(primary.locale)) return
         scope.launch(Dispatchers.IO) {
             try {
                 withDictionaryReadLock {
@@ -679,7 +680,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                         composedData.mIsBatchMode,
                         inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH,
                         groups.size,
-                        groups.firstOrNull()?.locale?.language
+                        groups.firstOrNull()?.locale
                     )
                     val googleSelected = Settings.useGoogleSwipeEngine()
                     if (composedData.mIsBatchMode && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)

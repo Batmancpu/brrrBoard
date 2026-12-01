@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Swipe test sessions and explicit native engine activation",
+  "summary": "Fix Roman-Hindi swipe dictionary and simplify troubleshooting",
   "changes": [
     {
-      "title": "Start a swipe troubleshooting test",
-      "detail": "Record a bounded 15-minute local test with the dedicated keyboard tryout, import stages, dictionary/decoder outcomes, process restarts and safe crash stack frames. Stop, discard or copy the report. No raw keys, words, coordinates or other app identities are collected."
+      "title": "Restore swipe on the default Roman-Hindi keyboard",
+      "detail": "When Hindi (Latin) has no matching main dictionary, load the existing bundled English dictionary while retaining the selected subtype and language-specific learning. Allow FUTO preparation and tail decoding for the Roman-Hindi Latin layout; other scripts keep their existing behavior."
     },
     {
-      "title": "Stop imports unexpectedly closing brrBoard",
-      "detail": "Keep Settings open after a successful import. Explicitly activate Google Swipe and restart when ready; preserve the test across the restart."
+      "title": "One clear swipe test flow",
+      "detail": "Start, stop and copy from the top of Swipe troubleshooting. See the saved report after restart, test the keyboard, import a Google library directly and repair or restart the engine. Replacing or discarding a saved report requires confirmation."
     },
     {
-      "title": "Separate bundled and Google native startup",
-      "detail": "When FUTO is selected, load the app-bundled native dictionary core instead of the optional Google library. When Google is selected, verify and load the imported library with the existing rollback safeguards."
+      "title": "Clearer dictionary diagnostics",
+      "detail": "Report whether the Roman-Hindi English lexicon fallback was selected and the current dictionary locale category, without recording typed text or raw touches."
     }
   ]
 }

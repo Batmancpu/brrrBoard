@@ -231,6 +231,12 @@ internal object SwipeDiagnostics {
         appendLine("last_user_library_load=" + prefs.getString(PREF_NATIVE_USER, "not recorded"))
         appendLine("last_system_google_load=" + prefs.getString(PREF_NATIVE_GOOGLE, "not recorded"))
         appendLine("main_dictionary_state=" + prefs.getString(PREF_DICTIONARY_STATE, "not recorded"))
+        val activeLocale = runCatching { helium314.keyboard.latin.RichInputMethodManager.getInstance().currentSubtypeLocale }.getOrNull()
+        appendLine("dictionary_locale=" + when {
+            helium314.keyboard.latin.dictionary.SwipeLexiconPolicy.isRomanHindi(activeLocale) -> "hi-Latn"
+            activeLocale?.language == "en" -> activeLocale.toLanguageTag()
+            else -> "other_or_unavailable"
+        })
         appendLine("main_dictionary_error_class=" + prefs.getString(PREF_DICTIONARY_ERROR, "").orEmpty().ifBlank { "none" })
         appendLine("futo_runtime_state=" + prefs.getString(PREF_FUTO_STATE, "not recorded"))
         appendLine("futo_runtime_error=" + prefs.getString(PREF_FUTO_ERROR, "").orEmpty().ifBlank { "none" })

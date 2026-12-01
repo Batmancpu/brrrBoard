@@ -232,6 +232,8 @@ internal object SwipeTestSession {
         }
     }
 
+    fun hasReport(): Boolean = synchronized(lock) { startMs != 0L }
+
     fun report(): String = synchronized(lock) {
         if (startMs == 0L) return@synchronized "No swipe test session recorded."
         "swipe_test_session_v1 state=" + (if (mutableActive.value) "recording" else "stopped") +

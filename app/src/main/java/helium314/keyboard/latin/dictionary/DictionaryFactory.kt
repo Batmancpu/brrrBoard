@@ -28,7 +28,8 @@ object DictionaryFactory {
     fun createMainDictionaryCollection(context: Context, locale: Locale, useEmojiDict: Boolean): DictionaryCollection {
         val dictList = LinkedList<Dictionary>()
         val (extracted, _) = getAvailableDictsForLocale(locale, context, useEmojiDict)
-        SwipeTestSession.event("dictionary_cache_scan", "count=" + extracted.size + " english=" + (locale.language == "en"))
+        SwipeTestSession.event("dictionary_cache_scan", "count=" + extracted.size + " locale=" +
+            (if (SwipeLexiconPolicy.isRomanHindi(locale)) "hi-Latn" else if (locale.language == "en") "en" else "other"))
         extracted.sortedBy { !it.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX) }.forEach {
             // we sort to have user dicts first, so they have priority over internal dicts of the same type
             checkAndAddDictionaryToListIfNewType(it, dictList, locale)
@@ -41,6 +42,8 @@ object DictionaryFactory {
         nonExtracted.forEach { filename ->
             val type = filename.substringBefore("_")
             if (dictList.any { it.mDictType == type }) return@forEach
+            if (SwipeLexiconPolicy.isRomanHindi(locale) && type == Dictionary.TYPE_MAIN)
+                SwipeTestSession.event("roman_hindi_lexicon", if (filename.startsWith("main_en-")) "bundled_english" else "matching")
             val extractedFile = DictionaryInfoUtils.extractAssetsDictionary(filename, locale, context) ?: return@forEach
             checkAndAddDictionaryToListIfNewType(extractedFile, dictList, locale)
         }
@@ -60,9 +63,7 @@ object DictionaryFactory {
                 if (dictType == Dictionary.TYPE_EMOJI && !useEmojiDict) return@forEach
                 if (cachedDicts.any { it.name == "$dictType.dict" })
                     return@forEach // dictionary is already extracted (can't be old because of cleanup on upgrade)
-                val bestMatch = LocaleUtils.getBestMatch(locale, dicts) {
-                    DictionaryInfoUtils.extractLocaleFromAssetsDictionaryFile(it)
-                } ?: return@forEach
+                val bestMatch = SwipeLexiconPolicy.selectAsset(locale, dictType, dicts) ?: return@forEach
                 nonExtractedDicts.add(bestMatch)
             }
         return cachedDicts to nonExtractedDicts
