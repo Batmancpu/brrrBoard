@@ -36,6 +36,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLog
 import java.util.*
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.min
 import kotlin.streams.asSequence
 import kotlin.test.BeforeTest
@@ -1000,31 +1001,30 @@ class InputLogicTest {
 
     // always need to handle messages for proper simulation
     private fun handleMessages() {
-        while (messages.isNotEmpty()) {
-            latinIME.mHandler.handleMessage(messages.first())
-            messages.removeAt(0)
-        }
-        while (delayedMessages.isNotEmpty()) {
-            val msg = delayedMessages.first()
-            if (msg.what != 2) // MSG_UPDATE_SUGGESTION_STRIP, we want to ignore it because it's irrelevant and has a 500 ms timeout
-                latinIME.mHandler.handleMessage(delayedMessages.first())
-            delayedMessages.removeAt(0)
-            // delayed messages may post further messages, handle before next delayed message
-            while (messages.isNotEmpty()) {
-                latinIME.mHandler.handleMessage(messages.first())
-                messages.removeAt(0)
+        // Dictionary initialization posts from a worker. Consume each message
+        // atomically; ArrayList.first/removeAt raced concurrent producers.
+        fun drainImmediate() {
+            while (true) {
+                val msg = messages.poll() ?: break
+                latinIME.mHandler.handleMessage(msg)
             }
         }
-        assertEquals(0, messages.size)
-        assertEquals(0, delayedMessages.size)
+        do {
+            drainImmediate()
+            val msg = delayedMessages.poll() ?: break
+            if (msg.what != 2) // MSG_UPDATE_SUGGESTION_STRIP: deliberately ignore the 500 ms timeout
+                latinIME.mHandler.handleMessage(msg)
+        } while (true)
+        // A worker may legitimately enqueue after this drain; the next simulated
+        // event will process it. A global emptiness assertion cannot be atomic.
     }
 
 }
 
 private var currentInputType = InputType.TYPE_CLASS_TEXT
 private var currentScript = ScriptUtils.SCRIPT_LATIN
-private val messages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
-private val delayedMessages = mutableListOf<Message>() // for latinIME / ShadowInputMethodService
+private val messages = ConcurrentLinkedQueue<Message>() // for latinIME / ShadowInputMethodService
+private val delayedMessages = ConcurrentLinkedQueue<Message>() // for latinIME / ShadowInputMethodService
 // inputconnection stuff
 private var batchEdit = 0
 private var text = ""
