@@ -94,11 +94,18 @@ internal object FooterIndicatorPolicy {
         else -> 0xFFAC1537.toInt() // elegant crimson on light glass
     }
 
-    /** Distinct from both red/server and blue/offline recording; processing only. */
+    /** Saturated cyan, with a contrast-adjusted ink on light glass. */
     fun processingTint(dark: Boolean): Int =
-        if (dark) 0xFF4DE5D1.toInt() else 0xFF009F97.toInt()
+        if (dark) 0xFF25DFFF.toInt() else 0xFF0085A2.toInt()
 
-    /** Processing remains active but is less like an ongoing recording meter. */
-    fun pulseIntensity(phase: Float, processing: Boolean): Float =
-        phase.coerceIn(0f, 1f) * if (processing) 0.48f else 1f
+    /** Both active phases share the full-strength pulse envelope. */
+    @Suppress("UNUSED_PARAMETER")
+    fun pulseIntensity(phase: Float, processing: Boolean): Float = phase.coerceIn(0f, 1f)
+
+    /** Decode has no audio meter; retain the full visual carrier instead. */
+    fun frameLevel(breath: Float, amplitude: Float, processing: Boolean): Float =
+        (.14f + .36f * pulseIntensity(breath, processing) +
+            .5f * (if (processing) 1f else amplitude.coerceIn(0f, 1f))).coerceIn(0f, 1f)
+
+    const val STATIC_ACTIVE_LEVEL = .64f
 }

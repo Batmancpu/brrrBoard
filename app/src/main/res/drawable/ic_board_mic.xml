@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="31dp" android:height="31dp" android:viewportWidth="24" android:viewportHeight="24" android:tint="?android:attr/textColorPrimary">
-    <path android:pathData="M12,2.2 C9.65,2.2 8.1,3.9 8.1,6.15 L8.1,11.2 C8.1,13.45 9.7,15.05 12,15.05 C14.3,15.05 15.9,13.45 15.9,11.2 L15.9,6.15 C15.9,3.9 14.35,2.2 12,2.2 Z" android:fillColor="#FFFFFFFF"/>
-    <path android:pathData="M5.6,10.7 L5.6,11.4 C5.6,15.05 8.35,17.7 12,17.7 C15.65,17.7 18.4,15.05 18.4,11.4 L18.4,10.7 M12,17.7 L12,21.5 M8.8,21.5 L15.2,21.5" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+<!-- Phosphor Icons, MIT; upstream microphone-fill.svg, source and license in docs/licenses/footer-icons/. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="31dp" android:height="31dp" android:viewportWidth="256" android:viewportHeight="256" android:tint="?android:attr/textColorPrimary">
+    <path android:pathData="M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z" android:fillColor="#FFFFFFFF"/>
 </vector>

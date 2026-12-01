@@ -7,6 +7,8 @@ import org.junit.Test
 
 class FooterIncognitoMotionTest {
     @Test fun matchingPrivacyBadgeUsesPremiumGoldWithoutChangingVoicePulsePalette() {
+        assertEquals(0xFFFF1744.toInt(), FooterPrivacyPalette.DANGER_RED)
+        assertTrue(FooterPrivacyPalette.DANGER_RED != FooterIndicatorPolicy.processingTint(true))
         assertEquals(0xFFD8B766.toInt(), FooterPrivacyPalette.GOLD)
         assertEquals(0xFFF4DC98.toInt(), FooterPrivacyPalette.HIGHLIGHT)
         assertEquals(0xFF916B2B.toInt(), FooterPrivacyPalette.DEPTH)

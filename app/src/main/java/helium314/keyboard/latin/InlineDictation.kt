@@ -115,14 +115,15 @@ internal class InlineDictation(private val ime: LatinIME) {
                 }
             },
             onRecordingFinished = { file, bytes ->
-                if (generation != currentGeneration ||
-                    state.phase == InlineVoiceSessionState.Phase.IDLE ||
+                if (generation != currentGeneration) {
+                    // A late old capture must not cancel the current editor/session.
+                    file.delete()
+                } else if (state.phase == InlineVoiceSessionState.Phase.IDLE ||
                     !isOriginalEditor(connection, editor)) {
                     file.delete()
                     cancel()
                 } else {
                     state.onEndOfSpeech()
-                    footer?.showDictationActive(false)
                     footer?.showDictationProcessing()
                     footer?.showDictationStatus(R.string.board_voice_transcribing)
                     backup?.finishCapture()
@@ -152,9 +153,6 @@ internal class InlineDictation(private val ime: LatinIME) {
     private fun sendStop() {
         val capture = source ?: return
         val currentGeneration = generation
-        footer?.showDictationActive(false)
-        footer?.showDictationProcessing()
-        footer?.showDictationStatus(R.string.board_voice_transcribing)
         scheduleDeadline(RECORDING_FINALIZATION_TIMEOUT_MS, currentGeneration) {
             fail(R.string.inline_voice_provider_audio_failure)
         }

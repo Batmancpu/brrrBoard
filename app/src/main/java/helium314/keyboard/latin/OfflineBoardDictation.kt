@@ -165,7 +165,6 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             Phase.STARTING, Phase.CAPTURING -> {
                 phase = Phase.DECODING
                 VoiceStopMetrics.stop()
-                footer?.showDictationProcessing(offline = true)
                 source?.stop()
             }
         }
@@ -176,12 +175,12 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             // The 170s recording cap is a normal end, not a discarded take.
             phase = Phase.DECODING
             VoiceStopMetrics.stop()
-            footer?.showDictationProcessing(offline = true)
         }
         if (phase != Phase.DECODING) {
             cancel()
             return
         }
+        footer?.showDictationProcessing(offline = true)
         VoiceStopMetrics.captureReleased()
         VoiceSessionCrashTrail.note(ime, "MIC_CAPTURE_STOPPED")
         source = null
@@ -241,7 +240,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
 
     private fun finish(reason: OfflineDictationExit, clearDraft: Boolean = true) {
         val wasActive = phase != Phase.IDLE
-        val wasProcessing = phase == Phase.DECODING
+        val wasProcessing = phase == Phase.DECODING && source == null
         val explicitDiscard = OfflineDictationFeedbackPolicy.showDiscard(reason, wasActive)
         if (explicitDiscard) {
             VoiceSessionCrashTrail.note(ime, "CANCELLED")

@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Restore typing suggestions and stabilize dictation-aware predictions",
+  "summary": "Synchronized cyan transcription lighting and refined private footer icons",
   "changes": [
     {
-      "title": "Reliable suggestion strip",
-      "detail": "Restore the eligible word strip immediately for manual and swipe input, independently of keyboard layout transitions. Bound pending empty prediction presentation and preserve clipboard, snippets, OTP, autofill and contextual accessories."
+      "title": "Full-strength cyan transcription",
+      "detail": "Keep the approved ruby recording glow and switch directly to bright cyan when actual capture ends. Synchronize the microphone, underlight, pulse and keyboard lighting; clear immediately on completion, error, cancellation or editor dismissal."
     },
     {
-      "title": "Editor-scoped dictation awareness",
-      "detail": "Use actual brrBoard voice lifecycle and conservative host selection evidence to distinguish dictation, typing, swiping, clipboard insertion and cursor movement. Avoid unnecessary word queries during inferred speech and resume on genuine typing."
+      "title": "Premium filled footer icons",
+      "detail": "Use licensed Material and Phosphor SVG paths for the filled smile, sunglasses privacy transition and microphone, with integrated danger-red private accents and the existing privacy halo."
     },
     {
-      "title": "Reject stale suggestions and corrections",
-      "detail": "Discard pending prediction and autocorrection state on input-origin and editor changes; validate delayed recorrection delivery against its request and editor state. Preserve voice models, swipe engines, themes and existing icons and animation."
+      "title": "Lifecycle and motion safeguards",
+      "detail": "Preserve touch targets, discard gesture, privacy hold, themes and Batch 1 prediction improvements. Respect reduced motion without leaving stale lighting."
     }
   ]
 }

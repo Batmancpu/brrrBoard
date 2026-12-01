@@ -105,6 +105,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         }
     }
     private var micPulse: ValueAnimator? = null
+    private var voiceEffectVisible=false
     private var voiceVisualMeter: VoiceVisualMeter? = null
     private var smoothedVoice=0f
     private var voiceFrameTime=0L
@@ -123,7 +124,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             emojiButton.imageTintList=ColorStateList.valueOf(ink)
     }
     fun installVoiceMeter(meter: VoiceVisualMeter) { voiceVisualMeter=meter; smoothedVoice=0f; voiceFrameTime=0L }
-    private fun presentVoiceLight(level:Float) { (parent as? RoundedKeyboardFrameView)?.glassLighting?.voiceFrame(level) }
+    private fun presentVoiceLight(level:Float) { (parent as? RoundedKeyboardFrameView)?.glassLighting?.voiceFrame(level,dictationProcessing) }
     private fun rubyInk(dark:Boolean)=RubyVoicePalette.ink(dark,GlassLightingOptions.current(context).harmony,Settings.getValues().mColors.ogFrostKeyAccent)
     private var privateGestureDeadline = 0L
     private var footerRenderedHidden = false
@@ -372,10 +373,10 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         lastOpticalInk=ambientInk
         if (returnToLetters) {
             // ABC replaces the actual smile drawable while browsing Emoji.
-            // A quiet gold tint leaves privacy unmistakable in this panel,
+            // A danger-red tint leaves privacy unmistakable in this panel,
             // including with animations disabled or while Search is active.
             val tint = ColorStateList.valueOf(
-                if (privateMode) FooterPrivacyPalette.GOLD
+                if (privateMode) FooterPrivacyPalette.DANGER_RED
                 else ambientInk)
             if (emojiButton.imageTintList != tint) emojiButton.imageTintList = tint
         }
@@ -532,12 +533,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         // Recording/processing illuminate only the exact mic silhouette below.
         idleMicBackground = microphone.background
         emojiButton.setImageDrawable(privateEmojiIcon)
-        privateEmojiIcon.setFrameListener { pose -> micUnderlight.setPrivacyShield(pose.shield) }
         microphone.drawable?.let { original ->
             pulsingMicIcon = FooterMicPulseDrawable(original.mutate()).also {
                 microphone.setImageDrawable(it)
             }
         }
+        privateEmojiIcon.setFrameListener { pose -> pulsingMicIcon?.setPrivacyAccent(pose.shield) }
     }
 
     fun setPanelGlassSource(source: View?, emojiSource: Boolean = false) {
@@ -962,9 +963,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             if (!wasToolbarActive || microphone.drawable == null)
                 microphone.setImageResource(R.drawable.sym_keyboard_settings_rounded)
             if (refreshVoice) {
-                micPulse?.cancel()
-                micPulse = null
-                presentVoiceLight(0f)
+                if(micPulse!=null || voiceEffectVisible) stopMicPulse()
                 micUnderlight.setPhase(FooterMicUnderlightView.Phase.IDLE, dark)
                 microphone.imageTintList = tint
                 microphone.contentDescription = resources.getString(R.string.board_footer_open_settings)
@@ -979,7 +978,6 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         syncRightFooterAccessibilityActions()
         requestedMicVisible = show && (showMicrophone || toolbarActive)
         microphone.visibility = if (requestedMicVisible && snippetNavigationOwner == null) VISIBLE else INVISIBLE
-        micUnderlight.setPrivacyShieldVisible(showMicrophone && !toolbarActive)
         reconcileMicPulse()
         // Do not add a password icon on ordinary text, email, incognito, etc.
         // Password fields naturally hide the mic, so reuse precisely that slot.
@@ -1006,42 +1004,43 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         dictationProcessing = false
         dictationOffline = active && offline
         val dark = KeyboardTheme.isDarkThemeActive(context)
-        micUnderlight.setPhase(if (active) FooterMicUnderlightView.Phase.RECORDING
-            else FooterMicUnderlightView.Phase.IDLE, dark)
-        val colors = Settings.getValues().mColors
-        microphone.imageTintList = ColorStateList.valueOf(
-            if (active) rubyInk(dark)
-            else colors.get(ColorType.KEY_ICON),
-        )
-        microphone.contentDescription = resources.getString(
-            if (active) R.string.board_dictation_stop else R.string.board_inline_dictation,
-        )
-        // No disk, ring or badge: the silhouette-shaped glow belongs to the
-        // actual keyboard surface below the existing 48dp mic touch target.
-        microphone.background = idleMicBackground
-        if (active) reconcileMicPulse() else { stopMicPulse(); voiceVisualMeter=null; smoothedVoice=0f }
+        if(!toolbarNavigationActive) {
+            microphone.imageTintList = ColorStateList.valueOf(
+                if (active) rubyInk(dark) else Settings.getValues().mColors.get(ColorType.KEY_ICON),
+            )
+            microphone.contentDescription = resources.getString(
+                if (active) R.string.board_dictation_stop else R.string.board_inline_dictation,
+            )
+            microphone.background = idleMicBackground
+        }
+        if (!active) { voiceVisualMeter=null; smoothedVoice=0f; voiceFrameTime=0L }
+        reconcileMicPulse()
         refreshPrivateGestureAvailability()
     }
 
     fun showDictationProcessing(processing: Boolean = true, offline: Boolean = dictationOffline) {
-        dictationProcessing = processing
         if (processing) {
-            clearMicDiscardFeedback()
-            showDictationActive(false)
-            dictationProcessing = true
-            dictationOffline = offline
-            // Processing is communicated by a quieter ruby pulse;
-            // old Cancel/Transcribing text must never survive until insertion.
-            clearDictationError()
-            micUnderlight.setPhase(FooterMicUnderlightView.Phase.PROCESSING,
-                KeyboardTheme.isDarkThemeActive(context))
-            microphone.background = idleMicBackground
-            microphone.imageTintList = ColorStateList.valueOf(
-                rubyInk(KeyboardTheme.isDarkThemeActive(context)))
-            microphone.contentDescription = resources.getString(R.string.board_dictation_processing)
-            // The ruby glyph and its mic-shaped underlight breathe together.
+            val newlyProcessing=!dictationProcessing
+            dictationActive=false
+            dictationProcessing=true
+            dictationOffline=offline
+            if(newlyProcessing) {
+                clearMicDiscardFeedback()
+                clearDictationError()
+                voiceVisualMeter=null
+                smoothedVoice=0f
+                voiceFrameTime=0L
+            }
+            if(!toolbarNavigationActive) {
+                microphone.background=idleMicBackground
+                microphone.imageTintList=ColorStateList.valueOf(
+                    FooterIndicatorPolicy.processingTint(KeyboardTheme.isDarkThemeActive(context)))
+                microphone.contentDescription=resources.getString(R.string.board_dictation_processing)
+            }
+            // Direct recording -> cyan transition; no intervening idle frame.
             reconcileMicPulse()
-        } else reconcileMicPulse()
+        } else if(dictationProcessing) showDictationActive(false)
+        else reconcileMicPulse()
         refreshPrivateGestureAvailability()
     }
 
@@ -1053,7 +1052,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         val glyph = discardGlyph
         val dark = KeyboardTheme.isDarkThemeActive(context)
         glyph.setStartingMicTint(if (wasProcessing) FooterIndicatorPolicy.processingTint(dark)
-            else FooterIndicatorPolicy.voiceTint(dark))
+            else rubyInk(dark))
         glyph.setIdleTint(Settings.getValues().mColors.get(ColorType.KEY_ICON))
         glyph.setProgress(0f)
         glyph.visibility = VISIBLE
@@ -1229,50 +1228,72 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         refreshPrivateGestureAvailability()
     }
 
-    private fun canPresentMicPulse(): Boolean = snippetNavigationOwner == null && FooterRenderWorkPolicy.canPulse(
+    private fun canPresentMicEffects(): Boolean = snippetNavigationOwner == null && FooterRenderWorkPolicy.canPulse(
         isAttachedToWindow && isShown && windowVisibility == VISIBLE,
-        microphone.isShown, toolbarNavigationActive, dictationActive, dictationProcessing,
-        KeyboardMotionSpec.decorativeMotion(context))
+        microphone.isShown, toolbarNavigationActive, dictationActive, dictationProcessing, true)
+
+    private fun canPresentMicPulse(): Boolean =
+        canPresentMicEffects() && KeyboardMotionSpec.decorativeMotion(context)
 
     private fun reconcileMicPulse() {
-        if (canPresentMicPulse()) startMicPulse()
-        else if (micPulse != null) stopMicPulse()
+        val dark=KeyboardTheme.isDarkThemeActive(context)
+        if(!canPresentMicEffects()) {
+            micUnderlight.setPhase(FooterMicUnderlightView.Phase.IDLE,dark)
+            if(micPulse!=null || voiceEffectVisible) stopMicPulse()
+            return
+        }
+        val phaseChanged=micUnderlight.setPhase(
+            if(dictationProcessing) FooterMicUnderlightView.Phase.PROCESSING
+            else FooterMicUnderlightView.Phase.RECORDING,dark)
+        if(canPresentMicPulse()) {
+            if(phaseChanged || micPulse==null || !voiceEffectVisible)
+                applyVoiceFrame(FooterIndicatorPolicy.frameLevel(0f,smoothedVoice,dictationProcessing),true)
+            startMicPulse()
+        } else {
+            if(micPulse!=null) stopMicPulse()
+            applyVoiceFrame(FooterIndicatorPolicy.STATIC_ACTIVE_LEVEL,false)
+        }
+    }
+
+    private fun applyVoiceFrame(phase: Float, animateGlyph: Boolean) {
+        voiceEffectVisible=phase>0f
+        presentVoiceLight(phase)
+        micUnderlight.setPulse(phase)
+        pulsingMicIcon?.setPulse(if(animateGlyph)phase else 0f)
+        val alpha=if(animateGlyph)(230f+25f*phase).roundToInt() else 255
+        if(microphone.imageAlpha!=alpha) microphone.imageAlpha=alpha
     }
 
     private fun startMicPulse() {
         if (micPulse != null || !canPresentMicPulse()) return
-        val mic = microphone
         micPulse = ValueAnimator.ofFloat(0f, 1f, 0f).apply {
             duration = KeyboardMotionSpec.VOICE_PULSE_CYCLE_MS
             repeatCount = ValueAnimator.INFINITE
             interpolator = AccelerateDecelerateInterpolator()
             addUpdateListener { animation ->
                 if (!canPresentMicPulse()) {
-                    stopMicPulse()
+                    // Reduced motion keeps the current state as a steady light.
+                    reconcileMicPulse()
                     return@addUpdateListener
                 }
-                val breath = FooterIndicatorPolicy.pulseIntensity(animation.animatedValue as Float,dictationProcessing)
+                val breath=animation.animatedValue as Float
                 val amplitude=if(dictationProcessing)0f else voiceVisualMeter?.value(android.os.SystemClock.uptimeMillis())?:0f
                 val now=android.os.SystemClock.uptimeMillis()
                 val elapsed=if(voiceFrameTime==0L)16L else (now-voiceFrameTime).coerceIn(1L,100L)
                 voiceFrameTime=now
                 val tau=if(amplitude>smoothedVoice)85f else 240f
                 smoothedVoice += (amplitude-smoothedVoice)*(1f-kotlin.math.exp(-elapsed.toFloat()/tau))
-                val phase=(.14f+.36f*breath+.5f*smoothedVoice).coerceIn(0f,1f)
-                presentVoiceLight(phase)
-                // Animate the mic glyph and the matching underlight, not its touch target.
-                micUnderlight.setPulse(phase)
-                pulsingMicIcon?.setPulse(phase)
-                val alpha = (230f + 25f * phase).roundToInt()
-                if (mic.imageAlpha != alpha) mic.imageAlpha = alpha
+                applyVoiceFrame(FooterIndicatorPolicy.frameLevel(breath,smoothedVoice,dictationProcessing),true)
             }
             start()
         }
     }
 
     private fun stopMicPulse() {
-        micPulse?.cancel()
-        micPulse = null
+        val running=micPulse
+        micPulse=null
+        running?.cancel()
+        voiceEffectVisible=false
         micUnderlight.setPulse(0f)
         presentVoiceLight(0f)
         pulsingMicIcon?.setPulse(0f)
@@ -1323,7 +1344,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             reconcileMicPulse()
             refreshPrivateGestureAvailability()
         } else {
-            if (micPulse != null) stopMicPulse()
+            micUnderlight.setPhase(FooterMicUnderlightView.Phase.IDLE,KeyboardTheme.isDarkThemeActive(context))
+            if (micPulse != null || voiceEffectVisible) stopMicPulse()
             privateEmojiIcon.stopAnimation()
             privateGestureZone?.let { clearPrivateGestureDeadline(it) }
         }

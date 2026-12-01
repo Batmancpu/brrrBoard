@@ -44,18 +44,20 @@ internal class RubyMicAura(private val context:Context) {
     private var w=0;private var h=0
     private var dark=true
     private var harmony=false
+    private var processing=false
     private var opacity=0f
     private var energy=0f
     private var phase=0f
-    fun configure(width:Int,height:Int,isDark:Boolean,redHarmony:Boolean) {
+    fun configure(width:Int,height:Int,isDark:Boolean,redHarmony:Boolean,isProcessing:Boolean) {
         if(width<=0||height<=0)return
-        if(w==width&&h==height&&dark==isDark&&harmony==redHarmony&&fallbackShader!=null)return
-        w=width;h=height;dark=isDark;harmony=redHarmony
-        val c=RubyVoicePalette.ink(dark,harmony)
-        fallbackShader=RadialGradient(0f,0f,1f,intArrayOf(0xffffb0a0.toInt(),c, c and 0xffffff),
+        if(w==width&&h==height&&dark==isDark&&harmony==redHarmony&&processing==isProcessing&&fallbackShader!=null)return
+        w=width;h=height;dark=isDark;harmony=redHarmony;processing=isProcessing
+        val c=if(processing) FooterIndicatorPolicy.processingTint(dark) else RubyVoicePalette.ink(dark,harmony)
+        val core=if(processing) 0xffa0faff.toInt() else 0xffffb0a0.toInt()
+        fallbackShader=RadialGradient(0f,0f,1f,intArrayOf(core,c, c and 0xffffff),
             floatArrayOf(0f,.32f,1f),Shader.TileMode.CLAMP)
         fallback.shader=fallbackShader
-        apiShader=if(Build.VERSION.SDK_INT>=33) runCatching{Api33.create(width,height,context.resources.displayMetrics.density,harmony)}.getOrNull() else null
+        apiShader=if(Build.VERSION.SDK_INT>=33) runCatching{Api33.create(width,height,context.resources.displayMetrics.density,harmony,processing)}.getOrNull() else null
         paint.shader=apiShader
         update(energy,phase,opacity)
     }
@@ -77,10 +79,11 @@ internal class RubyMicAura(private val context:Context) {
     }
     @android.annotation.TargetApi(33)
     private object Api33 {
-        fun create(w:Int,h:Int,d:Float,harmony:Boolean):Shader = RuntimeShader("""
+        fun create(w:Int,h:Int,d:Float,harmony:Boolean,processing:Boolean):Shader = RuntimeShader("""
             uniform float2 center;
             uniform float density;
             uniform float harmony;
+            uniform float processing;
             uniform float energy;
             uniform float phase;
             float capsule(float2 p,float2 a,float2 b,float r){
@@ -100,7 +103,9 @@ internal class RubyMicAura(private val context:Context) {
                 float3 ruby=mix(float3(0.65,0.08,0.22),float3(1.0,0.32,0.38),wave);
                 ruby=mix(ruby,float3(0.94,0.27,0.20),harmony*0.25);
                 float core=exp(-d*d/5.0);
+                float3 cyan=mix(float3(0.02,0.62,0.85),float3(0.17,0.93,1.0),wave);
                 float3 rgb=mix(ruby,float3(1.0,0.69,0.63),core*0.60);
+                rgb=mix(rgb,mix(cyan,float3(0.63,0.98,1.0),core*0.60),processing);
                 float a=halo*(0.10+0.13*energy)+core*0.18;
                 return half4(half3(rgb*a),half(a));
             }
@@ -108,6 +113,7 @@ internal class RubyMicAura(private val context:Context) {
             setFloatUniform("center",w/2f,(h-10f*d)/2f)
             setFloatUniform("density",d)
             setFloatUniform("harmony",if(harmony)1f else 0f)
+            setFloatUniform("processing",if(processing)1f else 0f)
         }
         fun update(shader:Shader,level:Float,phase:Float) {
             (shader as RuntimeShader).setFloatUniform("energy",level)

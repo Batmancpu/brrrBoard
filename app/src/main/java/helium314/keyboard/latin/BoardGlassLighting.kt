@@ -87,8 +87,7 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
     private var dark = true
     private var options = GlassLightingOptions()
     private var voiceLevel = 0f
-    private var voiceFadeStart=0L
-    private var voiceFadeFrom=0f
+    private var voiceProcessing=false
     private var footer:BoardFooterView?=null
     private var utilityWeight=0f
     private val accentMatrix=android.graphics.Matrix()
@@ -100,18 +99,16 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
     private val frame = object : Runnable {
         override fun run() {
             frameQueued=false
-            if (!host.isShown || !host.isAttachedToWindow || !KeyboardMotionSpec.motionFrameAllowed(host.context)) {
-                envelope.clear(); voiceLevel=0f; voiceFadeStart=0L; redraw(); return
+            if (!host.isShown || !host.isAttachedToWindow) {
+                envelope.clear(); voiceLevel=0f; redraw(); return
+            }
+            if (!KeyboardMotionSpec.motionFrameAllowed(host.context)) {
+                envelope.clear(); redraw(); return
             }
             val now=SystemClock.uptimeMillis()
             val more=envelope.advance(now)
-            if(voiceFadeStart!=0L) {
-                val t=((now-voiceFadeStart)/190f).coerceIn(0f,1f)
-                voiceLevel=voiceFadeFrom*(1f-t)*(1f-t)
-                if(t>=1f)voiceFadeStart=0L
-            }
             redraw()
-            if (more || voiceFadeStart!=0L) scheduleFrame()
+            if (more) scheduleFrame()
         }
     }
     private fun scheduleFrame() { if (!frameQueued) { frameQueued=true; host.postOnAnimation(frame) } }
@@ -119,7 +116,7 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
     fun close() {
         host.removeCallbacks(geometry); host.removeCallbacks(frame); queued=false; frameQueued=false
         active?.setGlassLighting(null); active=null; anchor=null; edges.clear()
-        accentBed=null; voiceBed=null; voiceLevel=0f; voiceFadeStart=0L; envelope.clear()
+        accentBed=null; voiceBed=null; voiceLevel=0f; voiceProcessing=false; envelope.clear()
         footer?.setOpticalEmojiInk(0,0f); footer=null; utilityWeight=0f
     }
     private fun alpha(c: Int,a: Int) = (c and 0xffffff) or (a.coerceIn(0,255) shl 24)
@@ -147,7 +144,8 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         options=GlassLightingOptions.current(host.context)
         dark=KeyboardTheme.isDarkThemeActive(host.context)
         accentColor=next?.opticalAccentColor ?: 0
-        voiceColor=RubyVoicePalette.ink(dark,options.harmony,accentColor)
+        voiceColor=if(voiceProcessing) FooterIndicatorPolicy.processingTint(dark)
+            else RubyVoicePalette.ink(dark,options.harmony,accentColor)
         footer=host.findViewById<BoardFooterView>(R.id.board_footer)
         utilityWeight=0f
         host.getLocationInWindow(hostLocation)
@@ -214,17 +212,18 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         redraw()
         if(KeyboardMotionSpec.decorativeMotion(host.context))scheduleFrame()
     }
-    fun voiceFrame(level:Float) {
+    /** Rebuild the existing lighting geometry only when the live voice color changes. */
+    fun voiceFrame(level:Float, processing:Boolean=false) {
         val n=level.coerceIn(0f,1f)
-        if(n==0f && voiceLevel>0f && host.isShown && KeyboardMotionSpec.decorativeMotion(host.context)) {
-            if(voiceFadeStart==0L){voiceFadeStart=SystemClock.uptimeMillis();voiceFadeFrom=voiceLevel;scheduleFrame()}
-            return
-        }
-        voiceFadeStart=0L
-        if(n==voiceLevel)return
+        val phaseChanged=n>0f && voiceProcessing!=processing
+        if(phaseChanged) voiceProcessing=processing
+        if(n==voiceLevel && !phaseChanged)return
         voiceLevel=n
-        if(n>0f && voiceBed==null) requestGeometry()
-        redraw()
+        if(phaseChanged) refresh()
+        else {
+            if(n>0f && voiceBed==null && options.micBleed) requestGeometry()
+            redraw()
+        }
     }
     private fun redraw(){
         accentBed?.let {

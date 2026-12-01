@@ -11,22 +11,31 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.RectF
+import android.graphics.Matrix
+import androidx.core.graphics.PathParser
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.ColorUtils
 import android.view.animation.LinearInterpolator
 import kotlin.math.roundToInt
 
-/** Normal smile icon with a small, matching gold privacy shield in incognito mode. */
-internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
+/** Filled Material smile with a continuous Phosphor sunglasses transformation. */
+internal class FooterIncognitoEmojiDrawable(private val context: Context) : Drawable() {
     private val iconPx = (34f * context.resources.displayMetrics.density).roundToInt()
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND
-        strokeCap = Paint.Cap.ROUND
-    }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val gold = FooterPrivacyPalette.GOLD
+    // Original Material Symbols Rounded fill (Apache-2.0); normalize once.
+    private fun materialPath(data: String): Path = requireNotNull(PathParser.createPathFromPathData(data)).apply {
+        fillType=Path.FillType.EVEN_ODD
+        transform(Matrix().apply { setScale(1f/40f,1f/40f); postTranslate(0f,24f) })
+    }
+    private val smile=materialPath("M480-260q53 0 100.5-23t76.5-67q11-17 3-33.5T634-400q-8 0-14.5 3.5T609-386q-23 31-57 48.5T480-320q-38 0-72-17.5T351-386q-5-7-11.5-10.5T325-400q-18 0-26 16t3 32q29 45 76.5 68.5T480-260Zm140-260q25 0 42.5-17.5T680-580q0-25-17.5-42.5T620-640q-25 0-42.5 17.5T560-580q0 25 17.5 42.5T620-520Zm-280 0q25 0 42.5-17.5T400-580q0-25-17.5-42.5T340-640q-25 0-42.5 17.5T280-580q0 25 17.5 42.5T340-520ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z")
+    private val eyes=materialPath("M620-520q25 0 42.5-17.5T680-580q0-25-17.5-42.5T620-640q-25 0-42.5 17.5T560-580q0 25 17.5 42.5T620-520ZM340-520q25 0 42.5-17.5T400-580q0-25-17.5-42.5T340-640q-25 0-42.5 17.5T280-580q0 25 17.5 42.5T340-520Z")
+    // Phosphor sunglasses fill (MIT), proportioned to the Material face's eyes.
+    private val glasses=requireNotNull(PathParser.createPathFromPathData("M200,40a8,8,0,0,0,0,16,16,16,0,0,1,16,16v56H40V72A16,16,0,0,1,56,56a8,8,0,0,0,0-16A32,32,0,0,0,24,72v92a44,44,0,0,0,88,0V144h32v20a44,44,0,0,0,88,0V72A32,32,0,0,0,200,40ZM91.22,179.22a8,8,0,0,1-11.31,0L58.34,157.66a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,91.22,179.22Zm120,0a8,8,0,0,1-11.31,0l-21.57-21.56a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,211.22,179.22Z")).apply {
+        fillType=Path.FillType.EVEN_ODD
+        val sx=13.5f/208f
+        val sy=6.2f/168f
+        transform(Matrix().apply { setScale(sx,sy); postTranslate(12f-128f*sx,8.8f-124f*sy) })
+    }
     private var themeInk = Color.WHITE
     private var alphaValue = 255
     private var suppliedFilter: ColorFilter? = null
@@ -44,7 +53,7 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
         if (themeInk != color) { themeInk = color; invalidateSelf() }
     }
 
-    /** The microphone badge is driven by this same frame and clock. */
+    /** The microphone accent is driven by this same frame and clock. */
     fun setFrameListener(listener: ((FooterIncognitoMotion.Frame) -> Unit)?) {
         frameListener = listener
         listener?.invoke(pose)
@@ -61,14 +70,14 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
     }
 
     fun setIncognito(enabled: Boolean, animated: Boolean) {
-        if (enabled == wantedIncognito && animator?.isRunning == true) return
+        if (enabled == wantedIncognito && animator?.isRunning == true && KeyboardMotionSpec.decorativeMotion(context)) return
         if (enabled == wantedIncognito && pose == FooterIncognitoMotion.settled(enabled)) return
         val from = pose
         val oldAnimator = animator
         animator = null
         oldAnimator?.cancel()
         wantedIncognito = enabled
-        if (!animated || !KeyboardMotionSpec.enabled()) {
+        if (!animated || !KeyboardMotionSpec.decorativeMotion(context)) {
             pose = FooterIncognitoMotion.settled(enabled)
             publishPose()
             return
@@ -77,6 +86,10 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
             duration = if (enabled) FooterIncognitoMotion.ENTER_MS else FooterIncognitoMotion.EXIT_MS
             interpolator = LinearInterpolator()
             addUpdateListener {
+                if (!KeyboardMotionSpec.decorativeMotion(context)) {
+                    stopAnimation()
+                    return@addUpdateListener
+                }
                 pose = FooterIncognitoMotion.at(from, enabled, it.animatedValue as Float)
                 publishPose()
             }
@@ -89,8 +102,8 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
                     }
                 }
             })
-            start()
         }
+        animator?.start()
     }
 
     fun stopAnimation() {
@@ -110,7 +123,6 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
         drawSmile(canvas, pose)
-        if (pose.shield > .001f) drawPrivacyBadge(canvas, pose)
         canvas.restoreToCount(saved)
     }
 
@@ -118,72 +130,30 @@ internal class FooterIncognitoEmojiDrawable(context: Context) : Drawable() {
         val tint = if (denialFraction > .01f) ColorUtils.blendARGB(
             themeInk, 0xFFFF7378.toInt(), .25f * denialFraction
         ) else themeInk
-        val alpha = (255f * alphaValue / 255f).roundToInt()
         fill.style = Paint.Style.FILL
-        fill.color = ColorUtils.setAlphaComponent(tint, alpha)
+        fill.color = ColorUtils.setAlphaComponent(tint, alphaValue)
         fill.colorFilter = suppliedFilter
-        // Keep the original filled smile and transparent cutouts. The privacy
-        // halo below remains independent of the emoji's silhouette.
-        canvas.drawPath(Path().apply {
-            fillType = Path.FillType.EVEN_ODD
-            addCircle(12f, 12f, 9.5f, Path.Direction.CW)
-            addCircle(8.4f, 10f, 1.05f, Path.Direction.CW)
-            addCircle(15.6f, 10f, 1.05f, Path.Direction.CW)
-            moveTo(6f, 12.8f)
-            quadTo(12f, 15.1f, 18f, 12.8f)
-            quadTo(16.8f, 19.2f, 12f, 19.2f)
-            quadTo(7.2f, 19.2f, 6f, 12.8f)
-            close()
-        }, fill)
-        canvas.drawPath(Path().apply {
-            moveTo(7.5f, 14.2f)
-            quadTo(12f, 16.4f, 16.5f, 14.2f)
-            lineTo(15.9f, 15.6f)
-            quadTo(12f, 17.2f, 8.1f, 15.6f)
-            close()
-        }, fill)
+        canvas.drawPath(smile, fill)
+        val progress=frame.shield.coerceIn(0f,1f)
+        if(progress>.001f) {
+            // Close the original eye cutouts while the sunglasses resolve into place.
+            fill.color=ColorUtils.setAlphaComponent(tint,(alphaValue*progress).roundToInt())
+            canvas.drawPath(eyes,fill)
+            fill.colorFilter=null
+            val accent=if(ColorUtils.calculateContrast(FooterPrivacyPalette.DANGER_RED,tint or 0xff000000.toInt())>=3.0)
+                FooterPrivacyPalette.DANGER_RED
+                else if(ColorUtils.calculateLuminance(tint)>.18) 0xFFB00029.toInt() else 0xFFFF788D.toInt()
+            fill.color=ColorUtils.setAlphaComponent(accent,(alphaValue*progress).roundToInt())
+            canvas.drawPath(glasses,fill)
+        }
         if (frame.glow > .001f) {
+            fill.colorFilter = null
             fill.style = Paint.Style.STROKE
             fill.strokeWidth = .75f
             fill.color = ColorUtils.setAlphaComponent(FooterPrivacyPalette.HIGHLIGHT,
                 (70f * frame.glow * alphaValue / 255f).roundToInt())
             canvas.drawCircle(12f, 12f, 10.1f, fill)
         }
-    }
-
-    private fun drawPrivacyBadge(canvas: Canvas, frame: FooterIncognitoMotion.Frame) {
-        val opacity = frame.shield.coerceIn(0f, 1f)
-        val checkpoint = canvas.save()
-        canvas.translate(18.6f, 5.0f)
-        canvas.scale(.72f + .28f * opacity, .72f + .28f * opacity, 2.6f, 2.9f)
-        val shield = Path().apply {
-            moveTo(2.65f, .15f)
-            cubicTo(1.9f, .62f, .95f, .83f, .3f, .96f)
-            lineTo(.36f, 2.63f)
-            cubicTo(.46f, 3.66f, 1.63f, 4.72f, 2.65f, 5.35f)
-            cubicTo(3.67f, 4.72f, 4.84f, 3.66f, 4.94f, 2.63f)
-            lineTo(5f, .96f)
-            cubicTo(4.35f, .83f, 3.4f, .62f, 2.65f, .15f)
-            close()
-        }
-        fill.style = Paint.Style.FILL
-        fill.color = ColorUtils.setAlphaComponent(Color.rgb(20, 35, 53),
-            (232f * opacity * alphaValue / 255f).roundToInt())
-        fill.colorFilter = null
-        canvas.drawPath(shield, fill)
-        ink.style = Paint.Style.STROKE
-        ink.strokeWidth = .64f
-        ink.color = ColorUtils.setAlphaComponent(
-            if (denialFraction > .01f) 0xFFFF8E8E.toInt() else gold,
-            (255f * opacity * alphaValue / 255f).roundToInt())
-        ink.colorFilter = null
-        canvas.drawPath(shield, ink)
-        ink.strokeWidth = .48f
-        canvas.drawArc(RectF(1.8f, 2.05f, 3.5f, 3.75f), 180f, 180f, false, ink)
-        fill.style = Paint.Style.FILL
-        fill.color = ink.color
-        canvas.drawRoundRect(RectF(1.55f, 2.8f, 3.75f, 4.15f), .35f, .35f, fill)
-        canvas.restoreToCount(checkpoint)
     }
 
     override fun setAlpha(alpha: Int) {

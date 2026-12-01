@@ -3,14 +3,15 @@ package helium314.keyboard.latin
 
 import kotlin.math.max
 
-/** Warm gold shared by the two matching privacy badges. */
+/** Preserve the established privacy halo; use danger red for the glyph accents. */
 internal object FooterPrivacyPalette {
+    val DANGER_RED: Int = 0xFFFF1744.toInt()
     val GOLD: Int = 0xFFD8B766.toInt()
     val HIGHLIGHT: Int = 0xFFF4DC98.toInt()
     val DEPTH: Int = 0xFF916B2B.toInt()
 }
 
-/** One compact badge animation drives the Emoji and microphone together. */
+/** One compact reversible privacy animation drives both footer glyphs together. */
 internal object FooterIncognitoMotion {
     const val ENTER_MS = 220L
     const val EXIT_MS = 180L

@@ -46,3 +46,5 @@ brrBoard normalizes, filters and aggregates short n-grams from these sources.
 COMI-LINGUA and HinGE: Lingo Research Group, Indian Institute of Technology
 Gandhinagar (CC BY 4.0). Dataset revisions and terms for derived assets are
 recorded in app/src/main/assets/licenses/br-offline-context.txt.
+
+Footer icons (modified for brrBoard): Material Symbols Rounded sentiment_satisfied fill, Google, Apache-2.0, and Phosphor Icons microphone-fill and sunglasses-fill, MIT. Original pinned SVGs and modification details: docs/licenses/footer-icons/README.md. Full notices and licenses are included in app/src/main/assets/licenses/footer-icons.txt.

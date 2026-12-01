@@ -4,6 +4,10 @@ package helium314.keyboard.latin
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.core.graphics.ColorUtils
+import kotlin.math.roundToInt
 import android.graphics.drawable.Drawable
 
 /**
@@ -12,6 +16,17 @@ import android.graphics.drawable.Drawable
  */
 internal class FooterMicPulseDrawable(private val icon: Drawable) : Drawable() {
     private var intensity = 0f
+    private var privacy = 0f
+    private var glyphAlpha = 255
+    private var glyphInk = Color.WHITE
+    private val privacyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun setPrivacyAccent(progress: Float) {
+        val next=progress.coerceIn(0f,1f)
+        if(next==privacy)return
+        privacy=next
+        invalidateSelf()
+    }
 
     fun setPulse(phase: Float) {
         val next = phase.coerceIn(0f, 1f)
@@ -26,11 +41,25 @@ internal class FooterMicPulseDrawable(private val icon: Drawable) : Drawable() {
         canvas.scale(scale, scale, bounds.exactCenterX(), bounds.exactCenterY())
         icon.bounds = bounds
         icon.draw(canvas)
+        if(privacy>.001f) {
+            // Small inset accent on the actual capsule; no external badge or background.
+            val accentSave=canvas.save()
+            canvas.translate(bounds.left.toFloat(),bounds.top.toFloat())
+            canvas.scale(bounds.width()/256f,bounds.height()/256f)
+            val a=(glyphAlpha*privacy).roundToInt()
+            val edge=if(ColorUtils.calculateLuminance(glyphInk)>.35) Color.BLACK else Color.WHITE
+            privacyPaint.color=ColorUtils.setAlphaComponent(edge,a)
+            canvas.drawRoundRect(103f,97f,153f,121f,12f,12f,privacyPaint)
+            privacyPaint.color=ColorUtils.setAlphaComponent(FooterPrivacyPalette.DANGER_RED,a)
+            canvas.drawRoundRect(108f,102f,148f,116f,7f,7f,privacyPaint)
+            canvas.restoreToCount(accentSave)
+        }
         canvas.restoreToCount(checkpoint)
     }
 
     override fun setAlpha(alpha: Int) {
-        icon.alpha = alpha
+        glyphAlpha=alpha.coerceIn(0,255)
+        icon.alpha = glyphAlpha
         invalidateSelf()
     }
 
@@ -40,6 +69,7 @@ internal class FooterMicPulseDrawable(private val icon: Drawable) : Drawable() {
     }
 
     override fun setTintList(tint: ColorStateList?) {
+        glyphInk=tint?.defaultColor ?: Color.WHITE
         icon.setTintList(tint)
         invalidateSelf()
     }

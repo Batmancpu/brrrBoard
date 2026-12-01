@@ -2,62 +2,34 @@
 package helium314.keyboard.latin
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
+import androidx.core.graphics.PathParser
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 
-/** The *actual mic outline*, shared by the small cached underlight and discard morph. */
+/** The original Phosphor fill path, shared by the microphone vector and discard morph. */
 internal object FooterMicSilhouette {
-    private val body = Path().apply {
-        // Coordinates copied from ic_board_mic.xml, so the glow's mask and
-        // the moving cancellation glyph match the real, taller microphone.
-        moveTo(12f, 2f)
-        cubicTo(9.75f, 2f, 8.3f, 3.75f, 8.3f, 5.85f)
-        lineTo(8.3f, 10.8f)
-        cubicTo(8.3f, 13.2f, 9.75f, 14.9f, 12f, 14.9f)
-        cubicTo(14.25f, 14.9f, 15.7f, 13.2f, 15.7f, 10.8f)
-        lineTo(15.7f, 5.85f)
-        cubicTo(15.7f, 3.75f, 14.25f, 2f, 12f, 2f)
-        close()
-    }
-    private val stand = Path().apply {
-        moveTo(5.2f, 10.8f)
-        lineTo(5.2f, 11.05f)
-        cubicTo(5.2f, 14.95f, 8f, 17.9f, 12f, 17.9f)
-        cubicTo(16f, 17.9f, 18.8f, 14.95f, 18.8f, 11.05f)
-        lineTo(18.8f, 10.8f)
-        moveTo(12f, 18f)
-        lineTo(12f, 21.8f)
-        moveTo(8.9f, 21.8f)
-        lineTo(15.1f, 21.8f)
-    }
+    // Phosphor Icons (MIT); pinned SVG and license in docs/licenses/footer-icons/.
+    private val path = requireNotNull(PathParser.createPathFromPathData("M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"))
 
     fun draw(canvas: Canvas, cx: Float, cy: Float, pixelSize: Float,
         paint: Paint, alpha: Int, scale: Float = 1f) {
         val saved = canvas.save()
-        val s = pixelSize / 24f * scale
-        canvas.translate(cx - 12f * s, cy - 12f * s)
+        val s = pixelSize / 256f * scale
+        canvas.translate(cx - 128f * s, cy - 128f * s)
         canvas.scale(s, s)
         paint.alpha = alpha.coerceIn(0, 255)
         paint.style = Paint.Style.FILL
-        canvas.drawPath(body, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
-        paint.strokeWidth = 2.25f
-        canvas.drawPath(stand, paint)
+        canvas.drawPath(path, paint)
         canvas.restoreToCount(saved)
     }
 }
 
-/** Small cached blurred silhouette, never a ring or a circular radial badge. */
+/** Cached local voice aura; no idle fade or background work after a terminal event. */
 class FooterMicUnderlightView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
 ) : View(context, attrs) {
@@ -67,73 +39,26 @@ class FooterMicUnderlightView @JvmOverloads constructor(
     private var dark = false
     private var intensity = 0f
     private val rubyAura = RubyMicAura(context)
-    private var fade: android.animation.ValueAnimator? = null
     private var visibleStrength = 0f
     private var renderedHarmony=false
-    private var bitmap: Bitmap? = null
-    private var cachedColor = 0
-    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val density = resources.displayMetrics.density
-    private var shieldProgress = 0f
-    private var shieldVisible = true
-    private val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    // A compact privacy shield/lock sits outside the mic's silhouette so the
-    // actual microphone remains easy to recognize and tap.
-    private val privacyBadge = Path().apply {
-        moveTo(39f, 2.1f)
-        cubicTo(37.2f, 3.1f, 35.1f, 3.6f, 33.8f, 3.8f)
-        lineTo(34.1f, 8.2f)
-        cubicTo(34.4f, 11.4f, 37.1f, 14.1f, 39f, 15.1f)
-        cubicTo(40.9f, 14.1f, 43.6f, 11.4f, 43.9f, 8.2f)
-        lineTo(44.2f, 3.8f)
-        cubicTo(42.9f, 3.6f, 40.8f, 3.1f, 39f, 2.1f)
-        close()
-    }
 
-    fun setPrivacyShield(progress: Float) {
-        val next = progress.coerceIn(0f, 1f)
-        if (shieldProgress == next) return
-        shieldProgress = next
-        postInvalidateOnAnimation()
-    }
-
-    fun setPrivacyShieldVisible(visible: Boolean) {
-        if (shieldVisible == visible) return
-        shieldVisible = visible
-        invalidate()
-    }
-
-    fun setPhase(next: Phase, isDark: Boolean) {
+    fun setPhase(next: Phase, isDark: Boolean): Boolean {
         val harmony=GlassLightingOptions.current(context).harmony
-        if (phase == next && dark == isDark && renderedHarmony==harmony) return
+        if (phase == next && dark == isDark && renderedHarmony==harmony) return false
         renderedHarmony=harmony
         phase = next
         dark = isDark
-        fade?.cancel(); fade=null
-        rubyAura.configure(width,height,dark,renderedHarmony)
-        if(next==Phase.IDLE && visibleStrength>0f && isShown && KeyboardMotionSpec.decorativeMotion(context)) {
-            fade=android.animation.ValueAnimator.ofFloat(visibleStrength,0f).apply {
-                duration=170L
-                addUpdateListener {
-                    visibleStrength=it.animatedValue as Float
-                    rubyAura.update(intensity,0f,visibleStrength)
-                    invalidate()
-                }
-                start()
-            }
-        } else {
-            visibleStrength=if(next==Phase.IDLE)0f else 1f
-            rubyAura.update(intensity,0f,visibleStrength)
-        }
+        if(next==Phase.IDLE) intensity=0f
+        visibleStrength=if(next!=Phase.IDLE && isShown)1f else 0f
+        if(next!=Phase.IDLE)
+            rubyAura.configure(width,height,dark,renderedHarmony,next==Phase.PROCESSING)
+        rubyAura.update(intensity,0f,visibleStrength)
         invalidate()
+        return true
     }
 
     fun setPulse(level: Float) {
-        val bounded = level.coerceIn(0f, 1f)
+        val bounded = if(phase==Phase.IDLE)0f else level.coerceIn(0f, 1f)
         if (intensity == bounded) return
         intensity = bounded
         rubyAura.update(intensity, (android.os.SystemClock.uptimeMillis()%4200L)/4200f, visibleStrength)
@@ -142,76 +67,29 @@ class FooterMicUnderlightView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        rubyAura.configure(w,h,dark,GlassLightingOptions.current(context).harmony)
-        releaseMask()
+        if(phase!=Phase.IDLE)
+            rubyAura.configure(w,h,dark,GlassLightingOptions.current(context).harmony,phase==Phase.PROCESSING)
+        rubyAura.update(intensity,0f,visibleStrength)
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (!isVisible) { fade?.cancel(); fade=null; visibleStrength=0f; rubyAura.update(0f,0f,0f); releaseMask() }
-        else if(phase!=Phase.IDLE){visibleStrength=1f;rubyAura.update(intensity,0f,1f)}
+        visibleStrength=if(isVisible && phase!=Phase.IDLE)1f else 0f
+        rubyAura.update(intensity,0f,visibleStrength)
+        invalidate()
     }
 
     override fun onDetachedFromWindow() {
-        fade?.cancel(); fade=null
-        releaseMask()
+        phase=Phase.IDLE
+        visibleStrength=0f
+        intensity=0f
+        rubyAura.update(0f,0f,0f)
         super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
-        rubyAura.draw(canvas)
-        // Keep the small privacy mark crisp over the live voice underlight.
-        drawPrivacyShield(canvas)
-    }
-
-    private fun drawPrivacyShield(canvas: Canvas) {
-        if (!shieldVisible || shieldProgress <= .001f) return
-        val saved = canvas.save()
-        canvas.scale(width / 48f, height / 48f)
-        val color = FooterPrivacyPalette.GOLD
-        val badgeSave = canvas.save()
-        val scale = .72f + .28f * shieldProgress
-        canvas.scale(scale, scale, 39f, 8.5f)
-        shieldPaint.style = Paint.Style.STROKE
-        shieldPaint.strokeWidth = 1f
-        shieldPaint.color = ColorUtils.setAlphaComponent(FooterPrivacyPalette.HIGHLIGHT,
-            (255f * shieldProgress).roundToInt())
-        shieldPaint.style = Paint.Style.FILL
-        shieldPaint.color = ColorUtils.setAlphaComponent(Color.rgb(20, 35, 53),
-            (224f * shieldProgress).roundToInt())
-        canvas.drawPath(privacyBadge, shieldPaint)
-        shieldPaint.style = Paint.Style.STROKE
-        shieldPaint.strokeWidth = 1f
-        shieldPaint.color = ColorUtils.setAlphaComponent(color, (255f * shieldProgress).roundToInt())
-        canvas.drawPath(privacyBadge, shieldPaint)
-        shieldPaint.strokeWidth = .8f
-        canvas.drawArc(37.8f, 6.2f, 40.2f, 8.8f, 180f, 180f, false, shieldPaint)
-        shieldPaint.style = Paint.Style.FILL
-        canvas.drawRoundRect(37.5f, 7.3f, 40.5f, 9.6f, .4f, .4f, shieldPaint)
-        canvas.restoreToCount(badgeSave)
-        canvas.restoreToCount(saved)
-    }
-
-    private fun ensureMask(tint: Int) {
-        if (bitmap != null && cachedColor == tint) return
-        releaseMask()
-        if (width <= 0 || height <= 0) return
-        cachedColor = tint
-        val mask = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val offscreen = Canvas(mask)
-        shapePaint.color = tint
-        shapePaint.maskFilter = BlurMaskFilter(5.4f * density, BlurMaskFilter.Blur.NORMAL)
-        FooterMicSilhouette.draw(offscreen, width / 2f, (height - 10f * density) / 2f,
-            31f * density, shapePaint, 255)
-        shapePaint.maskFilter = null
-        bitmap = mask
-    }
-
-    private fun releaseMask() {
-        bitmap?.recycle()
-        bitmap = null
+        if (width > 0 && height > 0) rubyAura.draw(canvas)
     }
 }
 

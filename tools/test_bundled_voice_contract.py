@@ -11,6 +11,30 @@ class BundledOfflineMicContractTest(unittest.TestCase):
     def read(self, path: str) -> str:
         return (ROOT / path).read_text(encoding="utf-8")
 
+    def test_transcription_lighting_follows_capture_finish_and_clears(self):
+        root = "app/src/main/java/helium314/keyboard/latin/"
+        offline = self.read(root + "OfflineBoardDictation.kt")
+        inline = self.read(root + "InlineDictation.kt")
+        footer = self.read(root + "BoardFooterView.kt")
+        light = self.read(root + "BoardGlassLighting.kt")
+        underlight = self.read(root + "FooterMicSurfaceEffectsView.kt")
+        stop = offline.split("fun stop() {", 1)[1].split("private fun finishCapture()", 1)[0]
+        finish = offline.split("private fun finishCapture()", 1)[1].split("private fun onTranscriptionCompleted", 1)[0]
+        self.assertNotIn("showDictationProcessing", stop)
+        self.assertLess(finish.index("showDictationProcessing"), finish.index("streaming?.finishCapture()"))
+        send = inline.split("private fun sendStop()", 1)[1].split("private fun ", 1)[0]
+        self.assertNotIn("showDictationProcessing", send)
+        self.assertIn("showDictationActive(false)", offline)
+        self.assertIn("showDictationProcessing(false)", offline)
+        self.assertIn("showDictationActive(false)", inline)
+        self.assertIn("showDictationProcessing(false)", inline)
+        self.assertIn("FooterIndicatorPolicy.frameLevel", footer)
+        self.assertIn("FooterIndicatorPolicy.processingTint(dark)", light)
+        self.assertIn("if(next==Phase.IDLE) intensity=0f", underlight)
+        self.assertIn("if(phase==Phase.IDLE)0f", underlight)
+        self.assertIn("FooterPrivacyPalette.DANGER_RED", self.read(root + "FooterMicPulseDrawable.kt"))
+        self.assertIn("Phosphor", self.read("app/src/main/assets/licenses/footer-icons.txt"))
+
     def test_every_mic_entrypoint_uses_offline_controller(self):
         footer = self.read("app/src/main/java/helium314/keyboard/latin/BoardFooterView.kt")
         self.assertIn("microphone.setOnClickListener {", footer)
