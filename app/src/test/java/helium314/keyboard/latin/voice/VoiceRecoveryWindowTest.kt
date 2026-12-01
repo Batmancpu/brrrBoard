@@ -33,6 +33,24 @@ class VoiceRecoveryWindowTest {
         assertTrue(store.all(19L).isEmpty())
     }
 
+    @Test fun clearReportsOnlyRealChangesAndStopsReentrantRefresh() {
+        val store = VoiceRecoveryWindow()
+        var notifications = 0
+        fun clearAndRefresh() {
+            if (store.clear()) {
+                notifications++
+                clearAndRefresh()
+            }
+        }
+        clearAndRefresh()
+        assertEquals(0, notifications)
+        store.add("final transcript", 1L)
+        clearAndRefresh()
+        assertEquals(1, notifications)
+        assertTrue(store.all(2L).isEmpty())
+        assertFalse(store.clear())
+    }
+
     @Test fun explicitDismissAndLongWholeSession() {
         val store = VoiceRecoveryWindow()
         val text = "word ".repeat(5_000)

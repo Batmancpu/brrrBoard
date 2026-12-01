@@ -28,10 +28,11 @@ internal class RecoveredTranscriptRepository(context: Context) {
         }
     }
 
-    fun add(text: String): RecoveredTranscript? {
+    fun add(text: String, beforeNotify: () -> Unit): RecoveredTranscript? {
         val result = store.add(text, SystemClock.elapsedRealtime()) ?: return null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, VoiceRecoveryWindow.RETENTION_MS)
+        beforeNotify()
         onChanged?.invoke()
         return result
     }
@@ -48,7 +49,6 @@ internal class RecoveredTranscriptRepository(context: Context) {
     }
     fun clear() {
         handler.removeCallbacks(expire)
-        store.clear()
-        onChanged?.invoke()
+        if (store.clear()) onChanged?.invoke()
     }
 }

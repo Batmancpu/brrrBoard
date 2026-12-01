@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Restore swipe recognition and unify emoji glass",
+  "summary": "Fix clipboard opening crash and restore Emoji glass",
   "changes": [
     {
-      "title": "Restore swipe detection and add diagnostics",
-      "detail": "Normal glides can now enter swipe mode after recent typing without crossing the previous six-key distance gate. Swipe diagnostics include content-free runtime gates, gesture and trail counters, native ABI and ELF page-alignment details, import state, and FUTO fallback status."
+      "title": "Fix clipboard crash",
+      "detail": "Stop repeated empty recovery-store notifications and register editor ownership before refreshing recovered voice transcripts. Preserve clipboard entries and private editor safeguards."
     },
     {
-      "title": "Unify Emoji and glass diagnostics",
-      "detail": "Emoji’s lower live-glass overlay now continues through the fixed footer as one surface, removing the divider seam. Glass Studio reports blur support and the active rendering path, offers a detailed copyable compositor snapshot, and uses a more translucent layered fallback when live blur is unavailable."
+      "title": "Restore Emoji live glass",
+      "detail": "Restore bounded Emoji action-row and matching ABC/microphone footer blur surfaces using the same live emoji source and tone. Keep swipe and diagnostics improvements from the previous release."
     }
   ]
 }

@@ -14,9 +14,8 @@ import helium314.keyboard.latin.R;
  * Renders the scrollable emoji grid sharply only above the fixed bottom glass.
  *
  * The shared glass overlay records the ViewPager directly into a RenderNode,
- * and continues through the footer, so this parent-level clip does not affect
- * that live blur sample. Without it, sharp emoji glyphs remain visible beneath
- * the blurred row, producing
+ * so this parent-level clip does not affect that live blur sample. Without it,
+ * sharp emoji glyphs were still visible beneath the blurred row, producing
  * a double-exposed/weak-glass effect and colored ghosts under the controls.
  *
  * Only the emoji pager is clipped. The keyboard host's wallpaper blur and the
@@ -45,18 +44,16 @@ public final class EmojiGlassFrameLayout extends FrameLayout {
         final View bottomGlass = findViewById(R.id.emoji_bottom_glass);
         final View topGlass = findViewById(R.id.emoji_header_scrim);
         if (bottomGlass == null || bottomGlass.getVisibility() != View.VISIBLE ||
-                bottomGlass.getY() <= 0) {
+                bottomGlass.getTop() <= 0) {
             return super.drawChild(canvas, child, drawingTime);
         }
         final int saved = canvas.save();
         try {
-            // Translation carries the lower glass beyond this shell into the
-            // footer, so clip against its visual (not un-translated) top edge.
-            // The pager stays sharp only above the one continuous glass surface.
+            // Only the sharp pager is clipped. The two live glass views
+            // independently sample the moving source, keeping covered rows soft.
             final int top = topGlass != null && topGlass.getVisibility() == View.VISIBLE
                     ? topGlass.getBottom() : 0;
-            final int bottomGlassTop = Math.round(bottomGlass.getY());
-            canvas.clipRect(0, top, getWidth(), Math.max(top, bottomGlassTop));
+            canvas.clipRect(0, top, getWidth(), Math.max(top, bottomGlass.getTop()));
             return super.drawChild(canvas, child, drawingTime);
         } finally {
             canvas.restoreToCount(saved);

@@ -26,7 +26,12 @@ internal class VoiceRecoveryWindow {
         return true
     }
 
-    fun clear() { item = null }
+    /** True only when observable contents actually changed. */
+    fun clear(): Boolean {
+        if (item == null) return false
+        item = null
+        return true
+    }
 
     companion object {
         const val RETENTION_MS = 60_000L

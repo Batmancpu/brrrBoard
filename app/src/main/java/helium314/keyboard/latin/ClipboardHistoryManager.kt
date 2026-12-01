@@ -1040,8 +1040,10 @@ class ClipboardHistoryManager(
 
     /** Only the actual final recognition dispatch may populate recovery. */
     fun rememberFinalVoiceTranscript(text: String) {
-        if (mayAccessVoiceRecovery() && recoveryRepository.add(text) != null)
-            recoveryEditorScope.remember(latinIME.voiceRecoveryEditorEpoch())
+        if (mayAccessVoiceRecovery()) {
+            val epoch = latinIME.voiceRecoveryEditorEpoch()
+            recoveryRepository.add(text) { recoveryEditorScope.remember(epoch) }
+        }
     }
 
     private fun mayAccessVoiceRecovery(): Boolean =
