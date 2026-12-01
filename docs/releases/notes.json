@@ -4,7 +4,7 @@
   "changes": [
     {
       "title": "Recover interrupted voice recordings",
-      "detail": "Keep eligible original PCM in authenticated, device-private checkpoints for explicit offline replay after interruptions. Two bounded slots preserve older recordings instead of replacing them."
+      "detail": "Keep eligible original PCM in authenticated, device-private checkpoints for explicit offline replay after interruptions. Two bounded slots preserve older recordings instead of replacing them. Checkpoint recovery preserves only complete authenticated segments and any durably flushed final tail."
     },
     {
       "title": "Contextual recovery action",

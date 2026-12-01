@@ -100,7 +100,7 @@ internal class VoiceRecoveryCheckpointWriter(
                     try {
                         if (terminal == Terminal.DISCARD) break
                         check(item.index == written)
-                        store.write(ownedSlot, codec.Header(id, created, item.index,
+                        store.write(ownedSlot, VoiceRecoveryCheckpointCodec.Header(id, created, item.index,
                             item.index * codec.SEGMENT_BYTES, item.pcm.size), item.pcm)
                         written++
                     } catch (_: Exception) {
