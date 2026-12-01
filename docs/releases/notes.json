@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "Repair swipe dictionary readiness and native library import",
+  "summary": "Swipe test sessions and explicit native engine activation",
   "changes": [
     {
-      "title": "Restore swipe dictionary readiness",
-      "detail": "Refresh the live dictionary gate even when focus changes during asynchronous loading; retry missing dictionaries without deleting learned data, reload bundled dictionary assets after cache validation fails, and report dictionary initialization state separately."
+      "title": "Start a swipe troubleshooting test",
+      "detail": "Record a bounded 15-minute local test with the dedicated keyboard tryout, import stages, dictionary/decoder outcomes, process restarts and safe crash stack frames. Stop, discard or copy the report. No raw keys, words, coordinates or other app identities are collected."
     },
     {
-      "title": "Fix Android permission-denied library import",
-      "detail": "Replace hard links with bounded, checksummed, read-only copies published atomically. A re-import of identical approved bytes repairs the recovery copy without replacing the existing library. Preserve native rollback and checksum validation."
+      "title": "Stop imports unexpectedly closing brrBoard",
+      "detail": "Keep Settings open after a successful import. Explicitly activate Google Swipe and restart when ready; preserve the test across the restart."
+    },
+    {
+      "title": "Separate bundled and Google native startup",
+      "detail": "When FUTO is selected, load the app-bundled native dictionary core instead of the optional Google library. When Google is selected, verify and load the imported library with the existing rollback safeguards."
     }
   ]
 }

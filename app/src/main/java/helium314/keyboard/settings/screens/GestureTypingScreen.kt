@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ import helium314.keyboard.latin.brain.SwipeCorrectionLearner
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.SwipeDiagnostics
+import helium314.keyboard.latin.utils.SwipeTestSession
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
@@ -149,7 +151,43 @@ internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
     var working by remember { mutableStateOf(false) }
     var showImport by rememberSaveable { mutableStateOf(false) }
     var showRepair by rememberSaveable { mutableStateOf(false) }
+    val recording by SwipeTestSession.active.collectAsState()
+    var showRestart by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { SwipeTestSession.initialize(context) } }
     SearchSettingsScreen(onClickBack, stringResource(R.string.brr_swipe_troubleshooting), emptyList()) {
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (recording) "Recording swipe test" else "Swipe test session", style = MaterialTheme.typography.titleMedium)
+                Text("Start a 15-minute local test. Use the keyboard tryout below and import your library. The report survives a restart and records technical events, not words or touch coordinates.",
+                    style = MaterialTheme.typography.bodySmall)
+                Button(onClick = {
+                    scope.launch {
+                        working = true
+                        try {
+                            if (recording) withContext(Dispatchers.IO) { SwipeTestSession.stop() }
+                            else {
+                                val started = withContext(Dispatchers.IO) { SwipeTestSession.start(context) }
+                                if (started) {
+                                    SwipeTestSession.event("initial_state", "core=" + runCatching { JniUtils.sLoadedNativeCore }.getOrDefault("unavailable"))
+                                    showImport = true
+                                } else Toast.makeText(context, "Cannot save test session. Unlock the device and check available storage.", Toast.LENGTH_LONG).show()
+                            }
+                        } finally { working = false }
+                    }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (recording) "Stop test" else "Start test")
+                }
+                Button(onClick = {
+                    scope.launch {
+                        working = true
+                        try { withContext(Dispatchers.IO) { SwipeTestSession.discard() } }
+                        finally { working = false }
+                    }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text("Discard test report") }
+                Button(onClick = { showRestart = true }, enabled = !working,
+                    modifier = Modifier.fillMaxWidth()) { Text("Restart keyboard to apply engine") }
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Restore bundled swipe", style = MaterialTheme.typography.titleMedium)
@@ -159,7 +197,7 @@ internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()) { Text("Repair swipe typing") }
             }
         }
-        KeyboardTryoutCard()
+        KeyboardTryoutCard(swipeDiagnostic = true)
         Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Import and diagnose", style = MaterialTheme.typography.titleMedium)
@@ -169,7 +207,12 @@ internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
                     scope.launch {
                         working = true
                         try {
-                            val report = withContext(Dispatchers.IO) { SwipeDiagnostics.report(context) }
+                            val report = withContext(Dispatchers.IO) {
+                                SwipeTestSession.flush()
+                                runCatching { SwipeDiagnostics.report(context) }.getOrElse {
+                                    "Swipe snapshot unavailable: " + it.javaClass.simpleName + "\n\n" + SwipeTestSession.report()
+                                }
+                            }
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                             if (clipboard != null) {
                                 clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
@@ -188,19 +231,36 @@ internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
         }
         if (showImport) GestureLibrarySetupGuide(showDiagnostics = false)
     }
+    if (showRestart) ConfirmationDialog(
+        onDismissRequest = { showRestart = false },
+        title = { Text("Restart brrBoard?") },
+        content = { Text("The app will close to reload its native engine. Reopen Swipe troubleshooting afterwards; an active test session is retained.") },
+        onConfirmed = {
+            showRestart = false
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    SwipeTestSession.event("explicit_restart", if (Settings.useGoogleSwipeEngine()) "google" else "futo")
+                    SwipeTestSession.flush()
+                }
+                Runtime.getRuntime().exit(0)
+            }
+        }
+    )
     if (showRepair) ConfirmationDialog(
         onDismissRequest = { showRepair = false },
         title = { Text("Restore bundled swipe?") },
         content = { Text("This selects FUTO and enables swipe typing and the trail. No saved libraries or learning are erased.") },
         onConfirmed = {
             showRepair = false
-            context.prefs().edit {
+            context.prefs().edit(commit = true) {
                 putBoolean(Settings.PREF_GESTURE_INPUT, true)
                 putBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
                 putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
             }
+            SwipeTestSession.event("repair_requested", "futo")
             KeyboardSwitcher.getInstance().setThemeNeedsReload()
             helium314.keyboard.latin.LatinIME.getInstance()?.requestSwipeDictionaryRepair()
+            if (JniUtils.sHaveGestureLib) showRestart = true
             Toast.makeText(context, "Bundled swipe selected; dictionary reload requested. Try swiping again.", Toast.LENGTH_LONG).show()
         }
     )
@@ -214,13 +274,16 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true) {
     var tempFilePath: String? by rememberSaveable { mutableStateOf(null) }
     
     val importScope = rememberCoroutineScope()
+    var importedSuccessfully by rememberSaveable { mutableStateOf(false) }
     fun renameToLibFileAndRestart(file: File, checksum: String) {
         importScope.launch {
         try {
             withContext(Dispatchers.IO) { installGestureLibrary(context, file, checksum) }
-            Runtime.getRuntime().exit(0)
+            importedSuccessfully = true
+            Toast.makeText(context, "Library saved. Select Google Swipe and restart to activate it.", Toast.LENGTH_LONG).show()
         } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
-        catch (error: Exception) {
+        catch (error: Throwable) {
+            if (error !is Exception && error !is LinkageError) throw error
             SwipeDiagnostics.recordImportFailure(context, error)
             file.delete()
             Toast.makeText(context, (error as? GestureImportException)?.message
@@ -229,6 +292,7 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true) {
         }
     }
     val launcher = filePicker { uri ->
+        SwipeTestSession.event("picker_result", "selected")
         importScope.launch {
         try {
             val (staged, checksum) = withContext(Dispatchers.IO) {
@@ -242,7 +306,8 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true) {
                 tempFilePath = staged.absolutePath
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) {
+        catch (error: Throwable) {
+            if (error !is Exception && error !is LinkageError) throw error
             SwipeDiagnostics.recordImportFailure(context, error)
             Toast.makeText(context, (error as? GestureImportException)?.message
                 ?: context.getString(R.string.gesture_import_failed), Toast.LENGTH_LONG).show()
@@ -380,7 +445,19 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true) {
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                             .addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("*/*")
-                        launcher.launch(intent)
+                        importScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    SwipeTestSession.event("picker_opened", "")
+                                    if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
+                                }
+                                launcher.launch(intent)
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (error: Exception) {
+                                SwipeDiagnostics.recordImportFailure(context, error)
+                                Toast.makeText(context, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
+                            }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
@@ -398,6 +475,16 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true) {
         }
     }
 
+    if (importedSuccessfully) {
+        Button(onClick = {
+            importedSuccessfully = false
+            context.prefs().edit(commit = true) { putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, true) }
+            importScope.launch {
+                withContext(Dispatchers.IO) { SwipeTestSession.event("explicit_restart", "google"); SwipeTestSession.flush() }
+                Runtime.getRuntime().exit(0)
+            }
+        }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text("Activate Google Swipe and restart") }
+    }
     if (tempFilePath != null) {
         ConfirmationDialog(
             onDismissRequest = {

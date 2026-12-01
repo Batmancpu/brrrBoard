@@ -3404,6 +3404,8 @@ public final class InputLogic {
     public void onUpdateTailBatchInputCompleted(final SettingsValues settingsValues,
             final SuggestedWords suggestedWords, final KeyboardSwitcher keyboardSwitcher) {
         final String batchInputText = suggestedWords.isEmpty() ? null : suggestedWords.getWord(0);
+        if (helium314.keyboard.latin.utils.SwipeTestSession.isKeyboardRecording())
+            helium314.keyboard.latin.utils.SwipeTestSession.keyboardEvent("tail_editor_result", "has_candidate=" + !TextUtils.isEmpty(batchInputText));
         if (TextUtils.isEmpty(batchInputText)) {
             return;
         }

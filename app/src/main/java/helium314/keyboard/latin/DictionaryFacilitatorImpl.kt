@@ -40,6 +40,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SwipeDiagnostics
+import helium314.keyboard.latin.utils.SwipeTestSession
 import android.os.SystemClock
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SuggestionResults
@@ -681,6 +682,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                         groups.firstOrNull()?.locale?.language
                     )
                     val googleSelected = Settings.useGoogleSwipeEngine()
+                    if (composedData.mIsBatchMode && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)
+                        SwipeTestSession.keyboardEvent("tail_decode", "futo_eligible=$futoEligible google_selected=$googleSelected")
                     val settings = Settings.getValues()
                     val allowContext = settings != null && !settings.mIncognitoModeEnabled &&
                         settings.mInputAttributes.mBrContext.shouldLearnPersonalizedText &&
@@ -705,6 +708,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                             composedData.mInputPointers, keyboard, ngramContext, allowContext
                         )
                     }
+                    if (composedData.mIsBatchMode && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)
+                        SwipeTestSession.keyboardEvent("decoder_candidates", "native_main=$nativeMainResultPresent futo_count=" + (futoWords?.size ?: 0) + " count=" + suggestions.size)
                     val futoFallbackReady = !futoWords.isNullOrEmpty() && mainDictionary != null
                     if (futoFallbackReady && (!googleSelected || !nativeMainResultPresent)) {
                         val existingWords = suggestions.mapTo(HashSet()) { it.mWord.lowercase(Locale.ROOT) }

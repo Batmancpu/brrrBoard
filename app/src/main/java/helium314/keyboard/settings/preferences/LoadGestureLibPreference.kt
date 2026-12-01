@@ -22,8 +22,10 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.SwipeDiagnostics
+import helium314.keyboard.latin.utils.SwipeTestSession
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.protectedPrefs
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.filePicker
@@ -39,13 +41,16 @@ fun LoadGestureLibPreference(setting: Setting) {
     val abi = gestureProcessAbi()
     val libFile = File(DeviceProtectedUtils.getFilesDir(ctx), JniUtils.JNI_LIB_IMPORT_FILE_NAME)
     val importScope = rememberCoroutineScope()
+    var importedSuccessfully by rememberSaveable { mutableStateOf(false) }
     fun renameToLibFileAndRestart(file: File, checksum: String) {
         importScope.launch {
         try {
             withContext(Dispatchers.IO) { installGestureLibrary(ctx, file, checksum) }
-            Runtime.getRuntime().exit(0)
+            importedSuccessfully = true
+            Toast.makeText(ctx, "Library saved. Select Google Swipe and restart to activate it.", Toast.LENGTH_LONG).show()
         } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
-        catch (error: Exception) {
+        catch (error: Throwable) {
+            if (error !is Exception && error !is LinkageError) throw error
             SwipeDiagnostics.recordImportFailure(ctx, error)
             file.delete()
             Toast.makeText(ctx, (error as? GestureImportException)?.message
@@ -55,6 +60,7 @@ fun LoadGestureLibPreference(setting: Setting) {
     }
     var tempFilePath: String? by rememberSaveable { mutableStateOf(null) }
     val launcher = filePicker { uri ->
+        SwipeTestSession.event("picker_result", "selected")
         importScope.launch {
         try {
             val (staged, checksum) = withContext(Dispatchers.IO) {
@@ -68,7 +74,8 @@ fun LoadGestureLibPreference(setting: Setting) {
                 tempFilePath = staged.absolutePath
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) {
+        catch (error: Throwable) {
+            if (error !is Exception && error !is LinkageError) throw error
             SwipeDiagnostics.recordImportFailure(ctx, error)
             Toast.makeText(ctx, (error as? GestureImportException)?.message
                 ?: ctx.getString(R.string.gesture_import_failed), Toast.LENGTH_LONG).show()
@@ -88,7 +95,19 @@ fun LoadGestureLibPreference(setting: Setting) {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("*/*")
-                launcher.launch(intent)
+                importScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            SwipeTestSession.event("picker_opened", "")
+                            if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
+                        }
+                        launcher.launch(intent)
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) {
+                        SwipeDiagnostics.recordImportFailure(ctx, error)
+                        Toast.makeText(ctx, R.string.gesture_import_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
             },
             confirmButtonText = stringResource(R.string.load_gesture_library_button_load),
             title = { Text(stringResource(R.string.load_gesture_library)) },
@@ -107,6 +126,19 @@ fun LoadGestureLibPreference(setting: Setting) {
             }
         )
     }
+    if (importedSuccessfully) ConfirmationDialog(
+        onDismissRequest = { importedSuccessfully = false },
+        title = { Text("Activate Google Swipe?") },
+        content = { Text("The library is saved. Restart the keyboard app to load it, or cancel to continue using the current engine.") },
+        onConfirmed = {
+            importedSuccessfully = false
+            ctx.prefs().edit(commit = true) { putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, true) }
+            importScope.launch {
+                withContext(Dispatchers.IO) { SwipeTestSession.event("explicit_restart", "google"); SwipeTestSession.flush() }
+                Runtime.getRuntime().exit(0)
+            }
+        }
+    )
     if (tempFilePath != null)
         ConfirmationDialog(
             onDismissRequest = {

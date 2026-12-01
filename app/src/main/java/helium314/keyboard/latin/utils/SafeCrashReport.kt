@@ -116,6 +116,7 @@ object SafeCrashReport {
         private val previous: Thread.UncaughtExceptionHandler?,
     ) : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(thread: Thread, error: Throwable) {
+            runCatching { SwipeTestSession.failure("uncaught_app_crash", error) }
             runCatching {
                 val version = runCatching {
                     @Suppress("DEPRECATION")

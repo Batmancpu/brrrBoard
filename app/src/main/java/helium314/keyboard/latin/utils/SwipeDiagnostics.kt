@@ -34,6 +34,8 @@ internal object SwipeDiagnostics {
     @Volatile private var futoDecodeFailure = "none"
 
     fun beginImport(context: Context) {
+        SwipeTestSession.event("import_selection_received", "")
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
         runCatching {
             context.protectedPrefs().edit()
                 .putString(PREF_IMPORT_STAGE, "selection received")
@@ -52,6 +54,7 @@ internal object SwipeDiagnostics {
             .takeLast(32).joinToString("\n")
 
     fun recordImportStage(context: Context, stage: String) {
+        SwipeTestSession.event("import_stage", stage)
         runCatching {
             val prefs = context.protectedPrefs()
             prefs.edit()
@@ -93,6 +96,7 @@ internal object SwipeDiagnostics {
     }
 
     fun recordImportFailure(context: Context, error: Throwable) {
+        SwipeTestSession.failure("import_failure", error)
         runCatching {
             val prefs = context.protectedPrefs()
             val prior = prefs.getString(PREF_IMPORT_STAGE, "unknown").orEmpty()
@@ -105,12 +109,14 @@ internal object SwipeDiagnostics {
     }
 
     fun recordImportSuccess(context: Context, checksum: String) {
+        SwipeTestSession.event("import_installed", "restart_available")
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
         runCatching {
             val prefs = context.protectedPrefs()
-            // The importer deliberately exits the process immediately after this call.
+            // Preserve installation evidence before an optional explicit restart.
             prefs.edit()
-                .putString(PREF_IMPORT_STAGE, "installed; restart requested")
-                .putString(PREF_IMPORT_TRACE, trace(prefs.getString(PREF_IMPORT_TRACE, ""), "installed; restart requested"))
+                .putString(PREF_IMPORT_STAGE, "installed; restart available")
+                .putString(PREF_IMPORT_TRACE, trace(prefs.getString(PREF_IMPORT_TRACE, ""), "installed; restart available"))
                 .putString(PREF_IMPORT_ERROR, "")
                 .putString(PREF_IMPORT_SHA, checksum.take(64))
                 .putString(PREF_IMPORT_NATIVE, "pending process restart")
@@ -122,6 +128,7 @@ internal object SwipeDiagnostics {
     @JvmStatic
     fun recordNativeLoad(context: Context?, source: String, error: Throwable?) {
         if (context == null) return
+        SwipeTestSession.event("native_load_result", source + " " + (error?.javaClass?.simpleName ?: "loaded"))
         val key = if (source == "google_system") PREF_NATIVE_GOOGLE else PREF_NATIVE_USER
         val value = if (error == null) "loaded" else {
             val detail = failure(error)
@@ -145,6 +152,7 @@ internal object SwipeDiagnostics {
 
     @JvmStatic
     fun recordDictionaryState(context: Context, state: String, error: Throwable?) {
+        SwipeTestSession.event("dictionary_state", state + " " + (error?.javaClass?.simpleName ?: ""))
         runCatching {
             // Exception class only: dictionary errors can contain filenames or user content.
             context.protectedPrefs().edit()
@@ -156,6 +164,7 @@ internal object SwipeDiagnostics {
 
     fun recordFuto(context: Context, state: String, error: Throwable? = null) {
         processContext = context.applicationContext
+        SwipeTestSession.event("futo_state", state + " " + (error?.javaClass?.simpleName ?: ""))
         runCatching {
             context.applicationContext.protectedPrefs().edit()
                 .putString(PREF_FUTO_STATE, safe(state))
@@ -166,9 +175,11 @@ internal object SwipeDiagnostics {
 
     fun recordFutoOutcome(hasCandidates: Boolean) {
         if (hasCandidates) futoSuccesses++ else futoEmpty++
+        SwipeTestSession.keyboardEvent("futo_result", "has_candidates=$hasCandidates")
     }
 
     fun recordFutoDecodeFailure(error: Throwable) {
+        SwipeTestSession.keyboardEvent("futo_decode_error", error.javaClass.simpleName)
         val detail = failure(error)
         futoDecodeFailure = detail
         runCatching {
@@ -194,7 +205,7 @@ internal object SwipeDiagnostics {
         val gestureEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_INPUT, true)
         val trailEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
 
-        appendLine("brrBoard swipe diagnostics v3")
+        appendLine("brrBoard swipe diagnostics v4")
         appendLine("app_version=" + BuildConfig.VERSION_NAME + " source_revision=" + BuildConfig.SOURCE_REVISION + " build_type=" + BuildConfig.BUILD_TYPE)
         appendLine("android_api=" + Build.VERSION.SDK_INT + " android_release=" + safe(Build.VERSION.RELEASE) + " manufacturer=" + safe(Build.MANUFACTURER) + " model=" + safe(Build.MODEL))
         appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") + " supported_abis=" + Build.SUPPORTED_ABIS.joinToString(","))
@@ -206,6 +217,7 @@ internal object SwipeDiagnostics {
             + " selected_engine=" + if (googleSelected) "google" else "futo")
         appendLine("runtime=" + PointerTracker.getGestureRuntimeDiagnostics())
         appendLine("google_compatible_decoder_loaded=" + nativeLoaded)
+        appendLine("native_core_loaded=" + JniUtils.sLoadedNativeCore)
         appendLine("imported_library_present=" + library.isFile + " bytes=" + (if (library.isFile) library.length() else 0) + " sha256=" + (actualChecksum ?: "unavailable"))
         appendLine("abi_default_sha256=" + expectedChecksum + " active_approved_sha256=" + activeChecksum + " checksum_matches=" + (actualChecksum != null && actualChecksum == activeChecksum))
         appendLine("recovery_present=" + recovery.isFile + " recovery_sha256=" + (recoveryChecksum ?: "unavailable") + " previous_present=" + previous.isFile + " previous_sha256=" + (previousChecksum ?: "unavailable"))
@@ -223,6 +235,7 @@ internal object SwipeDiagnostics {
         appendLine("futo_runtime_state=" + prefs.getString(PREF_FUTO_STATE, "not recorded"))
         appendLine("futo_runtime_error=" + prefs.getString(PREF_FUTO_ERROR, "").orEmpty().ifBlank { "none" })
         appendLine("futo_decode_last_error=" + prefs.getString(PREF_FUTO_DECODE_ERROR, futoDecodeFailure).orEmpty().ifBlank { "none" } + " futo_decode_candidates=" + futoSuccesses + " futo_decode_empty=" + futoEmpty)
+        appendLine(SwipeTestSession.report())
         appendLine("Report excludes typed text, document URIs, full file paths, and logcat.")
     }
 

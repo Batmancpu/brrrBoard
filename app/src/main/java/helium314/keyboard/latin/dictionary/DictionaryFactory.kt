@@ -9,6 +9,7 @@ import android.content.Context
 import helium314.keyboard.latin.common.LocaleUtils
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.Log
+import helium314.keyboard.latin.utils.SwipeTestSession
 import java.io.File
 import java.util.LinkedList
 import java.util.Locale
@@ -27,6 +28,7 @@ object DictionaryFactory {
     fun createMainDictionaryCollection(context: Context, locale: Locale, useEmojiDict: Boolean): DictionaryCollection {
         val dictList = LinkedList<Dictionary>()
         val (extracted, _) = getAvailableDictsForLocale(locale, context, useEmojiDict)
+        SwipeTestSession.event("dictionary_cache_scan", "count=" + extracted.size + " english=" + (locale.language == "en"))
         extracted.sortedBy { !it.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX) }.forEach {
             // we sort to have user dicts first, so they have priority over internal dicts of the same type
             checkAndAddDictionaryToListIfNewType(it, dictList, locale)
@@ -35,12 +37,14 @@ object DictionaryFactory {
         // available assets after opening the cache so a rejected cache entry
         // cannot hide its bundled replacement for this entire editor session.
         val (_, nonExtracted) = getAvailableDictsForLocale(locale, context, useEmojiDict)
+        SwipeTestSession.event("dictionary_asset_scan", "matches=" + nonExtracted.size)
         nonExtracted.forEach { filename ->
             val type = filename.substringBefore("_")
             if (dictList.any { it.mDictType == type }) return@forEach
             val extractedFile = DictionaryInfoUtils.extractAssetsDictionary(filename, locale, context) ?: return@forEach
             checkAndAddDictionaryToListIfNewType(extractedFile, dictList, locale)
         }
+        SwipeTestSession.event("dictionary_collection", "count=" + dictList.size + " main=" + dictList.any { it.mDictType == Dictionary.TYPE_MAIN })
         return DictionaryCollection(Dictionary.TYPE_MAIN, locale, dictList, FloatArray(dictList.size) { 1f })
     }
 
@@ -86,6 +90,7 @@ object DictionaryFactory {
         if (!file.isFile) return null
         val header = DictionaryInfoUtils.getDictionaryFileHeaderOrNull(file)
         if (header == null) {
+            SwipeTestSession.event("dictionary_header_rejected", "")
             killDictionary(file)
             return null
         }
@@ -102,12 +107,18 @@ object DictionaryFactory {
             return readOnlyBinaryDictionary
         }
         readOnlyBinaryDictionary.close()
+        SwipeTestSession.event("dictionary_native_open_rejected", "")
         killDictionary(file)
         return null
     }
 
     private fun killDictionary(file: File) {
-        Log.e("DictionaryFactory", "could not load dictionary ${file.parentFile?.name}/${file.name}, deleting")
+        // Never delete an explicitly imported user dictionary just because a different native core rejects it.
+        if (file.name.endsWith(DictionaryInfoUtils.USER_DICTIONARY_SUFFIX)) {
+            SwipeTestSession.event("user_dictionary_preserved", "native_rejected")
+            return
+        }
+        Log.e("DictionaryFactory", "could not load extracted dictionary; rebuilding cache")
         file.delete()
     }
 }

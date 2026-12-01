@@ -8,6 +8,7 @@ import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.dictionary.DictionaryCollection
 import helium314.keyboard.latin.utils.SwipeDiagnostics
+import helium314.keyboard.latin.utils.SwipeTestSession
 import org.futo.ml.inference.SwipeDecoder
 import java.io.File
 import java.io.IOException
@@ -66,7 +67,10 @@ internal class FutoSwipeRuntime {
 
     fun decode(pointers:InputPointers,keyboard:Keyboard,ngramContext:NgramContext,useContext:Boolean):List<String>? {
         // Do not block the geometric fallback while the model is warming.
-        if (state == null) return null
+        if (state == null) {
+            SwipeTestSession.keyboardEvent("futo_not_ready", "")
+            return null
+        }
         return synchronized(lock) {
             val current = state ?: return@synchronized null
             decode(current, pointers, keyboard, ngramContext, useContext)
@@ -76,7 +80,10 @@ internal class FutoSwipeRuntime {
     private fun decode(current: State, pointers: InputPointers, keyboard: Keyboard,
                        ngramContext: NgramContext, useContext: Boolean): List<String>? {
         if (!layouts.containsKey(keyboard)) layouts[keyboard] = layout(keyboard)
-        val layout = layouts[keyboard] ?: return null
+        val layout = layouts[keyboard] ?: run {
+            SwipeTestSession.keyboardEvent("futo_layout_ineligible", "")
+            return null
+        }
         val count=pointers.pointerSize
         if(count !in 2..MAX_POINTS)return null
         val ids=pointers.pointerIds

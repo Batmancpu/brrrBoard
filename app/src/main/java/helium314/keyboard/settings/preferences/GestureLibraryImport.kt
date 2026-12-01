@@ -12,6 +12,7 @@ import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.SwipeLibraryStorage
+import helium314.keyboard.latin.utils.SwipeTestSession
 import helium314.keyboard.latin.utils.protectedPrefs
 import java.io.File
 import java.io.IOException
@@ -26,6 +27,7 @@ private const val GOOGLE_MODULE_BASENAME = "libjni_latinimegoogle.so"
 internal fun stageGestureLibrary(context: Context, uri: Uri): File {
     SwipeDiagnostics.beginImport(context)
     SwipeDiagnostics.recordImportStage(context, "opening selected document")
+    SwipeTestSession.flush()
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
     val staged = File.createTempFile("gesture-lib-", ".tmp", appFilesDir)
@@ -100,6 +102,7 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
 
 internal fun installGestureLibrary(context: Context, staged: File, checksum: String) {
     SwipeDiagnostics.recordImportStage(context, "revalidating approved candidate before install")
+    SwipeTestSession.flush()
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
     val destination = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME)
@@ -111,6 +114,7 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
     val oldChecksum = prefs.getString(Settings.PREF_LIBRARY_CHECKSUM, JniUtils.expectedDefaultChecksum())
     val previous = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".previous")
     SwipeDiagnostics.recordImportStage(context, "checking previous transaction and active library")
+    if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
     // A verified re-import of the same already approved bytes only needs to
     // repair the recovery copy; it must not replace the loaded inode.
     if (oldChecksum == checksum && destination.isFile && ChecksumCalculator.checksum(destination) == checksum) {
@@ -132,12 +136,15 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
         // active file. Both files live in device-protected storage so it survives
         // ordinary app updates and can be used before first unlock.
         SwipeDiagnostics.recordImportStage(context, "creating durable recovery copy")
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
         recoveryTemp.delete()
         SwipeLibraryStorage.copyVerified(staged, recovery, checksum)
         SwipeDiagnostics.recordImportStage(context, "replacing active library")
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
         Os.rename(staged.absolutePath, destination.absolutePath)
         destinationReplaced = true
         SwipeDiagnostics.recordImportStage(context, "committing approved checksum")
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush()
         if (!prefs.edit().putString(Settings.PREF_LIBRARY_CHECKSUM, checksum)
                 .putString(JniUtils.PREVIOUS_LIBRARY_CHECKSUM, oldChecksum).commit())
             throw IOException("Cannot commit library checksum")

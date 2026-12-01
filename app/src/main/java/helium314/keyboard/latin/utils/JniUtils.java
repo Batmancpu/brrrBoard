@@ -43,6 +43,7 @@ public final class JniUtils {
     }
 
     public static boolean sHaveGestureLib = false;
+    public static String sLoadedNativeCore = "not_loaded";
     static {
         // hardcoded default path, may not work on all phones
         @SuppressLint("SdCardPath") String filesDir = "/data/data/" + BuildConfig.APPLICATION_ID + "/files";
@@ -58,6 +59,14 @@ public final class JniUtils {
         if (app != null && DeviceProtectedUtils.getFilesDir(app) != null) // retain legacy user library path
             filesDir = DeviceProtectedUtils.getFilesDir(app).getAbsolutePath();
 
+        boolean wantsGoogle = Settings.useGoogleSwipeEngine();
+        if (app != null) {
+            try {
+                wantsGoogle = DeviceProtectedUtils.getSharedPreferences(app).getBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false);
+            } catch (Exception ignored) { wantsGoogle = false; }
+        }
+        SwipeTestSession.event("native_core_selection", wantsGoogle ? "google" : "bundled");
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush();
         File userSuppliedLibrary;
         try {
             userSuppliedLibrary = new File(filesDir + File.separator + JNI_LIB_IMPORT_FILE_NAME);
@@ -68,7 +77,7 @@ public final class JniUtils {
         } catch (Exception e) {
             userSuppliedLibrary = null;
         }
-        if (!BuildConfig.BUILD_TYPE.equals("nouserlib") && userSuppliedLibrary != null) {
+        if (wantsGoogle && !BuildConfig.BUILD_TYPE.equals("nouserlib") && userSuppliedLibrary != null) {
             String wantedChecksum = expectedDefaultChecksum();
             try {
                 if (app != null) {
@@ -104,6 +113,7 @@ public final class JniUtils {
                     try {
                         loadApprovedLibrary(userSuppliedLibrary);
                         sHaveGestureLib = true;
+                        sLoadedNativeCore = "google_imported";
                         SwipeDiagnostics.recordCandidateLoad(app, checksum, null);
                         SwipeDiagnostics.recordNativeLoad(app, "user_library", null);
                         if (previous.isFile()) previous.delete();
@@ -124,6 +134,7 @@ public final class JniUtils {
                                         .remove(PREVIOUS_LIBRARY_CHECKSUM).commit()) {
                                     loadApprovedLibrary(userSuppliedLibrary);
                                     sHaveGestureLib = true;
+                                    sLoadedNativeCore = "google_imported";
                                     // Keep the durable recovery inode aligned with the restored checksum.
                                     final File recoveryTemp = new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp");
                                     try {
@@ -162,11 +173,12 @@ public final class JniUtils {
             }
         }
 
-        if (!sHaveGestureLib) {
+        if (wantsGoogle && !sHaveGestureLib) {
             // try loading google library, will fail unless the library is in system and this is a system app
             try {
                 System.loadLibrary(JNI_LIB_NAME_GOOGLE);
                 sHaveGestureLib = true;
+                sLoadedNativeCore = "google_system";
                 SwipeDiagnostics.recordNativeLoad(app, "google_system", null);
             } catch (UnsatisfiedLinkError ul) {
                 SwipeDiagnostics.recordNativeLoad(app, "google_system", ul);
@@ -177,10 +189,14 @@ public final class JniUtils {
             // try loading built-in library
             try {
                 System.loadLibrary(JNI_LIB_NAME);
+                sLoadedNativeCore = "bundled";
             } catch (UnsatisfiedLinkError ul) {
+                SwipeTestSession.failure("bundled_native_load_failed", ul);
                 Log.w(TAG, "Could not load native library " + JNI_LIB_NAME, ul);
             }
         }
+        SwipeTestSession.event("native_core_loaded", sLoadedNativeCore);
+        if (SwipeTestSession.isRecording()) SwipeTestSession.flush();
     }
 
     private static void loadApprovedLibrary(final File library) {

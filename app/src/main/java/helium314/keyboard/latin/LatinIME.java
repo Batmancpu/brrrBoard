@@ -98,6 +98,7 @@ import helium314.keyboard.latin.utils.InlineAutofillUtils;
 import helium314.keyboard.latin.utils.InputMethodPickerKt;
 import helium314.keyboard.latin.utils.JniUtils;
 import helium314.keyboard.latin.utils.SwipeDiagnostics;
+import helium314.keyboard.latin.utils.SwipeTestSession;
 import helium314.keyboard.keyboard.PointerTracker;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LeakGuardHandlerWrapper;
@@ -1283,6 +1284,7 @@ public class LatinIME extends InputMethodService implements
         mInlineDictation.cancel();
         mOfflineDictation.cancel();
         mIsDestroyed = true;
+        SwipeTestSession.leaveTestEditor();
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
         mInputLogic.onDestroy();
@@ -1608,6 +1610,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onStartInputViewInternal(final EditorInfo editorInfo, final boolean restarting) {
+        SwipeTestSession.setTestEditor(this, editorInfo);
         // A same-package EditorInfo restart can skip the ordinary inputTypeChanged
         // branch. Revoke RAM-only consent here too, even when the system never
         // sends onStartInputInternal between two visible editor sessions.
@@ -1842,6 +1845,8 @@ public class LatinIME extends InputMethodService implements
             if (focusedEditor == mEditorFocusEpoch && isInputViewShown()) loadPersonalFieldSuggestions();
         });
         mainKeyboardView.setMainDictionaryAvailability(mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
+        if (SwipeTestSession.isKeyboardRecording())
+            SwipeTestSession.keyboardEvent("editor_dictionary_gate", "ready=" + mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary());
         mainKeyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
         mainKeyboardView.setSlidingKeyInputPreviewEnabled(currentSettingsValues.mSlidingKeyInputPreviewEnabled);
         mainKeyboardView.setGestureHandlingEnabledByUser(
@@ -1933,6 +1938,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputViewInternal(final boolean finishingInput) {
+        SwipeTestSession.leaveTestEditor();
         mKeyboardSwitcher.cancelPanelTransition();
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");

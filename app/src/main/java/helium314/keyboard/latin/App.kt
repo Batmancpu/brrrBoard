@@ -27,6 +27,9 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         SafeCrashReport.install(this)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getProcessName() == packageName) {
+            runCatching { helium314.keyboard.latin.utils.SwipeTestSession.initialize(this) }
+        }
         // Files written after this cold start may be active recordings. Never delete them.
         val voiceCleanupBoundary = System.currentTimeMillis()
         if (BuildConfig.DEBUG) {

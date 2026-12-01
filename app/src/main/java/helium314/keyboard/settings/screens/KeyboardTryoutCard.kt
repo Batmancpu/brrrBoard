@@ -66,7 +66,7 @@ import kotlinx.coroutines.isActive
 
 /** A private, in-place IME tryout directly below Settings search. */
 @Composable
-internal fun KeyboardTryoutCard() {
+internal fun KeyboardTryoutCard(swipeDiagnostic: Boolean = false) {
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -142,7 +142,8 @@ internal fun KeyboardTryoutCard() {
                                 privateImeOptions = listOf(
                                     Constants.ImeOption.NO_PERSONALIZED_LEARNING,
                                     Constants.ImeOption.NO_MICROPHONE,
-                                ).joinToString(",") { "${context.packageName}.$it" }
+                                ).plus(if (swipeDiagnostic) listOf(helium314.keyboard.latin.utils.SwipeTestSession.EDITOR_MARKER) else emptyList())
+                                    .joinToString(",") { "${context.packageName}.$it" }
                             ),
                         ),
                         keyboardActions = KeyboardActions(onDone = {

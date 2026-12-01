@@ -17,6 +17,7 @@ import android.view.MotionEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import helium314.keyboard.latin.utils.SwipeTestSession;
 import helium314.keyboard.event.HapticEvent;
 import helium314.keyboard.keyboard.internal.BatchInputArbiter;
 import helium314.keyboard.keyboard.internal.BatchInputArbiter.BatchInputArbiterListener;
@@ -150,6 +151,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private final BogusMoveEventDetector mBogusMoveEventDetector = new BogusMoveEventDetector();
 
     private boolean mIsDetectingGesture = false; // per PointerTracker.
+    private int mSwipeTestMoves;
+    private int mSwipeTestTrails;
     private static boolean sInGesture = false;
     private static TypingTimeRecorder sTypingTimeRecorder;
 
@@ -600,6 +603,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // A gesture floating preview text will be shown at the oldest pointer/finger on the screen.
         if (sDrawingProxy != null) {
             sGestureTrailDispatches.incrementAndGet();
+            if (SwipeTestSession.isKeyboardRecording()) mSwipeTestTrails++;
             sDrawingProxy.showGestureTrail(this, isOldestTrackerInQueue());
         }
     }
@@ -628,6 +632,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     @Override
     public void onEndBatchInput(final InputPointers aggregatedPointers, final long eventTime) {
         sGestureBatchEnds.incrementAndGet();
+        SwipeTestSession.keyboardEvent("batch_ended", "");
         sTypingTimeRecorder.onEndBatchInput(eventTime);
         sTimerProxy.cancelAllUpdateBatchInputTimers();
         if (mIsTrackingForActionDisabled) {
@@ -647,6 +652,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         sGestureBatchCancels.incrementAndGet();
+        SwipeTestSession.keyboardEvent("batch_cancelled", "");
         sInGesture = false;
         if (DEBUG_LISTENER) {
             Log.d(TAG, String.format(Locale.US, "[%d] onCancelBatchInput", mPointerId));
@@ -716,6 +722,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
         final Key key = getKeyOn(x, y);
         sGesturePointerDowns.incrementAndGet();
+        mSwipeTestMoves = 0;
+        mSwipeTestTrails = 0;
+        if (SwipeTestSession.isKeyboardRecording()) SwipeTestSession.keyboardEvent("pointer_down", sGestureEnabler.diagnosticState());
         mBogusMoveEventDetector.onActualDownEvent(x, y);
         if (key != null && key.isModifier()) {
             if (sInGesture) {
@@ -731,6 +740,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         onDownEventInternal(x, y, eventTime);
         if (!sGestureEnabler.shouldHandleGesture()) {
             sGestureGateBlockedDowns.incrementAndGet();
+            if (SwipeTestSession.isKeyboardRecording()) SwipeTestSession.keyboardEvent("gate_blocked", sGestureEnabler.diagnosticState());
             return;
         }
         // A gesture should start only from a non-modifier key. Note that the gesture detection is
@@ -739,10 +749,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 && key != null && !key.isModifier() && !mKeySwipeAllowed && !sInKeySwipe;
         if (mIsDetectingGesture) {
             sGestureTrackingArmed.incrementAndGet();
+            SwipeTestSession.keyboardEvent("tracking_armed", "");
             mBatchInputArbiter.addDownEventPoint(x, y, eventTime,
                     sTypingTimeRecorder.getLastLetterTypingTime(), getActivePointerTrackerCount());
             mGestureStrokeDrawingPoints.onDownEvent(
                     x, y, mBatchInputArbiter.getElapsedTimeSinceFirstDown(eventTime));
+        } else if (SwipeTestSession.isKeyboardRecording()) {
+            SwipeTestSession.keyboardEvent("tracking_not_armed", "alphabet=" + (mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard())
+                    + " valid_key=" + (key != null) + " key_swipe=" + (mKeySwipeAllowed || sInKeySwipe));
         }
     }
 
@@ -833,11 +847,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         sGestureTrackingMoves.incrementAndGet();
+        if (SwipeTestSession.isKeyboardRecording()) mSwipeTestMoves++;
         final boolean onValidArea = mBatchInputArbiter.addMoveEventPoint(
                 x, y, eventTime, isMajorEvent, this);
         // If the move event goes out from valid batch input area, cancel batch input.
         if (!onValidArea) {
             sGestureInvalidAreaCancels.incrementAndGet();
+            SwipeTestSession.keyboardEvent("invalid_area_cancel", "");
             cancelBatchInput();
             return;
         }
@@ -853,6 +869,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sListener.resetMetaState(); // avoid metaState getting stuck, doesn't work with gesture typing anyway
             sInGesture = true;
             sGestureStarts.incrementAndGet();
+            SwipeTestSession.keyboardEvent("gesture_started", "");
         }
         if (sInGesture) {
             if (key != null) {
@@ -1091,6 +1108,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onUpEvent(final int x, final int y, final long eventTime) {
+        if (SwipeTestSession.isKeyboardRecording()) SwipeTestSession.keyboardEvent("pointer_up",
+                "moves=" + mSwipeTestMoves + " trails=" + mSwipeTestTrails + " detecting=" + mIsDetectingGesture + " gesture=" + sInGesture);
         if (DEBUG_EVENT) {
             printTouchEvent("onUpEvent  :", x, y, eventTime);
         }
@@ -1279,6 +1298,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void onCancelEvent(final int x, final int y, final long eventTime) {
+        SwipeTestSession.keyboardEvent("pointer_cancel", "");
         if (DEBUG_EVENT) {
             printTouchEvent("onCancelEvt:", x, y, eventTime);
         }
