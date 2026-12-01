@@ -38,6 +38,7 @@ internal fun TypingSettingsHub(onClickBack: () -> Unit, navigate: (String) -> Un
     WorkspaceEntry("auto_awesome", "Predictions & suggestions", "Suggestion visibility and behaviour", D.Suggestions),
     WorkspaceEntry("text_fields", "Writing conventions", "Capitalization and automatic spacing", D.Writing),
     WorkspaceEntry("gesture", "Swipe typing", "Gesture input and trails", D.GestureTyping),
+    WorkspaceEntry("bug_report", "Swipe troubleshooting", "Repair, test, import and copy diagnostics", D.SwipeTroubleshooting),
     WorkspaceEntry("psychology", "BR Brain", "Local intelligence and adaptive touch", D.BrainDashboard),
     WorkspaceEntry("dictionary", "Personal dictionary", "Manage your words", D.PersonalDictionaries),
 )

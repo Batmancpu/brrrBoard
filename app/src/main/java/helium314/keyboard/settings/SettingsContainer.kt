@@ -32,6 +32,11 @@ class SettingsContainer(context: Context) {
         SettingsDestination.GestureTyping to if (JniUtils.sHaveGestureLib ||
             helium314.keyboard.latin.brain.SwipeGeometryRescue.isStandaloneDecoderAvailable())
             createGestureTypingSettings(context) else emptyList(),
+        SettingsDestination.SwipeTroubleshooting to listOf(
+            Setting(context, "swipe_troubleshooting_page", R.string.brr_swipe_troubleshooting, R.string.brr_swipe_troubleshooting_summary) {
+                Preference(it.title, onClick = { SettingsDestination.navigateTo(SettingsDestination.SwipeTroubleshooting) }, description = it.description)
+            }
+        ),
         SettingsDestination.Voice to listOf(
             Setting(context, SettingsWithoutKey.VOICE_PAGE, R.string.brr_voice_page_title, R.string.brr_voice_page_summary) {
                 Preference(it.title, onClick = { SettingsDestination.navigateTo(SettingsDestination.Voice) }, description = it.description)
@@ -119,6 +124,7 @@ class SettingsContainer(context: Context) {
         SettingsDestination.Suggestions -> "Typing & intelligence · Predictions & suggestions"
         SettingsDestination.Writing -> "Typing & intelligence · Writing conventions"
         SettingsDestination.GestureTyping -> "Typing & intelligence · Swipe typing"
+        SettingsDestination.SwipeTroubleshooting -> "Swipe troubleshooting"
         SettingsDestination.PersonalDictionaries -> "Typing & intelligence · Personal dictionary"
         SettingsDestination.BrainDashboard -> "Typing & intelligence · BR Brain"
         SettingsDestination.GestureAssignments -> "Interactions · Gesture assignments"
@@ -184,8 +190,11 @@ class SettingsContainer(context: Context) {
                 candidateTokens.any { tokenMatches(it, query) } || aliases.any { tokenMatches(it, query) }
             }
             val coverage = if (queryTokens.isEmpty()) 0f else matched.toFloat() / queryTokens.size
+            val swipeRepairIntent = setting.key == "swipe_troubleshooting_page" &&
+                queryTokens.any { it in setOf("swipe", "glide", "gesture") } &&
+                queryTokens.any { it in setOf("fix", "repair", "diagnostic", "diagnostics", "error", "incompatible", "import", "library", "broken", "log", "logs") }
             val rank = settingsSearchRank(term, title, entry.titleParts, description, category,
-                aliasMatches || contextualMatch, coverage, queryTokens.size) ?: return@mapNotNull null
+                aliasMatches || contextualMatch || swipeRepairIntent, coverage, queryTokens.size) ?: return@mapNotNull null
             val preferred = helium314.keyboard.latin.BuildConfig.COMPATIBILITY_EDITION && when (setting.key) {
                 helium314.keyboard.latin.settings.Settings.PREF_COMPAT_COMMA_PERIOD -> term in setOf("comma", "period", "full stop", "punctuation", "comma key")
                 SettingsWithoutKey.CUSTOM_EMOJI_FONT -> term in setOf("custom", "emoji font", "custom emoji", "import emoji")
@@ -194,7 +203,10 @@ class SettingsContainer(context: Context) {
                 SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT -> term in setOf("log", "logs", "crash", "diagnostic report", "diagnostics")
                 else -> false
             }
-            (if (preferred) -100 else rank) to setting
+            val swipeRepairPreferred = setting.key == "swipe_troubleshooting_page" &&
+                (term in setOf("swipe", "swipe fix", "fix swipe", "swipe repair", "swipe diagnostics", "swipe library", "google swipe", "import swipe", "glide", "gesture library") ||
+                    (queryTokens.any { it in setOf("swipe", "glide", "gesture") } && queryTokens.any { it in setOf("fix", "repair", "diagnostic", "diagnostics", "error", "incompatible", "import", "library", "broken", "log", "logs") }))
+            (if (swipeRepairPreferred) -110 else if (preferred) -100 else rank) to setting
         }.sortedWith(compareBy<Pair<Int, Setting>> { it.first }.thenBy { it.second.title })
             .take(40).map { it.second }
     }
@@ -244,6 +256,7 @@ class SettingsContainer(context: Context) {
             ContextIntent(setOf("settings", "reset"), SettingsDestination.Reset),
         )
         private val SETTING_SYNONYMS = mapOf(
+            "swipe_troubleshooting_page" to setOf("swipe", "glide", "gesture", "library", "import", "fix", "repair", "diagnostic", "diagnostics", "log", "logs", "incompatible", "error", "google", "futo", "broken"),
             "smart_snippets_page" to setOf("smart", "snippets", "snippet", "clipboard", "paste", "suggestion", "suggestions", "app", "schedule", "template", "daily"),
             helium314.keyboard.latin.settings.Settings.PREF_COMPAT_COMMA_PERIOD to setOf("comma", "period", "fullstop", "punctuation", "spacebar"),
             SettingsWithoutKey.CUSTOM_EMOJI_FONT to setOf("custom", "emoji", "font", "import", "apple"),

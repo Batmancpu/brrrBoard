@@ -105,29 +105,56 @@ public final class JniUtils {
                     try {
                         loadApprovedLibrary(userSuppliedLibrary);
                         sHaveGestureLib = true;
+                        SwipeDiagnostics.recordCandidateLoad(app, checksum, null);
                         SwipeDiagnostics.recordNativeLoad(app, "user_library", null);
                         if (previous.isFile()) previous.delete();
                         new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp").delete();
                         if (app != null) KtxKt.protectedPrefs(app).edit().remove(PREVIOUS_LIBRARY_CHECKSUM).apply();
                     } catch (UnsatisfiedLinkError badLibrary) {
+                        // Preserve the rejected candidate before restoring any previous inode.
+                        SwipeDiagnostics.recordCandidateLoad(app, checksum, badLibrary);
+                        SwipeDiagnostics.recordNativeLoad(app, "user_library", badLibrary);
                         final String oldChecksum = app == null ? null :
                                 KtxKt.protectedPrefs(app).getString(PREVIOUS_LIBRARY_CHECKSUM, null);
                         if (oldChecksum != null && previous.isFile()
                                 && TextUtils.equals(oldChecksum, ChecksumCalculator.INSTANCE.checksum(previous))) {
-                            android.system.Os.rename(previous.getAbsolutePath(), userSuppliedLibrary.getAbsolutePath());
-                            if (KtxKt.protectedPrefs(app).edit().putString(Settings.PREF_LIBRARY_CHECKSUM, oldChecksum)
-                                    .remove(PREVIOUS_LIBRARY_CHECKSUM).commit()) {
-                                loadApprovedLibrary(userSuppliedLibrary);
-                                sHaveGestureLib = true;
+                            SwipeDiagnostics.recordImportRollback(app, "restoring previous approved library");
+                            try {
+                                android.system.Os.rename(previous.getAbsolutePath(), userSuppliedLibrary.getAbsolutePath());
+                                if (KtxKt.protectedPrefs(app).edit().putString(Settings.PREF_LIBRARY_CHECKSUM, oldChecksum)
+                                        .remove(PREVIOUS_LIBRARY_CHECKSUM).commit()) {
+                                    loadApprovedLibrary(userSuppliedLibrary);
+                                    sHaveGestureLib = true;
+                                    // Keep the durable recovery inode aligned with the restored checksum.
+                                    final File recoveryTemp = new File(userSuppliedLibrary.getAbsolutePath() + ".recovery.tmp");
+                                    try {
+                                        recoveryTemp.delete();
+                                        android.system.Os.link(userSuppliedLibrary.getAbsolutePath(), recoveryTemp.getAbsolutePath());
+                                        android.system.Os.rename(recoveryTemp.getAbsolutePath(), recovery.getAbsolutePath());
+                                        SwipeDiagnostics.recordImportRollback(app, "previous approved library loaded; recovery restored");
+                                    } catch (Exception recoveryError) {
+                                        recoveryTemp.delete();
+                                        SwipeDiagnostics.recordImportRollback(app, "previous approved library loaded; recovery refresh failed: " + recoveryError.getClass().getSimpleName());
+                                    }
+                                } else {
+                                    SwipeDiagnostics.recordImportRollback(app, "previous checksum commit failed");
+                                }
+                            } catch (Throwable rollbackError) {
+                                SwipeDiagnostics.recordImportRollback(app, "previous library restore or load failed: " + rollbackError.getClass().getSimpleName());
+                                throw rollbackError;
                             }
-                        } else throw badLibrary;
+                        } else {
+                            SwipeDiagnostics.recordImportRollback(app, "no matching previous approved library");
+                            throw badLibrary;
+                        }
                     }
                 } else {
                     // Never load unverified code or erase a library because protected preferences
                     // are unavailable or a transaction was interrupted.
                     sHaveGestureLib = false;
-                    SwipeDiagnostics.recordNativeLoad(app, "user_library",
-                            new UnsatisfiedLinkError("Imported library checksum does not match the approved library for this ABI"));
+                    final UnsatisfiedLinkError mismatch = new UnsatisfiedLinkError("Imported library checksum does not match the approved library for this ABI");
+                    SwipeDiagnostics.recordCandidateLoad(app, wantedChecksum, mismatch);
+                    SwipeDiagnostics.recordNativeLoad(app, "user_library", mismatch);
                 }
             } catch (Throwable t) { // catch everything, maybe provided library simply doesn't work
                 SwipeDiagnostics.recordNativeLoad(app, "user_library", t);

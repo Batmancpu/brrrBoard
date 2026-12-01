@@ -64,6 +64,7 @@ fun LoadGestureLibPreference(setting: Setting) {
             if (checksum == JniUtils.expectedDefaultChecksum()) {
                 renameToLibFileAndRestart(staged, checksum)
             } else {
+                SwipeDiagnostics.recordImportStage(ctx, "awaiting explicit approval of non-default checksum")
                 tempFilePath = staged.absolutePath
             }
         } catch (cancelled: CancellationException) { throw cancelled }
@@ -109,13 +110,24 @@ fun LoadGestureLibPreference(setting: Setting) {
     if (tempFilePath != null)
         ConfirmationDialog(
             onDismissRequest = {
-                File(tempFilePath!!).delete()
+                tempFilePath?.let { path ->
+                    SwipeDiagnostics.recordImportStage(ctx, "user cancelled checksum approval")
+                    File(path).delete()
+                }
                 tempFilePath = null
             },
             content = { Text(stringResource(R.string.checksum_mismatch_message, abi)) },
             onConfirmed = {
-                val tempFile = File(tempFilePath!!)
-                renameToLibFileAndRestart(tempFile, ChecksumCalculator.checksum(tempFile) ?: "")
+                val approvedPath = tempFilePath
+                // ConfirmationDialog invokes onDismissRequest after onConfirmed.
+                // Transfer ownership before launching the installer so dismissal
+                // cannot delete the approved candidate during asynchronous I/O.
+                tempFilePath = null
+                if (approvedPath != null) {
+                    val tempFile = File(approvedPath)
+                    SwipeDiagnostics.recordImportStage(ctx, "user approved non-default checksum")
+                    renameToLibFileAndRestart(tempFile, ChecksumCalculator.checksum(tempFile) ?: "")
+                }
             }
         )
 }

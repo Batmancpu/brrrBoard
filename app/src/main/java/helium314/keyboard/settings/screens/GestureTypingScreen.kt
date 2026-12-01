@@ -35,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +67,7 @@ import helium314.keyboard.settings.LocalSearchState
 import helium314.keyboard.settings.Setting
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.filePicker
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.SlideActionDialog
@@ -132,12 +134,79 @@ fun GestureTypingScreen(
                 else R.string.brr_google_swipe_import
             ))
         }
+        Button(
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.SwipeTroubleshooting) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        ) { Text(stringResource(R.string.brr_swipe_troubleshooting)) }
         if (showGoogleLibrarySetup) GestureLibrarySetupGuide()
     }
 }
 
 @Composable
-fun GestureLibrarySetupGuide() {
+internal fun SwipeTroubleshootingScreen(onClickBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var working by remember { mutableStateOf(false) }
+    var showImport by rememberSaveable { mutableStateOf(false) }
+    var showRepair by rememberSaveable { mutableStateOf(false) }
+    SearchSettingsScreen(onClickBack, stringResource(R.string.brr_swipe_troubleshooting), emptyList()) {
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Restore bundled swipe", style = MaterialTheme.typography.titleMedium)
+                Text("Enable gesture typing and its trail, select the included offline FUTO engine and reload keyboard settings. Your imported Google library, dictionaries, learned words and other settings are retained.",
+                    style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { showRepair = true }, enabled = !working,
+                    modifier = Modifier.fillMaxWidth()) { Text("Repair swipe typing") }
+            }
+        }
+        KeyboardTryoutCard()
+        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Import and diagnose", style = MaterialTheme.typography.titleMedium)
+                Text("Try swiping a few ordinary English words, or import a trusted Google-compatible library. After any restart, return here and copy the report. Installation is not proof of successful decoding.",
+                    style = MaterialTheme.typography.bodySmall)
+                Button(onClick = {
+                    scope.launch {
+                        working = true
+                        try {
+                            val report = withContext(Dispatchers.IO) { SwipeDiagnostics.report(context) }
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            if (clipboard != null) {
+                                clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
+                                Toast.makeText(context, "Swipe diagnostics copied", Toast.LENGTH_SHORT).show()
+                            } else Toast.makeText(context, "Clipboard unavailable", Toast.LENGTH_LONG).show()
+                        } finally { working = false }
+                    }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
+                    Text("Copy complete swipe & import report")
+                }
+                Button(onClick = { showImport = !showImport }, enabled = !working,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(if (showImport) "Hide Google library setup" else "Import Google Swipe library")
+                }
+            }
+        }
+        if (showImport) GestureLibrarySetupGuide(showDiagnostics = false)
+    }
+    if (showRepair) ConfirmationDialog(
+        onDismissRequest = { showRepair = false },
+        title = { Text("Restore bundled swipe?") },
+        content = { Text("This selects FUTO and enables swipe typing and the trail. No saved libraries or learning are erased.") },
+        onConfirmed = {
+            showRepair = false
+            context.prefs().edit {
+                putBoolean(Settings.PREF_GESTURE_INPUT, true)
+                putBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
+                putBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)
+            }
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            Toast.makeText(context, "Bundled swipe selected. Try swiping now.", Toast.LENGTH_LONG).show()
+        }
+    )
+}
+
+@Composable
+fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true) {
     val context = LocalContext.current
     val abi = gestureProcessAbi()
     
@@ -168,6 +237,7 @@ fun GestureLibrarySetupGuide() {
             if (checksum == JniUtils.expectedDefaultChecksum()) {
                 renameToLibFileAndRestart(staged, checksum)
             } else {
+                SwipeDiagnostics.recordImportStage(context, "awaiting explicit approval of non-default checksum")
                 tempFilePath = staged.absolutePath
             }
         } catch (cancelled: CancellationException) { throw cancelled }
@@ -186,7 +256,7 @@ fun GestureLibrarySetupGuide() {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
 
-        Card(
+        if (showDiagnostics) Card(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             ),
@@ -201,7 +271,7 @@ fun GestureLibrarySetupGuide() {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "Reproduce a swipe or import issue, then copy the runtime gate, trail, engine, ABI and load-status report. It never includes typed text or touch coordinates.",
+                    text = "Import the library here, approve its checksum if prompted, then reopen this screen after any restart. Copy the full report whether the import succeeds or fails. It includes the selected file's compatibility, each import stage, native loading and rollback, without typed text or touch coordinates.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
@@ -218,7 +288,7 @@ fun GestureLibrarySetupGuide() {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Copy swipe diagnostics") }
+                ) { Text("Copy complete swipe & import report") }
             }
         }
 
@@ -330,13 +400,24 @@ fun GestureLibrarySetupGuide() {
     if (tempFilePath != null) {
         ConfirmationDialog(
             onDismissRequest = {
-                File(tempFilePath!!).delete()
+                tempFilePath?.let { path ->
+                    SwipeDiagnostics.recordImportStage(context, "user cancelled checksum approval")
+                    File(path).delete()
+                }
                 tempFilePath = null
             },
             content = { Text(stringResource(R.string.checksum_mismatch_message, abi)) },
             onConfirmed = {
-                val tempFile = File(tempFilePath!!)
-                renameToLibFileAndRestart(tempFile, ChecksumCalculator.checksum(tempFile) ?: "")
+                val approvedPath = tempFilePath
+                // ConfirmationDialog invokes onDismissRequest after onConfirmed.
+                // Transfer ownership before launching the installer so dismissal
+                // cannot delete the approved candidate during asynchronous I/O.
+                tempFilePath = null
+                if (approvedPath != null) {
+                    val tempFile = File(approvedPath)
+                    SwipeDiagnostics.recordImportStage(context, "user approved non-default checksum")
+                    renameToLibFileAndRestart(tempFile, ChecksumCalculator.checksum(tempFile) ?: "")
+                }
             }
         )
     }

@@ -47,6 +47,7 @@ import helium314.keyboard.settings.screens.ColorsScreen
 import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
+import helium314.keyboard.settings.screens.SwipeTroubleshootingScreen
 import helium314.keyboard.settings.screens.BrainDashboardScreen
 import helium314.keyboard.settings.screens.LanguageScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
@@ -131,6 +132,7 @@ fun SettingsNavHost(
                 onClickPreferences = { navController.navigate(SettingsDestination.Preferences) },
                 onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) },
                 onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) },
+                onClickSwipeTroubleshooting = { navController.navigate(SettingsDestination.SwipeTroubleshooting) },
                 onClickBrainDashboard = { navController.navigate(SettingsDestination.BrainDashboard) },
                 onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) },
                 onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
@@ -234,6 +236,9 @@ fun SettingsNavHost(
         }
         composable(SettingsDestination.GestureTyping) {
             GestureTypingScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.SwipeTroubleshooting) {
+            SwipeTroubleshootingScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.BrainDashboard) {
             BrainDashboardScreen(
@@ -353,6 +358,7 @@ object SettingsDestination {
     const val Voice = "voice"
     const val Toolbar = "toolbar"
     const val GestureTyping = "gesture_typing"
+    const val SwipeTroubleshooting = "swipe_troubleshooting"
     const val BrainDashboard = "brain_dashboard"
     const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)
     const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)

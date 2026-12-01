@@ -1,10 +1,18 @@
 {
   "schema": 1,
-  "summary": "Render lower Emoji glass once",
+  "summary": "Dedicated swipe repair and complete import diagnostics",
   "changes": [
     {
-      "title": "Unified Emoji glass rendering",
-      "detail": "Use one continuous GPU blur recording beneath the Emoji action and ABC/microphone rows in compatible Browse geometry, avoiding redundant footer blur work. Preserve real live blur, tone and native controls; retain bounded fallback for incompatible geometry or transitions."
+      "title": "Swipe troubleshooting in Settings",
+      "detail": "Open the new searchable Swipe troubleshooting page directly from Settings or Typing & intelligence. Restore bundled FUTO swipe and the gesture trail without deleting the optional imported library or learned words, test with the existing private keyboard tryout, and import or copy a complete report."
+    },
+    {
+      "title": "Preserve import and rollback evidence",
+      "detail": "Record selected candidate ELF and page alignment, bounded import stages, checksum approval, restart-safe native load result and rollback independently. Restore the recovery inode after a successful rollback and record checksum rejection."
+    },
+    {
+      "title": "Fix approval of compatible non-default Google libraries",
+      "detail": "The confirmation dialog also invokes its dismiss callback after approval. Transfer ownership of the staged file before installation so that dismissal no longer deletes the library or records a false cancellation while the install runs."
     }
   ]
 }

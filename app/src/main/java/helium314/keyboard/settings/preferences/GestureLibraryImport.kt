@@ -23,7 +23,8 @@ private const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 private const val GOOGLE_MODULE_BASENAME = "libjni_latinimegoogle.so"
 
 internal fun stageGestureLibrary(context: Context, uri: Uri): File {
-    SwipeDiagnostics.recordImportStage(context, "selection received; validating")
+    SwipeDiagnostics.beginImport(context)
+    SwipeDiagnostics.recordImportStage(context, "opening selected document")
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
     val staged = File.createTempFile("gesture-lib-", ".tmp", appFilesDir)
@@ -31,8 +32,10 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
     var stagedSuccessfully = false
     try {
         val source = context.contentResolver.openInputStream(uri) ?: throw IOException("Empty selection")
+        SwipeDiagnostics.recordImportStage(context, "copying selected document; limit=64MiB")
         source.use { input -> selected.outputStream().use { input.copyBounded(it, MAX_ARCHIVE_BYTES) } }
         val isZip = selected.inputStream().use { it.read() == 0x50 && it.read() == 0x4b }
+        SwipeDiagnostics.recordImportStage(context, "selection copied; kind=${if (isZip) "zip" else "raw"}; bytes=${selected.length()}; process_abi=${gestureProcessAbi()}")
         if (isZip) {
             ZipFile(selected).use { zip ->
                 // GApps packages vary their directory prefix and can ship more than one ABI.
@@ -40,6 +43,7 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
                 val matches = zip.entries().asSequence()
                     .filter { !it.isDirectory && it.name.substringAfterLast('/') == GOOGLE_MODULE_BASENAME }
                     .toList()
+                SwipeDiagnostics.recordImportStage(context, "archive scan; matching library entries=${matches.size}")
                 if (matches.isEmpty()) throw GestureImportException("The archive does not contain $GOOGLE_MODULE_BASENAME.")
                 if (matches.size > 16) throw GestureImportException("The archive contains too many swipe libraries.")
                 val entry = if (matches.size == 1) matches.single() else {
@@ -51,6 +55,7 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
                             false
                         }
                     }
+                    SwipeDiagnostics.recordImportStage(context, "archive ABI scan; compatible=${compatible.size}; total=${matches.size}")
                     when (compatible.size) {
                         0 -> throw GestureImportException("No swipe library matches the running ${gestureProcessAbi()} ABI.")
                         1 -> compatible.single()
@@ -59,6 +64,7 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
                 }
                 if (entry.size > MAX_LIBRARY_BYTES || entry.size == 0L)
                     throw GestureImportException("The swipe library is empty or exceeds 8 MiB.")
+                SwipeDiagnostics.recordImportStage(context, "extracting selected archive entry; declared_bytes=${entry.size}")
                 zip.getInputStream(entry).use { input ->
                     staged.outputStream().use { output ->
                         if (!staged.setReadOnly()) throw IOException("Cannot protect staged library")
@@ -70,6 +76,7 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
             if (selected.length() > MAX_LIBRARY_BYTES) {
                 throw GestureImportException("The swipe library exceeds 8 MiB.")
             }
+            SwipeDiagnostics.recordImportStage(context, "staging raw native library")
             selected.inputStream().use { input ->
                 staged.outputStream().use { output ->
                     if (!staged.setReadOnly()) throw IOException("Cannot protect staged library")
@@ -77,8 +84,10 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
                 }
             }
         }
-        validateElfLibrary(staged)
         val stagedChecksum = ChecksumCalculator.checksum(staged).orEmpty()
+        SwipeDiagnostics.recordImportCandidate(context, staged, stagedChecksum)
+        SwipeDiagnostics.recordImportStage(context, "validating candidate ELF and process ABI")
+        validateElfLibrary(staged)
         SwipeDiagnostics.recordImportStage(context, "ELF and ABI validated; bytes=${staged.length()}; sha256=$stagedChecksum")
         stagedSuccessfully = true
         return staged
@@ -89,6 +98,7 @@ internal fun stageGestureLibrary(context: Context, uri: Uri): File {
 }
 
 internal fun installGestureLibrary(context: Context, staged: File, checksum: String) {
+    SwipeDiagnostics.recordImportStage(context, "revalidating approved candidate before install")
     val appFilesDir = DeviceProtectedUtils.getFilesDir(context)
         ?: throw IOException("App data directory unavailable")
     val destination = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME)
@@ -99,6 +109,7 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
     val prefs = context.protectedPrefs()
     val oldChecksum = prefs.getString(Settings.PREF_LIBRARY_CHECKSUM, JniUtils.expectedDefaultChecksum())
     val previous = File(appFilesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME + ".previous")
+    SwipeDiagnostics.recordImportStage(context, "checking previous transaction and active library")
     if (previous.exists()) throw IOException("Previous library recovery pending")
     if (destination.exists()) Os.link(destination.absolutePath, previous.absolutePath)
     var destinationReplaced = false
@@ -106,11 +117,14 @@ internal fun installGestureLibrary(context: Context, staged: File, checksum: Str
         // Commit a durable, checksum-addressed recovery inode before replacing the
         // active file. Both files live in device-protected storage so it survives
         // ordinary app updates and can be used before first unlock.
+        SwipeDiagnostics.recordImportStage(context, "creating durable recovery copy")
         recoveryTemp.delete()
         Os.link(staged.absolutePath, recoveryTemp.absolutePath)
         Os.rename(recoveryTemp.absolutePath, recovery.absolutePath)
+        SwipeDiagnostics.recordImportStage(context, "replacing active library")
         Os.rename(staged.absolutePath, destination.absolutePath)
         destinationReplaced = true
+        SwipeDiagnostics.recordImportStage(context, "committing approved checksum")
         if (!prefs.edit().putString(Settings.PREF_LIBRARY_CHECKSUM, checksum)
                 .putString(JniUtils.PREVIOUS_LIBRARY_CHECKSUM, oldChecksum).commit())
             throw IOException("Cannot commit library checksum")

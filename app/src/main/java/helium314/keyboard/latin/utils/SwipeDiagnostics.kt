@@ -15,6 +15,11 @@ import java.io.File
 internal object SwipeDiagnostics {
     private const val PREF_IMPORT_STAGE = "swipe_diag_import_stage"
     private const val PREF_IMPORT_ERROR = "swipe_diag_import_error"
+    private const val PREF_IMPORT_TRACE = "swipe_diag_import_trace"
+    private const val PREF_IMPORT_CANDIDATE = "swipe_diag_import_candidate"
+    private const val PREF_IMPORT_NATIVE = "swipe_diag_import_native"
+    private const val PREF_IMPORT_ROLLBACK = "swipe_diag_import_rollback"
+    private const val PREF_IMPORT_SHA = "swipe_diag_import_sha256"
     private const val PREF_NATIVE_USER = "swipe_diag_native_user"
     private const val PREF_NATIVE_GOOGLE = "swipe_diag_native_google"
     private const val PREF_FUTO_STATE = "swipe_diag_futo_state"
@@ -26,19 +31,72 @@ internal object SwipeDiagnostics {
     @Volatile private var futoEmpty = 0L
     @Volatile private var futoDecodeFailure = "none"
 
-    fun recordImportStage(context: Context, stage: String) {
+    fun beginImport(context: Context) {
         runCatching {
             context.protectedPrefs().edit()
-                .putString(PREF_IMPORT_STAGE, safe(stage))
-                .putString(PREF_IMPORT_ERROR, "")
+                .putString(PREF_IMPORT_STAGE, "selection received")
+                .putString(PREF_IMPORT_TRACE, "selection received")
+                .remove(PREF_IMPORT_ERROR)
+                .remove(PREF_IMPORT_CANDIDATE)
+                .remove(PREF_IMPORT_NATIVE)
+                .remove(PREF_IMPORT_ROLLBACK)
+                .remove(PREF_IMPORT_SHA)
                 .apply()
+        }
+    }
+
+    private fun trace(previous: String?, next: String): String =
+        (previous.orEmpty().lineSequence().filter { it.isNotBlank() }.toList() + safe(next))
+            .takeLast(32).joinToString("\n")
+
+    fun recordImportStage(context: Context, stage: String) {
+        runCatching {
+            val prefs = context.protectedPrefs()
+            prefs.edit()
+                .putString(PREF_IMPORT_STAGE, safe(stage))
+                .putString(PREF_IMPORT_TRACE, trace(prefs.getString(PREF_IMPORT_TRACE, ""), stage))
+                .apply()
+        }
+    }
+
+    /** Snapshot the actual selected bytes before validation or cleanup, never their name/path. */
+    fun recordImportCandidate(context: Context, library: File, checksum: String) {
+        runCatching {
+            val elf = ElfLoadAlignmentDiagnostics.inspect(library, Os.sysconf(OsConstants._SC_PAGESIZE))
+            context.protectedPrefs().edit()
+                .putString(PREF_IMPORT_CANDIDATE, "bytes=${library.length()} sha256=${checksum.ifBlank { "unavailable" }} " + elf.diagnosticLine())
+                .apply()
+        }
+    }
+
+    /** Associate the loader result with the imported checksum, not a later rollback. */
+    @JvmStatic
+    fun recordCandidateLoad(context: Context?, checksum: String?, error: Throwable?) {
+        if (context == null || checksum.isNullOrBlank()) return
+        runCatching {
+            val prefs = context.protectedPrefs()
+            if (prefs.getString(PREF_IMPORT_SHA, null) == checksum) {
+                prefs.edit().putString(PREF_IMPORT_NATIVE,
+                    if (error == null) "loaded" else "failed: " + failure(error)).apply()
+            }
+        }
+    }
+
+    @JvmStatic
+    fun recordImportRollback(context: Context?, status: String) {
+        if (context == null) return
+        runCatching {
+            context.protectedPrefs().edit().putString(PREF_IMPORT_ROLLBACK, safe(status)).apply()
         }
     }
 
     fun recordImportFailure(context: Context, error: Throwable) {
         runCatching {
-            context.protectedPrefs().edit()
-                .putString(PREF_IMPORT_STAGE, "failed")
+            val prefs = context.protectedPrefs()
+            val prior = prefs.getString(PREF_IMPORT_STAGE, "unknown").orEmpty()
+            prefs.edit()
+                .putString(PREF_IMPORT_STAGE, "failed at " + safe(prior))
+                .putString(PREF_IMPORT_TRACE, trace(prefs.getString(PREF_IMPORT_TRACE, ""), "failure: " + failure(error)))
                 .putString(PREF_IMPORT_ERROR, failure(error))
                 .apply()
         }
@@ -46,11 +104,15 @@ internal object SwipeDiagnostics {
 
     fun recordImportSuccess(context: Context, checksum: String) {
         runCatching {
-            context.protectedPrefs().edit()
+            val prefs = context.protectedPrefs()
+            // The importer deliberately exits the process immediately after this call.
+            prefs.edit()
                 .putString(PREF_IMPORT_STAGE, "installed; restart requested")
+                .putString(PREF_IMPORT_TRACE, trace(prefs.getString(PREF_IMPORT_TRACE, ""), "installed; restart requested"))
                 .putString(PREF_IMPORT_ERROR, "")
-                .putString("swipe_diag_import_sha256", checksum.take(64))
-                .apply()
+                .putString(PREF_IMPORT_SHA, checksum.take(64))
+                .putString(PREF_IMPORT_NATIVE, "pending process restart")
+                .commit()
         }
     }
 
@@ -102,6 +164,8 @@ internal object SwipeDiagnostics {
     }
 
     fun report(context: Context): String = buildString {
+        // Initialize native loading before snapshotting active files: startup can restore a backup.
+        val nativeLoaded = JniUtils.sHaveGestureLib
         val prefs = context.protectedPrefs()
         val deviceFiles = DeviceProtectedUtils.getFilesDir(context) ?: context.filesDir
         val library = File(deviceFiles, JniUtils.JNI_LIB_IMPORT_FILE_NAME)
@@ -117,7 +181,7 @@ internal object SwipeDiagnostics {
         val gestureEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_INPUT, true)
         val trailEnabled = appPrefs.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true)
 
-        appendLine("brrBoard swipe diagnostics v1")
+        appendLine("brrBoard swipe diagnostics v2")
         appendLine("app_version=" + BuildConfig.VERSION_NAME + " source_revision=" + BuildConfig.SOURCE_REVISION + " build_type=" + BuildConfig.BUILD_TYPE)
         appendLine("android_api=" + Build.VERSION.SDK_INT + " android_release=" + safe(Build.VERSION.RELEASE) + " manufacturer=" + safe(Build.MANUFACTURER) + " model=" + safe(Build.MODEL))
         appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown") + " supported_abis=" + Build.SUPPORTED_ABIS.joinToString(","))
@@ -128,13 +192,17 @@ internal object SwipeDiagnostics {
         appendLine("gesture_input_enabled=" + gestureEnabled + " trail_enabled=" + trailEnabled
             + " selected_engine=" + if (googleSelected) "google" else "futo")
         appendLine("runtime=" + PointerTracker.getGestureRuntimeDiagnostics())
-        appendLine("google_compatible_decoder_loaded=" + JniUtils.sHaveGestureLib)
+        appendLine("google_compatible_decoder_loaded=" + nativeLoaded)
         appendLine("imported_library_present=" + library.isFile + " bytes=" + (if (library.isFile) library.length() else 0) + " sha256=" + (actualChecksum ?: "unavailable"))
         appendLine("abi_default_sha256=" + expectedChecksum + " active_approved_sha256=" + activeChecksum + " checksum_matches=" + (actualChecksum != null && actualChecksum == activeChecksum))
         appendLine("recovery_present=" + recovery.isFile + " recovery_sha256=" + (recoveryChecksum ?: "unavailable") + " previous_present=" + previous.isFile + " previous_sha256=" + (previousChecksum ?: "unavailable"))
         appendLine("last_import_stage=" + prefs.getString(PREF_IMPORT_STAGE, "not recorded"))
         appendLine("last_import_error=" + prefs.getString(PREF_IMPORT_ERROR, "").orEmpty().ifBlank { "none" })
-        appendLine("last_import_sha256=" + prefs.getString("swipe_diag_import_sha256", "not recorded"))
+        appendLine("last_import_sha256=" + prefs.getString(PREF_IMPORT_SHA, "not recorded"))
+        appendLine("last_import_candidate=" + prefs.getString(PREF_IMPORT_CANDIDATE, "not extracted"))
+        appendLine("last_import_native_result=" + prefs.getString(PREF_IMPORT_NATIVE, "not attempted"))
+        appendLine("last_import_rollback=" + prefs.getString(PREF_IMPORT_ROLLBACK, "not attempted"))
+        appendLine("last_import_trace=" + prefs.getString(PREF_IMPORT_TRACE, "not recorded").orEmpty().replace("\n", " -> "))
         appendLine("last_user_library_load=" + prefs.getString(PREF_NATIVE_USER, "not recorded"))
         appendLine("last_system_google_load=" + prefs.getString(PREF_NATIVE_GOOGLE, "not recorded"))
         appendLine("futo_runtime_state=" + prefs.getString(PREF_FUTO_STATE, "not recorded"))
