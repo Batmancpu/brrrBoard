@@ -21,21 +21,28 @@ class KeyBorderUpgradeTest {
     @Before fun clearPreferences() { preferences.edit().clear().commit() }
     @After fun clearPreferencesAfterTest() { preferences.edit().clear().commit() }
 
-    @Test fun upgradeRemovesPreviouslyEnabledKeyBorders() {
-        preferences.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit()
+    @Test fun restoresDefaultForInstallAffectedByBorderlessUpgrade() {
+        preferences.edit()
+            .putBoolean(Settings.PREF_THEME_KEY_BORDERS, false)
+            .putBoolean("key_borders_disabled_v1", true)
+            .commit()
 
-        disableKeyBordersForExistingInstalls(preferences)
+        restoreKeycapsAfterBorderlessUpgrade(preferences)
 
-        assertFalse(preferences.getBoolean(Settings.PREF_THEME_KEY_BORDERS, true))
-        assertFalse(Defaults.PREF_THEME_KEY_BORDERS)
+        assertFalse(preferences.contains(Settings.PREF_THEME_KEY_BORDERS))
+        assertTrue(Defaults.PREF_THEME_KEY_BORDERS)
     }
 
-    @Test fun migrationRunsOnceAndLeavesLaterPreferenceChangesAlone() {
-        disableKeyBordersForExistingInstalls(preferences)
-        preferences.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, true).commit()
-
-        disableKeyBordersForExistingInstalls(preferences)
-
+    @Test fun leavesUnaffectedAndLaterChoicesAlone() {
+        preferences.edit()
+            .putBoolean(Settings.PREF_THEME_KEY_BORDERS, true)
+            .putBoolean("key_borders_disabled_v1", true)
+            .commit()
+        restoreKeycapsAfterBorderlessUpgrade(preferences)
         assertTrue(preferences.getBoolean(Settings.PREF_THEME_KEY_BORDERS, false))
+
+        preferences.edit().putBoolean(Settings.PREF_THEME_KEY_BORDERS, false).commit()
+        restoreKeycapsAfterBorderlessUpgrade(preferences)
+        assertFalse(preferences.getBoolean(Settings.PREF_THEME_KEY_BORDERS, true))
     }
 }

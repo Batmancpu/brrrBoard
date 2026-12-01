@@ -71,13 +71,14 @@ internal fun enableSwipeTypingDefaults(prefs: SharedPreferences) {
     }
 }
 
-internal fun disableKeyBordersForExistingInstalls(prefs: SharedPreferences) {
-    if (prefs.getBoolean(PREF_KEY_BORDERS_DISABLED, false)) return
+internal fun restoreKeycapsAfterBorderlessUpgrade(prefs: SharedPreferences) {
+    if (!prefs.getBoolean(PREF_KEY_BORDERS_DISABLED, false)) return
     prefs.edit {
-        // Remove the formerly enabled shipped default once, then leave any later
-        // explicit appearance choice under the owner's control.
-        putBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
-        putBoolean(PREF_KEY_BORDERS_DISABLED, true)
+        // The previous update wrote false even when the user had no saved preference.
+        if (!prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, true)) {
+            remove(Settings.PREF_THEME_KEY_BORDERS)
+        }
+        remove(PREF_KEY_BORDERS_DISABLED)
     }
 }
 
@@ -138,7 +139,7 @@ private object AppUpgrade {
         val prefs = context.prefs()
         val oldVersion = prefs.getInt(Settings.PREF_VERSION_CODE, 0)
         enableSwipeTypingDefaults(prefs)
-        disableKeyBordersForExistingInstalls(prefs)
+        restoreKeycapsAfterBorderlessUpgrade(prefs)
         if (!prefs.getBoolean(PREF_EMOJI_GRID_COMPACT_DEFAULT_APPLIED, false)) {
             val savedEmojiScale = prefs.getFloat(Settings.PREF_EMOJI_FONT_SCALE, Defaults.PREF_EMOJI_FONT_SCALE)
             prefs.edit {

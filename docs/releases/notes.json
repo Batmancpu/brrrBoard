@@ -1,18 +1,10 @@
 {
   "schema": 1,
-  "summary": "Borderless keys and deliberate incognito switching",
+  "summary": "Restore the original rounded keycaps",
   "changes": [
     {
-      "title": "Remove key borders in light and dark themes",
-      "detail": "Key borders now default off for new installs, and existing installs migrate to the same borderless appearance. The optional appearance control remains available."
-    },
-    {
-      "title": "Restore the original filled Emoji icon",
-      "detail": "The filled smile returns in the footer and Emoji key assets. The existing privacy badge and glow animation are retained."
-    },
-    {
-      "title": "Use a two-second hold to toggle incognito",
-      "detail": "Emoji and ABC taps only switch the keyboard. Holding the footer Emoji icon for two seconds toggles incognito; hold and slide still opens the clipboard and toolbar shortcuts."
+      "title": "Restore the v1.0.391 keycap style",
+      "detail": "Rounded keycap fills return in light and dark themes. The newer bright outlines and light-theme edge layer are removed."
     }
   ]
 }
