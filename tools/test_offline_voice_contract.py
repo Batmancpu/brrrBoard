@@ -128,8 +128,19 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertIn("isDeviceLocked", factory)
         self.assertIn("mOfflineDictation.invalidatePrivateRecovery()", ime)
         self.assertIn("mOfflineDictation.onEditorLost()", ime)
-        self.assertIn("ic_board_context_voice_retry", strip)
-        self.assertIn("symmetric = editVisible && audioRecoveryKey != null", strip)
+        # The owner now requires distinct replay and interrupted-audio glyphs,
+        # finite presentation deadlines, and centered words for every editor accessory.
+        self.assertIn("ic_board_context_recover_audio", strip)
+        self.assertIn("ic_board_context_repaste", ime)
+        self.assertIn("ic_board_context_undo_dictation", ime)
+        self.assertIn("symmetric = editVisible)", strip)
+        self.assertIn("editorAccessoryDeadline = deadline", strip)
+        self.assertIn("postDelayed(expiry, (deadline-android.os.SystemClock.elapsedRealtime())", strip)
+        self.assertNotIn("if (recoveryKey != null) Long.MAX_VALUE", strip)
+        self.assertIn("offerDeadlines", recovery)
+        self.assertIn("now + 60_000L", recovery)
+        self.assertIn("VoiceRecoveryCheckpointCodec.RETENTION_MS", recovery)
+        self.assertIn("recoverSavedVoiceAudioFromClipboard", ime)
 
     def test_removed_model_ab_test_has_no_live_app_entrypoint(self):
         self.assertFalse((SOURCE / "latin/voice/VoiceNoiseLab.kt").exists())
