@@ -303,6 +303,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var audioRecoveryKey: String? = null
     private var audioRecoveryProcessing = false
     private var verifiedEditAccessory = false
+    private var verifiedEditReceiptId = 0L
 
     private fun setAccessoryMargin(target: View, inset: Int, symmetric: Boolean = false) {
         val params = target.layoutParams as FrameLayout.LayoutParams
@@ -360,14 +361,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return showEditorAccessoryInternal(iconId,labelId,callback,null,false,dismiss,deadline,false)
     }
 
-    fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable,
+    fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, receiptId: Long, callback: Runnable,
                                    cleanup: Runnable?): Boolean {
         if (audioRecoveryProcessing || clipboardAccessory?.isVerificationCode == true) return false
-        if (verifiedEditAccessory && editorAccessoryLabel==labelId && editorAccessoryDeadline==deadline &&
+        if (verifiedEditAccessory && verifiedEditReceiptId==receiptId && editorAccessoryLabel==labelId && editorAccessoryDeadline==deadline &&
             editorAccessory?.isShown==true && AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),deadline)) return true
         if (clipboardAccessory?.hasLiveChrome == true && clipboardAccessory?.compact == false)
             moveClipboardToCompact()
-        return showEditorAccessoryInternal(iconId,labelId,callback,null,false,cleanup,deadline,true)
+        val shown = showEditorAccessoryInternal(iconId,labelId,callback,null,false,cleanup,deadline,true)
+        if (verifiedEditAccessory) verifiedEditReceiptId=receiptId
+        return shown
     }
     fun isTimedEditorAccessoryCurrent(labelId: Int, deadline: Long): Boolean =
         !verifiedEditAccessory && audioRecoveryKey==null && editorAccessoryLabel==labelId &&
@@ -561,6 +564,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         audioRecoveryKey = null
         audioRecoveryProcessing = false
         verifiedEditAccessory = false
+        verifiedEditReceiptId = 0L
         editorAccessoryExpiry?.let { removeCallbacks(it) }
         editorAccessoryExpiry = null
         suggestionsMiddleContainer.removeView(accessory)

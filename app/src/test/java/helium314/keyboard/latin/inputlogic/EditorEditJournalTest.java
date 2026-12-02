@@ -35,6 +35,14 @@ public class EditorEditJournalTest {
         assertFalse(j.remember(0,"",large+"x","","",110,2,c,InputLogic.ContextEditKind.PASTE));
         assertNull(j.next(false,111,2,c));
     }
+    @Test public void separateReceiptsCannotShareIdentityEvenAtSameClockTick(){
+        EditorEditJournal j=new EditorEditJournal();Object c=new Object();
+        assertTrue(j.remember(0,"a","b","","",100,1,c));
+        long old=j.next(false,100,1,c).id;
+        j.clear();
+        assertTrue(j.remember(0,"a","b","","",100,1,c));
+        assertNotEquals(old,j.next(false,100,1,c).id);
+    }
     @Test public void newEditInvalidatesRedoAndEditorIsolation(){
         EditorEditJournal j=new EditorEditJournal();Object c=new Object();
         assertTrue(j.remember(0,"a","b","","",100,1,c));

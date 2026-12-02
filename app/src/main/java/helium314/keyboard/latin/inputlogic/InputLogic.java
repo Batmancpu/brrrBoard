@@ -569,11 +569,11 @@ public final class InputLogic {
         final EditorEditJournal.Entry e=mEditJournal.next(mOfferRedo,SystemClock.elapsedRealtime(),
                 mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection());
         if(e==null) { mOfferRedo=false;mLatinIME.clearVerifiedEditAccessory();return false; }
-        final int end=e.start+(mOfferRedo?e.before().length():e.after().length());
+        final int end=e.start+(mOfferRedo?e.beforeLength():e.afterLength());
         final boolean restored=mOfferRedo && e.restoreSelection && mConnection.getExpectedSelectionStart()==e.start
                 && mConnection.getExpectedSelectionEnd()==end;
         if(!restored && (mConnection.getExpectedSelectionStart()!=end || mConnection.getExpectedSelectionEnd()!=end)) return false;
-        return mLatinIME.showVerifiedEditAccessory(mOfferRedo,e.kind,e.created+EditorEditJournal.TTL);
+        return mLatinIME.showVerifiedEditAccessory(mOfferRedo,e.kind,e.created+EditorEditJournal.TTL,e.id);
     }
 
     private EditorEditJournal.Entry recentPasteCleanupEntry() {
@@ -602,12 +602,18 @@ public final class InputLogic {
         } catch(RuntimeException ignored) { /* no mutation retry */ }
     }
     /** Contextual action never falls through to generic host undo/redo. */
-    public InputTransaction contextualVerifiedEdit(boolean redo, int shiftState) {
+    public InputTransaction contextualVerifiedEdit(boolean redo, int shiftState, long receiptId) {
+        if(redo!=mOfferRedo || mEditJournal.isEmpty()) return null;
+        final EditorEditJournal.Entry current=mEditJournal.next(redo,SystemClock.elapsedRealtime(),
+                mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection());
+        if(current==null || current.id!=receiptId) return null;
         final SettingsValues values = Settings.getValues();
         final InputTransaction tx = new InputTransaction(values,
                 Event.createSoftwareTextEvent("", redo ? KeyCode.REDO : KeyCode.UNDO, null),
                 SystemClock.uptimeMillis(), mSpaceState, shiftState);
-        return applyVerifiedEdit(redo, tx) ? tx : null;
+        mConnection.beginBatchEdit();
+        try { return applyVerifiedEdit(redo, tx) ? tx : null; }
+        finally { mConnection.endBatchEdit(); }
     }
 
     private boolean editContextMatches(android.view.inputmethod.InputConnection ic, String prefix, String value, String suffix) {

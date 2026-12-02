@@ -397,7 +397,7 @@ public class LatinIME extends InputMethodService implements
         if(mContextualRepaste!=null) mHandler.post(this::refreshContextualRepaste);
     }
 
-    public boolean showVerifiedEditAccessory(final boolean redo, final InputLogic.ContextEditKind kind, final long deadline) {
+    public boolean showVerifiedEditAccessory(final boolean redo, final InputLogic.ContextEditKind kind, final long deadline, final long receiptId) {
         if (mSuggestionStripView == null || mInlineProviderViewActive || !isInputViewShown()
                 || !mayUseContextualEditing()) return false;
         final long epoch = editorGeneration();
@@ -413,13 +413,13 @@ public class LatinIME extends InputMethodService implements
             case REPLACEMENT: icon=R.drawable.ic_board_context_undo_correction;label=R.string.board_context_undo_replacement;break;
             default: break;
         }
-        return mSuggestionStripView.showVerifiedEditorAccessory(icon,label,deadline, () -> {
+        return mSuggestionStripView.showVerifiedEditorAccessory(icon,label,deadline,receiptId, () -> {
                     if (epoch != editorGeneration() || ic != getCurrentInputConnection()
                             || !isInputViewShown() || mInlineProviderViewActive
                             || android.os.SystemClock.elapsedRealtime()>=deadline
                             || !mayUseContextualEditing()) return;
                     final InputTransaction tx = mInputLogic.contextualVerifiedEdit(redo,
-                            mKeyboardSwitcher.getKeyboardShiftMode());
+                            mKeyboardSwitcher.getKeyboardShiftMode(),receiptId);
                     if (tx != null) updateStateAfterInputTransaction(tx);
                 }, !redo && kind==InputLogic.ContextEditKind.PASTE && mInputLogic.hasRecentPasteCleanup()
                     ? mInputLogic::openRecentPasteCleanup : null);

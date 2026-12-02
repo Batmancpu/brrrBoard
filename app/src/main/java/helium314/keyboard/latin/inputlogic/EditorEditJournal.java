@@ -11,15 +11,16 @@ final class EditorEditJournal {
     private static final int LIMIT=8, CHARS=32768;
     private final ArrayList<Entry> entries=new ArrayList<>();
     private int cursor;
+    private long nextId;
     static final class Entry {
         final int start;
         final InputLogic.ContextEditKind kind;
         final boolean restoreSelection;
-        final long created, epoch;
+        final long created, epoch, id;
         final Object connection;
         private final char[] before, after, prefix, suffix;
-        Entry(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c, InputLogic.ContextEditKind kind,boolean restoreSelection){
-            this.start=start;created=now;this.epoch=epoch;connection=c;this.kind=kind;this.restoreSelection=restoreSelection;
+        Entry(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c, InputLogic.ContextEditKind kind,boolean restoreSelection,long id){
+            this.id=id;this.start=start;created=now;this.epoch=epoch;connection=c;this.kind=kind;this.restoreSelection=restoreSelection;
             this.before=before.toCharArray();this.after=after.toCharArray();
             this.prefix=prefix.toCharArray();this.suffix=suffix.toCharArray();
         }
@@ -27,6 +28,8 @@ final class EditorEditJournal {
         String after(){return new String(after);}
         String prefix(){return new String(prefix);}
         String suffix(){return new String(suffix);}
+        int beforeLength(){return before.length;}
+        int afterLength(){return after.length;}
         int size(){return before.length+after.length+prefix.length+suffix.length;}
         boolean valid(long now,long epoch,Object c){return c!=null&&c==connection&&epoch==this.epoch&&now>=created&&now-created<TTL;}
         void erase(){Arrays.fill(before,'\0');Arrays.fill(after,'\0');Arrays.fill(prefix,'\0');Arrays.fill(suffix,'\0');}
@@ -44,7 +47,7 @@ final class EditorEditJournal {
             ||start>Integer.MAX_VALUE-Math.max(before.length(),after.length())){clear();return false;}
         prune(now,epoch,c);
         while(entries.size()>cursor)entries.remove(entries.size()-1).erase();
-        Entry entry=new Entry(start,before,after,prefix,suffix,now,epoch,c,kind,restoreSelection);
+        Entry entry=new Entry(start,before,after,prefix,suffix,now,epoch,c,kind,restoreSelection,++nextId);
         while(!entries.isEmpty()&&(entries.size()>=LIMIT||total()+entry.size()>CHARS)){
             entries.remove(0).erase();cursor--;
         }
