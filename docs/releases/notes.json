@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Private offline voice recording recovery (Batch 5)",
+  "summary": "Rendering efficiency (Batch 6)",
   "changes": [
     {
-      "title": "Recover interrupted voice recordings",
-      "detail": "Keep eligible original PCM in authenticated, device-private checkpoints for explicit offline replay after interruptions. Two bounded slots preserve older recordings instead of replacing them. Checkpoint recovery preserves only complete authenticated segments and any durably flushed final tail."
+      "title": "Reuse resting key lighting",
+      "detail": "Reuse the existing accent shaders, paths and unchanged optical geometry; update press illumination only as the envelope changes. Keep the original rendering parameters and full key display lists."
     },
     {
-      "title": "Contextual recovery action",
-      "detail": "Use the existing suggestion accessory slot, with provider and protected-field priority, cyan processing feedback and long-press discard."
+      "title": "Avoid invisible decorative work",
+      "detail": "Release lighting caches when hidden and gate Clipboard search ink animation on visibility. Preserve voice, typing and privacy behavior."
     },
     {
-      "title": "Safe delivery and cleanup",
-      "detail": "Confirm ambiguous destinations, never auto-send a recovery, retain failed insertions, and remove verified successes or expired recordings. Private contexts are excluded. Existing temporary transcript recovery remains separate."
+      "title": "Reuse stable sparkle colors",
+      "detail": "Avoid recalculating unchanged resolved sparkle palette colors without changing particle artwork or density."
     }
   ]
 }

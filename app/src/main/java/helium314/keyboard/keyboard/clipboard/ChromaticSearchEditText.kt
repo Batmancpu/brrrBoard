@@ -18,6 +18,9 @@ internal object ChromaticSearchInkPolicy {
     fun active(query: CharSequence?, hasMatches: Boolean): Boolean =
         hasMatches && !query.isNullOrBlank()
 
+    fun canAnimate(active: Boolean, attached: Boolean, shown: Boolean, windowVisible: Boolean,
+        animationsEnabled: Boolean): Boolean = active && attached && shown && windowVisible && animationsEnabled
+
     fun colors(dark: Boolean): IntArray = if (dark) intArrayOf(
         0xFFFF69CA.toInt(), 0xFFC58AFF.toInt(), 0xFF62D9F8.toInt(),
         0xFF75ECC5.toInt(), 0xFFFFC578.toInt(), 0xFFFF69CA.toInt())
@@ -44,7 +47,7 @@ class ChromaticSearchEditText(context: Context, attrs: AttributeSet?) : EditText
         // The query's chromatic ink is a SEARCH affordance, not a match
         // highlight. It also stays alive for queries with zero results.
         val shouldShow = ChromaticSearchInkPolicy.active(text, active)
-        if (matchActive == shouldShow) return
+        if (matchActive == shouldShow) { if (shouldShow) startInk(); return }
         matchActive = shouldShow
         if (shouldShow) {
             updateAmbientGlow()
@@ -102,25 +105,45 @@ class ChromaticSearchEditText(context: Context, attrs: AttributeSet?) : EditText
         if (matchActive) startInk()
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible && matchActive) {
+            updateAmbientGlow()
+            startInk()
+        } else stopInk()
+    }
+
     override fun onDetachedFromWindow() {
         stopInk()
         super.onDetachedFromWindow()
     }
 
+    private fun canAnimateInk() = ChromaticSearchInkPolicy.canAnimate(matchActive,
+        isAttachedToWindow, isShown, windowVisibility == VISIBLE,
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
+
     private fun startInk() {
-        if (animator != null || !isAttachedToWindow ||
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled())) return
-        animator = ValueAnimator.ofFloat(-1f, 1f).apply {
+        if (animator != null || !canAnimateInk()) return
+        val next = ValueAnimator.ofFloat(-1f, 1f).apply {
             duration = 2_600L
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
             addUpdateListener {
+                if (!canAnimateInk()) {
+                    stopInk()
+                    if (matchActive && isShown && windowVisibility == VISIBLE) {
+                        updateAmbientGlow()
+                        invalidate()
+                    }
+                    return@addUpdateListener
+                }
                 phase = it.animatedValue as Float
                 updateAmbientGlow()
                 postInvalidateOnAnimation()
             }
-            start()
         }
+        animator = next
+        next.start()
     }
 
     private fun stopInk() {

@@ -233,6 +233,12 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         context.prefs().registerOnSharedPreferenceChangeListener(prefListener)
         cachedRadiusPx = -1f
         invalidateOutline()
+        glassLighting.requestGeometry()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible) glassLighting.requestGeometry() else glassLighting.close()
     }
 
     override fun onDetachedFromWindow() {
@@ -420,25 +426,31 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
             .coerceIn(MIN_SPARKLE_ALPHA, MAX_LIGHT_THEME_SPARKLE_ALPHA)
     }
 
-    private fun staticSparkleColors(): IntArray {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return intArrayOf(
-                Color.rgb(255, 244, 210),
-                Color.rgb(165, 232, 255),
-                Color.rgb(220, 180, 255),
-                Color.rgb(255, 176, 122),
-                Color.rgb(160, 195, 255)
-            )
-        }
+    private val fallbackSparkleColors = intArrayOf(
+        Color.rgb(255, 244, 210), Color.rgb(165, 232, 255),
+        Color.rgb(220, 180, 255), Color.rgb(255, 176, 122), Color.rgb(160, 195, 255))
+    private val sparkleColorResources = intArrayOf(android.R.color.system_accent1_100,
+        android.R.color.system_accent2_100, android.R.color.system_accent3_100,
+        android.R.color.system_accent1_200, android.R.color.system_accent2_200)
+    private val rawSparkleColors = IntArray(5)
+    private val polishedSparkleColors = IntArray(5)
+    private var sparkleDark: Boolean? = null
 
+    private fun staticSparkleColors(): IntArray {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return fallbackSparkleColors
         val isDark = KeyboardTheme.isDarkThemeActive(context)
-        return intArrayOf(
-            ContextCompat.getColor(context, android.R.color.system_accent1_100),
-            ContextCompat.getColor(context, android.R.color.system_accent2_100),
-            ContextCompat.getColor(context, android.R.color.system_accent3_100),
-            ContextCompat.getColor(context, android.R.color.system_accent1_200),
-            ContextCompat.getColor(context, android.R.color.system_accent2_200)
-        ).map { polishSparkleColor(it, isDark) }.toIntArray()
+        var changed = sparkleDark != isDark
+        for (i in sparkleColorResources.indices) {
+            val color = ContextCompat.getColor(context, sparkleColorResources[i])
+            if (rawSparkleColors[i] != color) changed = true
+            rawSparkleColors[i] = color
+        }
+        if (changed) {
+            for (i in rawSparkleColors.indices)
+                polishedSparkleColors[i] = polishSparkleColor(rawSparkleColors[i], isDark)
+            sparkleDark = isDark
+        }
+        return polishedSparkleColors
     }
 
     private fun staticSparkleUseScreenBlend(): Boolean {

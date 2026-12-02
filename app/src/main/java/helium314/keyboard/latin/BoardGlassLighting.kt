@@ -77,6 +77,37 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
     private val anchorRect = RectF()
     private val micRect = RectF()
     private val edges = IdentityHashMap<Key, Edge>()
+    private val globalRect = RectF()
+    private val localRect = RectF()
+    private var geometryStamp: GeometryStamp? = null
+    private var shaderConfig: LightingShaderConfig? = null
+    private var matrixAmount = Float.NaN
+    private var accentStrength = 0f
+
+    // Only the current scene is retained. Compare actual optical bounds as well
+    // as key identity: a mutable grid can move existing Key instances.
+    private class GeometryStamp(
+        val view: KeyboardView, val anchor: Key?, val keyboard: Any?,
+        val width: Int, val height: Int, val ox: Float, val oy: Float, val density: Float,
+        val anchorBounds: RectF, val micBounds: RectF, val utilityBounds: RectF,
+        val micVisible: Boolean, val utilityVisible: Boolean,
+        val keys: List<Key>, val bounds: FloatArray
+    ) {
+        fun matchesKeys(next: KeyboardView, current: List<Key>, scratch: RectF): Boolean {
+            if (keys.size != current.size) return false
+            for (i in current.indices) {
+                val key = current[i]
+                if (keys[i] !== key) return false
+                next.getOpticalKeyBounds(key, scratch)
+                val j = i * 6
+                if (bounds[j] != scratch.left || bounds[j+1] != scratch.top ||
+                    bounds[j+2] != scratch.right || bounds[j+3] != scratch.bottom ||
+                    bounds[j+4] != (key.drawX + next.paddingLeft).toFloat() ||
+                    bounds[j+5] != (key.y + next.paddingTop).toFloat()) return false
+            }
+            return true
+        }
+    }
     private data class Edge(val path: Path, val accent: Shader?, val voice: Shader?)
     private var active: KeyboardView? = null
     private var anchor: Key? = null
@@ -99,8 +130,8 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
     private val frame = object : Runnable {
         override fun run() {
             frameQueued=false
-            if (!host.isShown || !host.isAttachedToWindow) {
-                envelope.clear(); voiceLevel=0f; redraw(); return
+            if (!visible()) {
+                envelope.clear(); voiceLevel=0f; return
             }
             if (!KeyboardMotionSpec.motionFrameAllowed(host.context)) {
                 envelope.clear(); redraw(); return
@@ -111,12 +142,14 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
             if (more) scheduleFrame()
         }
     }
-    private fun scheduleFrame() { if (!frameQueued) { frameQueued=true; host.postOnAnimation(frame) } }
-    fun requestGeometry() { if(!queued) { queued=true; host.post(geometry) } }
+    private fun visible() = host.isAttachedToWindow && host.isShown && host.windowVisibility == View.VISIBLE
+    private fun scheduleFrame() { if (!frameQueued && visible()) { frameQueued=true; host.postOnAnimation(frame) } }
+    fun requestGeometry() { if(!queued && visible()) { queued=true; host.post(geometry) } }
     fun close() {
         host.removeCallbacks(geometry); host.removeCallbacks(frame); queued=false; frameQueued=false
         active?.setGlassLighting(null); active=null; anchor=null; edges.clear()
         accentBed=null; voiceBed=null; voiceLevel=0f; voiceProcessing=false; envelope.clear()
+        geometryStamp=null; shaderConfig=null; matrixAmount=Float.NaN; accentStrength=0f
         footer?.setOpticalEmojiInk(0,0f); footer=null; utilityWeight=0f
     }
     private fun alpha(c: Int,a: Int) = (c and 0xffffff) or (a.coerceIn(0,255) shl 24)
@@ -131,15 +164,25 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         val y=(childLocation[1]-hostLocation[1]).toFloat()
         dst.set(x,y,x+v.width,y+v.height)
     }
-    fun refresh() {
-        if (!host.isAttachedToWindow) return
+    fun refresh() = refreshInternal(false)
+
+    private fun refreshInternal(forceRedraw: Boolean) {
+        if (!visible()) return
         val emoji=host.findViewById<EmojiPalettesView>(R.id.emoji_palettes_view)
         val primary=host.findViewById<MainKeyboardView>(R.id.keyboard_view)
         val next=if(emoji?.isShown==true) emoji.getGlassBottomRowKeyboard()?.takeIf{it.isShown}
             ?: primary?.takeIf{it.isShown} else primary?.takeIf{it.isShown}
         val newAnchor=next?.opticalAnchorKey
-        if (next!==active || newAnchor!==anchor) envelope.clear()
-        if(next!==active) active?.setGlassLighting(null)
+        val oldDark=dark
+        val oldIntensity=options.intensity
+        val oldAmount=envelope.amount
+        val oldVoiceLevel=voiceLevel
+        val ownerChanged=next!==active
+        if (ownerChanged || newAnchor!==anchor) envelope.clear()
+        if(ownerChanged) {
+            active?.setGlassLighting(null)
+            active?.invalidateAllKeys()
+        }
         active=next; anchor=newAnchor; active?.setGlassLighting(this)
         options=GlassLightingOptions.current(host.context)
         dark=KeyboardTheme.isDarkThemeActive(host.context)
@@ -147,45 +190,90 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         voiceColor=if(voiceProcessing) FooterIndicatorPolicy.processingTint(dark)
             else RubyVoicePalette.ink(dark,options.harmony,accentColor)
         footer=host.findViewById<BoardFooterView>(R.id.board_footer)
-        utilityWeight=0f
+        if(next==null) {
+            val hadGeometry=geometryStamp!=null
+            geometryStamp=null; shaderConfig=null; edges.clear()
+            accentBed=null; voiceBed=null; matrixAmount=Float.NaN; utilityWeight=0f
+            redraw(forceRedraw || hadGeometry || ownerChanged)
+            return
+        }
         host.getLocationInWindow(hostLocation)
-        edges.clear(); accentBed=null; voiceBed=null
-        if(next==null) { redraw();return }
         next.getLocationInWindow(childLocation)
         val ox=(childLocation[0]-hostLocation[0]).toFloat()
         val oy=(childLocation[1]-hostLocation[1]).toFloat()
         val mic=host.findViewById<View>(R.id.board_footer_mic)
-        if(mic?.isShown==true) {
-            position(mic,micRect)
-            if(options.micBleed) voiceBed=radial(micRect.centerX(),micRect.centerY(),micRect.width()*3.2f,voiceColor)
-        } else { micRect.setEmpty(); voiceLevel=0f }
-        if(newAnchor!=null && accentColor!=0 && options.accent) {
+        val micVisible=mic?.isShown==true
+        if(micVisible && mic!=null) position(mic,micRect)
+        else { micRect.setEmpty(); voiceLevel=0f }
+        if(newAnchor!=null) {
             next.getOpticalKeyBounds(newAnchor,anchorRect); anchorRect.offset(ox,oy)
-            accentBed=radial(0f,0f,1f,accentColor)
-            val utility=host.findViewById<View>(R.id.board_footer_globe)
-            if(utility?.isShown==true) {
-                position(utility,utilityRect)
+        } else anchorRect.setEmpty()
+        val utility=host.findViewById<View>(R.id.board_footer_globe)
+        val utilityVisible=utility?.isShown==true
+        if(utilityVisible && utility!=null) position(utility,utilityRect) else utilityRect.setEmpty()
+        val dp=host.resources.displayMetrics.density
+        val keyboard=next.keyboard
+        val keys=keyboard?.sortedKeys ?: emptyList()
+        val previous=geometryStamp
+        val changed=previous==null || previous.view!==next || previous.keyboard!==keyboard ||
+            previous.anchor!==newAnchor || previous.width!=host.width || previous.height!=host.height ||
+            previous.ox!=ox || previous.oy!=oy || previous.density!=dp ||
+            previous.anchorBounds!=anchorRect || previous.micBounds!=micRect ||
+            previous.utilityBounds!=utilityRect || previous.micVisible!=micVisible ||
+            previous.utilityVisible!=utilityVisible || !previous.matchesKeys(next,keys,rect)
+        val config=LightingShaderConfig(newAnchor!=null && accentColor!=0 && options.accent,
+            accentColor, micVisible && options.micBleed, voiceColor)
+        val rebuild=LightingReusePolicy.rebuild(shaderConfig,config,changed)
+        shaderConfig=config
+        if(changed) {
+            val bounds=FloatArray(keys.size*6)
+            for(i in keys.indices) {
+                val key=keys[i]
+                next.getOpticalKeyBounds(key,rect)
+                val j=i*6
+                bounds[j]=rect.left; bounds[j+1]=rect.top; bounds[j+2]=rect.right; bounds[j+3]=rect.bottom
+                bounds[j+4]=(key.drawX+next.paddingLeft).toFloat()
+                bounds[j+5]=(key.y+next.paddingTop).toFloat()
+            }
+            geometryStamp=GeometryStamp(next,newAnchor,keyboard,host.width,host.height,ox,oy,dp,
+                RectF(anchorRect),RectF(micRect),RectF(utilityRect),micVisible,utilityVisible,keys.toList(),bounds)
+            edges.clear()
+        }
+        if(rebuild.accent) {
+            accentBed=if(config.accentEnabled) radial(0f,0f,1f,accentColor) else null
+            matrixAmount=Float.NaN
+            utilityWeight=0f
+            if(config.accentEnabled && utilityVisible) {
                 val reach=anchorRect.width()*1.3f
                 if(reach>0f)utilityWeight=(1f-distance(utilityRect,anchorRect)/reach).coerceIn(0f,1f).let{it*it*it}
             }
-        } else anchorRect.setEmpty()
-        val dp=host.resources.displayMetrics.density
-        val keys=next.keyboard?.sortedKeys ?: emptyList()
-        for(key in keys) {
+        }
+        if(rebuild.voice) voiceBed=if(config.voiceEnabled)
+            radial(micRect.centerX(),micRect.centerY(),micRect.width()*3.2f,voiceColor) else null
+        if(rebuild.accent || rebuild.voice) for(key in keys) {
             if(key.isSpacer) continue
             next.getOpticalKeyBounds(key,rect)
-            val global=RectF(rect);global.offset(ox,oy)
-            val a=if(key!==newAnchor && !anchorRect.isEmpty) edgeShader(global,anchorRect,rect,accentColor,dp,1.3f) else null
-            val m=if(!micRect.isEmpty && options.micBleed) edgeShader(global,micRect,rect,voiceColor,dp,2.2f) else null
-            if(a==null && m==null) continue
-            val local=RectF(rect)
-            local.offset(-(key.drawX+next.paddingLeft).toFloat(),-(key.y+next.paddingTop).toFloat())
-            val path=Path()
-            val radius=minOf(local.width()/2,local.height()/2,dp*7f)
-            path.addRoundRect(local,radius,radius,Path.Direction.CW)
+            globalRect.set(rect);globalRect.offset(ox,oy)
+            val existing=edges[key]
+            val a=if(rebuild.accent) {
+                if(config.accentEnabled && key!==newAnchor && !anchorRect.isEmpty)
+                    edgeShader(globalRect,anchorRect,rect,accentColor,dp,1.3f) else null
+            } else existing?.accent
+            val m=if(rebuild.voice) {
+                if(config.voiceEnabled && !micRect.isEmpty)
+                    edgeShader(globalRect,micRect,rect,voiceColor,dp,2.2f) else null
+            } else existing?.voice
+            if(a==null && m==null) { edges.remove(key); continue }
+            val path=existing?.path ?: Path().apply {
+                localRect.set(rect)
+                localRect.offset(-(key.drawX+next.paddingLeft).toFloat(),-(key.y+next.paddingTop).toFloat())
+                val radius=minOf(localRect.width()/2,localRect.height()/2,dp*7f)
+                addRoundRect(localRect,radius,radius,Path.Direction.CW)
+            }
             edges[key]=Edge(path,a,m)
         }
-        redraw()
+        redraw(forceRedraw || rebuild.accent || rebuild.voice || oldDark!=dark || oldIntensity!=options.intensity ||
+            oldAmount!=envelope.amount || oldVoiceLevel!=voiceLevel)
     }
     private fun edgeShader(global:RectF,source:RectF,local:RectF,color:Int,dp:Float,reachFactor:Float):Shader? {
         val reach=maxOf(source.width(),source.height())*reachFactor
@@ -207,35 +295,40 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         return LinearGradient(startX,startY,endX,endY,alpha(color,(255*strength).roundToInt()),alpha(color,0),Shader.TileMode.CLAMP)
     }
     fun pressed(view:KeyboardView,key:Key,down:Boolean) {
-        if(view!==active || key!==anchor || accentBed==null)return
-        envelope.event(down,SystemClock.uptimeMillis(),KeyboardMotionSpec.decorativeMotion(host.context))
+        if(!visible() || view!==active || key!==anchor || accentBed==null)return
+        val motion=KeyboardMotionSpec.decorativeMotion(host.context)
+        envelope.event(down,SystemClock.uptimeMillis(),motion)
         redraw()
-        if(KeyboardMotionSpec.decorativeMotion(host.context))scheduleFrame()
+        if(motion)scheduleFrame()
     }
     /** Rebuild the existing lighting geometry only when the live voice color changes. */
     fun voiceFrame(level:Float, processing:Boolean=false) {
+        if(!visible()) return
         val n=level.coerceIn(0f,1f)
         val phaseChanged=n>0f && voiceProcessing!=processing
         if(phaseChanged) voiceProcessing=processing
         if(n==voiceLevel && !phaseChanged)return
         voiceLevel=n
-        if(phaseChanged) refresh()
+        if(phaseChanged) refreshInternal(true)
         else {
             if(n>0f && voiceBed==null && options.micBleed) requestGeometry()
             redraw()
         }
     }
-    private fun redraw(){
+    private fun redraw(invalidate:Boolean=true){
+        accentStrength=(options.intensity/100f*(.72f+.73f*envelope.amount)).coerceIn(0f,1f)
         accentBed?.let {
-            val swell=1f+.10f*envelope.amount
-            accentMatrix.setScale(anchorRect.width()*1.55f*swell,anchorRect.height()*1.55f*swell)
-            accentMatrix.postTranslate(anchorRect.centerX(),anchorRect.centerY())
-            it.setLocalMatrix(accentMatrix)
+            if(matrixAmount!=envelope.amount) {
+                val swell=1f+.10f*envelope.amount
+                accentMatrix.setScale(anchorRect.width()*1.55f*swell,anchorRect.height()*1.55f*swell)
+                accentMatrix.postTranslate(anchorRect.centerX(),anchorRect.centerY())
+                it.setLocalMatrix(accentMatrix)
+                matrixAmount=envelope.amount
+            }
         }
-        footer?.setOpticalEmojiInk(accentColor,utilityWeight*strength()*if(dark).10f else .055f)
-        host.invalidate();active?.invalidateAllKeys()
+        footer?.setOpticalEmojiInk(accentColor,utilityWeight*accentStrength*if(dark).10f else .055f)
+        if(invalidate) { host.invalidate();active?.invalidateAllKeys() }
     }
-    private fun strength()=(options.intensity/100f*(.72f+.73f*envelope.amount)).coerceIn(0f,1f)
     private fun drawBedLight(canvas:Canvas,shader:Shader?,opacity:Float) {
         if(shader==null||opacity<=0f)return
         paint.shader=shader;paint.alpha=(255*opacity).roundToInt().coerceIn(0,255)
@@ -243,12 +336,12 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         paint.shader=null
     }
     fun drawBed(canvas:Canvas) {
-        drawBedLight(canvas,accentBed,strength()*if(dark).18f else .10f)
+        drawBedLight(canvas,accentBed,accentStrength*if(dark).18f else .10f)
         drawBedLight(canvas,voiceBed,voiceLevel*if(dark).20f else .11f)
     }
     fun drawKeyEdge(canvas:Canvas,key:Key) {
         val edge=edges[key]?:return
-        val a=strength()*if(dark).18f else .095f
+        val a=accentStrength*if(dark).18f else .095f
         val v=voiceLevel*if(dark).19f else .10f
         if(edge.accent!=null && a>0f){paint.shader=edge.accent;paint.alpha=(a*255).roundToInt();canvas.drawPath(edge.path,paint)}
         if(edge.voice!=null && v>0f){paint.shader=edge.voice;paint.alpha=(v*255).roundToInt();canvas.drawPath(edge.path,paint)}

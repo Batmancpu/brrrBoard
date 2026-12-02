@@ -15,6 +15,14 @@ class ChromaticSearchInkPolicyTest {
         assertTrue(ChromaticSearchInkPolicy.active("hello", true))
     }
 
+    @Test fun animationRequiresEveryVisibilityAndMotionCondition() {
+        assertTrue(ChromaticSearchInkPolicy.canAnimate(true,true,true,true,true))
+        for (missing in 0..4) {
+            val flags = BooleanArray(5) { it != missing }
+            assertFalse(ChromaticSearchInkPolicy.canAnimate(flags[0],flags[1],flags[2],flags[3],flags[4]))
+        }
+    }
+
     @Test fun inkIsFullyOpaqueAndThemeAware() {
         val dark = ChromaticSearchInkPolicy.colors(true)
         val light = ChromaticSearchInkPolicy.colors(false)
