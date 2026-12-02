@@ -60,6 +60,8 @@ fun AboutScreen(
 ) {
     val items = listOf(
         SettingsWithoutKey.APP,
+        SettingsWithoutKey.PROJECT_INFO,
+        SettingsWithoutKey.RELEASES,
         SettingsWithoutKey.VERSION,
         SettingsWithoutKey.VERSION_HISTORY,
         SettingsWithoutKey.SETUP_WIZARD,
@@ -69,7 +71,6 @@ fun AboutScreen(
         SettingsWithoutKey.REPORT_ISSUE,
         SettingsWithoutKey.PRIVACY_POLICY,
         SettingsWithoutKey.LICENSE,
-        SettingsWithoutKey.HIDDEN_FEATURES,
         SettingsWithoutKey.INLINE_VOICE,
         SettingsWithoutKey.VOICE_SERVICE,
         SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT,
@@ -77,14 +78,16 @@ fun AboutScreen(
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = if (section == "diagnostics") "Troubleshooting" else stringResource(R.string.settings_screen_about),
+        title = when(section) { "diagnostics" -> "Troubleshooting"; "project" -> "Project information"; else -> stringResource(R.string.settings_screen_about) },
         settings = when (section) {
             "diagnostics" -> items.filter { it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys }
-            "about" -> items.filterNot { it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys || it == SettingsWithoutKey.INLINE_VOICE || it == SettingsWithoutKey.VOICE_SERVICE || it == SettingsWithoutKey.VERSION_HISTORY }
+            "project" -> items.filter { it in projectKeys }
+            "about" -> items.filterNot { it in projectKeys || it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys || it == SettingsWithoutKey.INLINE_VOICE || it == SettingsWithoutKey.VOICE_SERVICE || it == SettingsWithoutKey.VERSION_HISTORY }
             else -> items
         },
         header = {
-            if (section == "about" || section == "legacy") EngineOverview()
+            if (section == "diagnostics") EngineOverview()
+            else if (section != "project") PremiumBrandCard()
         },
         footer = {
             if (section == "diagnostics") {
@@ -105,8 +108,7 @@ private fun EngineOverview() {
     val ctx = LocalContext.current
     var snapshot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     androidx.compose.runtime.LaunchedEffect(ctx) {
-        while (true) {
-            snapshot = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        snapshot = kotlinx.coroutines.withContext(Dispatchers.IO) {
                 val selected = helium314.keyboard.latin.settings.Settings.useGoogleSwipeEngine()
                 val core = runCatching { helium314.keyboard.latin.utils.JniUtils.sLoadedNativeCore }.getOrDefault("not_loaded")
                 val voice = runCatching { helium314.keyboard.latin.voice.VoiceModelChoice.active(ctx) }.getOrNull()
@@ -133,8 +135,6 @@ private fun EngineOverview() {
                     "Offline voice model" to voiceName,
                     "Voice cleaning" to if (helium314.keyboard.latin.voice.VoiceNoiseChoice.isCleaningEnabled(ctx)) "brrClean · enabled" else "brrClean · disabled"
                 )
-            }
-            kotlinx.coroutines.delay(2000)
         }
     }
     androidx.compose.material3.Card(
@@ -158,7 +158,16 @@ private fun EngineOverview() {
     }
 }
 
+private val projectKeys = setOf(SettingsWithoutKey.MANGOLOADS, SettingsWithoutKey.GITHUB, SettingsWithoutKey.PRIVACY_POLICY, SettingsWithoutKey.LICENSE, SettingsWithoutKey.RELEASES)
+
 fun createAboutSettings(context: Context) = listOf(
+    Setting(context, SettingsWithoutKey.PROJECT_INFO, R.string.brr_project_info) {
+        Preference(name = it.title, onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.ProjectInfo) })
+    },
+    Setting(context, SettingsWithoutKey.RELEASES, R.string.brr_project_releases) {
+        val ctx = LocalContext.current
+        Preference(name = it.title, onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://github.com/Batmancpu/brrrBoard/releases".toUri())) })
+    },
     Setting(context, SettingsWithoutKey.SETUP_WIZARD,
         R.string.settings_screen_setup_wizard, R.string.settings_screen_setup_wizard_summary) {
         Preference(
@@ -168,12 +177,10 @@ fun createAboutSettings(context: Context) = listOf(
         )
     },
     Setting(context, SettingsWithoutKey.APP, R.string.english_ime_name, R.string.app_slogan) {
-        Preference(
-            name = it.title,
-            description = it.description,
-            onClick = { },
-            icon = R.mipmap.ic_launcher_round
-        )
+        val ctx = LocalContext.current
+        Preference(name = it.title, description = it.description,
+            onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, "https://batmancpu.github.io/mangoloads/apps/brrrboard/".toUri())) },
+            icon = R.mipmap.ic_launcher_round)
     },
     Setting(context, SettingsWithoutKey.VERSION, R.string.version) {
         var count by rememberSaveable { mutableIntStateOf(0) }
@@ -231,30 +238,6 @@ fun createAboutSettings(context: Context) = listOf(
             icon = R.drawable.ic_settings_about_license
         )
     },
-    Setting(context, SettingsWithoutKey.HIDDEN_FEATURES, R.string.hidden_features_title, R.string.hidden_features_summary) {
-        val ctx = LocalContext.current
-        Preference(
-            name = it.title,
-            description = it.description,
-            onClick = {
-                // Compose dialogs are in a rather sad state. They don't understand HTML, and don't scroll without customization.
-                // this should be re-done in compose, but... bah
-                val link = ("<a href=\"https://developer.android.com/reference/android/content/Context#createDeviceProtectedStorageContext()\">"
-                        + ctx.getString(R.string.hidden_features_text) + "</a>")
-                val message = ctx.getString(R.string.hidden_features_message, link)
-                val dialogMessage = SpannableStringUtils.fromHtml(message)
-                val builder = AlertDialog.Builder(ctx)
-                    .setIcon(R.drawable.ic_settings_about_hidden_features)
-                    .setTitle(R.string.hidden_features_title)
-                    .setMessage(dialogMessage)
-                    .setPositiveButton(R.string.dialog_close, null)
-                    .create()
-                builder.show()
-                (builder.findViewById<View>(android.R.id.message) as TextView).movementMethod = LinkMovementMethod.getInstance()
-            },
-            icon = R.drawable.ic_settings_about_hidden_features
-        )
-    },
     Setting(context, SettingsWithoutKey.MANGOLOADS, R.string.about_mangoloads, R.string.about_mangoloads_description) {
         val ctx = LocalContext.current
         Preference(
@@ -265,13 +248,7 @@ fun createAboutSettings(context: Context) = listOf(
         )
     },
     Setting(context, SettingsWithoutKey.INLINE_VOICE, R.string.inline_voice_setup, R.string.inline_voice_setup_summary) {
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-        Preference(
-            name = it.title,
-            description = it.description,
-            onClick = { launcher.launch(android.Manifest.permission.RECORD_AUDIO) },
-            icon = R.drawable.ic_settings_about
-        )
+        helium314.keyboard.settings.MicrophonePermissionControl()
     },
     Setting(context, SettingsWithoutKey.VOICE_SERVICE, R.string.inline_voice_configure, R.string.inline_voice_configure_summary) {
         val ctx = LocalContext.current
@@ -302,12 +279,9 @@ fun createAboutSettings(context: Context) = listOf(
     Setting(context, SettingsWithoutKey.STAR_REPOSITORY,
         R.string.about_star_repo, R.string.about_star_repo_description) {
         val ctx = LocalContext.current
-        Preference(
-            name = it.title,
-            description = it.description,
+        Md3ePreference(icon = "star", title = it.title, description = it.description,
             onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Links.STAR_REPOSITORY.toUri())) },
-            icon = R.drawable.ic_brr_star
-        )
+            isFirst = true, isLast = true, premiumMetal = true)
     },
     Setting(context, SettingsWithoutKey.REPORT_ISSUE,
         R.string.about_report_issue, R.string.about_report_issue_description) {

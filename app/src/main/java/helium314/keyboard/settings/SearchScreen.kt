@@ -162,6 +162,18 @@ fun SearchSettingsScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val titleView = LocalView.current
     val vaultDeadline = remember { mutableStateOf(0L) }
+    val permissions = (LocalContext.current.getActivity() as? SettingsActivity)?.necessaryPermissions
+    val microphoneGranted = permissions?.microphoneGranted ?: true
+    // Only the ordinary root can prompt; the armed private search window always wins.
+    val rootOwner = LocalLifecycleOwner.current
+    var rootResumed by remember(rootOwner) { mutableStateOf(rootOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(rootOwner) {
+        val observer = LifecycleEventObserver { _, _ -> rootResumed = rootOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        rootOwner.lifecycle.addObserver(observer)
+        onDispose { rootOwner.lifecycle.removeObserver(observer) }
+    }
+    if (onTitleHold != null && rootResumed && vaultDeadline.value == 0L && permissions != null)
+        MicrophonePermissionPrompt(permissions)
     val holdModifier = if (onTitleHold == null) Modifier else Modifier.pointerInput(Unit) {
         while (true) {
             awaitPointerEventScope { awaitFirstDown(requireUnconsumed = true) }
@@ -195,6 +207,7 @@ fun SearchSettingsScreen(
         },
         filteredItems = searchFilter,
         backgroundFiltering = filteredItems == null,
+        searchRevision = microphoneGranted,
         itemKey = { it.key },
         itemContent = { setting ->
             val destination = SettingsActivity.settingsContainer.routeFor(setting.key)
@@ -231,6 +244,7 @@ fun <T: Any?> SearchScreen(
     onVaultRecovery: (() -> Unit)? = null,
     // Only immutable built-in settings filters may run off the UI thread.
     backgroundFiltering: Boolean = false,
+    searchRevision: Boolean = true,
     content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     var searchText by remember { mutableStateOf(TextFieldValue()) }
@@ -269,8 +283,10 @@ fun <T: Any?> SearchScreen(
     // Keep the previous list during an in-flight public query, but never publish stale results.
     val currentFilter by rememberUpdatedState(filteredItems)
     var completedQuery by remember { mutableStateOf("") }
+    val currentRevision by rememberUpdatedState(searchRevision)
+    var completedRevision by remember { mutableStateOf(searchRevision) }
     var asyncItems by remember { mutableStateOf<List<T>>(emptyList()) }
-    LaunchedEffect(query, backgroundFiltering, deadline) {
+    LaunchedEffect(query, backgroundFiltering, deadline, searchRevision) {
         if (!backgroundFiltering || deadline != 0L || query.isBlank()) {
             asyncItems = emptyList()
             completedQuery = ""
@@ -279,9 +295,10 @@ fun <T: Any?> SearchScreen(
         val requested = query
         val filter = currentFilter
         val result = withContext(Dispatchers.Default) { filter(requested) }
-        if (query == requested && (vaultDeadline?.value ?: 0L) == 0L) {
+        if (query == requested && (vaultDeadline?.value ?: 0L) == 0L && currentRevision == searchRevision) {
             asyncItems = result
             completedQuery = requested
+            completedRevision = searchRevision
         }
     }
     val density = LocalDensity.current
@@ -312,8 +329,8 @@ fun <T: Any?> SearchScreen(
         val matched = withContext(Dispatchers.IO) {
             VaultGestureStore.verifySettingsCode(ctx.applicationContext, candidate)
         }
-        if (matched && vaultDeadline?.value == deadline && secretInput.text == candidate &&
-            VaultSearchWindow.active(deadline, SystemClock.elapsedRealtime())) {
+        if (VaultSearchWindow.acceptsVerification(deadline, vaultDeadline?.value,
+                SystemClock.elapsedRealtime(), secretInput.text == candidate, matched)) {
             disarm()
             searchText = TextFieldValue()
             focusManager.clearFocus()
@@ -514,10 +531,10 @@ fun <T: Any?> SearchScreen(
                 LocalSearchInnerPadding provides innerPadding
             ) {
                 val isSearching = query.isNotBlank()
-                val resultsPending = backgroundFiltering && isSearching && completedQuery != query
+                val resultsPending = backgroundFiltering && isSearching && (completedQuery != query || completedRevision != searchRevision)
                 // Compute generic, potentially UI-dependent filters on the caller's UI thread.
                 val resultItems = if (backgroundFiltering) {
-                    if (isSearching && deadline == 0L) asyncItems else emptyList()
+                    if (isSearching && deadline == 0L && completedRevision == searchRevision) asyncItems else emptyList()
                 } else {
                     // Some other search screens read mutable UI state; retain their synchronous semantics.
                     if (isSearching || content == null) filteredItems(query) else emptyList()

@@ -108,8 +108,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
-import helium314.keyboard.latin.voice.VoiceModelInstaller
-import helium314.keyboard.latin.voice.VoiceModelChoice
 import kotlinx.coroutines.delay
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.NextScreenIcon
@@ -163,6 +161,7 @@ fun MainSettingsScreen(
     onClickInteractionsHub: () -> Unit = onClickSound,
     onClickToolsHub: () -> Unit = onClickToolbar,
     onClickCustom: () -> Unit = onClickAppearance,
+    onClickNecessaryPermissions: () -> Unit = onClickVoice,
 ) {
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -176,23 +175,9 @@ fun MainSettingsScreen(
         LaunchedEffect(ctx) {
             AudioAndHapticFeedbackManager.getInstance().refreshForSettings(ctx)
         }
+        PremiumBrandCard()
         KeyboardTryoutCard()
         val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
-        var offlineVoiceReady by remember { mutableStateOf(VoiceModelChoice.active(ctx) != null) }
-        var offlineInstallState by remember { mutableStateOf(VoiceModelInstaller.installState) }
-        var offlineInstallPercent by remember { mutableStateOf(VoiceModelInstaller.installPercent) }
-        LaunchedEffect(ctx) {
-            // The one-time installer verifies and extracts the model on an I/O worker. Refresh
-            // this tiny status while Settings is visible without blocking composition.
-            repeat(40) {
-                if (offlineVoiceReady) return@LaunchedEffect
-                delay(1_500)
-                offlineVoiceReady = VoiceModelChoice.active(ctx) != null
-                offlineInstallState = VoiceModelInstaller.installState
-                offlineInstallPercent = VoiceModelInstaller.installPercent
-            }
-        }
-
         // Android's actual keyboard enable/default state is the only setup criterion.
         // Optional swipe typing or dictionary preferences are not unfinished setup.
         val imm = remember(ctx) { ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager }
@@ -221,22 +206,21 @@ fun MainSettingsScreen(
         }
 
         if (helium314.keyboard.latin.BuildConfig.COMPATIBILITY_EDITION && isImeReady) BatteryCompatibilityPrompt()
+        val permissionState = (ctx.getActivity() as? SettingsActivity)?.necessaryPermissions
+        if (permissionState?.microphoneGranted == false) {
+            Md3ePreferenceGroup("") {
+                Md3ePreference("mic", "Necessary permissions", "Microphone access for offline voice typing",
+                    onClickNecessaryPermissions, isFirst = true, isLast = true)
+            }
+        }
         Md3ePreferenceGroup("Your keyboard") {
-            Md3ePreference("keyboard", "Keyboard", "Glass, size, keys, languages and fonts", onClickKeyboardHub, isFirst = true)
+            Md3ePreference("keyboard", "Keyboard", "Glass Studio, appearance and size", onClickKeyboardHub, isFirst = true)
             Md3ePreference("psychology", "Typing & intelligence", "Correction, predictions, swipe and BR Brain", onClickTypingHub)
-            Md3ePreference("graphic_eq", "Interactions", "Gestures, haptics, sound and motion", onClickInteractionsHub)
-            Md3ePreference("mic", "Voice",
-                if (offlineVoiceReady) "On-device dictation ready" else when (offlineInstallState) {
-                    VoiceModelInstaller.InstallState.INSTALLING -> "Preparing model · $offlineInstallPercent%"
-                    VoiceModelInstaller.InstallState.FAILED -> "Model unavailable"
-                    else -> "Models and microphone"
-                }, onClickVoice, isLast = !helium314.keyboard.latin.BuildConfig.COMPATIBILITY_EDITION)
-            if (helium314.keyboard.latin.BuildConfig.COMPATIBILITY_EDITION)
-                Md3ePreference("settings", "Custom", "Emoji font and swipe typing library", onClickCustom, isLast = true)
+            Md3ePreference("graphic_eq", "Interactions", "Gestures, haptics and sound", onClickInteractionsHub, isLast = true)
         }
         Md3ePreferenceGroup("Tools & management") {
             Md3ePreference("content_paste", "Tools", "Toolbar, clipboard, emoji and text tools", onClickToolsHub, isFirst = true)
-            Md3ePreference("shield", "Privacy & app profiles", "Personal learning, secure apps and permissions", onClickPrivacy)
+            Md3ePreference("shield", "Privacy", "Personal learning, secure apps and optional access", onClickPrivacy)
             Md3ePreference(icon = R.drawable.mangoloads_brand_small, title = "Manage brrBoard",
                 description = "Updates, backup, resources and troubleshooting", onClick = onClickAdvancedHub, isLast = true, brandIcon = true)
         }
@@ -277,6 +261,7 @@ fun Md3ePreference(
     brandIcon: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     holdDurationMillis: Long = 2500,
+    premiumMetal: Boolean = false,
 ) {
     val hostView = LocalView.current
     val longClick = onLongClick
@@ -322,7 +307,9 @@ fun Md3ePreference(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(SettingsVisuals.iconSize)
             ) {
-                if (brandIcon && icon is Int) {
+                if (premiumMetal) {
+                    PremiumMetalIcon(star = icon == "star", modifier = Modifier.size(SettingsVisuals.iconSize))
+                } else if (brandIcon && icon is Int) {
                     Image(painterResource(id = icon), null, Modifier.size(SettingsVisuals.iconSize))
                 } else if (icon is String) {
                     Text(icon, fontFamily = materialSymbols, fontSize = 23.sp, color = iconColor,

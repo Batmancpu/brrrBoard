@@ -323,12 +323,13 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
 
 @Suppress("UNCHECKED_CAST") // it is checked... but whatever (except string set, because can't check for that))
 private fun settingsToJsonStream(settings: Map<String?, Any?>, out: OutputStream) {
-    val booleans = settings.filter { it.key is String && it.value is Boolean } as Map<String, Boolean>
-    val ints = settings.filter { it.key is String && it.value is Int } as Map<String, Int>
-    val longs = settings.filter { it.key is String && it.value is Long } as Map<String, Long>
-    val floats = settings.filter { it.key is String && it.value is Float } as Map<String, Float>
-    val strings = settings.filter { it.key is String && it.value is String } as Map<String, String>
-    val stringSets = settings.filter { it.key is String && it.value is Set<*> } as Map<String, Set<String>>
+    val portable = settings.filterKeys { it != null && !helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it) }
+    val booleans = portable.filter { it.key is String && it.value is Boolean } as Map<String, Boolean>
+    val ints = portable.filter { it.key is String && it.value is Int } as Map<String, Int>
+    val longs = portable.filter { it.key is String && it.value is Long } as Map<String, Long>
+    val floats = portable.filter { it.key is String && it.value is Float } as Map<String, Float>
+    val strings = portable.filter { it.key is String && it.value is String } as Map<String, String>
+    val stringSets = portable.filter { it.key is String && it.value is Set<*> } as Map<String, Set<String>>
     // now write
     out.write("boolean settings\n".toByteArray())
     out.write(Json.encodeToString(booleans).toByteArray())
@@ -350,12 +351,12 @@ private fun readJsonLinesToSettings(list: List<String>, prefs: SharedPreferences
     try {
         while (i.hasNext()) {
             when (i.next()) {
-                "boolean settings" -> Json.decodeFromString<Map<String, Boolean>>(i.next()).forEach { e.putBoolean(it.key, it.value) }
-                "int settings" -> Json.decodeFromString<Map<String, Int>>(i.next()).forEach { e.putInt(it.key, it.value) }
-                "long settings" -> Json.decodeFromString<Map<String, Long>>(i.next()).forEach { e.putLong(it.key, it.value) }
-                "float settings" -> Json.decodeFromString<Map<String, Float>>(i.next()).forEach { e.putFloat(it.key, it.value) }
-                "string settings" -> Json.decodeFromString<Map<String, String>>(i.next()).forEach { e.putString(it.key, it.value) }
-                "string set settings" -> Json.decodeFromString<Map<String, Set<String>>>(i.next()).forEach { e.putStringSet(it.key, it.value) }
+                "boolean settings" -> Json.decodeFromString<Map<String, Boolean>>(i.next()).forEach { if (!helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it.key)) e.putBoolean(it.key, it.value) }
+                "int settings" -> Json.decodeFromString<Map<String, Int>>(i.next()).forEach { if (!helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it.key)) e.putInt(it.key, it.value) }
+                "long settings" -> Json.decodeFromString<Map<String, Long>>(i.next()).forEach { if (!helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it.key)) e.putLong(it.key, it.value) }
+                "float settings" -> Json.decodeFromString<Map<String, Float>>(i.next()).forEach { if (!helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it.key)) e.putFloat(it.key, it.value) }
+                "string settings" -> Json.decodeFromString<Map<String, String>>(i.next()).forEach { if (!helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it.key)) e.putString(it.key, it.value) }
+                "string set settings" -> Json.decodeFromString<Map<String, Set<String>>>(i.next()).forEach { if (!helium314.keyboard.settings.SettingsDataBoundary.isNonPortable(it.key)) e.putStringSet(it.key, it.value) }
             }
         }
         e.apply()

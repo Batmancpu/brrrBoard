@@ -46,7 +46,7 @@ internal fun TextTemplateControls() {
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Text templates", style = MaterialTheme.typography.titleMedium)
-            Text("Save your own non-sensitive snippets. Tap Text tools with the cursor between words to insert one. Encrypted locally; no automatic expansion.",
+            Text("Save your own non-sensitive snippets. Finish the current word, then open the keyboard toolbar and tap Text tools with a collapsed cursor. Select a saved template to insert it. Encrypted locally; no automatic expansion.",
                 style = MaterialTheme.typography.bodySmall)
             val items = snapshot?.templates.orEmpty()
             items.forEachIndexed { index,item ->

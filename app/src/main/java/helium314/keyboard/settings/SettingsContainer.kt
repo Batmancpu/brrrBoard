@@ -20,8 +20,13 @@ import helium314.keyboard.settings.screens.createToolbarSettings
 import helium314.keyboard.settings.preferences.Preference
 
 class SettingsContainer(context: Context) {
+    private val permissionContext = context.applicationContext
     private val sections = listOf(
         SettingsDestination.About to createAboutSettings(context),
+        SettingsDestination.NecessaryPermissions to listOf(
+            Setting(context, SettingsWithoutKey.NECESSARY_PERMISSIONS, R.string.brr_necessary_permissions_title,
+                R.string.brr_necessary_permissions_summary) { MicrophonePermissionControl() }
+        ),
         SettingsDestination.Appearance to createAppearanceSettings(context),
         SettingsDestination.TextCorrection to createCorrectionSettings(context),
         SettingsDestination.Keys to createPreferencesSettings(context),
@@ -57,6 +62,11 @@ class SettingsContainer(context: Context) {
                 Preference(it.title, onClick = { SettingsDestination.navigateTo(SettingsDestination.BrainDashboard) }, description = it.description)
             }
         ),
+        SettingsDestination.Dictionaries to listOf(
+            Setting(context, "language_resources_page", R.string.brr_language_resources) {
+                Preference(it.title, onClick = { SettingsDestination.navigateTo(SettingsDestination.Dictionaries) })
+            }
+        ),
         SettingsDestination.Languages to listOf(
             Setting(context, SettingsWithoutKey.LANGUAGE_PAGE, R.string.language_and_layouts_title) {
                 Preference(it.title, onClick = { SettingsDestination.navigateTo(SettingsDestination.Languages) })
@@ -70,7 +80,11 @@ class SettingsContainer(context: Context) {
     )
     private val list = sections.flatMap { it.second }
     // Legacy cloud definitions stay compatible but are not public settings in the offline app.
-    private val hiddenSearchKeys = createCloudSettings(context).map { it.key }.toSet()
+    private val hiddenSearchKeys = createCloudSettings(context).map { it.key }.toSet() + setOf(
+        SettingsWithoutKey.HIDDEN_FEATURES,
+        helium314.keyboard.latin.settings.Settings.PREF_SPACE_BAR_TEXT,
+        helium314.keyboard.latin.settings.Settings.PREF_MOTION_PROFILE,
+    )
     private val routes = sections.flatMap { (route, settings) -> settings.map { it.key to route } }.toMap()
     private val map: Map<String, Setting> = HashMap<String, Setting>(list.size).apply {
         list.forEach {
@@ -114,12 +128,17 @@ class SettingsContainer(context: Context) {
     }
 
     fun breadcrumbFor(key: String): String = when (routeFor(key)) {
+        SettingsDestination.NecessaryPermissions -> "Necessary permissions"
+        SettingsDestination.ProjectInfo -> "Manage brrBoard · About · Project information"
+        SettingsDestination.AdvancedCorrection -> "Manage brrBoard · Advanced · Precise correction"
+        SettingsDestination.AdvancedGestures -> "Manage brrBoard · Advanced · Gesture sensitivity"
+        SettingsDestination.Dictionaries -> "Manage brrBoard · Advanced · Language resources"
         SettingsDestination.GlassEditor -> "Keyboard · Glass Studio"
         SettingsDestination.Glass -> "Keyboard · Appearance & accent"
         SettingsDestination.Size -> "Keyboard · Size & positioning"
-        SettingsDestination.Lettering -> "Keyboard · Lettering & fonts"
-        SettingsDestination.KeySymbols -> "Keyboard · Keys & symbols"
-        SettingsDestination.Layouts, SettingsDestination.Languages -> "Keyboard · Languages & layouts"
+        SettingsDestination.Lettering -> "Manage brrBoard · Advanced · Lettering & fonts"
+        SettingsDestination.KeySymbols -> "Manage brrBoard · Advanced · Keys & symbols"
+        SettingsDestination.Layouts, SettingsDestination.Languages -> "Manage brrBoard · Advanced · Languages & layouts"
         SettingsDestination.Correction -> "Typing & intelligence · Autocorrection"
         SettingsDestination.Suggestions -> "Typing & intelligence · Predictions & suggestions"
         SettingsDestination.Writing -> "Typing & intelligence · Writing conventions"
@@ -130,11 +149,11 @@ class SettingsContainer(context: Context) {
         SettingsDestination.GestureAssignments -> "Interactions · Gesture assignments"
         SettingsDestination.Motion -> "Interactions · Motion"
         SettingsDestination.Sound -> "Interactions · Sound & haptics"
-        SettingsDestination.Voice -> "Voice · On-device dictation"
+        SettingsDestination.Voice -> "Manage brrBoard · Advanced · Voice maintenance"
         SettingsDestination.Toolbar -> "Tools · Toolbar"
         SettingsDestination.Clipboard, SettingsDestination.SmartSnippets -> "Tools · Clipboard"
         SettingsDestination.Emoji -> "Tools · Emoji"
-        SettingsDestination.Custom -> "Custom"
+        SettingsDestination.Custom -> "Manage brrBoard · Advanced · Custom additions"
         SettingsDestination.TextTools -> "Tools · Text tools"
         SettingsDestination.Privacy -> "Privacy & app profiles"
         SettingsDestination.Backup -> "Manage brrBoard · Backup & restore"
@@ -174,6 +193,8 @@ class SettingsContainer(context: Context) {
         }
         return searchIndex.mapNotNull { entry ->
             val setting = entry.setting
+            if (setting.key == SettingsWithoutKey.NECESSARY_PERMISSIONS &&
+                NecessaryPermissionAccess.microphoneGranted(permissionContext)) return@mapNotNull null
             val title = entry.title
             val description = entry.description
             val category = entry.category
@@ -200,7 +221,7 @@ class SettingsContainer(context: Context) {
                 SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT -> term in setOf("log", "logs", "crash", "diagnostic report", "diagnostics")
                 else -> false
             }
-            (if (preferred) -100 else rank) to setting
+            (if (preferred) -100 else if (rank == 0) 0 else if (contextualMatch || term in aliases) 1 else rank + 1) to setting
         }.sortedWith(compareBy<Pair<Int, Setting>> { it.first }.thenBy { it.second.title })
             .take(40).map { it.second }
     }
@@ -218,9 +239,12 @@ class SettingsContainer(context: Context) {
             "frosted" to SettingsDestination.Glass,
             "haptic" to SettingsDestination.Sound,
             "vibrate" to SettingsDestination.Sound,
+            "vibration" to SettingsDestination.Sound,
+            "autocorrect" to SettingsDestination.Correction,
             "dnd" to SettingsDestination.Sound,
             "important haptic" to SettingsDestination.Sound,
             "mic" to SettingsDestination.Voice,
+            "microphone" to SettingsDestination.NecessaryPermissions,
             "dictation" to SettingsDestination.Voice,
             "voice model" to SettingsDestination.Voice,
             "ultra" to SettingsDestination.Voice,
@@ -234,12 +258,8 @@ class SettingsContainer(context: Context) {
             "backup" to SettingsDestination.Backup,
         )
         private val CONTEXT_INTENTS = listOf(
-            ContextIntent(setOf("suggestion", "animation"), SettingsDestination.Motion,
-                helium314.keyboard.latin.settings.Settings.PREF_MOTION_PROFILE),
-            ContextIntent(setOf("keyboard", "animation"), SettingsDestination.Motion,
-                helium314.keyboard.latin.settings.Settings.PREF_MOTION_PROFILE),
-            ContextIntent(setOf("suggestion", "ios"), SettingsDestination.Motion,
-                helium314.keyboard.latin.settings.Settings.PREF_MOTION_PROFILE),
+            ContextIntent(setOf("keyboard", "big"), SettingsDestination.Size, helium314.keyboard.latin.settings.Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX),
+            ContextIntent(setOf("keyboard", "small"), SettingsDestination.Size, helium314.keyboard.latin.settings.Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX),
             ContextIntent(setOf("smart", "emoji"), SettingsDestination.BrainDashboard),
             ContextIntent(setOf("emoji", "suggestion"), SettingsDestination.BrainDashboard),
             ContextIntent(setOf("next", "word"), SettingsDestination.BrainDashboard),
@@ -250,6 +270,9 @@ class SettingsContainer(context: Context) {
             ContextIntent(setOf("settings", "reset"), SettingsDestination.Reset),
         )
         private val SETTING_SYNONYMS = mapOf(
+            "language_resources_page" to setOf("dictionary", "dictionaries", "language resources", "import dictionary"),
+            helium314.keyboard.latin.settings.Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX to setOf("height", "size", "big", "small", "tall", "short"),
+            helium314.keyboard.latin.settings.Settings.PREF_VIBRATE_ON to setOf("vibration", "vibrate", "haptics"),
             "advanced_voice_page" to setOf("adaptive speech batching", "double tap mic", "voice cleaning", "brrclean", "hold mic to talk", "send after hold to talk", "developer", "advanced"),
             "smart_snippets_page" to setOf("smart", "snippets", "snippet", "clipboard", "paste", "suggestion", "suggestions", "app", "schedule", "template", "daily"),
             helium314.keyboard.latin.settings.Settings.PREF_COMPAT_COMMA_PERIOD to setOf("comma", "period", "fullstop", "punctuation", "spacebar"),
@@ -257,8 +280,6 @@ class SettingsContainer(context: Context) {
             SettingsWithoutKey.LOAD_GESTURE_LIB to setOf("custom", "swipe", "gesture", "library", "import", "glide"),
             "compat_battery_settings" to setOf("battery", "optimization", "power", "saver", "blur"),
             SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT to setOf("log", "logs", "crash", "diagnostics", "report", "error"),
-            helium314.keyboard.latin.settings.Settings.PREF_MOTION_PROFILE to
-                setOf("animation", "suggestion", "suggestions", "typing", "transition", "smooth", "ios"),
             SettingsWithoutKey.BRAIN_PAGE to
                 setOf("prediction", "predictive", "emoji", "learning", "correction", "suggestion",
                     "suggestions", "nextword", "smart", "contextual"),
@@ -315,9 +336,12 @@ class Setting(
 }
 
 object SettingsWithoutKey {
+    const val NECESSARY_PERMISSIONS = "necessary_permissions_page"
     const val EDIT_PERSONAL_DICTIONARY = "edit_personal_dictionary"
     const val CLEAR_LEARNED_TYPING_HISTORY = "clear_learned_typing_history"
     const val APP = "app"
+    const val PROJECT_INFO = "project_information_page"
+    const val RELEASES = "project_releases"
     const val SETUP_WIZARD = "setup_wizard_help"
     const val VOICE_PAGE = "offline_voice_settings_page"
     const val BRAIN_PAGE = "brain_dashboard_settings_page"

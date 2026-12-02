@@ -55,7 +55,6 @@ fun AppearanceScreen(
     val items = listOf(
         R.string.brr_category_visual_material,
         if (isFrostedActive) "adjust_frosted_glass_dialog" else null,
-        Settings.PREF_MOTION_PROFILE,
         Settings.PREF_THEME_ACTION_TINT,
         FrostAccentRoles.PREF_APPLE_PALETTE,
         FrostAccentRoles.PREF_ROUNDED_KEYCAPS,
@@ -79,7 +78,6 @@ fun AppearanceScreen(
         Settings.PREF_BOTTOM_ROW_SCALE_PREFIX,
         Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX,
         Settings.PREF_SIDE_PADDING_SCALE_PREFIX,
-        Settings.PREF_SPACE_BAR_TEXT,
         R.string.brr_category_lettering_emoji,
         SettingsWithoutKey.CUSTOM_FONT,
         Settings.PREF_FONT_SCALE,
@@ -112,25 +110,15 @@ fun AppearanceScreen(
         settings = if (section == "legacy") items else items.filter { item ->
             item != null && item !is Int && item != "adjust_frosted_glass_dialog" &&
                 helium314.keyboard.settings.WorkspaceSettings.appearanceSection(item.toString()) == section
-        } + if (section == "emoji") listOf(Settings.PREF_SHOW_EMOJI_DESCRIPTIONS, Settings.PREF_EMOJI_MAX_SDK, Settings.PREF_ABC_AFTER_EMOJI) else emptyList(),
+        } + if (section == "emoji") listOf(Settings.PREF_SHOW_EMOJI_DESCRIPTIONS, Settings.PREF_ABC_AFTER_EMOJI) else emptyList(),
         header = {
             KeyboardTryoutCard()
-        }
+        },
+        footer = { if (section == "size") ResetSettingsControl(helium314.keyboard.settings.SettingsResetScope.SIZE) }
     )
 }
 
 fun createAppearanceSettings(context: Context) = listOf(
-    Setting(context, Settings.PREF_MOTION_PROFILE, R.string.motion_profile_title,
-        R.string.motion_profile_summary) { setting ->
-        ListPreference(
-            setting,
-            listOf(
-                stringResource(R.string.motion_profile_ios27) to "ios27",
-                stringResource(R.string.motion_profile_previous) to "previous_default"
-            ),
-            Defaults.PREF_MOTION_PROFILE
-        ) { KeyboardSwitcher.getInstance().reloadKeyboard() }
-    },
     Setting(context, Settings.PREF_EMOJI_GLASS_TONE,
         R.string.emoji_glass_tone_title, R.string.emoji_glass_tone_summary) {
         SwitchPreference(it, Defaults.PREF_EMOJI_GLASS_TONE) {
@@ -260,9 +248,6 @@ fun createAppearanceSettings(context: Context) = listOf(
             range = 0f..3f,
             description = { "${(100 * it).toInt()}%" }
         ) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
-    },
-    Setting(context, Settings.PREF_SPACE_BAR_TEXT, R.string.prefs_space_bar_text) {
-        TextInputPreference(it, Defaults.PREF_SPACE_BAR_TEXT)
     },
     Setting(context, SettingsWithoutKey.CUSTOM_FONT, R.string.custom_font) {
         CustomFontPreference(it, Settings.getCustomFontFile(LocalContext.current), R.string.custom_font)

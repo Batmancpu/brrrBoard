@@ -1,118 +1,68 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import helium314.keyboard.settings.SettingsVisuals
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.latin.R
-import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.SearchScreen
+import helium314.keyboard.settings.SettingsVisuals
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun VersionHistoryScreen(onClickBack: () -> Unit) {
     val context = LocalContext.current
-    val releases = remember(context) { VersionHistoryCatalog.load(context) }
-    var selectedVersion by rememberSaveable { mutableStateOf(releases.firstOrNull()?.version.orEmpty()) }
-    var menuOpen by remember { mutableStateOf(false) }
-    val selected = releases.firstOrNull { it.version == selectedVersion } ?: releases.firstOrNull()
+    var releases by remember(context) { mutableStateOf<List<VersionHistoryEntry>>(emptyList()) }
+    var loaded by remember(context) { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        releases = withContext(Dispatchers.IO) { VersionHistoryCatalog.load(context) }
+        loaded = true
+    }
+    if (releases.isEmpty()) {
+        helium314.keyboard.settings.SearchSettingsScreen(onClickBack, stringResource(R.string.version_history), emptyList(), hideTopSearchBar = true) {
+            Text(if (loaded) stringResource(R.string.version_history_empty) else "Loading release history…",
+                Modifier.padding(20.dp))
+        }
+    } else SearchScreen(
+        onClickBack = onClickBack,
+        title = { Text(stringResource(R.string.version_history)) },
+        filteredItems = { _: String -> releases },
+        itemKey = { it.version },
+        hideTopSearchBar = true,
+        itemContent = { release -> ReleaseCard(release) }
+    )
+}
 
-    SearchSettingsScreen(onClickBack = onClickBack,
-        title = stringResource(R.string.version_history),
-        settings = emptyList(), hideTopSearchBar = true) {
-        Column(modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (selected == null) {
-                Text(stringResource(R.string.version_history_empty),
-                    style = MaterialTheme.typography.bodyLarge)
-                return@Column
-            }
-
-            Text(stringResource(R.string.version_history_select),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { menuOpen = true },
-                    modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("v${selected.version}")
-                        Text("▾")
-                    }
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false },
-                    modifier = Modifier.fillMaxWidth(0.9f)) {
-                    releases.forEach { release ->
-                        DropdownMenuItem(
-                            text = { Text("v${release.version}") },
-                            onClick = {
-                                selectedVersion = release.version
-                                menuOpen = false
-                            },
-                        )
-                    }
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("v${selected.version}", style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(selected.summary, style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(VersionHistoryCatalog.localTime(selected),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text(stringResource(if (selected.isPublicationTime)
-                            R.string.version_history_published_at
-                        else R.string.version_history_prepared_at),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
-
-            Text(stringResource(R.string.version_history_changes),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold)
-            selected.changes.forEach { change ->
-                Card(modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(SettingsVisuals.groupRadius),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(change.title, style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold)
-                        Text(change.detail, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+@Composable
+private fun ReleaseCard(release: VersionHistoryEntry) {
+    val installed = release.version == BuildConfig.VERSION_NAME
+    var expanded by rememberSaveable(release.version) { mutableStateOf(installed) }
+    val time = remember(release) { VersionHistoryCatalog.localTime(release) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(SettingsVisuals.groupRadius),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (installed) Text("Installed version", color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium)
+            Text("v${release.version}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(release.summary, style = MaterialTheme.typography.bodyLarge)
+            Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(if (release.isPublicationTime) R.string.version_history_published_at else R.string.version_history_prepared_at),
+                style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide changes" else "View changes") }
+            if (expanded) release.changes.forEach { change ->
+                HorizontalDivider()
+                Text(change.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(change.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

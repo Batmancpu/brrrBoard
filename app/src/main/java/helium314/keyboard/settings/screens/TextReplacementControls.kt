@@ -44,7 +44,7 @@ internal fun TextReplacementControls() {
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Find & replace rules",style=MaterialTheme.typography.titleMedium)
-            Text("Create literal rules here, then select text in any eligible app and tap Text tools → Find & replace. Rules are encrypted; no automatic replacement.",
+            Text("Create literal rules here, then select text in any eligible app and tap Text tools → Find & replace. Rules are encrypted; no automatic replacement. Structured tokens and protected editors are excluded.",
                 style=MaterialTheme.typography.bodySmall)
             val items = snapshot?.rules.orEmpty()
             items.forEachIndexed { index,item ->

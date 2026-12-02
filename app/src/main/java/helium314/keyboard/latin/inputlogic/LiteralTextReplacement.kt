@@ -33,12 +33,21 @@ object LiteralTextReplacement {
             Character.ENCLOSING_MARK.toInt(), Character.CONNECTOR_PUNCTUATION.toInt() -> true
             else -> false
         }
+    // Explicit literal replacements must never mutate structured tokens in ordinary prose.
+    private val tokenPattern = Regex("""\S+""")
+    private val codePattern = Regex("[0-9]{4,8}")
+    private fun protectedRanges(source: String): List<IntRange> = tokenPattern.findAll(source).mapNotNull { match ->
+        val token = match.value.trim('(', ')', '[', ']', '{', '}', ',', ';', ':', '!', '?', '.', '\"')
+        if (token.length > 256 || codePattern.matches(token) || helium314.keyboard.latin.brain.BrContextPolicy.isLiteralToken(token)) match.range else null
+    }.toList()
+
     fun replace(source: String, find: String, replacement: String,
-                matchCase: Boolean, wholeWord: Boolean, all: Boolean): Result? {
+                matchCase: Boolean, wholeWord: Boolean, all: Boolean, protectStructured: Boolean = false): Result? {
         val cap = ContextualTextActions.MAX_CHARS
         if (source.length !in 1..cap || find.length !in 1..MAX_FIND ||
             replacement.length > MAX_REPLACEMENT ||
             !validUnicode(source) || !validUnicode(find) || !validUnicode(replacement)) return null
+        val protected = if (protectStructured) protectedRanges(source) else emptyList()
         val out = StringBuilder(source.length)
         var i = 0
         var count = 0
@@ -49,7 +58,7 @@ object LiteralTextReplacement {
                 source.regionMatches(i,find,0,find.length,ignoreCase=!matchCase) &&
                 (!wholeWord || ((i == 0 || !word(source.codePointBefore(i))) &&
                     (end == source.length || !word(source.codePointAt(end)))))
-            if (match && (all || count == 0)) {
+            if (match && (all || count == 0) && protected.none { it.first < end && it.last >= i }) {
                 out.append(replacement)
                 count++
                 i = end

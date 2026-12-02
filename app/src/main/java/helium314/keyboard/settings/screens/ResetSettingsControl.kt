@@ -32,13 +32,13 @@ import kotlinx.coroutines.delay
 
 /** The destructive reset lives with backup/restore and preserves non-settings user data. */
 @Composable
-fun ResetSettingsControl() {
+internal fun ResetSettingsControl(scope: helium314.keyboard.settings.SettingsResetScope = helium314.keyboard.settings.SettingsResetScope.ALL) {
     val context = LocalContext.current
-    var resetUndoMs by remember { mutableStateOf(SettingsResetManager.remainingMs(context)) }
+    var resetUndoMs by remember { mutableStateOf(SettingsResetManager.remainingMs(context, scope)) }
     LaunchedEffect(context, resetUndoMs > 0L) {
         while (resetUndoMs > 0L) {
             delay(60_000L)
-            resetUndoMs = SettingsResetManager.remainingMs(context)
+            resetUndoMs = SettingsResetManager.remainingMs(context, scope)
         }
     }
 
@@ -48,16 +48,16 @@ fun ResetSettingsControl() {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Reset keyboard settings", style = MaterialTheme.typography.titleMedium,
+            Text("Reset ${scope.title.lowercase()}", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
-            Text("Restore preferences to their defaults. Dictionaries, clipboard history, recordings and installed voice models stay on this device.",
+            Text("${scope.description} Personal dictionaries, clipboard history, vault settings, recordings and installed models remain unchanged.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             SlideActionRail(
-                label = "Slide to reset settings",
+                label = "Slide to reset ${scope.title.lowercase()}",
                 onConfirmed = {
-                    if (SettingsResetManager.reset(context)) {
-                        resetUndoMs = SettingsResetManager.remainingMs(context)
+                    if (SettingsResetManager.reset(context, scope)) {
+                        resetUndoMs = SettingsResetManager.remainingMs(context, scope)
                         AudioAndHapticFeedbackManager.getInstance().refreshForSettings(context)
                         runCatching { KeyboardSwitcher.getInstance().reloadKeyboard() }
                         AudioAndHapticFeedbackManager.getInstance().performImportantActionConfirmation()
@@ -76,7 +76,7 @@ fun ResetSettingsControl() {
                     Text("Settings reset · undo available for ${minutes}m",
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     Button(onClick = {
-                        if (SettingsResetManager.undo(context)) {
+                        if (SettingsResetManager.undo(context, scope)) {
                             resetUndoMs = 0L
                             AudioAndHapticFeedbackManager.getInstance().refreshForSettings(context)
                             runCatching { KeyboardSwitcher.getInstance().reloadKeyboard() }

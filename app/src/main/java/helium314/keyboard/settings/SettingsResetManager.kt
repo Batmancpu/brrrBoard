@@ -12,13 +12,15 @@ internal object SettingsResetManager {
     private const val UNDO_PREFS = "brr_settings_reset_undo_v1"
     private const val EXPIRES_AT = "expires_at"
     private const val VALUE_PREFIX = "value:"
+    private const val SCOPE = "scope_v2"
     const val UNDO_WINDOW_MS = 60L * 60L * 1000L
 
-    fun reset(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun reset(context: Context, scope: SettingsResetScope = SettingsResetScope.ALL, nowMs: Long = System.currentTimeMillis()): Boolean {
         val preferences = context.prefs()
         val undo = undoPreferences(context)
-        val editor = undo.edit().clear().putLong(EXPIRES_AT, nowMs + UNDO_WINDOW_MS)
-        preferences.all.forEach { (key, value) ->
+        val editor = undo.edit().clear().putLong(EXPIRES_AT, nowMs + UNDO_WINDOW_MS).putString(SCOPE, scope.name)
+        val selected = preferences.all.filterKeys(scope::contains)
+        selected.forEach { (key, value) ->
             when (value) {
                 is String -> editor.putString(VALUE_PREFIX + key, "s:$value")
                 is Boolean -> editor.putString(VALUE_PREFIX + key, if (value) "b:1" else "b:0")
@@ -30,35 +32,45 @@ internal object SettingsResetManager {
             }
         }
         if (!editor.commit()) return false
-        if (preferences.edit().clear().commit()) return true
-        restoreSnapshot(preferences, undo)
+        val resetEditor = preferences.edit()
+        selected.keys.forEach { resetEditor.remove(it) }
+        if (resetEditor.commit()) return true
+        restoreSnapshot(preferences, undo, scope)
         undo.edit().clear().apply()
         return false
     }
 
-    fun undo(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun undo(context: Context, scope: SettingsResetScope = SettingsResetScope.ALL, nowMs: Long = System.currentTimeMillis()): Boolean {
         val undo = undoPreferences(context)
-        if (undo.getLong(EXPIRES_AT, 0L) <= nowMs) {
+        if (!undo.contains(SCOPE) || undo.getLong(EXPIRES_AT, 0L) <= nowMs) {
             undo.edit().clear().apply()
             return false
         }
-        val success = restoreSnapshot(context.prefs(), undo)
+        if (undo.getString(SCOPE, null) != scope.name) return false
+        val success = restoreSnapshot(context.prefs(), undo, scope)
         if (success) undo.edit().clear().apply()
         return success
     }
 
-    fun remainingMs(context: Context, nowMs: Long = System.currentTimeMillis()): Long {
+    fun remainingMs(context: Context, scope: SettingsResetScope = SettingsResetScope.ALL, nowMs: Long = System.currentTimeMillis()): Long {
         val undo = undoPreferences(context)
+        if (!undo.contains(SCOPE)) {
+            // Legacy broad snapshots may contain private enrollment flags. Never replay them.
+            if (undo.contains(EXPIRES_AT)) undo.edit().clear().apply()
+            return 0L
+        }
+        if (undo.getString(SCOPE, null) != scope.name) return 0L
         val remaining = (undo.getLong(EXPIRES_AT, 0L) - nowMs).coerceAtLeast(0L)
         if (remaining == 0L && undo.contains(EXPIRES_AT)) undo.edit().clear().apply()
         return remaining
     }
 
-    private fun restoreSnapshot(preferences: SharedPreferences, undo: SharedPreferences): Boolean {
-        val editor = preferences.edit().clear()
+    private fun restoreSnapshot(preferences: SharedPreferences, undo: SharedPreferences, scope: SettingsResetScope): Boolean {
+        val editor = preferences.edit()
         undo.all.forEach { (storedKey, storedValue) ->
             if (!storedKey.startsWith(VALUE_PREFIX) || storedValue !is String) return@forEach
             val key = storedKey.removePrefix(VALUE_PREFIX)
+            if (!scope.contains(key)) return@forEach
             val split = storedValue.indexOf(':')
             if (split <= 0) return@forEach
             val value = storedValue.substring(split + 1)

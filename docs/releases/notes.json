@@ -1,18 +1,34 @@
 {
   "schema": 1,
-  "summary": "Rendering efficiency (Batch 6)",
+  "summary": "Premium settings, brand identity and fluid interactions (Batch 7)",
   "changes": [
     {
-      "title": "Reuse resting key lighting",
-      "detail": "Reuse the existing accent shaders, paths and unchanged optical geometry; update press illumination only as the envelope changes. Keep the original rendering parameters and full key display lists."
+      "title": "A simpler settings hierarchy",
+      "detail": "Keep primary controls in six workspaces; group precise correction, gesture sensitivity, language resources, compatibility and voice maintenance in Advanced."
     },
     {
-      "title": "Avoid invisible decorative work",
-      "detail": "Release lighting caches when hidden and gate Clipboard search ink animation on visibility. Preserve voice, typing and privacy behavior."
+      "title": "Website-inspired settings",
+      "detail": "Introduce a sapphire and pearl palette, compact brand artwork, finite metallic highlights, project information and chronological release cards."
     },
     {
-      "title": "Reuse stable sparkle colors",
-      "detail": "Avoid recalculating unchanged resolved sparkle palette colors without changing particle artwork or density."
+      "title": "Necessary microphone access",
+      "detail": "Show permission access only when actually missing; request the native permission or open Android app settings. Optional access remains feature-owned."
+    },
+    {
+      "title": "Permanent brr caption",
+      "detail": "Keep the exact existing spacebar caption geometry and typography with fixed lowercase brr, unaffected by old backups."
+    },
+    {
+      "title": "Private settings and scoped resets",
+      "detail": "Preserve enrolled credentials and private data; reject stale verification results and keep vault flags out of ordinary reset and portable backup data."
+    },
+    {
+      "title": "Explicit text tools",
+      "detail": "Require verified editor changes for success, preserve encrypted saved templates and rules, and protect structured tokens in explicit replacements."
+    },
+    {
+      "title": "Responsive and efficient settings",
+      "detail": "Improve RTL-aware navigation, deterministic search, lifecycle-scoped checks and lazy version history without continuous ordinary-page model polling."
     }
   ]
 }

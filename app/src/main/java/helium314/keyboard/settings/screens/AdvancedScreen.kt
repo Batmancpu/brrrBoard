@@ -83,7 +83,7 @@ fun AdvancedSettingsScreen(
     SearchSettingsScreen(
         onClickBack = onClickBack,
         title = if (section == "compatibility") "Compatibility" else stringResource(R.string.settings_screen_advanced),
-        settings = if (section == "compatibility") items.filterNot { it in listOf(Settings.PREF_TIMESTAMP_FORMAT, Settings.PREF_URL_DETECTION, Settings.PREF_EMOJI_MAX_SDK) } else items
+        settings = if (section == "compatibility") items.filterNot { it == Settings.PREF_URL_DETECTION } else items
     )
 }
 

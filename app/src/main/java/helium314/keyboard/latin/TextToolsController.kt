@@ -71,7 +71,7 @@ class TextToolsController(private val ime: LatinIME) {
             val saved = withContext(Dispatchers.IO) { TextTemplateStore.load(ime) }
             if (!current()) { if (generation == requestGeneration) dismiss(); return@launch }
             if (saved == null || saved.templates.isEmpty()) {
-                ime.mKeyboardSwitcher.showToast("Select text or add templates in BR Brain",false)
+                ime.mKeyboardSwitcher.showToast("Add templates in brrBoard Settings → Tools → Text tools",false)
                 dismiss()
                 return@launch
             }
@@ -86,7 +86,7 @@ class TextToolsController(private val ime: LatinIME) {
                         val rendered = DynamicTextTemplate.renderNow(saved.templates[index],locale) ?: return@setItems
                         if (!ime.mInputLogic.commitVerifiedTemplate(rendered.text,rendered.cursor,start,
                                 epoch,ic,live.first,live.second))
-                            ime.mKeyboardSwitcher.showToast("Finish the current word and try again",false)
+                            ime.mKeyboardSwitcher.showToast("Insertion could not be verified. Check the editor before trying again.",false)
                     }.setNegativeButton(android.R.string.cancel,null).create()
                 val window = dialog.window ?: run { dismiss(); return@launch }
                 val token = ime.window?.window?.attributes?.token ?: run { dismiss(); return@launch }
@@ -126,7 +126,7 @@ class TextToolsController(private val ime: LatinIME) {
             val saved = withContext(Dispatchers.IO) { TextReplacementStore.load(ime) }
             if (!current()) { if (generation == requestGeneration) dismiss(); return@launch }
             if (saved == null || saved.rules.isEmpty()) {
-                ime.mKeyboardSwitcher.showToast("Add replacement rules in BR Brain settings",false)
+                ime.mKeyboardSwitcher.showToast("Add rules in brrBoard Settings → Tools → Text tools",false)
                 dismiss(); return@launch
             }
             try {
@@ -138,13 +138,14 @@ class TextToolsController(private val ime: LatinIME) {
                         if (!MessageDigest.isEqual(fingerprint,digest(before))) return@setItems
                         val rule = saved.rules[index]
                         val result = LiteralTextReplacement.replace(before,rule.find,rule.replacement,
-                            rule.matchCase,rule.wholeWord,rule.all)
+                            rule.matchCase,rule.wholeWord,rule.all, protectStructured = true)
                         if (result == null) {
                             ime.mKeyboardSwitcher.showToast("No safe matching replacement",false)
                             return@setItems
                         }
                         if (current() && ime.mInputLogic.commitVerifiedSelectionEdit(before,result.text,start,end,epoch,ic))
                             ime.mKeyboardSwitcher.showToast("Replacement applied",false)
+                        else ime.mKeyboardSwitcher.showToast("Replacement could not be verified. Check the editor.",false)
                     }.setNegativeButton(android.R.string.cancel,null).create()
                 val window = dialog.window ?: run { dismiss(); return@launch }
                 val token = ime.window?.window?.attributes?.token ?: run { dismiss(); return@launch }
@@ -179,7 +180,10 @@ class TextToolsController(private val ime: LatinIME) {
             ime.mKeyboardSwitcher.showToast("Select plain text first",false)
             return
         }
-        val selected = readPlainSelection(ic) ?: return
+        val selected = readPlainSelection(ic) ?: run {
+            ime.mKeyboardSwitcher.showToast("Select plain text without formatting", false)
+            return
+        }
         if (selected.length != end-start) return
         val fingerprint = digest(selected)
         val now = SystemClock.elapsedRealtime()

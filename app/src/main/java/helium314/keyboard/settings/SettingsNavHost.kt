@@ -8,6 +8,7 @@ import helium314.keyboard.settings.screens.ToolsSettingsHub
 import helium314.keyboard.settings.screens.TextToolsScreen
 import helium314.keyboard.settings.screens.ResetOnlyScreen
 import helium314.keyboard.settings.screens.AdvancedSettingsHub
+import helium314.keyboard.settings.screens.SpecializedSettingsHub
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -111,39 +112,40 @@ fun SettingsNavHost(
     val target = SettingsDestination.navTarget.collectAsState()
 
     // duration does not change when system setting changes, but that's rare enough to not care
-    val duration = (220 * getTransitionAnimationScale(LocalContext.current)).toInt().coerceAtLeast(0)
+    val duration = (300 * getTransitionAnimationScale(LocalContext.current)).toInt().coerceAtLeast(0)
     val animation = tween<IntOffset>(durationMillis = duration, easing = FastOutSlowInEasing)
 
     fun goBack() {
         if (!navController.popBackStack()) onClickBack()
     }
 
+    val privateRoutes = setOf(SettingsDestination.ProtectedPrivacy, SettingsDestination.ProtectedBrain, "private_vault_setup")
     NavHost(
         navController = navController,
         startDestination = startDestination ?: if (showWelcomeWizard) SettingsDestination.WelcomeWizard else SettingsDestination.Settings,
-        enterTransition = { slideInHorizontally(initialOffsetX = { +it * dir }, animationSpec = animation) },
-        exitTransition = { slideOutHorizontally(targetOffsetX = { -it * dir / 4 }, animationSpec = animation) },
-        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it * dir / 4 }, animationSpec = animation) },
-        popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
+        enterTransition = { if (initialState.destination.route in privateRoutes || targetState.destination.route in privateRoutes) androidx.compose.animation.EnterTransition.None else slideInHorizontally(initialOffsetX = { +it * dir }, animationSpec = animation) },
+        exitTransition = { if (initialState.destination.route in privateRoutes || targetState.destination.route in privateRoutes) androidx.compose.animation.ExitTransition.None else slideOutHorizontally(targetOffsetX = { -it * dir / 4 }, animationSpec = animation) },
+        popEnterTransition = { if (initialState.destination.route in privateRoutes || targetState.destination.route in privateRoutes) androidx.compose.animation.EnterTransition.None else slideInHorizontally(initialOffsetX = { -it * dir / 4 }, animationSpec = animation) },
+        popExitTransition = { if (initialState.destination.route in privateRoutes || targetState.destination.route in privateRoutes) androidx.compose.animation.ExitTransition.None else slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
     ) {
         composable(SettingsDestination.Settings) {
             MainSettingsScreen(
-                onClickAbout = { navController.navigate(SettingsDestination.About) },
-                onClickPreferences = { navController.navigate(SettingsDestination.Preferences) },
-                onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) },
-                onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) },
-                onClickBrainDashboard = { navController.navigate(SettingsDestination.BrainDashboard) },
-                onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) },
-                onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
-                onClickAppearance = { navController.navigate(SettingsDestination.Appearance) },
-                onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
-                onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
-                onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
-                onClickWelcomeWizard = { navController.navigate(SettingsDestination.WelcomeWizard) },
-                onClickKeys = { navController.navigate(SettingsDestination.Keys) },
-                onClickSound = { navController.navigate(SettingsDestination.Sound) },
-                onClickClipboard = { navController.navigate(SettingsDestination.Clipboard) },
-                onClickPrivacy = { navController.navigate(SettingsDestination.Privacy) },
+                onClickAbout = { navController.navigate(SettingsDestination.About) { launchSingleTop = true } },
+                onClickPreferences = { navController.navigate(SettingsDestination.Preferences) { launchSingleTop = true } },
+                onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) { launchSingleTop = true } },
+                onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) { launchSingleTop = true } },
+                onClickBrainDashboard = { navController.navigate(SettingsDestination.BrainDashboard) { launchSingleTop = true } },
+                onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) { launchSingleTop = true } },
+                onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) { launchSingleTop = true } },
+                onClickAppearance = { navController.navigate(SettingsDestination.Appearance) { launchSingleTop = true } },
+                onClickLanguage = { navController.navigate(SettingsDestination.Languages) { launchSingleTop = true } },
+                onClickLayouts = { navController.navigate(SettingsDestination.Layouts) { launchSingleTop = true } },
+                onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) { launchSingleTop = true } },
+                onClickWelcomeWizard = { navController.navigate(SettingsDestination.WelcomeWizard) { launchSingleTop = true } },
+                onClickKeys = { navController.navigate(SettingsDestination.Keys) { launchSingleTop = true } },
+                onClickSound = { navController.navigate(SettingsDestination.Sound) { launchSingleTop = true } },
+                onClickClipboard = { navController.navigate(SettingsDestination.Clipboard) { launchSingleTop = true } },
+                onClickPrivacy = { navController.navigate(SettingsDestination.Privacy) { launchSingleTop = true } },
                 // Called only after the masked header search verifies the enrolled code.
                 onClickVault = {
                     if (VaultGestureStore.isDeviceUnlocked(context)) {
@@ -152,21 +154,23 @@ fun SettingsNavHost(
                     }
                 },
                 onRecoverVault = { navController.navigate("private_vault_setup") },
-                onClickBackup = { navController.navigate(SettingsDestination.Backup) },
-                onClickVoice = { navController.navigate(SettingsDestination.Voice) },
+                onClickBackup = { navController.navigate(SettingsDestination.Backup) { launchSingleTop = true } },
+                onClickVoice = { navController.navigate(SettingsDestination.Voice) { launchSingleTop = true } },
                 onClickBack = ::goBack,
-                onClickTypingHub = { navController.navigate(SettingsDestination.TypingHub) },
-                onClickAdvancedHub = { navController.navigate(SettingsDestination.AdvancedHub) },
-                onClickKeyboardHub = { navController.navigate(SettingsDestination.KeyboardHub) },
-                onClickInteractionsHub = { navController.navigate(SettingsDestination.InteractionsHub) },
-                onClickToolsHub = { navController.navigate(SettingsDestination.ToolsHub) },
-                onClickCustom = { navController.navigate(SettingsDestination.Custom) },
+                onClickTypingHub = { navController.navigate(SettingsDestination.TypingHub) { launchSingleTop = true } },
+                onClickAdvancedHub = { navController.navigate(SettingsDestination.AdvancedHub) { launchSingleTop = true } },
+                onClickKeyboardHub = { navController.navigate(SettingsDestination.KeyboardHub) { launchSingleTop = true } },
+                onClickInteractionsHub = { navController.navigate(SettingsDestination.InteractionsHub) { launchSingleTop = true } },
+                onClickToolsHub = { navController.navigate(SettingsDestination.ToolsHub) { launchSingleTop = true } },
+                onClickCustom = { navController.navigate(SettingsDestination.Custom) { launchSingleTop = true } },
+                onClickNecessaryPermissions = { navController.navigate(SettingsDestination.NecessaryPermissions) { launchSingleTop = true } },
             )
         }
-        composable(SettingsDestination.KeyboardHub) { KeyboardSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) }) }
-        composable(SettingsDestination.InteractionsHub) { InteractionsSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) }) }
+        composable(SettingsDestination.NecessaryPermissions) { NecessaryPermissionsScreen(::goBack) }
+        composable(SettingsDestination.KeyboardHub) { KeyboardSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } }) }
+        composable(SettingsDestination.InteractionsHub) { InteractionsSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } }) }
         composable(SettingsDestination.Custom) { helium314.keyboard.settings.screens.CustomAdditionsScreen(onClickBack = ::goBack) }
-        composable(SettingsDestination.ToolsHub) { ToolsSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) }) }
+        composable(SettingsDestination.ToolsHub) { ToolsSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } }) }
         composable(SettingsDestination.GlassEditor) {
             if (helium314.keyboard.latin.FrostedGlassHelper.isFrostedTheme(LocalContext.current)) {
                 helium314.keyboard.settings.dialogs.FrostedGlassAdjustDialog(
@@ -178,9 +182,11 @@ fun SettingsNavHost(
         composable(SettingsDestination.Size) { AppearanceScreen(onClickBack = ::goBack, section = "size") }
         composable(SettingsDestination.Lettering) { AppearanceScreen(onClickBack = ::goBack, section = "lettering") }
         composable(SettingsDestination.Emoji) { AppearanceScreen(onClickBack = ::goBack, section = "emoji") }
-        composable(SettingsDestination.Motion) { AppearanceScreen(onClickBack = ::goBack, section = "motion") }
+        composable(SettingsDestination.Motion) { InteractionsSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } }) }
         composable(SettingsDestination.KeySymbols) { KeysLayoutScreen(onClickBack = ::goBack, section = "keys") }
         composable(SettingsDestination.GestureAssignments) { KeysLayoutScreen(onClickBack = ::goBack, section = "gestures") }
+        composable(SettingsDestination.AdvancedGestures) { KeysLayoutScreen(onClickBack = ::goBack, section = "gesture_advanced") }
+        composable(SettingsDestination.AdvancedCorrection) { TextCorrectionScreen(onClickBack = ::goBack, section = "correction_advanced") }
         composable(SettingsDestination.Correction) { TextCorrectionScreen(onClickBack = ::goBack, section = "correction") }
         composable(SettingsDestination.Suggestions) { TextCorrectionScreen(onClickBack = ::goBack, section = "suggestions") }
         composable(SettingsDestination.Writing) { TextCorrectionScreen(onClickBack = ::goBack, section = "writing") }
@@ -189,11 +195,15 @@ fun SettingsNavHost(
         composable(SettingsDestination.Compatibility) { AdvancedSettingsScreen(onClickBack = ::goBack, section = "compatibility") }
         composable(SettingsDestination.Diagnostics) { AboutScreen(onClickBack = ::goBack, section = "diagnostics") }
         composable(SettingsDestination.TypingHub) {
-            TypingSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) })
+            TypingSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } })
         }
         composable(SettingsDestination.AdvancedHub) {
-            AdvancedSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) })
+            AdvancedSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } })
         }
+        composable(SettingsDestination.AdvancedMenu) {
+            SpecializedSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } })
+        }
+        composable(SettingsDestination.ProjectInfo) { AboutScreen(onClickBack = ::goBack, section = "project") }
         composable(SettingsDestination.About) {
             AboutScreen(onClickBack = ::goBack, section = "about")
         }
@@ -314,13 +324,15 @@ fun SettingsNavHost(
     }
     LaunchedEffect(target.value) {
         if (target.value != SettingsDestination.Settings
+            && target.value !in privateRoutes
             && target.value != navController.currentBackStackEntry?.destination?.route)
-            navController.navigate(route = target.value)
+            navController.navigate(route = target.value) { launchSingleTop = true }
     }
 }
 
 object SettingsDestination {
     const val Settings = "settings"
+    const val NecessaryPermissions = "necessary_permissions"
     const val KeyboardHub = "keyboard_hub"
     const val InteractionsHub = "interactions_hub"
     const val ToolsHub = "tools_hub"
@@ -332,6 +344,8 @@ object SettingsDestination {
     const val Emoji = "emoji_settings"
     const val KeySymbols = "keys_symbols"
     const val GestureAssignments = "gesture_assignments"
+    const val AdvancedCorrection = "precise_correction"
+    const val AdvancedGestures = "gesture_sensitivity"
     const val Motion = "motion_settings"
     const val Correction = "correction"
     const val Suggestions = "suggestions"
@@ -342,8 +356,10 @@ object SettingsDestination {
     const val Diagnostics = "diagnostics"
     const val TypingHub = "typing_hub"
     const val AdvancedHub = "advanced_hub"
+    const val AdvancedMenu = "advanced_menu"
     const val WelcomeWizard = "welcome_wizard"
     const val About = "about"
+    const val ProjectInfo = "project_information"
     const val VersionHistory = "version_history"
     const val TextCorrection = "text_correction"
     const val Preferences = "preferences"

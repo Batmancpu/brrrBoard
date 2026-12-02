@@ -24,7 +24,8 @@ for name in ("Keys", "Sound", "Clipboard", "Privacy", "Backup", "Voice"):
 
 assert "SettingsBrandTheme {" in (SETTINGS / "SettingsActivity.kt").read_text()
 assert "dynamicLightColorScheme" not in THEME
-assert "Color(0xFF2D60C8)" in THEME and "Color(0xFF89ACED)" in THEME
+assert "Color(0xFF2863DA)" in THEME and "Color(0xFF89ACED)" in THEME
+assert "Color(0xFF0C1527)" in THEME and "Color(0xFFF7F9FC)" in THEME
 assert "if (!isImeReady)" in HOME and "isThisImeCurrent" in HOME
 assert not re.search(r"(?m)^\s*QuickSetupCard\(", HOME), "Finished-setup card still invoked"
 assert "brandIcon = true" in HOME and "mangoloads_brand_small" in HOME
@@ -83,4 +84,36 @@ assert "actions(Modifier.fillMaxWidth())" in GLASS and "actions(Modifier.weight(
 assert "glassRailStacks(maxWidth.value, fontScale)" in GLASS
 assert GLASS.count("modifier = actionModifier") == 3
 assert "glassPrefs.repair(prefs)" in GLASS and "hasBackdropSource = false" in NAV
+
+# Batch 7 candidate guardrails.
+APPEARANCE = (SETTINGS / "screens/AppearanceScreen.kt").read_text()
+HUBS = (SETTINGS / "screens/SettingsHubs.kt").read_text()
+LATIN = SETTINGS.parent / "latin/settings"
+assert "Settings.PREF_SPACE_BAR_TEXT" not in APPEARANCE
+assert "Settings.PREF_MOTION_PROFILE" not in APPEARANCE
+assert 'SPACE_BAR_BRANDING = "brr"' in (LATIN / "Defaults.kt").read_text()
+assert "mSpaceBarText = Defaults.SPACE_BAR_BRANDING;" in (LATIN / "SettingsValues.java").read_text()
+assert 'Md3ePreference("mic", "Voice"' not in HOME
+assert "offlineVoiceReady" not in HOME
+assert 'WorkspaceEntry("animation", "Motion"' not in HUBS
+assert "kotlinx.coroutines.delay(2000)" not in ABOUT
+assert "VaultSearchWindow.acceptsVerification" in SCREEN
+
+PERMISSIONS = (SETTINGS / "NecessaryPermissions.kt").read_text()
+assert "ContextCompat.checkSelfPermission" in PERMISSIONS
+assert "Manifest.permission.RECORD_AUDIO" in PERMISSIONS
+assert "Manifest.permission.READ_CONTACTS" not in PERMISSIONS
+assert "Settings.ACTION_APPLICATION_DETAILS_SETTINGS" in PERMISSIONS
+assert "vaultDeadline.value == 0L" in SCREEN
+assert "searchRevision = microphoneGranted" in SCREEN
+assert "NecessaryPermissionAccess.microphoneGranted(permissionContext)" in SEARCH
+
+ART = (SETTINGS / "screens/SettingsBrandArtwork.kt").read_text()
+assert "drawWithCache" in ART and "Lifecycle.State.RESUMED" in ART
+assert "infiniteRepeatable" not in ART and "rememberInfiniteTransition" not in ART
+assert 'phase.animateTo(2f, tween(650))' in ART
+assert "target.value !in privateRoutes" in NAV
+assert "SettingsDestination.ProtectedPrivacy, SettingsDestination.ProtectedBrain" in NAV
+assert "SettingsResetScope" in (SETTINGS / "SettingsResetManager.kt").read_text()
+assert "SettingsDataBoundary.isNonPortable" in (SETTINGS / "preferences/BackupRestorePreference.kt").read_text()
 print("Premium Settings source contract: PASS")

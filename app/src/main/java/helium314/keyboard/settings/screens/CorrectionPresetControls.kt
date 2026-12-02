@@ -34,7 +34,7 @@ internal fun CorrectionPresetControl(onCustom: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Preference(name = "Correction strength", description = current.label, onClick = { open = true })
-        Text("Individual correction options below remain available. Off preserves your previous threshold.")
+        Text("Choose Custom for precise controls in Advanced. Off preserves your previous threshold.")
     }
     if (open) ListPickerDialog(onDismissRequest = { open = false }, items = CorrectionPreset.entries,
         selectedItem = current, title = { Text("Correction strength") },

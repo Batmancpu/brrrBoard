@@ -107,7 +107,7 @@ fun KeysLayoutScreen(onClickBack: () -> Unit, section: String = "legacy") {
         Settings.PREF_CUSTOM_CURRENCY_KEY,
         Settings.PREF_MORE_POPUP_KEYS,
     )
-    SearchSettingsScreen(onClickBack, if (section == "gestures") "Gesture assignments" else "Keys & symbols",
+    SearchSettingsScreen(onClickBack, when (section) { "gestures" -> "Gesture assignments"; "gesture_advanced" -> "Gesture sensitivity"; else -> "Keys & symbols" },
         if (section == "legacy") items else items.filter { item -> item != null && item !is Int && helium314.keyboard.settings.WorkspaceSettings.keysSection(item.toString()) == section },
         footer = { if (section == "gestures") EditingGestureControls() })
 }
@@ -121,7 +121,8 @@ fun SoundFeedbackScreen(onClickBack: () -> Unit) {
     val vibrationEnabled = remember(change) { prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON) }
     SearchSettingsScreen(onClickBack, "Sound & haptics", listOf(
         if (vibrationEnabled && AudioAndHapticFeedbackManager.getInstance().hasVibrator()) Settings.PREF_IMPORTANT_HAPTICS_IN_DND else null,
-    ), header = { FeedbackIntensityControls() })
+    ), header = { FeedbackIntensityControls() },
+        footer = { ResetSettingsControl(helium314.keyboard.settings.SettingsResetScope.SOUND) })
 }
 
 @Composable
@@ -185,7 +186,7 @@ fun PrivacySettingsScreen(onClickBack: () -> Unit) {
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
         if (learning) Settings.PREF_ADD_TO_PERSONAL_DICTIONARY else null,
         SettingsWithoutKey.CLEAR_LEARNED_TYPING_HISTORY,
-    ), footer = { Text("Per-app override details remain in the protected BR Brain dashboard.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) })
+    ), header = { Text("Typing and voice processing stay on this device. Contact suggestions are optional, and you can control personal learning and secure-app protections below.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) })
 }
 
 @Composable
@@ -200,7 +201,7 @@ internal fun ResetOnlyScreen(onClickBack: () -> Unit) = SearchSettingsScreen(
 
 @Composable
 internal fun TextToolsScreen(onClickBack: () -> Unit) = SearchSettingsScreen(
-    onClickBack, "Text tools", listOf(Settings.PREF_TIMESTAMP_FORMAT, Settings.PREF_URL_DETECTION),
+    onClickBack, "Text tools", listOf(Settings.PREF_URL_DETECTION),
     footer = {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TextTemplateControls()
@@ -214,9 +215,20 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
     val ctx = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var refresh by remember { mutableIntStateOf(0) }
-    val installed = remember(refresh) { VoiceModelChoice.installed(ctx) }
-    val selected = remember(refresh) { VoiceModelChoice.active(ctx) }
-    val ultraBundled = remember(refresh) { VoiceModelInstaller.hasBundled(ctx, UltraVoiceModelManifest.pack) }
+    var installed by remember { mutableStateOf<List<VoiceModelPack>>(emptyList()) }
+    var selected by remember { mutableStateOf<VoiceModelPack?>(null) }
+    var ultraBundled by remember { mutableStateOf(false) }
+    var modelStateLoaded by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(refresh) {
+        val snapshot = withContext(Dispatchers.IO) {
+            val available = VoiceModelChoice.installed(ctx)
+            Triple(available, available.firstOrNull(), VoiceModelInstaller.hasBundled(ctx, UltraVoiceModelManifest.pack))
+        }
+        installed = snapshot.first
+        selected = snapshot.second
+        ultraBundled = snapshot.third
+        modelStateLoaded = true
+    }
     val scope = rememberCoroutineScope()
     var installingModel by remember { mutableStateOf<String?>(null) }
     var installMessage by remember { mutableStateOf<String?>(null) }
@@ -227,7 +239,7 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    SearchSettingsScreen(onClickBack, "Voice", emptyList()) {
+    SearchSettingsScreen(onClickBack, "Voice maintenance", emptyList()) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius),
@@ -235,9 +247,8 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("On-device dictation", style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold)
-                    Text(if (ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "Microphone permission granted" else "Microphone permission needed when recording", style = MaterialTheme.typography.bodySmall)
                     Text(selected?.let { "Keyboard model: ${modelTitle(it)}" }
-                        ?: "No verified offline model is installed",
+                        ?: if (modelStateLoaded) "No verified offline model is installed" else "Checking installed models…",
                         style = MaterialTheme.typography.titleMedium)
                     Text("Ultra is preferred. A legacy installed model remains usable until Ultra is available; after successful Ultra recognition unused 110M files are removed. No model is downloaded by the keyboard.",
                         style = MaterialTheme.typography.bodySmall,
@@ -271,7 +282,7 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
             SettingsActivity.settingsContainer[SettingsWithoutKey.VOICE_SERVICE]?.Preference()
             VoiceTestField()
             Text("Voice recovery", style = MaterialTheme.typography.titleMedium)
-            Text("Last dictation is kept in RAM for 60 seconds; never saved to clipboard storage.", style = MaterialTheme.typography.bodySmall)
+            Text("Interrupted dictation can be recovered explicitly from authenticated, encrypted on-device audio for up to 24 hours, subject to privacy and expiry checks. Recovery never auto-sends.", style = MaterialTheme.typography.bodySmall)
             installMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             if (ultraBundled && UltraVoiceModelManifest.pack !in installed) {
                 Button(onClick = {

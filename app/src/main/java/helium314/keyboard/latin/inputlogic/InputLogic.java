@@ -414,7 +414,7 @@ public final class InputLogic {
                 || ic==null || ic!=mLatinIME.getCurrentInputConnection() || epoch!=mLatinIME.editorGeneration()
                 || !mLatinIME.mayUseTransientCorrectionMemory(sv) || mWordComposer.isComposingWord()
                 || mConnection.getExpectedSelectionStart()!=start || mConnection.getExpectedSelectionEnd()!=end) return false;
-        boolean attempted=false;
+        boolean verified=false;
         try {
             if (!TextUtils.equals(before,ic.getSelectedText(0))) return false;
             CharSequence pre=ic.getTextBeforeCursor(EditorEditJournal.CONTEXT,0), post=ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0);
@@ -426,18 +426,19 @@ public final class InputLogic {
             invalidateSuggestionRequests();
             mConnection.beginBatchEdit();
             try {
-                attempted=true;
                 mConnection.commitText(after,1);
                 mSpaceState=SpaceState.NONE;
-                if (editContextMatches(ic,prefix,after,suffix)) {
+                verified = epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()
+                        && mLatinIME.mayUseTransientCorrectionMemory(sv) && editContextMatches(ic,prefix,after,suffix);
+                if (verified) {
                     long now=SystemClock.elapsedRealtime();
                     if (mEditJournal.remember(start,before,after,prefix,suffix,now,epoch,ic)) scheduleVerifiedEditExpiry(now);
                 } else clearVerifiedEdits();
             } finally { mConnection.endBatchEdit(); }
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
             publishVerifiedEditAccessory(false);
-            return true;
-        } catch (RuntimeException ignored) { clearVerifiedEdits(); return attempted; }
+            return verified;
+        } catch (RuntimeException ignored) { clearVerifiedEdits(); return false; }
     }
     /** Explicit template insertion at a verified collapsed cursor, never a typing/learning event. */
     public boolean commitVerifiedTemplate(String text, int offset, int start, long epoch,
@@ -450,7 +451,7 @@ public final class InputLogic {
                 || !mLatinIME.isInputViewShown() || !mLatinIME.mayUseTransientCorrectionMemory(sv)
                 || mWordComposer.isComposingWord() || mConnection.getExpectedSelectionStart()!=start
                 || mConnection.getExpectedSelectionEnd()!=start) return false;
-        boolean attempted=false;
+        boolean verified=false;
         try {
             if (!editContextMatches(ic,prefix,"",suffix) || epoch!=mLatinIME.editorGeneration()
                     || ic!=mLatinIME.getCurrentInputConnection()
@@ -460,11 +461,11 @@ public final class InputLogic {
             invalidateSuggestionRequests();
             mConnection.beginBatchEdit();
             try {
-                attempted=true;
                 mConnection.commitText(text,1);
                 mSpaceState=SpaceState.NONE;
-                if (epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()
-                        && mLatinIME.mayUseTransientCorrectionMemory(sv) && editContextMatches(ic,prefix,text,suffix)) {
+                verified = epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()
+                        && mLatinIME.mayUseTransientCorrectionMemory(sv) && editContextMatches(ic,prefix,text,suffix);
+                if (verified) {
                     if (offset==text.length()) {
                         long now=SystemClock.elapsedRealtime();
                         if (mEditJournal.remember(start,"",text,prefix,suffix,now,epoch,ic)) scheduleVerifiedEditExpiry(now);
@@ -477,8 +478,8 @@ public final class InputLogic {
             } finally { mConnection.endBatchEdit(); }
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
             publishVerifiedEditAccessory(false);
-            return true;
-        } catch (RuntimeException ignored) { clearVerifiedEdits(); return attempted; }
+            return verified;
+        } catch (RuntimeException ignored) { clearVerifiedEdits(); return false; }
     }
     private boolean applyVerifiedEdit(boolean redo, InputTransaction tx) {
         if (mEditJournal.isEmpty()) return false;

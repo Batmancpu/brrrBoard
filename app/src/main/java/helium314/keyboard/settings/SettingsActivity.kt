@@ -67,10 +67,13 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     private val cachedDictionaryFile by lazy { File(this.cacheDir.path + File.separator + "temp_dict") }
     private val crashReportFiles = MutableStateFlow<List<File>>(emptyList())
     private var paused = true
+    internal val necessaryPermissions by lazy { NecessaryPermissionsCoordinator(this) }
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Register the activity-result launcher after Context attachment and before STARTED.
+        necessaryPermissions
         upgradeToolbarPrefs(prefs)
         if (Settings.getValues() == null) {
             val inputAttributes = InputAttributes(EditorInfo(), false, packageName)
@@ -168,6 +171,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     override fun onStart() {
         super.onStart()
         prefs.registerOnSharedPreferenceChangeListener(this)
+        necessaryPermissions.onStart()
     }
 
     override fun onStop() {
@@ -184,6 +188,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     override fun onResume() {
         super.onResume()
         paused = false
+        necessaryPermissions.onResume()
     }
 
     fun setForceTheme(theme: String?, night: Boolean?) {
