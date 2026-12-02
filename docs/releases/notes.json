@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "Contextual editing recovery candidate — not for publication",
+  "summary": "Contextual editing recovery and temporary voice actions",
   "changes": [
     {
-      "title": "Verified editing recovery",
-      "detail": "Typed bounded selection cut/delete, grouped deletion, clipboard paste, voice insertion and changed-word correction/replacement receipts, Repaste and contextual vector assets."
+      "title": "Contextual Undo and Redo",
+      "detail": "Verified cut, selected or grouped deletion, text paste, dictation and changed-word correction or suggestion replacement; restore original selection where supported, with distinct contextual icons."
     },
     {
-      "title": "Voice accessory lifecycle",
-      "detail": "Separate short presentation deadlines from saved audio retention; explicit saved audio entry in Clipboard. Candidate only; remaining gates outstanding."
+      "title": "Repaste and voice recovery",
+      "detail": "Redo + Play replay, immutable 60-second presentation windows, manual saved-audio access from Clipboard while preserving encrypted recovery retention."
+    },
+    {
+      "title": "Contextual action safety",
+      "detail": "Bounded RAM-only editing receipts, host range checks, private and sensitive paste exclusions, stale callback guards and prediction-strip spacing. Existing plain-text paste, calculator and Chrome behavior retained."
     }
   ]
 }

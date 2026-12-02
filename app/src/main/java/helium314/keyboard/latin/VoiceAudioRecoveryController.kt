@@ -182,7 +182,10 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
                 SystemClock.elapsedRealtime()).coerceAtLeast(1))
         }
         val now = SystemClock.elapsedRealtime()
-        val deadline = offerDeadline(item.id,now)
+        val deadline = if (offerDeadlines.containsKey(item.id)) offerDeadline(item.id,now)
+            else if (origin?.id == item.id || now-item.created.elapsed in 0L until 60_000L)
+                offerDeadline(item.id,now)
+            else 0L
         if (now >= deadline) {
             ime.clearAudioRecoveryAccessory()
             return false

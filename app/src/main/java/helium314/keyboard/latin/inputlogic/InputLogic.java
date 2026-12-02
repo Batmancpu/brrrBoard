@@ -456,10 +456,10 @@ public final class InputLogic {
 
     private ContextEditCapture mNativeSelection;
     private String mNativeSelectionRight;
-    private long mNativeSelectionAt;
+    private long mNativeSelectionAt, mNativeSelectionWall;
     private final Runnable mExpireNativeSelection=this::clearNativeSelectionReceipt;
     public void clearNativeSelectionReceipt() {
-        mNativeSelection=null;mNativeSelectionRight=null;mNativeSelectionAt=0;
+        mNativeSelection=null;mNativeSelectionRight=null;mNativeSelectionAt=0;mNativeSelectionWall=0;
         mLatinIME.mHandler.removeCallbacks(mExpireNativeSelection);
     }
     /** Capture only an explicit non-empty selection, never periodically read the editor. */
@@ -472,6 +472,7 @@ public final class InputLogic {
             final CharSequence right=c.connection.getTextAfterCursor(64,0);
             if(right==null || right.length()>64 || !right.toString().startsWith(c.suffix)) return;
             mNativeSelection=c;mNativeSelectionRight=right.toString();mNativeSelectionAt=SystemClock.elapsedRealtime();
+            mNativeSelectionWall=System.currentTimeMillis();
             mLatinIME.mHandler.postDelayed(mExpireNativeSelection,30_000L);
         } catch(RuntimeException ignored) { clearNativeSelectionReceipt(); }
     }
@@ -479,6 +480,7 @@ public final class InputLogic {
         final ContextEditCapture c=mNativeSelection;
         final String right=mNativeSelectionRight;
         final long age=SystemClock.elapsedRealtime()-mNativeSelectionAt;
+        final long selectedWall=mNativeSelectionWall;
         clearNativeSelectionReceipt();
         if(c==null || right==null || age<0 || age>=30_000L || oldStart!=c.start || oldEnd!=c.end
                 || start!=end || start!=c.start || c.connection!=mLatinIME.getCurrentInputConnection()
@@ -490,7 +492,9 @@ public final class InputLogic {
             if(live==null || live.toString().startsWith(c.before+right) ||
                     !live.toString().startsWith(right) ||
                     (right.length()<64 && !live.toString().equals(right))) return;
-            finishContextEdit(c,"",ContextEditKind.DELETION);
+            final ContextEditKind kind=mLatinIME.getClipboardHistoryManager().matchesRecentNativeCut(c.before,selectedWall)
+                ? ContextEditKind.CUT : ContextEditKind.DELETION;
+            finishContextEdit(c,"",kind);
         } catch(RuntimeException ignored) { /* unsupported host: no offer */ }
     }
     private ContextEditCapture mDeleteBurst;
@@ -557,7 +561,7 @@ public final class InputLogic {
         if(mEditJournal.isEmpty() || !mLatinIME.isInputViewShown() || !mLatinIME.mayUseContextualEditing()) return false;
         final EditorEditJournal.Entry e=mEditJournal.next(mOfferRedo,SystemClock.elapsedRealtime(),
                 mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection());
-        if(e==null) { mLatinIME.clearVerifiedEditAccessory();return false; }
+        if(e==null) { mOfferRedo=false;mLatinIME.clearVerifiedEditAccessory();return false; }
         final int end=e.start+(mOfferRedo?e.before().length():e.after().length());
         final boolean restored=mOfferRedo && e.restoreSelection && mConnection.getExpectedSelectionStart()==e.start
                 && mConnection.getExpectedSelectionEnd()==end;
@@ -948,6 +952,8 @@ public final class InputLogic {
 
     /** Clear composition and private learning state before a direct credential commit. */
     public void preparePrivateCredential() {
+        clearNativeSelectionReceipt();
+        cancelContextDeleteBurst();
         invalidateSuggestionRequests();
         preparePrivateVoiceDraft();
         clearPendingPrivateLearning();

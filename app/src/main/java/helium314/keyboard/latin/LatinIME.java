@@ -361,7 +361,10 @@ public class LatinIME extends InputMethodService implements
                 || mClipboardHistoryManager.hasActiveSmartPaste()) return false;
         if(receipt.suppressed && cachedSmartSnippetBoundary()==0) return false;
         final int start=mInputLogic.mConnection.getExpectedSelectionStart();
-        if(start<0 || start!=mInputLogic.mConnection.getExpectedSelectionEnd() || smartPasteIsComposing()) return false;
+        if(start<0 || start!=mInputLogic.mConnection.getExpectedSelectionEnd() || smartPasteIsComposing()) {
+            mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_repaste);
+            return false;
+        }
         if(receipt.renderedStart==start && mSuggestionStripView.isTimedEditorAccessoryCurrent(
                 R.string.board_context_repaste,receipt.deadline)) return true;
         receipt.renderedStart=start;
@@ -373,13 +376,11 @@ public class LatinIME extends InputMethodService implements
                     if(receipt.voiceId>=0) {
                         final helium314.keyboard.latin.voice.RecoveredTranscript item=mClipboardHistoryManager.getRecoveredTranscript(receipt.voiceId);
                         if(item==null) { clearContextualRepaste();return; }
-                        final InputLogic.ContextEditCapture capture=mInputLogic.captureContextEdit();
-                        onPrivateVoiceTextInput(item.getText());
-                        mInputLogic.finishContextEdit(capture,item.getText(),InputLogic.ContextEditKind.PASTE);
+                        commitClipboardTextInternal(item.getText(),receipt.epoch,receipt.connection,true,false);
                     } else {
                         commitClipboardTextInternal(new String(receipt.clipboardText),receipt.epoch,receipt.connection,true,false);
                     }
-                    if(repasteCurrent(receipt)) receipt.suppressed=true;
+                    if(repasteCurrent(receipt)) { receipt.suppressed=true; receipt.renderedStart=-1; }
                 },this::clearContextualRepaste);
     }
 
@@ -415,7 +416,8 @@ public class LatinIME extends InputMethodService implements
         return mSuggestionStripView.showVerifiedEditorAccessory(icon,label,deadline, () -> {
                     if (epoch != editorGeneration() || ic != getCurrentInputConnection()
                             || !isInputViewShown() || mInlineProviderViewActive
-                            || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
+                            || android.os.SystemClock.elapsedRealtime()>=deadline
+                            || !mayUseContextualEditing()) return;
                     final InputTransaction tx = mInputLogic.contextualVerifiedEdit(redo,
                             mKeyboardSwitcher.getKeyboardShiftMode());
                     if (tx != null) updateStateAfterInputTransaction(tx);
@@ -1743,6 +1745,9 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        clearContextualRepaste();
+        mInputLogic.clearNativeSelectionReceipt();
+        mInputLogic.cancelContextDeleteBurst();
         cancelFrostedRefresh();
         mHandler.cancelUpdateSuggestionStrip();
         mHandler.cancelResumeSuggestions();

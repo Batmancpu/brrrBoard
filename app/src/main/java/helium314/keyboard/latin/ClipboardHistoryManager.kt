@@ -231,6 +231,19 @@ class ClipboardHistoryManager(
         if (live == null || ClipboardPrivacyPolicy.boundedPlainText(live) == null) null
         else clipReceipt(live, true)
     } catch (_: Exception) { null }
+    /** Optional fresh, exact copy evidence for an already verified native deletion. */
+    fun matchesRecentNativeCut(selected: String, selectionWall: Long): Boolean {
+        if (Build.VERSION.SDK_INT < 26 || selectionWall <= 0 || selected.isEmpty() ||
+            selected.length > 2048 || isHistoryPrivate()) return false
+        return try {
+            val clip=clipboardManager.primaryClip ?: return false
+            val stamp=clip.description.timestamp
+            val age=System.currentTimeMillis()-stamp
+            stamp>=selectionWall && age in 0L..2_000L &&
+                ClipboardPrivacyPolicy.boundedPlainText(clip)==selected
+        } catch (_: Exception) { false }
+    }
+
     private fun chromePrivate(): Boolean {
         val values = latinIME.mSettings.current
         return isHistoryPrivate() || values.mInputAttributes.mNoLearning ||

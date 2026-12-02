@@ -348,7 +348,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** Reuse the same compact slot, with no clipboard payload or second action. */
     fun showEditorAccessory(iconId: Int, labelId: Int, callback: Runnable) {
-        if (audioRecoveryKey != null || verifiedEditAccessory) return
+        if (audioRecoveryProcessing || verifiedEditAccessory) return
         showEditorAccessoryInternal(iconId, labelId, callback, null, false, null,
             android.os.SystemClock.elapsedRealtime() + 10_000L, false)
     }
@@ -377,7 +377,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                                    callback: Runnable, discard: Runnable): Boolean {
         if (!AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),deadline)) return false
         if (!processing && (verifiedEditAccessory || clipboardAccessory?.hasLiveChrome == true ||
-            editorAccessoryLabel == R.string.board_context_repaste)) return false
+            editorAccessoryLabel == R.string.board_context_repaste ||
+            editorAccessoryLabel == R.string.board_context_edit_selection)) return false
         if (audioRecoveryKey == key && audioRecoveryProcessing == processing &&
             editorAccessoryDeadline == deadline && editorAccessory?.isShown == true) return true
         val mode = Settings.getValues().mToolbarMode
@@ -435,7 +436,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             }
             if (discard != null) {
                 setOnLongClickListener {
-                    if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome) {
+                    if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome &&
+                        AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),editorAccessoryDeadline)) {
                         discard.run()
                         true
                     } else false
@@ -444,7 +446,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
                     resources.getString(if (recoveryKey != null) R.string.board_voice_recovery_discard
                         else R.string.board_context_dismiss_repaste)) { _, _ ->
-                    if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome) {
+                    if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome &&
+                        AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),editorAccessoryDeadline)) {
                         discard.run(); true
                     } else false
                 }
