@@ -4,7 +4,7 @@
   "changes": [
     {
       "title": "Standard glass controls restored",
-      "detail": "Remove the top-edge optical experiment; restore Blur Radius and Frost Opacity with saved profiles and safe migration. Preserve Original Lift, Clipboard glass, and accepted voice effects."
+      "detail": "Remove the top-edge optical experiment; restore Blur Radius and Frost Opacity with saved profiles and safe migration. Preserve Original Lift, Clipboard glass, and accepted voice effects. Includes migration coverage for missing and malformed values."
     },
     {
       "title": "Hidden keyboard cleanup",

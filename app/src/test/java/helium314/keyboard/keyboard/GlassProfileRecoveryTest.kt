@@ -52,7 +52,7 @@ class GlassProfileRecoveryTest {
         assertEquals(95, GlassProfileRecovery.migratedRadius(mapOf(key to 22,
             Settings.PREF_FROSTED_BLUR_RADIUS to 95), 3f))
         assertEquals(66, GlassProfileRecovery.migratedRadius(mapOf(key to 22), 3f))
-        assertNull(GlassProfileRecovery.migratedRadius(emptyMap(), 3f))
+        assertNull(GlassProfileRecovery.migratedRadius(emptyMap<String, Any>(), 3f))
         assertNull(GlassProfileRecovery.migratedRadius(mapOf(key to "bad"), 3f))
         assertNull(GlassProfileRecovery.migratedRadius(mapOf("${key}_night" to 24), 3f))
     }
