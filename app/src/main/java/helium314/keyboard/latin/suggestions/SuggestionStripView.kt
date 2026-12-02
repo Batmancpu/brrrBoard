@@ -360,13 +360,18 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return showEditorAccessoryInternal(iconId,labelId,callback,null,false,dismiss,deadline,false)
     }
 
-    fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable) {
-        if (audioRecoveryProcessing) return
-        if (clipboardAccessory?.isVerificationCode == true) return
+    fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable): Boolean {
+        if (audioRecoveryProcessing || clipboardAccessory?.isVerificationCode == true) return false
+        if (verifiedEditAccessory && editorAccessoryLabel==labelId && editorAccessoryDeadline==deadline &&
+            editorAccessory?.isShown==true && AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),deadline)) return true
         if (clipboardAccessory?.hasLiveChrome == true && clipboardAccessory?.compact == false)
             moveClipboardToCompact()
-        showEditorAccessoryInternal(iconId,labelId,callback,null,false,null,deadline,true)
+        return showEditorAccessoryInternal(iconId,labelId,callback,null,false,null,deadline,true)
     }
+    fun isTimedEditorAccessoryCurrent(labelId: Int, deadline: Long): Boolean =
+        !verifiedEditAccessory && audioRecoveryKey==null && editorAccessoryLabel==labelId &&
+            editorAccessoryDeadline==deadline && editorAccessory?.isShown==true &&
+            AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),deadline)
 
     fun showAudioRecoveryAccessory(key: String, processing: Boolean, deadline: Long,
                                    callback: Runnable, discard: Runnable): Boolean {

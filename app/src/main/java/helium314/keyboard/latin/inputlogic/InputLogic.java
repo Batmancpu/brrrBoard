@@ -445,7 +445,9 @@ public final class InputLogic {
         if(mConnection.getExpectedSelectionStart()!=expected || mConnection.getExpectedSelectionEnd()!=expected
                 || !editContextMatches(c.connection,c.prefix,after,c.suffix)) return false;
         final long now=SystemClock.elapsedRealtime();
-        if(!mEditJournal.remember(c.start,c.before,after,c.prefix,c.suffix,now,c.epoch,c.connection,kind)) return false;
+        final boolean restoreSelection=c.end>c.start && (kind==ContextEditKind.CUT
+                || kind==ContextEditKind.DELETION || kind==ContextEditKind.PASTE);
+        if(!mEditJournal.remember(c.start,c.before,after,c.prefix,c.suffix,now,c.epoch,c.connection,kind,restoreSelection)) return false;
         scheduleVerifiedEditExpiry(now);
         publishVerifiedEditAccessory(false);
         return true;
@@ -454,8 +456,10 @@ public final class InputLogic {
     private ContextEditCapture mNativeSelection;
     private String mNativeSelectionRight;
     private long mNativeSelectionAt;
+    private final Runnable mExpireNativeSelection=this::clearNativeSelectionReceipt;
     public void clearNativeSelectionReceipt() {
         mNativeSelection=null;mNativeSelectionRight=null;mNativeSelectionAt=0;
+        mLatinIME.mHandler.removeCallbacks(mExpireNativeSelection);
     }
     /** Capture only an explicit non-empty selection, never periodically read the editor. */
     public void observeContextSelection(int start,int end) {
@@ -467,6 +471,7 @@ public final class InputLogic {
             final CharSequence right=c.connection.getTextAfterCursor(64,0);
             if(right==null || right.length()>64 || !right.toString().startsWith(c.suffix)) return;
             mNativeSelection=c;mNativeSelectionRight=right.toString();mNativeSelectionAt=SystemClock.elapsedRealtime();
+            mLatinIME.mHandler.postDelayed(mExpireNativeSelection,30_000L);
         } catch(RuntimeException ignored) { clearNativeSelectionReceipt(); }
     }
     public void observeNativeSelectionDeletion(int oldStart,int oldEnd,int start,int end) {
@@ -489,6 +494,7 @@ public final class InputLogic {
     }
     private ContextEditCapture mDeleteBurst;
     private String mDeleteBurstPrefix;
+    private final Runnable mExpireDeleteBurst=this::cancelContextDeleteBurst;
     public void beginContextDeleteBurst() {
         if (mDeleteBurst!=null || mConnection.hasSelection()) return;
         final ContextEditCapture capture=captureContextEdit();
@@ -498,9 +504,13 @@ public final class InputLogic {
             if(before==null || before.length()>capture.start || before.length()>2048+EditorEditJournal.CONTEXT
                     || !before.toString().endsWith(capture.prefix)) return;
             mDeleteBurst=capture;mDeleteBurstPrefix=before.toString();
+            mLatinIME.mHandler.postDelayed(mExpireDeleteBurst,30_000L);
         } catch(RuntimeException ignored) { cancelContextDeleteBurst(); }
     }
-    public void cancelContextDeleteBurst() { mDeleteBurst=null;mDeleteBurstPrefix=null; }
+    public void cancelContextDeleteBurst() {
+        mDeleteBurst=null;mDeleteBurstPrefix=null;
+        mLatinIME.mHandler.removeCallbacks(mExpireDeleteBurst);
+    }
     public void finishContextDeleteBurst() {
         final ContextEditCapture c=mDeleteBurst;
         final String before=mDeleteBurstPrefix;
@@ -524,10 +534,12 @@ public final class InputLogic {
     }
 
     private final EditorEditJournal mEditJournal = new EditorEditJournal();
+    private boolean mOfferRedo;
     private final Runnable mExpireEditJournal = this::clearVerifiedEdits;
     public void clearVerifiedEdits() {
         if (mEditJournal.isEmpty()) return;
         mEditJournal.clear();
+        mOfferRedo=false;
         mLatinIME.mHandler.removeCallbacks(mExpireEditJournal);
         mLatinIME.clearVerifiedEditAccessory();
     }
@@ -537,10 +549,19 @@ public final class InputLogic {
         if (delay != Long.MAX_VALUE) mLatinIME.mHandler.postDelayed(mExpireEditJournal, delay);
     }
     private void publishVerifiedEditAccessory(boolean redo) {
-        if (!mLatinIME.isInputViewShown() || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return;
-        final EditorEditJournal.Entry e = mEditJournal.next(redo, SystemClock.elapsedRealtime(), mLatinIME.editorGeneration(),
-                mLatinIME.getCurrentInputConnection());
-        if (e != null) mLatinIME.showVerifiedEditAccessory(redo,e.kind,e.created+EditorEditJournal.TTL);
+        mOfferRedo=redo;
+        refreshVerifiedEditAccessory();
+    }
+    public boolean refreshVerifiedEditAccessory() {
+        if(mEditJournal.isEmpty() || !mLatinIME.isInputViewShown() || !mLatinIME.mayUseContextualEditing()) return false;
+        final EditorEditJournal.Entry e=mEditJournal.next(mOfferRedo,SystemClock.elapsedRealtime(),
+                mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection());
+        if(e==null) { mLatinIME.clearVerifiedEditAccessory();return false; }
+        final int end=e.start+(mOfferRedo?e.before().length():e.after().length());
+        final boolean restored=mOfferRedo && e.restoreSelection && mConnection.getExpectedSelectionStart()==e.start
+                && mConnection.getExpectedSelectionEnd()==end;
+        if(!restored && (mConnection.getExpectedSelectionStart()!=end || mConnection.getExpectedSelectionEnd()!=end)) return false;
+        return mLatinIME.showVerifiedEditAccessory(mOfferRedo,e.kind,e.created+EditorEditJournal.TTL);
     }
 
     /** Contextual action never falls through to generic host undo/redo. */
@@ -558,7 +579,14 @@ public final class InputLogic {
                     && TextUtils.equals(suffix,ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0));
         } catch (RuntimeException ignored) { return false; }
     }
-    /** Only explicit selected-text edits; never records typing, voice, clipboard or private fields. */
+    private boolean selectedContextMatches(android.view.inputmethod.InputConnection ic,String prefix,String value,String suffix) {
+        try {
+            return TextUtils.equals(value,ic.getSelectedText(0))
+                    && TextUtils.equals(prefix,ic.getTextBeforeCursor(EditorEditJournal.CONTEXT,0))
+                    && TextUtils.equals(suffix,ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0));
+        } catch(RuntimeException ignored) { return false; }
+    }
+    /** Explicit selected-text edits only; preserve existing transformation path. */
     public boolean commitVerifiedSelectionEdit(String before, String after, int start, int end, long epoch,
             android.view.inputmethod.InputConnection ic) {
         return commitVerifiedSelectionEdit(before,after,start,end,epoch,ic,ContextEditKind.OTHER);
@@ -646,12 +674,18 @@ public final class InputLogic {
         if(e==null) return false;
         final String from=redo?e.before():e.after(), to=redo?e.after():e.before();
         final int end=e.start+from.length();
+        final boolean restoredSelection=redo && e.restoreSelection && !from.isEmpty()
+                && mConnection.getExpectedSelectionStart()==e.start && mConnection.getExpectedSelectionEnd()==end;
         if (!mLatinIME.mayUseContextualEditing() || mWordComposer.isComposingWord()
-                || mConnection.hasSelection() || mConnection.getExpectedSelectionStart()!=end
-                || !editContextMatches(ic,e.prefix(),from,e.suffix())) {clearVerifiedEdits();return false;}
+                || (restoredSelection ? !selectedContextMatches(ic,e.prefix(),from,e.suffix())
+                    : mConnection.hasSelection() || mConnection.getExpectedSelectionStart()!=end
+                      || mConnection.getExpectedSelectionEnd()!=end || !editContextMatches(ic,e.prefix(),from,e.suffix()))) {
+            clearVerifiedEdits();return false;
+        }
         // Once we attempt a selection or commit, consume the action. Never additionally invoke host undo.
         try {
-            if(!from.isEmpty() && (!mConnection.setSelection(e.start,end) || !TextUtils.equals(from,ic.getSelectedText(0)))) {
+            if(!from.isEmpty() && !restoredSelection &&
+                    (!mConnection.setSelection(e.start,end) || !selectedContextMatches(ic,e.prefix(),from,e.suffix()))) {
                 if(epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()) mConnection.setSelection(end,end);
                 clearVerifiedEdits();return true;
             }
@@ -674,7 +708,20 @@ public final class InputLogic {
                     }
                 }
                 mEditJournal.applied(redo);
-                publishVerifiedEditAccessory(!redo);
+                if(!redo && e.restoreSelection && !to.isEmpty() && epoch==mLatinIME.editorGeneration()
+                        && ic==mLatinIME.getCurrentInputConnection()) {
+                    // Text restoration was verified already. Never repeat it if a host
+                    // cannot restore the original selection; keep redo only on a safe state.
+                    final int restoredEnd=e.start+to.length();
+                    final boolean selected=mConnection.setSelection(e.start,restoredEnd)
+                            && selectedContextMatches(ic,e.prefix(),to,e.suffix());
+                    if(!selected) {
+                        if(epoch!=mLatinIME.editorGeneration() || ic!=mLatinIME.getCurrentInputConnection()
+                                || !mConnection.setSelection(restoredEnd,restoredEnd)
+                                || !editContextMatches(ic,e.prefix(),to,e.suffix())) clearVerifiedEdits();
+                    }
+                }
+                if(!mEditJournal.isEmpty()) publishVerifiedEditAccessory(!redo);
             } else clearVerifiedEdits();
             mSpaceState=SpaceState.NONE;
             tx.setDidAffectContents();tx.setRequiresUpdateSuggestions();

@@ -310,6 +310,7 @@ public class LatinIME extends InputMethodService implements
         final InputConnection connection;
         final char[] clipboardText;
         boolean suppressed;
+        int renderedStart=-1;
         ContextualRepaste(long epoch,long deadline,long voiceId,InputConnection connection,String text) {
             this.epoch=epoch;this.deadline=deadline;this.voiceId=voiceId;this.connection=connection;
             clipboardText=text==null?null:text.toCharArray();
@@ -361,6 +362,9 @@ public class LatinIME extends InputMethodService implements
         if(receipt.suppressed && cachedSmartSnippetBoundary()==0) return false;
         final int start=mInputLogic.mConnection.getExpectedSelectionStart();
         if(start<0 || start!=mInputLogic.mConnection.getExpectedSelectionEnd() || smartPasteIsComposing()) return false;
+        if(receipt.renderedStart==start && mSuggestionStripView.isTimedEditorAccessoryCurrent(
+                R.string.board_context_repaste,receipt.deadline)) return true;
+        receipt.renderedStart=start;
         return mSuggestionStripView.showTimedEditorAccessory(R.drawable.ic_board_context_repaste,
                 R.string.board_context_repaste,receipt.deadline,() -> {
                     if(!repasteCurrent(receipt) || !isInputViewShown() || mInlineProviderViewActive
@@ -392,9 +396,9 @@ public class LatinIME extends InputMethodService implements
         if(mContextualRepaste!=null) mHandler.post(this::refreshContextualRepaste);
     }
 
-    public void showVerifiedEditAccessory(final boolean redo, final InputLogic.ContextEditKind kind, final long deadline) {
+    public boolean showVerifiedEditAccessory(final boolean redo, final InputLogic.ContextEditKind kind, final long deadline) {
         if (mSuggestionStripView == null || mInlineProviderViewActive || !isInputViewShown()
-                || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
+                || !mayUseContextualEditing()) return false;
         final long epoch = editorGeneration();
         final android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
         int icon = R.drawable.ic_undo, label = R.string.board_context_undo;
@@ -408,7 +412,7 @@ public class LatinIME extends InputMethodService implements
             case REPLACEMENT: icon=R.drawable.ic_board_context_undo_correction;label=R.string.board_context_undo_replacement;break;
             default: break;
         }
-        mSuggestionStripView.showVerifiedEditorAccessory(icon,label,deadline, () -> {
+        return mSuggestionStripView.showVerifiedEditorAccessory(icon,label,deadline, () -> {
                     if (epoch != editorGeneration() || ic != getCurrentInputConnection()
                             || !isInputViewShown() || mInlineProviderViewActive
                             || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
@@ -3728,6 +3732,7 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         if (showPersonalOrProtonAccessory(getCurrentInputEditorInfo())) return;
+        if (mInputLogic.refreshVerifiedEditAccessory()) return;
         if (refreshContextualRepaste()) return;
         if (mOfflineDictation.refreshRecoveryAccessory()) return;
         if (mClipboardHistoryManager.hasActiveSmartPaste() || mSuggestionStripView.hasHigherPriorityEditorAccessory()) {

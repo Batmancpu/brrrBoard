@@ -17,6 +17,16 @@ public class EditorEditJournalTest {
         assertEquals(100,j.next(true,30099,2,c).created);
         assertNull(j.next(true,30100,2,c));
     }
+    @Test public void originalSelectionIntentAndOperationArePreserved(){
+        EditorEditJournal j=new EditorEditJournal();Object c=new Object();
+        assertTrue(j.remember(5,"selected","pasted","x","y",50,3,c,InputLogic.ContextEditKind.PASTE,true));
+        EditorEditJournal.Entry e=j.next(false,60,3,c);
+        assertTrue(e.restoreSelection);assertEquals(InputLogic.ContextEditKind.PASTE,e.kind);
+        j.applied(false);
+        assertSame(e,j.next(true,29999,3,c));assertEquals(50,e.created);
+        assertNull(j.next(true,30050,3,c));
+        assertEquals("\\0".repeat("selected".length()),e.before());
+    }
     @Test public void newEditInvalidatesRedoAndEditorIsolation(){
         EditorEditJournal j=new EditorEditJournal();Object c=new Object();
         assertTrue(j.remember(0,"a","b","","",100,1,c));
