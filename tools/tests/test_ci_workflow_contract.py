@@ -73,6 +73,10 @@ class CiWorkflowContractTest(unittest.TestCase):
     def test_original_signer_requires_matching_successful_debug_gate(self):
         release = RELEASE.read_text()
         self.assertIn('head_sha=$GITHUB_SHA', release)
+        self.assertIn('.head_sha == $sha', release)
+        self.assertIn('.event == "push"', release)
+        self.assertIn('.head_branch == "main"', release)
+        self.assertIn('actions/runs?per_page=100" | select_run', release)
         self.assertIn('.github/workflows/brrrboard-build-debug.yml', release)
         self.assertIn('"$observed_sha" == "$GITHUB_SHA"', release)
         self.assertIn('"$status" == "completed"', release)

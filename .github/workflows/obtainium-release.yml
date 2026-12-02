@@ -173,7 +173,16 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 60); do
-            run_info="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100&head_sha=$GITHUB_SHA" --jq '.workflow_runs | map(select(.path == ".github/workflows/brrrboard-build-debug.yml" and .event == "push")) | first | [.head_sha, .status, (.conclusion // "pending")] | join(" ")')"
+            # Some run-list responses can temporarily omit matching results when
+            # filtered by head_sha. Keep the exact SHA/path/event predicate for BOTH
+            # queries; the fallback does not admit any other commit or workflow.
+            select_run() {
+              jq -r --arg sha "$GITHUB_SHA" '.workflow_runs | map(select(.head_sha == $sha and .path == ".github/workflows/brrrboard-build-debug.yml" and .event == "push" and .head_branch == "main")) | first // empty | [.head_sha, .status, (.conclusion // "pending")] | join(" ")'
+            }
+            run_info="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100&head_sha=$GITHUB_SHA" | select_run)"
+            if [[ -z "$run_info" ]]; then
+              run_info="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" | select_run)"
+            fi
             if [[ -n "$run_info" ]]; then
               read -r observed_sha status conclusion <<< "$run_info"
               if [[ "$observed_sha" == "$GITHUB_SHA" && "$status" == "completed" ]]; then
