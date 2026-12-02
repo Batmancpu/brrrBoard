@@ -19,6 +19,12 @@ class ClipboardImageVaultTest {
         try { ClipboardImageVault.open(key,name,one); fail("tampering accepted") }
         catch (_: java.security.GeneralSecurityException) {}
     }
+    @Test fun decodedDimensionsAreBoundedWithoutIntegerOverflow() {
+        assertTrue(ClipboardImageVault.validDimensions(1080,2400))
+        assertFalse(ClipboardImageVault.validDimensions(0,2400))
+        assertFalse(ClipboardImageVault.validDimensions(16000,16000))
+        assertFalse(ClipboardImageVault.validDimensions(Int.MAX_VALUE,Int.MAX_VALUE))
+    }
     @Test fun refusesTraversalAndTemporaryNames() {
         assertTrue(ClipboardImageVault.validName(name))
         assertFalse(ClipboardImageVault.validName("../"+name))

@@ -40,6 +40,16 @@ class ClipboardEntityExtractorTest {
         assertFalse(ClipboardEntityExtractor.excludeFromAutomaticHistory("Meeting at 123456 Main Street"))
         assertFalse(ClipboardEntityExtractor.excludeFromAutomaticHistory("Here is your birthday card"))
     }
+    @Test fun explicitAssignmentsAreNeverProseExceptions() {
+        for (text in listOf("password is security","API key is configuration","password: policy")) {
+            for (position in 0..2) {
+                val filler = "ordinary prose. ".repeat(1000)
+                val value = when(position) { 0 -> "$text $filler"; 1 -> "$filler $text $filler"; else -> "$filler $text" }
+                assertTrue(ClipboardEntityExtractor.excludeFromAutomaticHistory(value))
+            }
+        }
+        assertFalse(ClipboardEntityExtractor.excludeFromAutomaticHistory("password policy and API key rotation"))
+    }
     @Test fun boundedAndNoCredentialUrls() {
         assertTrue(ClipboardEntityExtractor.extract("a".repeat(4097)).isEmpty())
         assertTrue(ClipboardEntityExtractor.extract("password: abc123").isEmpty())

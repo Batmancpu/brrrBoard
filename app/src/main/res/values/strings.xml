@@ -1483,4 +1483,6 @@ New dictionary:
     <string name="brr_project_info">Project information</string>
     <string name="brr_project_releases">GitHub releases</string>
     <string name="brr_language_resources">Installed dictionaries</string>
+    <string name="clipboard_issue_diagnostics">Clipboard issue diagnostics</string>
+    <string name="clipboard_issue_diagnostics_summary">Test missing text, pictures, screenshots, paste and Smart Snippets without recording private contents.</string>
 </resources>

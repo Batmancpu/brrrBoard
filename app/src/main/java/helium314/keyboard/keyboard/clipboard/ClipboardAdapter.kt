@@ -376,6 +376,8 @@ class ClipboardAdapter(
                             }
                         },
                         onError = { _, _ ->
+                            helium314.keyboard.latin.ClipboardIssueDiagnostics.record(
+                                helium314.keyboard.latin.ClipboardIssueDiagnostics.Reason.IMAGE_THUMBNAIL_FAILED)
                             // Never leave an empty gray card when an encrypted
                             // screenshot provider or source grant is unavailable.
                             // The error view contains no URI or clipboard data.

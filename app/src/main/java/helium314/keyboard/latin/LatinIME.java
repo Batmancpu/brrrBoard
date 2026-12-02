@@ -1160,14 +1160,16 @@ public class LatinIME extends InputMethodService implements
         final String[] contentMimeTypes = getKlipyContentMimeTypes(mimeType);
         final String[] supportedMimeTypes = EditorInfoCompat.getContentMimeTypes(editorInfo);
         if (!isKlipyContentSupported(supportedMimeTypes, contentMimeTypes)) {
-            Log.w(TAG, "Target does not advertise rich content support: package=" + editorInfo.packageName
-                    + ", sentMimeTypes=" + Arrays.toString(contentMimeTypes)
-                    + ", supportedMimeTypes=" + Arrays.toString(supportedMimeTypes)
-                    + ", " + describeRichContentForLog(contentUri));
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.IMAGE_DESTINATION_UNSUPPORTED);
             showContentPasteFailedToast();
             return false;
         }
 
+        if (!helium314.keyboard.latin.database.ClipboardImageVault.reserveRecipient(this,contentUri,editorInfo.packageName)) {
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.IMAGE_PAYLOAD_MISSING);
+            showContentPasteFailedToast();
+            return false;
+        }
         boolean manuallyGranted = false;
         boolean committed = false;
         try {
@@ -1181,26 +1183,20 @@ public class LatinIME extends InputMethodService implements
                 grantUriPermission(editorInfo.packageName, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 manuallyGranted = true;
             } catch (Exception e) {
-                Log.w(TAG, "Unable to grant rich content URI (" + e.getClass().getSimpleName() + ")");
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.IMAGE_URI_GRANT_FAILED);
             }
 
             committed = InputConnectionCompat.commitContent(inputConnection, editorInfo, inputContentInfo,
                     InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null);
             if (committed) return true;
-            Log.w(TAG, "Target rejected rich content: package=" + editorInfo.packageName
-                    + ", sentMimeTypes=" + Arrays.toString(contentMimeTypes)
-                    + ", supportedMimeTypes=" + Arrays.toString(supportedMimeTypes)
-                    + ", " + describeRichContentForLog(contentUri));
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_FAILED);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to commit rich content: package=" + editorInfo.packageName
-                    + ", sentMimeTypes=" + Arrays.toString(contentMimeTypes)
-                    + ", supportedMimeTypes=" + Arrays.toString(supportedMimeTypes)
-                    + ", " + describeRichContentForLog(contentUri)
-                    + ", failureClass=" + e.getClass().getSimpleName());
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_FAILED);
         } finally {
             // Keep a successful grant available to the target, but do not leave
             // a rejected image exposed to that editor.
-            if (manuallyGranted && !committed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!committed && !helium314.keyboard.latin.database.ClipboardImageVault.cancelRecipient(this,contentUri,editorInfo.packageName)
+                    && manuallyGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 try {
                     revokeUriPermission(editorInfo.packageName, contentUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 } catch (RuntimeException e) {
@@ -1946,7 +1942,7 @@ public class LatinIME extends InputMethodService implements
             // Space state must be updated before calling updateShiftState
             switcher.requestUpdatingShiftState(getCurrentAutoCapsState(), getCurrentRecapitalizeState());
         }
-        mClipboardHistoryManager.beginSmartSnippetEditor(editorInfo);
+        mClipboardHistoryManager.beginSmartSnippetEditor(editorInfo, restarting);
         if (mInlineProviderViewActive) clearNativeInlineState();
         if (hasSuggestionStripView()) mSuggestionStripView.onNewEditorSession();
         mKeyboardSwitcher.restoreSuggestionStripForTyping();
@@ -2979,20 +2975,74 @@ public class LatinIME extends InputMethodService implements
         return true;
     }
 
-    /** Explicit compatible entity insertion. Provider priority is absolute. */
-    public boolean insertSmartPasteEntity(final String text, final long epoch,
-            final android.view.inputmethod.InputConnection connection) {
-        if (text == null || text.isEmpty() || text.length() > 4096 || !isInputViewShown()
-                || mInlineProviderViewActive || connection == null || connection != getCurrentInputConnection()
-                || epoch != editorGeneration() || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), getCurrentInputEditorInfo())
-                || ClipboardPrivacyPolicy.isPrivateEditor(getCurrentInputEditorInfo(), mSettings.getCurrent().mIncognitoModeEnabled)
-                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) return false;
+    /** Ordinary clipboard commits bypass the word-learning path. */
+    private boolean clipboardDestinationCurrent(final long epoch, final InputConnection connection) {
+        return isInputViewShown() && !mInlineProviderViewActive && connection != null
+                && connection == getCurrentInputConnection() && epoch == editorGeneration()
+                && !mSettings.getCurrent().mInputAttributes.mNoLearning
+                && !mSettings.getCurrent().mInputAttributes.mVaultPrivateEditor
+                && !WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), getCurrentInputEditorInfo())
+                && !ClipboardPrivacyPolicy.isPrivateEditor(getCurrentInputEditorInfo(), mSettings.getCurrent().mIncognitoModeEnabled)
+                && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
+    public ClipboardPasteTransaction.Outcome commitClipboardText(final String text, final long epoch,
+            final InputConnection connection) {
+        if (text == null || !ClipboardTextCapacity.accepts(text) || !clipboardDestinationCurrent(epoch,connection))
+            return ClipboardPasteTransaction.Outcome.REJECTED;
+        noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.CLIPBOARD);
+        cancelBackspaceSuggestionHold();
         mInputLogic.preparePrivateCredential();
-        if (connection != getCurrentInputConnection() || epoch != editorGeneration()
-                || mInlineProviderViewActive) return false;
-        try {
-            return connection.commitText(text, 1);
-        } catch (RuntimeException ignored) { return false; }
+        if (!clipboardDestinationCurrent(epoch,connection)) return ClipboardPasteTransaction.Outcome.REJECTED;
+        final ClipboardPasteTransaction.Receipt[] lastReceipt = {null};
+        final ClipboardPasteTransaction.Outcome result = ClipboardPasteTransaction.execute(text,
+            new ClipboardPasteTransaction.Host() {
+                @Override public boolean current() { return clipboardDestinationCurrent(epoch,connection); }
+                @Override public boolean beginBatch() { return connection.beginBatchEdit(); }
+                @Override public void endBatch() { connection.endBatchEdit(); }
+                @Override public boolean commit(String piece) { return connection.commitText(piece,1); }
+                @Override public ClipboardPasteTransaction.Receipt receipt(int before) {
+                    if (!current() || android.os.Build.VERSION.SDK_INT < 31) return null;
+                    final android.view.inputmethod.SurroundingText s = connection.getSurroundingText(before,0,0);
+                    if (s == null || !current() || s.getOffset() < 0) return null;
+                    final int start = Math.min(s.getSelectionStart(),s.getSelectionEnd());
+                    final int end = Math.max(s.getSelectionStart(),s.getSelectionEnd());
+                    if (start < 0 || end > s.getText().length() ||
+                            (long)s.getOffset() + end > Integer.MAX_VALUE) return null;
+                    final ClipboardPasteTransaction.Receipt receipt = new ClipboardPasteTransaction.Receipt(s.getOffset()+start,s.getOffset()+end,
+                            s.getText().subSequence(Math.max(0,start-before),start).toString());
+                    if (before > 0) lastReceipt[0] = receipt;
+                    return receipt;
+                }
+            });
+        switch (result) {
+            case CONFIRMED:
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_CONFIRMED); break;
+            case RECEIPT_VERIFIED:
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_RECEIPT_VERIFIED); break;
+            case ACCEPTED_UNVERIFIED:
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_COMMIT_ACCEPTED); break;
+            case PARTIAL:
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_PARTIAL); break;
+            case AMBIGUOUS:
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_DELIVERY_AMBIGUOUS); break;
+            default:
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PASTE_FAILED); break;
+        }
+        if (result.getMayHaveDispatched() && clipboardDestinationCurrent(epoch,connection)) {
+            final ClipboardPasteTransaction.Receipt receipt = lastReceipt[0];
+            mInputLogic.mConnection.refreshAfterExternalClipboardEdit(receipt == null ? -1 : receipt.getStart(),
+                    receipt == null ? -1 : receipt.getEnd());
+            mHandler.postResumeSuggestions(false);
+        }
+        return result;
+    }
+
+    /** Compatibility path for existing bounded contextual actions and OTP. */
+    public boolean insertSmartPasteEntity(final String text, final long epoch,
+            final InputConnection connection) {
+        final ClipboardPasteTransaction.Outcome outcome = commitClipboardText(text,epoch,connection);
+        return outcome.getVerified() || outcome == ClipboardPasteTransaction.Outcome.ACCEPTED_UNVERIFIED;
     }
 
     /** Only a deliberate tap in a recognized OTP field; never pass digits to the decoder. */

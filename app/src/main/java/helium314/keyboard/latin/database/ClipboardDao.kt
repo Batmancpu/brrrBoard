@@ -16,6 +16,7 @@ import javax.crypto.spec.SecretKeySpec
 import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.latin.ClipboardImageHistoryClip
 import helium314.keyboard.latin.ClipboardHistoryEntry
+import helium314.keyboard.latin.ClipboardTextCapacity
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import java.io.File
@@ -43,6 +44,11 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     @Volatile var listener: Listener? = null
+    private val undoImages = LinkedHashMap<ClipboardHistoryEntry, Uri>()
+    private val delayedImageDeletes = HashSet<String>()
+    private var imageCaptures = 0
+    private var imageAdmissionEpoch = 0L
+    private val pendingImageDeletes = LinkedHashSet<Uri>()
     private val context = context.applicationContext
 
     // we clean up old clips when a new clip is added, but not too frequently
@@ -84,26 +90,27 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
     private fun readPayload(id: Long): String {
         check(!isDeviceLocked(context))
-        return db.readableDatabase.query(TABLE,arrayOf(COLUMN_TEXT),"$COLUMN_ID = ?",arrayOf(id.toString()),null,null,null).use {
-            check(it.moveToFirst()) { "Clipboard row unavailable" }
-            ClipboardTextVault.read(it,0,id,vaultKey)
-        }
+        return ClipboardTextVault.readPayload(db.readableDatabase,id,vaultKey)
     }
     private fun materialize(e: IndexEntry): ClipboardHistoryEntry? {
         if(isDeviceLocked(context)) { clearDecryptedHistory(); return null }
         val text=payloadCache.get(e.id) ?: try { readPayload(e.id).also { payloadCache.put(e.id,it); scheduleExpiry() } }
-            catch (_: Exception) { clearDecryptedHistory(); return null }
+            catch (_: Exception) {
+                helium314.keyboard.latin.ClipboardIssueDiagnostics.record(
+                    helium314.keyboard.latin.ClipboardIssueDiagnostics.Reason.PAYLOAD_READ_FAILED)
+                clearDecryptedHistory(); return null
+            }
         return ClipboardHistoryEntry(e.id,e.timeStamp,e.isPinned,text)
     }
     private fun same(e: IndexEntry,digest: ByteArray,text: String): Boolean =
         e.digest.contentEquals(digest) && readPayload(e.id)==text
     private val cache = mutableListOf<IndexEntry>().apply {
         check(!isDeviceLocked(context))
-        db.readableDatabase.query(TABLE,arrayOf(COLUMN_ID,COLUMN_TIMESTAMP,COLUMN_PINNED,COLUMN_TEXT),
+        db.readableDatabase.query(TABLE,arrayOf(COLUMN_ID,COLUMN_TIMESTAMP,COLUMN_PINNED),
             null,null,null,null,null).use {
             while(it.moveToNext()) {
                 val id=it.getLong(0)
-                add(index(id,it.getLong(1),it.getInt(2)!=0,ClipboardTextVault.read(it,3,id,vaultKey)))
+                add(index(id,it.getLong(1),it.getInt(2)!=0,readPayload(id)))
             }
         }
         sort()
@@ -123,6 +130,54 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         insertNewEntry(timestamp, pinned, text)
     }
 
+    /** Provider reads are off the DAO lock. Cleanup is deferred until all
+     * in-flight file-to-row admissions have completed. Clearing history
+     * invalidates older captures so they cannot repopulate a cleared history. */
+    fun storeImage(timestamp: Long, mime: String, label: String,
+                   eligible: () -> Boolean, cacheImage: () -> Uri?): Uri? {
+        val admission = synchronized(this) {
+            if (!eligible() || isDeviceLocked(context)) return null
+            imageCaptures++
+            imageAdmissionEpoch
+        }
+        var uri: Uri? = null
+        try {
+            val stored = cacheImage() ?: return null
+            uri = stored
+            return synchronized(this) {
+                if (!eligible() || isDeviceLocked(context) || imageAdmissionEpoch != admission) {
+                    pendingImageDeletes.add(stored)
+                    return@synchronized null
+                }
+                val existing = cache.indexOfFirst { e ->
+                    e.image && ClipboardImageHistoryClip.decode(readPayload(e.id))?.uri == stored
+                }
+                if (existing >= 0) {
+                    if (timestamp > cache[existing].timeStamp) updateTimestampAt(existing,timestamp)
+                } else addClip(timestamp,false,ClipboardImageHistoryClip.encode(stored,mime,label))
+                stored
+            }
+        } catch (e: Exception) {
+            synchronized(this) { uri?.let(pendingImageDeletes::add) }
+            throw e
+        } finally {
+            synchronized(this) {
+                imageCaptures--
+                if (imageCaptures == 0 && pendingImageDeletes.isNotEmpty() && !isDeviceLocked(context)) {
+                    val pending = pendingImageDeletes.toList()
+                    pendingImageDeletes.clear()
+                    deleteCachedImageFiles(pending)
+                }
+            }
+        }
+    }
+
+    private fun dispatchListener(action: (Listener) -> Unit) {
+        val target = listener ?: return
+        if (Looper.myLooper() == Looper.getMainLooper()) action(target)
+        else expiryHandler.post { if (listener === target) action(target) }
+    }
+
     private fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String) {
         val cv = ContentValues(3)
         cv.put(COLUMN_TIMESTAMP, timestamp)
@@ -132,7 +187,9 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         val entry = index(rowId, timestamp, pinned, text)
         cache.add(entry)
         cache.sort()
-        listener?.onClipInserted(cache.indexOf(entry))
+        dispatchListener { target ->
+            synchronized(this) { cache.indexOf(entry).takeIf { it >= 0 }?.let(target::onClipInserted) }
+        }
     }
 
     private fun insertPayload(database: SQLiteDatabase, values: ContentValues,
@@ -193,7 +250,9 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         var chars=0L
         for(e in cache) if(!e.image) {
             val text=readPayload(e.id)
-            chars+=text.length
+            val size = ClipboardTextCapacity.encodedSize(text, ClipboardTextCapacity.MAX_LEGACY_BYTES)
+            require(size >= 0) { "Clipboard entry exceeds export limit" }
+            chars+=size
             require(result.size<10_000 && chars<=8*1024*1024) { "Clipboard export exceeds limit" }
             result.add(ClipboardPortableBackup.Entry(e.timeStamp,e.isPinned,text))
         }
@@ -236,12 +295,13 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     private fun updateTimestampAt(index: Int, timestamp: Long) {
         val entry = cache[index]
+        val cv = ContentValues(1).apply { put(COLUMN_TIMESTAMP,timestamp) }
+        check(db.writableDatabase.update(TABLE,cv,"$COLUMN_ID = ${entry.id}",null) == 1)
         entry.timeStamp = timestamp
         cache.sort()
-        listener?.onClipMoved(index, cache.indexOf(entry))
-        val cv = ContentValues(1)
-        cv.put(COLUMN_TIMESTAMP, timestamp)
-        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
+        dispatchListener { target ->
+            synchronized(this) { cache.indexOf(entry).takeIf { it >= 0 }?.let { target.onClipMoved(index,it) } }
+        }
     }
 
     @Synchronized fun isPinned(index: Int) = cache.getOrNull(index)?.isPinned ?: true
@@ -266,8 +326,12 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     @Synchronized fun togglePinned(id: Long) {
         val entry = cache.first { it.id == id }
-        entry.isPinned = !entry.isPinned
-        entry.timeStamp = System.currentTimeMillis()
+        val pinned = !entry.isPinned
+        val timestamp = System.currentTimeMillis()
+        val cv = ContentValues(2).apply { put(COLUMN_PINNED,pinned); put(COLUMN_TIMESTAMP,timestamp) }
+        check(db.writableDatabase.update(TABLE,cv,"$COLUMN_ID = ${entry.id}",null) == 1)
+        entry.isPinned = pinned
+        entry.timeStamp = timestamp
         if (listener != null) {
             val oldPos = cache.indexOf(entry)
             cache.sort()
@@ -276,10 +340,6 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         } else {
             cache.sort()
         }
-        val cv = ContentValues(2)
-        cv.put(COLUMN_PINNED, entry.isPinned)
-        cv.put(COLUMN_TIMESTAMP, entry.timeStamp)
-        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${entry.id}", null)
     }
 
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
@@ -293,8 +353,9 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     @Synchronized fun deleteClipAt(index: Int): ClipboardHistoryEntry? {
         val entry = cache.getOrNull(index) ?: return null
         val result=materialize(entry) ?: return null
-        db.writableDatabase.delete(TABLE, "$COLUMN_ID = ${entry.id}", null)
+        check(db.writableDatabase.delete(TABLE, "$COLUMN_ID = ${entry.id}", null) == 1)
         cache.remove(entry); payloadCache.remove(entry.id)
+        ClipboardImageHistoryClip.decode(result.text)?.uri?.let { undoImages[result] = it }
         return result
     }
 
@@ -306,12 +367,32 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         // A restored swipe-delete id must not replace a different live record.
         if (cache.any { it.id == entry.id }) return -1
         insertPayload(db.writableDatabase,cv,entry.text,entry.id)
+        undoImages.remove(entry)
 
         val insertIndex = targetIndex.coerceIn(0, cache.size)
         val indexed=index(entry.id,entry.timeStamp,entry.isPinned,entry.text)
         cache.add(insertIndex, indexed)
         cache.sort()
         return cache.indexOf(indexed)
+    }
+
+    /** UI explicitly closes a single undo receipt; shared retained rows remain authoritative. */
+    @Synchronized fun finalizeDeletion(entry: ClipboardHistoryEntry) {
+        val uri = undoImages.remove(entry) ?: return
+        deleteCachedImageFiles(listOf(uri))
+    }
+
+    /** Only old, unreferenced, app-owned vault files. No collection while locked or
+     * when retained row metadata cannot be authenticated. A grace period protects
+     * crash-interrupted transactions, recipients and legacy upgrade recovery. */
+    @Synchronized fun pruneOrphanImages() {
+        if (isDeviceLocked(context) || listener != null || imageCaptures > 0) return
+        val files = ClipboardImageVault.orphanCandidates(context,System.currentTimeMillis() - 24*60*60*1000L)
+        if (files.isEmpty()) return
+        val uris = files.mapNotNull { file -> runCatching {
+            androidx.core.content.FileProvider.getUriForFile(context,"${context.packageName}.fileprovider",file)
+        }.getOrNull() }
+        deleteCachedImageFiles(uris)
     }
 
     @Synchronized fun clearOldClips(now: Boolean = false) {
@@ -334,6 +415,7 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     @Synchronized fun clearNonPinned() {
+        imageAdmissionEpoch++
         val entriesToRemove = cache.filter { !it.isPinned }
         if (entriesToRemove.isEmpty())
             return // nothing to remove
@@ -356,6 +438,7 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     @Synchronized fun clear() {
+        imageAdmissionEpoch++
         if (count() == 0) return
         val entriesToRemove = cache.toList()
         val removedCount = entriesToRemove.size
@@ -372,9 +455,35 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         }
 
     private fun deleteCachedImageFiles(entries: Collection<Uri>) {
-        entries.forEach { uri ->
+        if (entries.isEmpty()) return
+        if (imageCaptures > 0 || isDeviceLocked(context)) {
+            pendingImageDeletes.addAll(entries)
+            return
+        }
+        // A retained row may reference the same canonical image via another label.
+        // Fail closed if its metadata is unreadable rather than delete shared data.
+        val retained = try {
+            cache.filter { it.image }.map { e ->
+                val uri = ClipboardImageHistoryClip.decode(readPayload(e.id))?.uri ?: return
+                cachedImageFile(uri)?.canonicalPath ?: return
+            }.toMutableSet().apply {
+                undoImages.values.forEach { uri -> add(cachedImageFile(uri)?.canonicalPath ?: return) }
+            }
+        } catch (_: Exception) { return }
+        entries.distinct().forEach { uri ->
             val file = cachedImageFile(uri) ?: return@forEach
-            if (ClipboardImageVault.hasStored(file) && !ClipboardImageVault.delete(context,file)) {
+            if (file.canonicalPath in retained) return@forEach
+            val delay = ClipboardImageVault.recipientDelay(file)
+            if (delay > 0L) {
+                if (delayedImageDeletes.add(file.name)) expiryHandler.postDelayed({
+                    synchronized(this) {
+                        delayedImageDeletes.remove(file.name)
+                        if (!isDeviceLocked(context)) deleteCachedImageFiles(listOf(uri))
+                    }
+                },delay+100L)
+                return@forEach
+            }
+            if (ClipboardImageVault.hasStored(context,file) && !ClipboardImageVault.delete(context,file)) {
                 Log.e(TAG, "can't delete cached clipboard image")
             }
             runCatching { context.revokeUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }

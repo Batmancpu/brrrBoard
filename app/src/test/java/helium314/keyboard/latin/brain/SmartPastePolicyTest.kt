@@ -39,7 +39,8 @@ class SmartPastePolicyTest {
         assertTrue(policy.decide(c, SmartPastePolicy.Destination.GENERAL,0,"",false,0,false)!!.prominent)
         assertTrue(policy.intent(SmartPastePolicy.Kind.LINK,"Here is the link: "))
         assertTrue(policy.intent(SmartPastePolicy.Kind.PHONE,"mera number hai"))
-        assertNull(policy.decide(c,SmartPastePolicy.Destination.GENERAL,60_000,"",false,0,false))
+        assertNotNull(policy.decide(c,SmartPastePolicy.Destination.GENERAL,60_000,"",false,0,false))
+        assertNull(policy.decide(c,SmartPastePolicy.Destination.GENERAL,180_000,"",false,0,false))
         assertNotNull(policy.decide(c,SmartPastePolicy.Destination.URL,60_000,"",false,0,false))
     }
     @Test fun otpNeverOrdinaryCandidate() {

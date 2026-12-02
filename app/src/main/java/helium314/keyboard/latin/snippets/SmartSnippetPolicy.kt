@@ -37,11 +37,11 @@ internal class SmartSnippetSession {
     private var hiddenAt: Long? = null
     private val states = HashMap<Long, State>()
 
-    fun enter(pkg: String, now: Long, rules: List<SnippetRule>) {
+    fun enter(pkg: String, now: Long, rules: List<SnippetRule>, newEditor: Boolean = false) {
         val hidden = hiddenAt
         if (packageName != pkg || (hidden != null && now - hidden >= 300_000L)) {
             states.clear()
-        } else if (hidden != null) {
+        } else if (hidden != null || newEditor) {
             rules.filter { it.cadence == SnippetCadence.KEYBOARD }.forEach { states.remove(it.id) }
         }
         packageName = pkg

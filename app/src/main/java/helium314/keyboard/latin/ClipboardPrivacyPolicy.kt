@@ -96,14 +96,18 @@ object ClipboardPrivacyPolicy {
         return text.toString().takeIf { it.length in 1..65_536 }
     }
 
-    /** Ambient text paths must never coerce provider URIs, HTML or intents into text. */
+    /** Accept only explicit plain text; never coerce HTML, provider URIs or intents. */
     fun boundedPlainText(clip: ClipData): String? {
-        if (clip.itemCount != 1 || !clip.description.hasMimeType("text/plain") ||
+        if (clip.itemCount != 1 ||
+            !(clip.description.hasMimeType("text/plain") || clip.description.hasMimeType("text/html")) ||
+            clip.description.label?.toString() == "brrBoard diagnostic report" ||
             ClipboardManagerCompat.getClipSensitivity(clip.description) == true) return null
         val item = clip.getItemAt(0)
-        if (item.uri != null || item.intent != null || item.htmlText != null) return null
+        if (item.uri != null || item.intent != null) return null
+        // HTML MIME may accompany a separately supplied plain-text value. Never
+        // invoke coerceToText, parse HTML or read an external URI to obtain it.
         val value = item.text ?: return null
-        return value.takeIf { it.length in 1..ClipboardEntityExtractor.MAX_CHARS && it.isNotBlank() }?.toString()
+        return value.takeIf { ClipboardTextCapacity.accepts(it) }?.toString()
     }
 
     @JvmStatic

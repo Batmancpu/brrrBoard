@@ -401,7 +401,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     private fun setupUndoBar(colors: Colors) {
-        val bar = undoBar ?: return
+        val bar = undoBar ?: run { postDelayed(hideUndoBarRunnable,6_000L); return }
         val text = undoText
         val button = undoButton
 
@@ -484,26 +484,22 @@ class ClipboardHistoryView @JvmOverloads constructor(
         titleView.text = when {
             passwordPasteOnly -> context.getString(R.string.clipboard_password_paste_title)
             viewOnly -> "Clipboard · View only"
-            else -> "Clipboard · Extract"
+            else -> "Clipboard"
         }
         titleView.contentDescription = if (passwordPasteOnly)
             context.getString(R.string.clipboard_password_paste_title)
         else if (viewOnly)
             "Clipboard history is view only in Incognito. Selecting an item will not paste it."
-        else "Extract items from the current clipboard. Long press for Smart snippets."
+        else "Clipboard. Long press for Smart snippets."
         clearButton.visibility = if (viewOnly && !passwordPasteOnly) View.INVISIBLE else View.VISIBLE
-        titleView.setOnClickListener {
-            if (!searchMode && ::clipboardHistoryManager.isInitialized &&
-                !clipboardHistoryManager.isHistoryReadOnly() && !passwordPasteOnly)
-                clipboardHistoryManager.requestExtractCurrentClip()
-        }
+        titleView.setOnClickListener(null)
         titleView.setOnLongClickListener {
             if (searchMode || !::clipboardHistoryManager.isInitialized ||
                 clipboardHistoryManager.isHistoryReadOnly() || passwordPasteOnly) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
         }
-        titleView.isClickable = !viewOnly && !passwordPasteOnly
+        titleView.isClickable = false
         titleView.isLongClickable = !viewOnly && !passwordPasteOnly
         androidx.core.view.ViewCompat.addAccessibilityAction(titleView,"Manage Smart snippets") { _,_ ->
             if (searchMode || !::clipboardHistoryManager.isInitialized ||
@@ -728,6 +724,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     private fun showUndoBar(entry: ClipboardHistoryEntry, position: Int) {
+        lastDismissedEntry?.let(clipboardHistoryManager::finalizeRemovedEntry)
         lastDismissedEntry = entry
         lastDismissedPosition = position
 
@@ -786,6 +783,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         // The modern footer path intentionally never inflates/displays the
         // legacy floating bar. Expiry must still discard the clipboard entry
         // reference even if that optional view was never created.
+        if (::clipboardHistoryManager.isInitialized) lastDismissedEntry?.let(clipboardHistoryManager::finalizeRemovedEntry)
         lastDismissedEntry = null
         lastDismissedPosition = -1
         val bar = undoBar ?: return
@@ -1139,9 +1137,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
     override fun onKeyUp(clipId: Long) {
         val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId)
         val outcome = clipContent?.let(clipboardHistoryManager::pasteHistoryEntry)
-        if (outcome == helium314.keyboard.latin.ClipboardHistoryPasteOutcome.TEXT && clipContent != null) {
-            keyboardActionListener.onTextInput(clipContent.text)
-        }
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
         if (outcome != null && outcome != helium314.keyboard.latin.ClipboardHistoryPasteOutcome.REJECTED &&
             Settings.getValues().mAlphaAfterClipHistoryEntry)

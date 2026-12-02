@@ -36,10 +36,77 @@ object ClipboardImageVault {
     private const val ALIAS = "com.mangoloads.board.clipboard_image_v1"
     internal const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
     private const val OVERHEAD = 32
+    private const val MAX_PIXELS = 64_000_000L
+    private const val MAX_DIMENSION = 16384
     private val magic = byteArrayOf(66,82,73,1)
     private val namePattern = Regex("clip_[0-9]+_[a-f0-9]{16}\\.[a-zA-Z0-9]{1,12}")
     private val reader = ThreadPoolExecutor(1,2,15,TimeUnit.SECONDS,ArrayBlockingQueue(2))
     private val leases = Semaphore(2)
+    private data class GrantKey(val name: String,val pkg: String)
+    private data class Grant(val uri: Uri,val deadline: Long,val expiry: Runnable)
+    private val grantLock = Any()
+    private val grants = HashMap<GrantKey,Grant>()
+    private val grantHandler by lazy { Handler(android.os.Looper.getMainLooper()) }
+    private const val GRANT_MILLIS = 60_000L
+
+    @JvmStatic fun reserveRecipient(c: Context,uri: Uri,pkg: String): Boolean {
+        val file = clipboardPath(c,uri) ?: return true
+        if (!validName(file.name) || !available(c)) return false
+        val key = GrantKey(file.name,pkg)
+        val context = c.applicationContext
+        synchronized(grantLock) {
+            if (!hasStored(c,file) || (grants.size >= 32 && key !in grants)) return false
+            grants.remove(key)?.let { grantHandler.removeCallbacks(it.expiry) }
+            val deadline = android.os.SystemClock.elapsedRealtime()+GRANT_MILLIS
+            val expiry = Runnable {
+                synchronized(grantLock) {
+                    val current = grants[key]
+                    if (current != null && current.deadline <= android.os.SystemClock.elapsedRealtime()) {
+                        grants.remove(key)
+                        revokeRecipient(context,key,current.uri)
+                    }
+                }
+            }
+            grants[key] = Grant(uri,deadline,expiry)
+            grantHandler.postDelayed(expiry,GRANT_MILLIS)
+        }
+        return true
+    }
+
+    private fun revokeRecipient(c: Context,key: GrantKey,uri: Uri) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 26)
+                c.revokeUriPermission(key.pkg,uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            else if (grants.keys.none { it.name == key.name })
+                c.revokeUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    @JvmStatic fun cancelRecipient(c: Context,uri: Uri,pkg: String): Boolean {
+        val file = clipboardPath(c,uri) ?: return false
+        val key = GrantKey(file.name,pkg)
+        synchronized(grantLock) {
+            grants.remove(key)?.let { grantHandler.removeCallbacks(it.expiry) }
+            revokeRecipient(c,key,uri)
+        }
+        return true
+    }
+
+    /** A platform URI grant alone may survive process death. Require the
+     * corresponding current, bounded app-owned delivery receipt as well. */
+    @JvmStatic fun recipientAllowed(file: File,uid: Int,pkg: String?): Boolean {
+        if (uid == android.os.Process.myUid()) return true
+        if (pkg == null) return false
+        return synchronized(grantLock) {
+            val grant = grants[GrantKey(file.name,pkg)] ?: return@synchronized false
+            grant.deadline > android.os.SystemClock.elapsedRealtime()
+        }
+    }
+
+    fun recipientDelay(file: File): Long = synchronized(grantLock) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        (grants.filterKeys { it.name == file.name }.values.maxOfOrNull { it.deadline } ?: now).minus(now).coerceAtLeast(0L)
+    }
     private val proxyHandler by lazy { Handler(HandlerThread("brrClipboardImageRead").apply { start() }.looper) }
     private fun available(c: Context): Boolean = !c.isDeviceProtectedStorage &&
         c.getSystemService(UserManager::class.java)?.isUserUnlocked == true && !isDeviceLocked(c)
@@ -58,11 +125,15 @@ object ClipboardImageVault {
     private fun requireFile(c: Context, f: File) {
         require(f.canonicalFile.parentFile == dir(c) && validName(f.name))
     }
-    private fun key(create: Boolean): SecretKey {
+    private fun key(c: Context, create: Boolean): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val existing = store.getKey(ALIAS,null)
         if (existing is SecretKey) return existing
         check(create && existing == null)
+        // A missing alias must not be replaced over any retained ciphertext.
+        check(listOf(dir(c), persistentDir(c)).none { directory ->
+            directory.listFiles()?.any { it.name.endsWith(".vault") || it.name.endsWith(".vault.bak") || it.name.endsWith(".vault.new") } == true
+        })
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore")
         gen.init(KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -110,68 +181,139 @@ object ClipboardImageVault {
             return buffer.copyOf(size)
         } finally { buffer.fill(0) }
     }
-    private fun sealedFile(file: File) = AtomicFile(File(file.parentFile,file.name+".vault"))
+    // Keep old logical FileProvider cache URIs and AAD names. Only the sealed
+    // physical representation moves to private, non-evictable no-backup storage.
+    private fun persistentDir(c: Context) = File(c.noBackupFilesDir,"clipboard-images-v1").canonicalFile
+    private fun sealedFile(c: Context,file: File) = AtomicFile(File(persistentDir(c),file.name+".vault"))
+    private fun legacySealedFile(file: File) = AtomicFile(File(file.parentFile,file.name+".vault"))
     private fun exists(f: AtomicFile) = f.baseFile.exists() || File(f.baseFile.path+".bak").exists()
-    fun hasStored(file: File): Boolean = file.exists() || exists(sealedFile(file))
-    private fun write(c: Context,file: File,plain: ByteArray) {
-        val encrypted=seal(key(true),file.name,plain)
+    fun hasStored(c: Context,file: File): Boolean =
+        file.exists() || exists(sealedFile(c,file)) || exists(legacySealedFile(file))
+    private fun writeSealed(c: Context, file: File, encrypted: ByteArray) {
         check(available(c))
-        val atomic=sealedFile(file)
+        val directory = persistentDir(c)
+        check(directory.isDirectory || directory.mkdirs())
+        val atomic=sealedFile(c,file)
         val out=atomic.startWrite()
         try { out.write(encrypted); atomic.finishWrite(out) }
         catch(e: Exception) { atomic.failWrite(out); throw e }
-        finally { encrypted.fill(0) }
+    }
+    private fun write(c: Context,file: File,plain: ByteArray) {
+        val encrypted=seal(key(c,true),file.name,plain)
+        try { writeSealed(c,file,encrypted) } finally { encrypted.fill(0) }
+    }
+    private fun authenticated(c: Context, file: File, sealed: AtomicFile): ByteArray {
+        val bytes=sealed.openRead().use { readBounded(it,MAX_IMAGE_BYTES+OVERHEAD) }
+        return try { open(key(c,false),file.name,bytes) } finally { bytes.fill(0) }
     }
     /** A separate sealed file is authoritative. Corrupt ciphertext can never be treated as legacy.
      * A crash before deletion leaves a recoverable old copy; the next read retries cleanup. */
     @Synchronized fun ensureEncrypted(c: Context,file: File): Boolean = try {
         requireFile(c,file)
         check(available(c))
-        val sealed=sealedFile(file)
+        val sealed=sealedFile(c,file)
+        val legacy=legacySealedFile(file)
         if (exists(sealed)) {
-            val bytes=sealed.openRead().use { readBounded(it,MAX_IMAGE_BYTES+OVERHEAD) }
-            try { open(key(false),file.name,bytes).fill(0) } finally { bytes.fill(0) }
+            // A persistent ciphertext is authoritative. If it cannot authenticate,
+            // do not silently use a plaintext or legacy representation.
+            authenticated(c,file,sealed).fill(0)
+        } else if (exists(legacy)) {
+            val encoded=legacy.openRead().use { readBounded(it,MAX_IMAGE_BYTES+OVERHEAD) }
+            try {
+                open(key(c,false),file.name,encoded).fill(0)
+                writeSealed(c,file,encoded)
+                val copied=sealed.openRead().use { readBounded(it,MAX_IMAGE_BYTES+OVERHEAD) }
+                try {
+                    check(copied.contentEquals(encoded))
+                    open(key(c,false),file.name,copied).fill(0)
+                } finally { copied.fill(0) }
+            } finally { encoded.fill(0) }
         } else {
             val plain=file.inputStream().use { readBounded(it,MAX_IMAGE_BYTES) }
             try {
                 require(plain.isNotEmpty())
                 write(c,file,plain)
-                val verified=sealed.openRead().use { readBounded(it,MAX_IMAGE_BYTES+OVERHEAD) }
-                try {
-                    val decoded=open(key(false),file.name,verified)
-                    try { check(decoded.contentEquals(plain)) } finally { decoded.fill(0) }
-                } finally { verified.fill(0) }
+                val decoded=authenticated(c,file,sealed)
+                try { check(decoded.contentEquals(plain)) } finally { decoded.fill(0) }
             } finally { plain.fill(0) }
         }
+        check(available(c))
+        if (exists(legacy)) { legacy.delete(); check(!exists(legacy)) }
         check(!file.exists() || file.delete())
         true
     } catch (_: Exception) { false }
 
-    @Synchronized fun cache(c: Context,source: Uri,file: File): Boolean = try {
-        requireFile(c,file)
-        check(available(c))
-        if(hasStored(file)) ensureEncrypted(c,file) else {
-        val plain=c.contentResolver.openInputStream(source)?.use { readBounded(it,MAX_IMAGE_BYTES) }
-            ?: throw FileNotFoundException("Clipboard source unavailable")
-        try { write(c,file,plain); true } finally { plain.fill(0) }
+    internal fun validDimensions(width: Int,height: Int): Boolean =
+        width in 1..MAX_DIMENSION && height in 1..MAX_DIMENSION && width.toLong()*height <= MAX_PIXELS
+
+    enum class CacheResult { STORED, TEMPORARILY_UNREADABLE, PERMISSION_DENIED, SIZE_UNSUPPORTED, STORAGE_FAILED }
+    @Synchronized fun cache(c: Context,source: Uri,file: File): Boolean =
+        cacheResult(c,source,file) == CacheResult.STORED
+    @Synchronized fun cacheResult(c: Context,source: Uri,file: File): CacheResult {
+        try {
+            requireFile(c,file)
+            check(available(c))
+            if (hasStored(c,file)) return if (ensureEncrypted(c,file)) CacheResult.STORED else CacheResult.STORAGE_FAILED
+        } catch (_: Exception) { return CacheResult.STORAGE_FAILED }
+        val plain = try {
+            c.contentResolver.openInputStream(source)?.use { readBounded(it,MAX_IMAGE_BYTES) }
+                ?: return CacheResult.TEMPORARILY_UNREADABLE
+        } catch (_: SecurityException) { return CacheResult.PERMISSION_DENIED }
+          catch (_: IllegalArgumentException) { return CacheResult.SIZE_UNSUPPORTED }
+          catch (_: java.io.IOException) { return CacheResult.TEMPORARILY_UNREADABLE }
+          catch (_: Exception) { return CacheResult.STORAGE_FAILED }
+        try {
+            if (plain.isEmpty()) return CacheResult.TEMPORARILY_UNREADABLE
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(plain,0,plain.size,bounds)
+            if (!validDimensions(bounds.outWidth,bounds.outHeight)) return CacheResult.SIZE_UNSUPPORTED
+            write(c,file,plain)
+            val verified=authenticated(c,file,sealedFile(c,file))
+            try { check(verified.contentEquals(plain)) } finally { verified.fill(0) }
+            return CacheResult.STORED
+        } catch (_: Exception) { return CacheResult.STORAGE_FAILED }
+        finally { plain.fill(0) }
+    }
+
+    @Synchronized fun orphanCandidates(c: Context,olderThan: Long): List<File> {
+        if (!available(c)) return emptyList()
+        val candidates = linkedSetOf<String>()
+        for (directory in listOf(persistentDir(c),dir(c))) {
+            directory.listFiles().orEmpty().asSequence().take(10000).filter {
+                it.isFile && it.lastModified() in 1L..olderThan
+            }.forEach { file ->
+                val name = file.name.removeSuffix(".bak").removeSuffix(".new").removeSuffix(".vault")
+                if (validName(name)) candidates.add(name)
+            }
         }
-    } catch (_: Exception) { false }
+        return candidates.map { File(dir(c),it) }.filter { file ->
+            // Never remove a fresh representation just because a stale backup exists.
+            listOf(file,sealedFile(c,file).baseFile,legacySealedFile(file).baseFile).all {
+                !it.exists() || it.lastModified() in 1L..olderThan
+            }
+        }
+    }
 
     /** Scan only our known filenames. Failed or oversized legacy entries are not served. */
     fun migrateExisting(c: Context): Int {
         if (!available(c)) return 0
         var failed=0
-        for (f in runCatching { dir(c).listFiles() }.getOrNull().orEmpty()) {
-            if (!available(c)) break
-            if (f.isFile && validName(f.name) && !ensureEncrypted(c,f)) failed++
-            else if(f.isFile && f.name.startsWith("clip_") && f.name.endsWith(".tmp") && !f.delete()) failed++
+        val names = runCatching { dir(c).listFiles() }.getOrNull().orEmpty()
+            .mapNotNull { f ->
+                if (!f.isFile) null else f.name.removeSuffix(".bak").removeSuffix(".vault").takeIf(::validName)
+            }.distinct()
+        for (name in names) {
+            if (!available(c) || Thread.currentThread().isInterrupted) break
+            if (!ensureEncrypted(c,File(dir(c),name))) failed++
         }
         return failed
     }
     @Synchronized private fun verified(c: Context,file: File): ByteArray {
-        check(available(c) && ensureEncrypted(c,file))
-        val bytes=sealedFile(file).openRead().use { readBounded(it,MAX_IMAGE_BYTES+OVERHEAD) }
-        return try { open(key(false),file.name,bytes) } finally { bytes.fill(0) }
+        check(available(c))
+        val sealed=sealedFile(c,file)
+        if (!exists(sealed) || exists(legacySealedFile(file)) || file.exists())
+            check(ensureEncrypted(c,file))
+        return authenticated(c,file,sealed)
     }
     /** API 26+ uses a bounded seekable proxy, old devices use an authenticated reliable pipe. */
     @JvmStatic fun openRead(c: Context,file: File): ParcelFileDescriptor {
@@ -237,15 +379,21 @@ object ClipboardImageVault {
     }
     @Synchronized fun delete(c: Context,file: File): Boolean = try {
         requireFile(c,file)
-        val sealed=sealedFile(file)
-        sealed.delete()
-        val oldRemoved=!file.exists() || file.delete()
-        oldRemoved && !exists(sealed) && !File(sealed.baseFile.path+".new").exists()
+        synchronized(grantLock) {
+            check(recipientDelay(file) == 0L)
+            val sealed=sealedFile(c,file)
+            val legacy=legacySealedFile(file)
+            sealed.delete()
+            legacy.delete()
+            val oldRemoved=!file.exists() || file.delete()
+            oldRemoved && listOf(sealed,legacy).none { exists(it) || File(it.baseFile.path+".new").exists() }
+        }
     } catch (_: Exception) { false }
     @JvmStatic fun plainSize(c: Context,file: File): Long {
         requireFile(c,file)
         check(available(c))
-        val sealed=sealedFile(file)
+        val persistent=sealedFile(c,file)
+        val sealed=if(exists(persistent)) persistent else legacySealedFile(file)
         return if(exists(sealed)) {
             check(sealed.baseFile.length() in (OVERHEAD+1L)..(MAX_IMAGE_BYTES+OVERHEAD.toLong()))
             sealed.baseFile.length()-OVERHEAD

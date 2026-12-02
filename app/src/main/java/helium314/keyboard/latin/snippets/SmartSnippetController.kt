@@ -63,6 +63,7 @@ internal class SmartSnippetController(
     private var configuredRules: List<SnippetRule> = emptyList()
     private var notBefore = 0L
     private var activePackage: String? = null
+    private var lastEditorEpoch = -1L
 
     private fun privateEditor() = !history.mayConfigureSmartSnippets()
     private fun mayConfigure() = !privateEditor() && Settings.getInstance().current.mClipboardHistoryEnabled
@@ -118,7 +119,7 @@ internal class SmartSnippetController(
         return configuredRules.filter { eligible(it,boundary,cal,now) }
     }
 
-    fun beginEditor(editor: EditorInfo?) {
+    fun beginEditor(editor: EditorInfo?, restarting: Boolean = true) {
         hide()
         dismissDialog()
         if (!eligibleEditor(editor)) {
@@ -131,7 +132,10 @@ internal class SmartSnippetController(
         val pkg = editor?.packageName ?: return
         if (pkg != activePackage) notBefore = 0L
         configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(pkg) }
-        session.enter(pkg,clock(),configuredRules)
+        val epoch = ime.editorGeneration()
+        val newEditor = !restarting && epoch != lastEditorEpoch
+        session.enter(pkg,clock(),configuredRules,newEditor)
+        lastEditorEpoch = epoch
         activePackage = pkg
         candidates(SnippetBoundary.NONE) // Start each fixed window on editor entry, not on first render.
     }
@@ -285,9 +289,12 @@ internal class SmartSnippetController(
         }
         val entry = textEntry(live) ?: run { hide(); ime.mHandler.postResumeSuggestions(false); return }
         // Reuse the guarded explicit commit path; never pass snippet text to word learning.
-        if (ime.insertSmartPasteEntity(entry.text,epoch,connection)) {
+        val outcome = ime.commitClipboardText(entry.text,epoch,connection)
+        history.showPasteOutcome(outcome)
+        if (outcome.mayHaveDispatched) {
+            // Ambiguous or partial delivery must never offer an immediate retry.
             session.consume(live.id)
-            if (!SmartSnippetStore.markUsed(ime,live)) toast("Daily usage could not be saved")
+            if (outcome.verified && !SmartSnippetStore.markUsed(ime,live)) toast("Daily usage could not be saved")
             configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(activePackage.orEmpty()) }
             hide(); ime.mHandler.postResumeSuggestions(false)
         }
@@ -573,7 +580,7 @@ internal class SmartSnippetController(
             }
             row("Smart suggestion",symbol="✧") {
                 if (canSuggest) configure(id)
-                else toast("Smart suggestions require ordinary text up to 4,096 characters, without sensitive codes")
+                else toast("Smart suggestions require supported ordinary text without sensitive codes")
             }
             row("Manage snippets",symbol="☷") { manage() }
             if (!pinned) row("Delete",symbol="×",destructive=true) {

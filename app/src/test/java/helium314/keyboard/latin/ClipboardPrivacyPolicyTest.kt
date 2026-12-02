@@ -39,8 +39,12 @@ class ClipboardPrivacyPolicyTest {
 
     @Test fun ambientTextNeverCoercesOrReadsCompoundClips() {
         assertEquals("ordinary text", ClipboardPrivacyPolicy.boundedPlainText(ClipData.newPlainText("label", "ordinary text")))
-        assertNull(ClipboardPrivacyPolicy.boundedPlainText(ClipData.newPlainText("label", "x".repeat(4097))))
-        assertNull(ClipboardPrivacyPolicy.boundedPlainText(ClipData.newHtmlText("label", "text", "<b>text</b>")))
+        assertEquals("x".repeat(4097), ClipboardPrivacyPolicy.boundedPlainText(ClipData.newPlainText("label", "x".repeat(4097))))
+        assertEquals("text", ClipboardPrivacyPolicy.boundedPlainText(ClipData.newHtmlText("label", "text", "<b>text</b>")))
+        val htmlWithPlain = ClipData("label", arrayOf("text/html"), ClipData.Item("  exact\r\n🙂", "<b>different</b>"))
+        assertEquals("  exact\r\n🙂", ClipboardPrivacyPolicy.boundedPlainText(htmlWithPlain))
+        val noPlain = ClipData("label", arrayOf("text/html"), ClipData.Item(null as CharSequence?))
+        assertNull(ClipboardPrivacyPolicy.boundedPlainText(noPlain))
         assertNull(ClipboardPrivacyPolicy.boundedPlainText(ClipData.newRawUri("label", Uri.parse("content://example/private"))))
         val multi = ClipData.newPlainText("label", "first").apply { addItem(ClipData.Item("second")) }
         assertNull(ClipboardPrivacyPolicy.boundedPlainText(multi))

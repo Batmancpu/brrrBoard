@@ -28,7 +28,7 @@ internal object WorkspaceSettings {
         S.PREF_USE_APPS, S.PREF_KEY_USE_PERSONALIZED_DICTS, S.PREF_SAVE_SUBTYPE_PER_APP,
         S.PREF_ADD_TO_PERSONAL_DICTIONARY, SettingsWithoutKey.CLEAR_LEARNED_TYPING_HISTORY)
     val diagnosticKeys = setOf(SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT, SettingsWithoutKey.SAVE_LOG,
-        SettingsWithoutKey.REPORT_ISSUE)
+        SettingsWithoutKey.REPORT_ISSUE, SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS)
     fun appearanceSection(key: String) = when (key) {
         in size -> "size"
         in lettering -> "lettering"

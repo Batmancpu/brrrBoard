@@ -16,6 +16,14 @@ class ClipboardPortableBackupTest {
         assertFalse(ClipboardPortableBackup.valid(listOf(ClipboardPortableBackup.Entry(1,false,""))))
         assertFalse(ClipboardPortableBackup.valid(listOf(ClipboardPortableBackup.Entry(-1,false,"x"))))
     }
+    @Test fun serializedEscapingCannotSilentlyOmitOrTruncateRows() {
+        val row = ClipboardPortableBackup.Entry(1,true,"\u0001".repeat(1_500_000))
+        assertTrue(ClipboardPortableBackup.valid(listOf(row)))
+        try { ClipboardPortableBackup.encode(listOf(row)); fail("serialized limit bypassed") }
+        catch (_: IllegalArgumentException) {}
+        val exact = ClipboardPortableBackup.Entry(2,true,"  \\ \"\r\n🙂".repeat(10000))
+        assertEquals(listOf(exact),ClipboardPortableBackup.decode(ClipboardPortableBackup.encode(listOf(exact)).inputStream()))
+    }
     @Test fun rejectsUnknownVersion() {
         try { ClipboardPortableBackup.decode("""{"version":2,"entries":[]}""".byteInputStream()); fail("future version accepted") }
         catch (_: IllegalArgumentException) {}

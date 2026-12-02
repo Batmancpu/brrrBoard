@@ -1,18 +1,26 @@
 {
   "schema": 1,
-  "summary": "Restore standard frosted glass and harden hidden keyboard lifecycle",
+  "summary": "Clipboard reliability, protected storage, and screenshot recovery",
   "changes": [
     {
-      "title": "Standard glass controls restored",
-      "detail": "Remove the top-edge optical experiment; restore Blur Radius and Frost Opacity with saved profiles and safe migration. Preserve Original Lift, Clipboard glass, and accepted voice effects. Includes migration coverage for missing and malformed values."
+      "title": "Full-length text handling",
+      "detail": "Separate ordinary clipboard capacity from entity parsing; exact UTF-8 size validation, complete prompt candidates, three-minute freshness, receipt-aware paste and per-app snippets."
     },
     {
-      "title": "Hidden keyboard cleanup",
-      "detail": "Cancel pending native blur, resize callbacks, visual refreshes, gesture timers and stale prediction work. Release hidden keyboard graphics resources and defer hidden theme refreshes."
+      "title": "Encrypted storage and portability",
+      "detail": "Bounded SQLite payload reads, unchanged text vault identity and authentication, bounded backup compatibility; authenticate image migration to app-private no-backup storage."
     },
     {
-      "title": "Voice and clipboard lifecycle",
-      "detail": "Interrupt a blocked PCM pipe writer on cancellation, retain event-driven clipboard capture, and avoid hidden suggestion redraws. Attach view preference listeners only for the view lifetime."
+      "title": "Screenshot and copied-image reliability",
+      "detail": "Separate explicit images from automatic screenshot collection, lifecycle-owned bounded scans, capped transient recovery and conservative protected-state handling."
+    },
+    {
+      "title": "Clipboard issue diagnostics",
+      "detail": "Searchable opt-in content-free diagnostics with synthetic fixtures and sensitive report copy; remove the Extract header action."
+    },
+    {
+      "title": "Retention and privacy hardening",
+      "detail": "Reference-aware image undo and orphan cleanup, conservative screenshot capture provenance across restarts, bounded image dimensions, explicit credential assignment checks, exact serialized backup limits and automatic diagnostic expiry."
     }
   ]
 }

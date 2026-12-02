@@ -305,6 +305,16 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         }
     }
 
+    /** Raw receipt-aware paste bypasses the usual local commit cache. Never
+     * append a huge clipboard value to that cache or guess a remote cursor. */
+    public void refreshAfterExternalClipboardEdit(final int start, final int end) {
+        mComposingText.setLength(0);
+        mCommittedTextBeforeComposingText.setLength(0);
+        mExpectedSelStart = start;
+        mExpectedSelEnd = end;
+        reloadTextCache();
+    }
+
     private boolean mIsReloadingCursor = false;
 
     private void reloadCursorPosition() {

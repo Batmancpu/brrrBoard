@@ -14,8 +14,8 @@ internal class ClipboardPayloadCache(
     fun get(id: Long): String? { prune(); return values[id] }
     fun put(id: Long,text: String) {
         prune()
-        if(text.length>maxChars) return
         remove(id)
+        if(text.length>maxChars) return
         if(values.isEmpty() && deadline==0L) deadline=clock()+ttl
         values[id]=text; chars+=text.length
         while(values.size>maxEntries || chars>maxChars) remove(values.entries.iterator().next().key)

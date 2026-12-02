@@ -24,6 +24,17 @@ class ClipboardTextVaultTest {
         catch (_: java.security.GeneralSecurityException) {}
     }
 
+    @Test fun largePayloadReadAndMigrationPreserveUnicodeAndIds() {
+        SQLiteDatabase.create(null).use { db ->
+            db.execSQL(ClipboardDao.CREATE_TABLE)
+            val text = "\t界🙂e\u0301\r\n".repeat(100000)
+            val values = ContentValues().apply { put("ID", 7); put("TIMESTAMP", 10); put("PINNED", 1); put("TEXT", text) }
+            assertEquals(7L, db.insertOrThrow("CLIPBOARD",null,values))
+            assertEquals(text,ClipboardTextVault.readPayload(db,7,null))
+            ClipboardTextVault.migrate(db,key)
+            assertEquals(text,ClipboardTextVault.readPayload(db,7,key))
+        }
+    }
     @Test fun migrationPreservesIdsPinsAndTimestamps() {
         SQLiteDatabase.create(null).use { db ->
             db.execSQL(ClipboardDao.CREATE_TABLE)

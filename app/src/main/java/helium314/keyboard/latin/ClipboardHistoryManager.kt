@@ -64,7 +64,11 @@ import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class ClipboardHistoryManager(
@@ -72,10 +76,13 @@ class ClipboardHistoryManager(
 ) : ClipboardManager.OnPrimaryClipChangedListener {
 
     private val smartSnippets by lazy { SmartSnippetController(latinIME,this) }
-    fun beginSmartSnippetEditor(editor: EditorInfo?) = smartSnippets.beginEditor(editor)
+    fun beginSmartSnippetEditor(editor: EditorInfo?, restarting: Boolean) = smartSnippets.beginEditor(editor,restarting)
     fun resumeSmartSnippetEditor(editor: EditorInfo?) = smartSnippets.resumeEditor(editor)
     fun onWindowHidden() {
         smartSnippets.windowHidden()
+        validatedText = null
+        stopScreenshotWork()
+        unregisterScreenshotObserver()
         releaseRecentClipboardAccessory()
     }
     fun onSmartSnippetTyping() = smartSnippets.onTyping()
@@ -102,6 +109,19 @@ class ClipboardHistoryManager(
         val candidate: SmartPastePolicy.Candidate?)
     private data class ClassifiedCopy(val clip: RecentClip.Text, val candidates: List<SmartPastePolicy.Candidate>)
     private var classifiedCopy: ClassifiedCopy? = null
+    private var validatedText: RecentClip.Text? = null
+    private fun acceptedOrdinaryText(text: String, timestamp: Long): Boolean {
+        val old = validatedText
+        if (old != null && old.timeStamp == timestamp && old.content == text) return true
+        validatedText = null
+        if (ClipboardEntityExtractor.excludeFromAutomaticHistory(text)) {
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PRIVACY_FILTER_REJECTED)
+            return false
+        }
+        if (timestamp > 0 && System.currentTimeMillis() - timestamp in 0L until RECENT_TIME_MILLIS)
+            validatedText = RecentClip.Text(text,timestamp)
+        return true
+    }
     private var activeDecision: SmartPastePolicy.Decision? = null
     private var pasteDeadline = 0L
     private var otpBlockedThrough = 0L
@@ -225,7 +245,7 @@ class ClipboardHistoryManager(
         extractionDialog = null
         dialog?.dismiss()
     }
-    private var cachedClipboardDao: ClipboardDao? = null
+    @Volatile private var cachedClipboardDao: ClipboardDao? = null
     // The IME can start before first unlock. Retry lazily after unlock instead of
     // permanently caching the expected locked-storage failure from onCreate().
     private val clipboardDao: ClipboardDao?
@@ -243,7 +263,22 @@ class ClipboardHistoryManager(
     private var lastProcessedImageUri: String? = null
     private val processedScreenshotUris = ArrayDeque<String>()
     private val screenshotInFlightUris = mutableSetOf<String>()
-    private val inaccessibleImageClipUris = mutableSetOf<String>()
+    private val screenshotScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var screenshotScan: Job? = null
+    private var screenshotScanPending = false
+    private var screenshotRetry: Runnable? = null
+    private data class ImageRetry(val attempts: Int, val notBefore: Long, val expires: Long, val retryable: Boolean)
+    private val imageRetries = LinkedHashMap<String, ImageRetry>()
+    @Volatile private var observedScreenshotEpoch = -1L
+    @Volatile private var observedScreenshotSince = 0L
+    @Volatile private var screenshotProtectedPeriod = false
+    @Volatile private var screenshotBlockedThrough = 0L
+    private var copiedImageRetry: Runnable? = null
+    private var copiedImageJob: Job? = null
+    @Volatile private var copyGeneration = 0L
+    private var observerFollowup: Runnable? = null
+    private data class SafBaseline(val observation: Long,val folder: Uri,val established: Long,val ids: Set<String>?)
+    @Volatile private var safBaseline: SafBaseline? = null
     @Volatile
     private var latestImageSuggestion: RecentClip.Image? = null
     @Volatile
@@ -258,8 +293,15 @@ class ClipboardHistoryManager(
     private val recoveryScreenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                screenshotProtectedPeriod = true
+                validatedText = null
+                latestImageSuggestion = null
+                latestScreenshotSuggestion = null
+                clearDecryptedHistory()
                 latinIME.invalidateAudioRecoveryForPrivacy()
                 smartSnippets.privacyBoundary()
+                stopScreenshotWork()
+                unregisterScreenshotObserver()
                 clearRecoveredTranscripts()
                 invalidateChrome()
                 releaseClipboardAccessory()
@@ -280,7 +322,10 @@ class ClipboardHistoryManager(
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(this)
         clipboardDao // attempt once now; getter retries on later access if still locked
-        GlobalScope.launch(Dispatchers.IO) { ClipboardImageVault.migrateExisting(latinIME.applicationContext) }
+        screenshotScope.launch {
+            ClipboardImageVault.migrateExisting(latinIME.applicationContext)
+            clipboardDao?.pruneOrphanImages()
+        }
         restoreProcessedScreenshotUris()
         // Migrate away from old preferences containing raw copied text/URI.
         ClipboardDismissalPreferences.removeLegacyRawContent(latinIME.prefs())
@@ -290,6 +335,8 @@ class ClipboardHistoryManager(
     }
 
     fun onDestroy() {
+        stopScreenshotWork()
+        screenshotScope.cancel()
         smartSnippets.privacyBoundary()
         releaseClipboardAccessory()
         setVoiceRecoveryChangeListener(null)
@@ -306,13 +353,17 @@ class ClipboardHistoryManager(
 
     private fun syncScreenshotObserver() {
         if (shouldObserveScreenshots()) registerScreenshotObserver()
-        else unregisterScreenshotObserver()
+        else {
+            stopScreenshotWork()
+            unregisterScreenshotObserver()
+        }
     }
 
     private fun shouldObserveScreenshots(): Boolean {
         val settings = latinIME.mSettings.current
         return settings.mClipboardHistoryEnabled
                 && settings.mShowScreenshotsInClipboard
+                && latinIME.isInputViewShown
                 && !isHistoryPrivate()
                 && (hasScreenshotFolderAccess() || hasScreenshotReadPermission())
     }
@@ -335,10 +386,20 @@ class ClipboardHistoryManager(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> Manifest.permission.READ_EXTERNAL_STORAGE
             else -> return true
         }
-        return PermissionsUtil.checkAllPermissionsGranted(latinIME, permission)
+        if (PermissionsUtil.checkAllPermissionsGranted(latinIME, permission)) return true
+        val partial = Build.VERSION.SDK_INT >= 34 && PermissionsUtil.checkAllPermissionsGranted(
+            latinIME, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+        if (partial) ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_ACCESS_PARTIAL)
+        return partial
     }
 
     private fun registerScreenshotObserver() {
+        val epoch = latinIME.editorGeneration()
+        if (observedScreenshotEpoch != epoch) {
+            observedScreenshotEpoch = epoch
+            observedScreenshotSince = System.currentTimeMillis()
+            safBaseline = null
+        }
         if (screenshotObserver != null) return
         
         screenshotObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -356,19 +417,27 @@ class ClipboardHistoryManager(
             }
         }
         
-        try {
-            latinIME.contentResolver.registerContentObserver(
-                imageCollectionUri(),
-                true,
-                screenshotObserver!!
-            )
-        } catch (e: Exception) {
-            screenshotObserver = null
-            Log.e("ClipboardHistoryManager", "Failed to register screenshot content observer", e)
+        val observer = screenshotObserver ?: return
+        var registered = false
+        val sources = mutableListOf(imageCollectionUri())
+        if (hasScreenshotFolderAccess()) runCatching {
+            val tree = Uri.parse(latinIME.prefs().getString(PREF_SCREENSHOTS_FOLDER_URI,null)!!)
+            sources.add(DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree)))
         }
+        for (source in sources.distinct()) try {
+            latinIME.contentResolver.registerContentObserver(source,true,observer)
+            registered = true
+        } catch (_: Exception) {
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_OBSERVER_FAILED)
+        }
+        if (registered) ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_OBSERVER_REGISTERED)
+        else screenshotObserver = null
     }
 
     private fun unregisterScreenshotObserver() {
+        observedScreenshotEpoch = -1L
+        observedScreenshotSince = 0L
+        safBaseline = null
         screenshotObserver?.let {
             try {
                 latinIME.contentResolver.unregisterContentObserver(it)
@@ -385,25 +454,80 @@ class ClipboardHistoryManager(
             return
         }
         checkForNewScreenshot()
+        // One event-owned followup covers providers that announce before publishing.
+        // No repeating timer or background gallery polling.
+        observerFollowup?.let { latinIME.mHandler.removeCallbacks(it) }
+        val epoch = latinIME.editorGeneration()
+        val task = Runnable {
+            observerFollowup = null
+            if (shouldObserveScreenshots() && epoch == latinIME.editorGeneration()) checkForNewScreenshot()
+        }
+        observerFollowup = task
+        latinIME.mHandler.postDelayed(task, 2000L)
+    }
+
+    private fun stopScreenshotWork() {
+        screenshotScanPending = false
+        copyGeneration++
+        copiedImageJob?.cancel()
+        copiedImageJob = null
+        observerFollowup?.let { latinIME.mHandler.removeCallbacks(it) }
+        observerFollowup = null
+        copiedImageRetry?.let { latinIME.mHandler.removeCallbacks(it) }
+        copiedImageRetry = null
+        screenshotRetry?.let { latinIME.mHandler.removeCallbacks(it) }
+        screenshotRetry = null
+        // Retain the canceled job until completion so a new editor cannot
+        // overlap a still-blocked provider operation.
+        screenshotScan?.cancel()
+        synchronized(imageRetries) { imageRetries.clear() }
+    }
+
+    private fun scheduleScreenshotRetry(epoch: Long) {
+        latinIME.mHandler.post {
+            if (!shouldObserveScreenshots() || epoch != latinIME.editorGeneration() || screenshotRetry != null) return@post
+            val task = Runnable {
+                screenshotRetry = null
+                if (shouldObserveScreenshots() && epoch == latinIME.editorGeneration()) checkForNewScreenshot()
+            }
+            screenshotRetry = task
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.IMAGE_RETRY_SCHEDULED)
+            latinIME.mHandler.postDelayed(task, 1500L)
+        }
+    }
+
+    // The longer window is limited to one continuously observed eligible editor.
+    // Do not infer protected-state provenance for older screenshots.
+    private fun screenshotDiscoverySince(now: Long): Long {
+        if (observedScreenshotEpoch != latinIME.editorGeneration() || observedScreenshotSince <= 0L) return now
+        return maxOf(observedScreenshotSince, screenshotBlockedThrough, now - 300_000L)
     }
 
     private fun checkForNewScreenshot() {
+        if (!shouldObserveScreenshots()) return
+        if (screenshotScan?.isCompleted == false) { screenshotScanPending = true; return }
         val editorEpoch = latinIME.editorGeneration()
-        GlobalScope.launch(Dispatchers.IO) {
+        val scan = screenshotScope.launch {
             try {
-                if (!shouldObserveScreenshots() || editorEpoch != latinIME.editorGeneration()) return@launch
-                val dao = clipboardDao
+                if (!isActive || !shouldObserveScreenshots() || editorEpoch != latinIME.editorGeneration()) return@launch
+                val dao = clipboardDao ?: return@launch
                 var processedAny = false
 
                 for (screenshot in queryRecentScreenshots().asReversed()) {
-                    if (!shouldObserveScreenshots() || editorEpoch != latinIME.editorGeneration()) break
-                    val uriString = screenshot.uri.toString()
-                    if (!claimScreenshotUri(uriString)) continue
+                    if (!isActive || !shouldObserveScreenshots() || editorEpoch != latinIME.editorGeneration()) break
+                    val uriString = screenshotToken(screenshotIdentity(screenshot.uri))
+                    if (!claimScreenshotUri(uriString)) {
+                        ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_DUPLICATE)
+                        continue
+                    }
+                    ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_DISCOVERED)
 
                     var processed = false
                     try {
-                        val timeStamp = screenshot.dateAdded * 1000L
-                        if (!ScreenshotSuggestionPolicy.isRecent(timeStamp, System.currentTimeMillis())) {
+                        val timeStamp = screenshot.captureTime
+                        val now = System.currentTimeMillis()
+                        if (timeStamp !in screenshotDiscoverySince(now)..now) {
+                            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_OUTSIDE_WINDOW)
                             continue
                         }
                         val imageClip = RecentClip.Image(
@@ -413,19 +537,21 @@ class ClipboardHistoryManager(
                             timeStamp = timeStamp
                         )
 
-                        val cachedUri = cacheImageClip(imageClip)
-                        if (cachedUri != null && dao != null && shouldObserveScreenshots()
-                            && editorEpoch == latinIME.editorGeneration()) {
-                            dao.addClip(
-                                timeStamp,
-                                false,
-                                encodeImageHistoryClip(cachedUri, imageClip.mimeType, imageClip.label)
-                            )
+                        val cachedUri = dao.storeImage(timeStamp, imageClip.mimeType, imageClip.label,
+                            { isActive && shouldObserveScreenshots() && editorEpoch == latinIME.editorGeneration() },
+                            { cacheImageClip(imageClip) })
+                        if (cachedUri != null) {
+                            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_SUCCESS)
                             val localScreenshot = imageClip.copy(uri = cachedUri)
-                            latestScreenshotSuggestion = localScreenshot
-                            rememberImageSuggestion(localScreenshot)
+                            if (ScreenshotSuggestionPolicy.isRecent(timeStamp, System.currentTimeMillis()) &&
+                                editorEpoch == latinIME.editorGeneration() && shouldObserveScreenshots()) {
+                                latestScreenshotSuggestion = localScreenshot
+                                rememberImageSuggestion(localScreenshot)
+                            }
                             processed = true
                             processedAny = true
+                        } else if (cachedUri == null && isActive && imageRetryPending(imageClip)) {
+                            scheduleScreenshotRetry(editorEpoch)
                         }
                     } catch (e: Exception) {
                         Log.w("ClipboardHistoryManager", "Failed processing screenshot (${e.javaClass.simpleName})")
@@ -438,20 +564,42 @@ class ClipboardHistoryManager(
                     refreshClipboardSuggestion()
                 }
             } catch (e: Exception) {
-                Log.e("ClipboardHistoryManager", "Failed checking for new screenshot", e)
+                Log.w("ClipboardHistoryManager", "Failed checking for new screenshot (${e.javaClass.simpleName})")
             }
         }
+        screenshotScan = scan
+        scan.invokeOnCompletion {
+            latinIME.mHandler.post {
+                if (screenshotScan !== scan) return@post
+                screenshotScan = null
+                val pending = screenshotScanPending
+                screenshotScanPending = false
+                if (pending && shouldObserveScreenshots()) checkForNewScreenshot()
+            }
+        }
+    }
+
+    private fun screenshotIdentity(uri: Uri): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            DocumentsContract.isDocumentUri(latinIME, uri)) {
+            return runCatching { MediaStore.getMediaUri(latinIME, uri)?.toString() }.getOrNull() ?: uri.toString()
+        }
+        return uri.toString()
     }
 
     private data class ScreenshotMedia(
         val uri: Uri,
         val mimeType: String,
-        val dateAdded: Long
+        val dateAdded: Long,
+        val captureTime: Long
     )
 
     private fun queryRecentScreenshotsFromSaf(treeUri: Uri): List<ScreenshotMedia> {
         val screenshots = mutableListOf<ScreenshotMedia>()
-        val recentSinceMillis = System.currentTimeMillis() - (SCREENSHOT_RECENT_WINDOW_SECONDS * 1000L)
+        val observation = observedScreenshotSince
+        val recentSinceMillis = screenshotDiscoverySince(System.currentTimeMillis())
+        val prior = safBaseline?.takeIf { it.observation == observation && it.folder == treeUri }
+        val baselineIds = if (prior == null) HashSet<String>() else null
         try {
             val docId = DocumentsContract.getTreeDocumentId(treeUri)
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
@@ -462,9 +610,6 @@ class ClipboardHistoryManager(
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED
             )
 
-            var newestDocId: String? = null
-            var newestMimeType: String? = null
-            var newestLastModified = 0L
 
             latinIME.contentResolver.query(
                 childrenUri,
@@ -479,39 +624,46 @@ class ClipboardHistoryManager(
                 val dateIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                 if (idIndex == -1 || mimeIndex == -1 || dateIndex == -1) return emptyList()
 
+                var checked = 0
+                var complete = true
                 while (cursor.moveToNext()) {
+                    if (checked++ >= MAX_SAF_ROWS_TO_CHECK) { complete = false; break }
+                    val childDocId = cursor.getString(idIndex) ?: continue
+                    baselineIds?.add(childDocId)
                     val name = if (nameIndex != -1) cursor.getString(nameIndex) else null
                     if (name != null && (name.startsWith(".") || name.contains(".pending", ignoreCase = true))) {
                         continue
                     }
-                    val childDocId = cursor.getString(idIndex) ?: continue
                     if (childDocId.contains("/.") || childDocId.contains(".pending", ignoreCase = true)) {
                         continue
                     }
                     val lastModified = cursor.getLong(dateIndex)
                     val mime = cursor.getString(mimeIndex)
-                    if (mime != null && ClipDescription.compareMimeTypes(mime, "image/*")) {
-                        if (lastModified > newestLastModified) {
-                            newestLastModified = lastModified
-                            newestDocId = childDocId
-                            newestMimeType = mime
-                        }
+                    if (lastModified >= recentSinceMillis && mime != null &&
+                        ClipDescription.compareMimeTypes(mime, "image/*")) {
+                        val document = DocumentsContract.buildDocumentUriUsingTree(treeUri,childDocId)
+                        // Modified time can be changed by copying/renaming an old private
+                        // screenshot. Require independent capture metadata, even after restart.
+                        val mapped = if (Build.VERSION.SDK_INT >= 29)
+                            runCatching { MediaStore.getMediaUri(latinIME,document) }.getOrNull() else null
+                        val mediaCapture = mapped?.let(::captureTimeForMedia)
+                        val now = System.currentTimeMillis()
+                        val captured = mediaCapture ?: prior?.ids?.let { ids ->
+                            ScreenshotCaptureWindow.admitsSafFallback(name.orEmpty(),childDocId !in ids,
+                                prior.established,lastModified,recentSinceMillis,now)
+                        } ?: continue
+                        if (!ScreenshotCaptureWindow.admits(captured, recentSinceMillis, now)) continue
+                        screenshots.add(ScreenshotMedia(document,
+                            normalizeImageMimeType(mime).mimeType, lastModified / 1000L, captured))
+                        screenshots.sortByDescending { it.dateAdded }
+                        if (screenshots.size > MAX_SCREENSHOT_ROWS_TO_CHECK) screenshots.removeAt(screenshots.lastIndex)
                     }
                 }
-            }
-
-            if (newestDocId != null && newestLastModified >= recentSinceMillis) {
-                val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, newestDocId)
-                screenshots.add(
-                    ScreenshotMedia(
-                        uri = documentUri,
-                        mimeType = normalizeImageMimeType(newestMimeType ?: "image/png").mimeType,
-                        dateAdded = newestLastModified / 1000L
-                    )
-                )
+                if (baselineIds != null && observation > 0L && observedScreenshotSince == observation)
+                    safBaseline = SafBaseline(observation,treeUri,System.currentTimeMillis(),if (complete) baselineIds else null)
             }
         } catch (e: Exception) {
-            Log.w("ClipboardHistoryManager", "Failed querying screenshots from SAF (${e.javaClass.simpleName})")
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_FOLDER_UNAVAILABLE)
         }
         return screenshots
     }
@@ -519,7 +671,10 @@ class ClipboardHistoryManager(
     private fun queryRecentScreenshots(): List<ScreenshotMedia> {
         val folderUriStr = latinIME.prefs().getString(PREF_SCREENSHOTS_FOLDER_URI, null)
         if (folderUriStr != null) {
-            val safResults = queryRecentScreenshotsFromSaf(Uri.parse(folderUriStr))
+            val safResults = if (hasScreenshotFolderAccess()) queryRecentScreenshotsFromSaf(Uri.parse(folderUriStr)) else {
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SCREENSHOT_FOLDER_UNAVAILABLE)
+                emptyList()
+            }
             if (safResults.isNotEmpty() || !hasScreenshotReadPermission()) {
                 return safResults
             }
@@ -528,16 +683,18 @@ class ClipboardHistoryManager(
         val projection = mutableListOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DATE_ADDED,
+            MediaStore.Images.Media.DATE_TAKEN,
             MediaStore.Images.Media.MIME_TYPE
         ).apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 add(MediaStore.Images.Media.RELATIVE_PATH)
+                add(MediaStore.Images.Media.VOLUME_NAME)
             } else {
                 @Suppress("DEPRECATION")
                 add(MediaStore.Images.Media.DATA)
             }
         }.toTypedArray()
-        val recentSinceSeconds = System.currentTimeMillis() / 1000L - SCREENSHOT_RECENT_WINDOW_SECONDS
+        val recentSinceSeconds = screenshotDiscoverySince(System.currentTimeMillis()) / 1000L
         val (selection, selectionArgs) = screenshotSelection(recentSinceSeconds)
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC, ${MediaStore.Images.Media._ID} DESC"
         val screenshots = mutableListOf<ScreenshotMedia>()
@@ -551,6 +708,9 @@ class ClipboardHistoryManager(
             val idIndex = cursor.getColumnIndex(MediaStore.Images.Media._ID)
             val dateIndex = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
             val mimeIndex = cursor.getColumnIndex(MediaStore.Images.Media.MIME_TYPE)
+            val takenIndex = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
+            val volumeIndex = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                cursor.getColumnIndex(MediaStore.Images.Media.VOLUME_NAME) else -1
             val pathIndex = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
             } else {
@@ -566,17 +726,31 @@ class ClipboardHistoryManager(
                 if (!isScreenshotPath(path)) continue
 
                 val id = cursor.getLong(idIndex)
-                val itemUri = ContentUris.withAppendedId(imageCollectionUri(), id)
+                val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && volumeIndex >= 0)
+                    cursor.getString(volumeIndex)?.let { MediaStore.Images.Media.getContentUri(it) } ?: imageCollectionUri()
+                else imageCollectionUri()
+                val itemUri = ContentUris.withAppendedId(collection, id)
+                val dateTaken = if (takenIndex >= 0) cursor.getLong(takenIndex) else 0L
+                if (!ScreenshotCaptureWindow.admits(dateTaken, screenshotDiscoverySince(System.currentTimeMillis()), System.currentTimeMillis())) continue
                 val mimeType = cursor.getString(mimeIndex)
                     ?.takeIf { ClipDescription.compareMimeTypes(it, "image/*") }
                     ?: latinIME.contentResolver.getType(itemUri)
                         ?.takeIf { ClipDescription.compareMimeTypes(it, "image/*") }
                     ?: continue
-                screenshots.add(ScreenshotMedia(itemUri, normalizeImageMimeType(mimeType).mimeType, cursor.getLong(dateIndex)))
+                screenshots.add(ScreenshotMedia(itemUri, normalizeImageMimeType(mimeType).mimeType, cursor.getLong(dateIndex), dateTaken))
             }
         }
         return screenshots
     }
+
+    private fun captureTimeForMedia(uri: Uri): Long? = runCatching {
+        latinIME.contentResolver.query(uri, arrayOf(MediaStore.Images.Media.DATE_TAKEN), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getLong(0).takeIf { time -> time > 0L } else null }
+    }.getOrNull()
+
+    private fun screenshotToken(identity: String): String =
+        MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     private fun imageCollectionUri(): Uri {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -672,8 +846,14 @@ class ClipboardHistoryManager(
 
             (persistedUris + listOfNotNull(migratedUri))
                 .takeLast(MAX_PROCESSED_SCREENSHOT_URIS)
-                .forEach { processedScreenshotUris.addLast(it) }
+                .map { if (it.matches(Regex("[a-f0-9]{64}"))) it else screenshotToken(it) }
+                .distinct().forEach { processedScreenshotUris.addLast(it) }
             lastProcessedImageUri = processedScreenshotUris.lastOrNull()
+            // Remove the historical raw URI preference values without changing dedup.
+            latinIME.prefs().edit {
+                putString(PREF_PROCESSED_SCREENSHOT_MEDIA_URIS, processedScreenshotUris.joinToString("\n"))
+                remove(PREF_LAST_SCREENSHOT_MEDIA_URI)
+            }
         }
     }
 
@@ -693,12 +873,19 @@ class ClipboardHistoryManager(
     ) {
         latinIME.prefs().edit {
             putString(PREF_PROCESSED_SCREENSHOT_MEDIA_URIS, processedUris.joinToString("\n"))
-            putString(PREF_LAST_SCREENSHOT_MEDIA_URI, latestUri)
+            remove(PREF_LAST_SCREENSHOT_MEDIA_URI)
             putLong(PREF_LAST_SCREENSHOT_DATE_ADDED, dateAdded)
         }
     }
 
     override fun onPrimaryClipChanged() {
+        ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.COPY_CALLBACK_RECEIVED)
+        validatedText = null
+        copyGeneration++
+        copiedImageJob?.cancel()
+        copiedImageJob = null
+        copiedImageRetry?.let { latinIME.mHandler.removeCallbacks(it) }
+        copiedImageRetry = null
         releaseClipboardAccessory()
         dismissExtraction()
         if (isHistoryPrivate()) {
@@ -716,6 +903,7 @@ class ClipboardHistoryManager(
     }
 
     fun updatePrimaryClip() {
+        ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.EDITOR_RECONCILIATION)
         if (!latinIME.mSettings.current.mClipboardHistoryEnabled) clearRecoveredTranscripts()
         if (isHistoryPrivate()) {
             // An absent editor is a normal hide/reopen; an actual protected
@@ -726,9 +914,22 @@ class ClipboardHistoryManager(
             syncScreenshotObserver()
             return
         }
+        if (screenshotProtectedPeriod) {
+            screenshotBlockedThrough = System.currentTimeMillis()
+            screenshotProtectedPeriod = false
+        }
         syncScreenshotObserver()
         if (shouldObserveScreenshots()) {
             checkForNewScreenshot()
+        } else {
+            // onStartInputView may precede the window's visible state.
+            val epoch = latinIME.editorGeneration()
+            latinIME.mHandler.post {
+                if (epoch == latinIME.editorGeneration() && shouldObserveScreenshots()) {
+                    syncScreenshotObserver()
+                    checkForNewScreenshot()
+                }
+            }
         }
         if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
             fetchPrimaryClip()
@@ -739,7 +940,11 @@ class ClipboardHistoryManager(
     fun onClipboardPrivacyBoundary() = suppressPrivateClipboardSuggestions()
 
     private fun suppressPrivateClipboardSuggestions() {
+        if (latinIME.currentInputEditorInfo != null || isDeviceLocked(latinIME)) screenshotProtectedPeriod = true
         smartSnippets.privacyBoundary()
+        validatedText = null
+        stopScreenshotWork()
+        unregisterScreenshotObserver()
         SmartPasteLearning.pause()
         invalidateChrome()
         releaseClipboardAccessory()
@@ -747,13 +952,14 @@ class ClipboardHistoryManager(
         ownedPrimaryClip = null
         latestImageSuggestion = null
         latestScreenshotSuggestion = null
-        removeClipboardSuggestion(recordDismissal = false)
+        releaseRecentClipboardAccessory()
     }
 
     private fun fetchPrimaryClip(clipChanged: Boolean = false) {
         try {
             if (isHistoryPrivate()) return
             val clipData = clipboardManager.primaryClip ?: run {
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.PRIMARY_CLIP_UNAVAILABLE)
                 if (clipChanged) latestImageSuggestion = null
                 return
             }
@@ -761,6 +967,7 @@ class ClipboardHistoryManager(
                     latinIME.currentInputEditorInfo,
                     latinIME.mSettings.current.mIncognitoModeEnabled,
                     ClipboardManagerCompat.getClipSensitivity(clipData.description) == true)) {
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.CLIP_MARKED_SENSITIVE)
                 latestImageSuggestion = null
                 return
             }
@@ -769,21 +976,71 @@ class ClipboardHistoryManager(
                 return
             }
             val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
-            if (latinIME.mSettings.current.mShowScreenshotsInClipboard) {
-                recentImageClip(clipData)?.let { imageClip ->
-                    val cachedUri = cacheImageClip(imageClip) ?: return
-                    clipboardDao?.addClip(timeStamp, false, encodeImageHistoryClip(cachedUri, imageClip.mimeType, imageClip.label))
-                    rememberImageSuggestion(imageClip.copy(uri = cachedUri))
+            // Explicit image copies belong to ordinary history independently of
+            // the optional automatic screenshot discovery feature.
+            if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
+                val reliableImageTimestamp = if (Build.VERSION.SDK_INT >= 26) clipData.description.timestamp else 0L
+                val imageTimestamp = if (reliableImageTimestamp > 0L) reliableImageTimestamp else if (clipChanged) timeStamp else 0L
+                recentImageClip(clipData,imageTimestamp)?.let { imageClip ->
+                    // The provider read, encryption and DB write run on the existing
+                    // lifecycle-owned worker, not on the keyboard touch thread.
+                    if (copiedImageJob?.isCompleted == false) return
+                    val epoch = latinIME.editorGeneration()
+                    val generation = copyGeneration
+                    copiedImageJob = screenshotScope.launch {
+                        val eligible = { isActive && !isHistoryPrivate() && generation == copyGeneration &&
+                            epoch == latinIME.editorGeneration() && latinIME.mSettings.current.mClipboardHistoryEnabled }
+                        try {
+                            val dao = clipboardDao ?: return@launch
+                            val cachedUri = dao.storeImage(timeStamp,imageClip.mimeType,imageClip.label,eligible) {
+                                cacheImageClip(imageClip)
+                            }
+                            latinIME.mHandler.post {
+                                if (generation != copyGeneration || epoch != latinIME.editorGeneration() || isHistoryPrivate()) return@post
+                                if (cachedUri != null) {
+                                    ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_SUCCESS)
+                                    rememberImageSuggestion(imageClip.copy(uri = cachedUri))
+                                    refreshClipboardSuggestion()
+                                } else if (imageRetryPending(imageClip) && copiedImageRetry == null) {
+                                    val retry = Runnable {
+                                        copiedImageRetry = null
+                                        if (generation == copyGeneration && !isHistoryPrivate() && latinIME.isInputViewShown &&
+                                            epoch == latinIME.editorGeneration()) fetchPrimaryClip()
+                                    }
+                                    copiedImageRetry = retry
+                                    latinIME.mHandler.postDelayed(retry,1500L)
+                                    ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.IMAGE_RETRY_SCHEDULED)
+                                }
+                            }
+                        } catch (_: Exception) {
+                            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_FAILED)
+                        }
+                    }
                     return
                 }
             }
             if (shouldReplaceLatestImageSuggestion(timeStamp, clipChanged)) {
                 latestImageSuggestion = null
             }
-            val content = ClipboardPrivacyPolicy.boundedPlainText(clipData) ?: return
-            if (ClipboardEntityExtractor.excludeFromAutomaticHistory(content) || isHistoryPrivate()) return
-            clipboardDao?.addClip(timeStamp, false, content)
+            val content = ClipboardPrivacyPolicy.boundedPlainText(clipData) ?: run {
+                val value = if (clipData.itemCount == 1) clipData.getItemAt(0).text else null
+                val reason = if (value != null && !ClipboardTextCapacity.accepts(value))
+                    ClipboardIssueDiagnostics.Reason.TEXT_SIZE_UNSUPPORTED
+                else ClipboardIssueDiagnostics.Reason.UNSUPPORTED_CLIP_FORMAT
+                ClipboardIssueDiagnostics.record(reason)
+                return
+            }
+            if (ClipboardIssueDiagnostics.isActive()) ClipboardIssueDiagnostics.record(
+                ClipboardIssueDiagnostics.Reason.TEXT_SIZE_ACCEPTED, content.length, ClipboardTextCapacity.encodedSize(content))
+            if (!acceptedOrdinaryText(content,timeStamp) || isHistoryPrivate()) return
+            val dao = clipboardDao ?: run {
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.DATABASE_UNAVAILABLE)
+                return
+            }
+            dao.addClip(timeStamp, false, content)
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_SUCCESS)
         } catch (e: Exception) {
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_FAILED)
             Log.w("ClipboardHistoryManager", "Failed to fetch primary clip safely (${e.javaClass.simpleName})")
         }
     }
@@ -964,7 +1221,7 @@ class ClipboardHistoryManager(
         when (action) {
             ClipboardPasteSafety.Action.REJECT -> return
             ClipboardPasteSafety.Action.INSERT -> {
-                latinIME.onClipboardTextInput(sourceText!!)
+                if (connection != null) showPasteOutcome(latinIME.commitClipboardText(sourceText!!,latinIME.editorGeneration(),connection))
                 return
             }
             ClipboardPasteSafety.Action.CONFIRM -> Unit
@@ -999,7 +1256,10 @@ class ClipboardHistoryManager(
                         else confirmedClip.getItemAt(0).text?.toString()
                     }
                         catch (_: Exception) { null }
-                    if (!confirmedText.isNullOrEmpty()) latinIME.onClipboardTextInput(confirmedText)
+                    if (!confirmedText.isNullOrEmpty()) {
+                        if (passwordPasteOnly) latinIME.onClipboardTextInput(confirmedText)
+                        else if (connection != null) showPasteOutcome(latinIME.commitClipboardText(confirmedText,expectedEpoch,connection))
+                    }
                 }
                 .create()
             val window = dialog.window ?: return
@@ -1029,6 +1289,11 @@ class ClipboardHistoryManager(
 
     fun restoreEntry(entry: ClipboardHistoryEntry, index: Int): Int {
         return if (canEditHistory()) clipboardDao?.restoreClip(entry, index) ?: -1 else -1
+    }
+
+    fun finalizeRemovedEntry(entry: ClipboardHistoryEntry) {
+        val dao = cachedClipboardDao ?: return
+        screenshotScope.launch { dao.finalizeDeletion(entry) }
     }
 
     fun sortHistoryEntries() {
@@ -1118,6 +1383,8 @@ class ClipboardHistoryManager(
     private fun isHistoryPrivate(): Boolean = isDeviceLocked(latinIME) ||
         latinIME.mSettings.current.mInputAttributes.mNoLearning ||
         latinIME.mSettings.current.mInputAttributes.mVaultPrivateEditor ||
+        WhatsAppVaultPolicy.isPrivateEditor(latinIME.prefs(),latinIME.currentInputEditorInfo) ||
+        helium314.keyboard.latin.settings.SecureAppsPolicy.isSecure(latinIME.prefs(),latinIME.currentInputEditorInfo?.packageName) ||
         !ClipboardPrivacyPolicy.mayPasteHistoryEntry(
             latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled)
 
@@ -1150,6 +1417,7 @@ class ClipboardHistoryManager(
     }
 
     private fun markClipDismissed(clip: RecentClip) {
+        ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SUGGESTION_DISMISSED)
         dontShowCurrentSuggestion = true
         dismissedClipTimestamp = clip.timeStamp
         dismissedClipIdentity = recentClipIdentity(clip)
@@ -1178,18 +1446,20 @@ class ClipboardHistoryManager(
         for (i in 0 until itemCount) {
             val item = getItemAt(i) ?: continue
             item.uri?.let { return it }
-            item.intent?.data?.let { return it }
         }
         return null
     }
 
-    private fun recentImageClip(clipData: android.content.ClipData): RecentClip.Image? {
-        if (clipData.itemCount == 0) return null
-        val uri = clipData.imageUri() ?: return null
+    private fun recentImageClip(clipData: android.content.ClipData, timestamp: Long): RecentClip.Image? {
+        if (timestamp <= 0L || clipData.itemCount != 1) return null
+        val item = clipData.getItemAt(0)
+        if (item.intent != null || item.text != null || item.htmlText != null) return null
+        val uri = item.uri ?: return null
         val description = clipData.description
         val descriptionMimeType = description?.imageMimeType()
             ?.takeUnless { it == "image/*" }
-        val resolverMimeType = latinIME.contentResolver.getType(uri)
+        if (uri.scheme != "content") return null
+        val resolverMimeType = runCatching { latinIME.contentResolver.getType(uri) }.getOrNull()
             ?.takeIf { ClipDescription.compareMimeTypes(it, "image/*") }
         val mimeType = descriptionMimeType ?: resolverMimeType ?: description?.imageMimeType()
             ?: return null
@@ -1203,12 +1473,15 @@ class ClipboardHistoryManager(
         } else {
             "Image"
         }
-        return RecentClip.Image(uri, normalizeImageMimeType(mimeType).mimeType, label, ClipboardManagerCompat.getClipTimestamp(clipData))
+        return RecentClip.Image(uri, normalizeImageMimeType(mimeType).mimeType, label, timestamp)
     }
 
     private fun rememberImageSuggestion(clip: RecentClip.Image) {
+        val prior = latestImageSuggestion
+        if (prior != null && prior.timeStamp >= clip.timeStamp) return
         latestImageSuggestion = clip
-        dontShowCurrentSuggestion = false
+        if (clip.timeStamp > dismissedClipTimestamp && (validatedText?.timeStamp ?: 0L) <= clip.timeStamp)
+            dontShowCurrentSuggestion = false
     }
 
     private fun shouldReplaceLatestImageSuggestion(timeStamp: Long, clipChanged: Boolean): Boolean {
@@ -1216,21 +1489,34 @@ class ClipboardHistoryManager(
         return clipChanged || timeStamp >= imageClip.timeStamp
     }
 
-    private fun recentTextClip(editorInfo: EditorInfo?): RecentClip.Text? {
+    private fun recentTextClip(editorInfo: EditorInfo?, forceRead: Boolean = false): RecentClip.Text? {
         if (isHistoryPrivate()) return null
         val editor = editorInfo ?: return null
         val dest = SmartPastePolicy.destination(editor)
         if (dest == SmartPastePolicy.Destination.UNSUPPORTED) return null
+        if (!forceRead && dest != SmartPastePolicy.Destination.OTP && Build.VERSION.SDK_INT >= 26) {
+            val cached = validatedText
+            if (cached != null && System.currentTimeMillis()-cached.timeStamp in 0L until RECENT_TIME_MILLIS) {
+                val description = runCatching { clipboardManager.primaryClipDescription }.getOrNull()
+                if (description != null && description.timestamp == cached.timeStamp &&
+                    ClipboardManagerCompat.getClipSensitivity(description) != true)
+                    return cached.takeUnless { isClipDismissed(it) }
+            }
+        }
         val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return null
         val content = ClipboardPrivacyPolicy.boundedPlainText(clip) ?: return null
         // A fallback read timestamp would let an ancient OTP or copy appear newly fresh.
         val timeStamp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) clip.description.timestamp else 0L
         val age = System.currentTimeMillis() - timeStamp
-        if (timeStamp <= 0L || age !in 0L until RECENT_TIME_MILLIS) return null
+        if (timeStamp <= 0L || age !in 0L until RECENT_TIME_MILLIS) {
+            validatedText = null
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SUGGESTION_EXPIRED)
+            return null
+        }
         if (dest == SmartPastePolicy.Destination.OTP) {
             if (timeStamp <= otpBlockedThrough || age >= 60_000L ||
                 SmartPastePolicy.copiedOtp(content) == null) return null
-        } else if (ClipboardEntityExtractor.excludeFromAutomaticHistory(content)) return null
+        } else if (!acceptedOrdinaryText(content,timeStamp)) return null
         return RecentClip.Text(content, timeStamp).takeUnless { isClipDismissed(it) }
     }
 
@@ -1259,14 +1545,15 @@ class ClipboardHistoryManager(
             ClipboardPrivacyPolicy.isPrivateEditor(editor, latinIME.mSettings.current.mIncognitoModeEnabled)) return null
         val supported = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(editor)
         if (supported.isEmpty()) return null
-        val clip = clipboardManager.primaryClip ?: return null
-        if (ClipboardManagerCompat.getClipSensitivity(clip.description) == true) return null
-        val timestamp = ClipboardManagerCompat.getClipTimestamp(clip)
-        if (System.currentTimeMillis() - timestamp >= RECENT_TIME_MILLIS) return null
-        val uri = clip.imageUri()?.takeIf { it.scheme == "content" } ?: return null
-        val mime = runCatching { latinIME.contentResolver.getType(uri) }.getOrNull() ?: return null
-        if (supported.none { ClipDescription.compareMimeTypes(mime, it) }) return null
-        return RichPaste(uri, mime, timestamp)
+        if (isHistoryPrivate()) return null
+        val recent = latestImageSuggestion ?: return null
+        if (recent == latestScreenshotSuggestion || recent.timeStamp <= 0L ||
+            System.currentTimeMillis() - recent.timeStamp !in 0L until RECENT_TIME_MILLIS) return null
+        if (supported.none { ClipDescription.compareMimeTypes(recent.mimeType, it) }) {
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.IMAGE_DESTINATION_UNSUPPORTED)
+            return null
+        }
+        return RichPaste(recent.uri, recent.mimeType, recent.timeStamp)
     }
 
     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
@@ -1278,11 +1565,14 @@ class ClipboardHistoryManager(
         }
         val dest = SmartPastePolicy.destination(editorInfo)
         val screenshot = if (dest == SmartPastePolicy.Destination.GENERAL) recentScreenshotPaste(editorInfo) else null
+        val copiedImage = if (dest == SmartPastePolicy.Destination.GENERAL) recentRichPaste(editorInfo) else null
+        val newestImage = listOfNotNull(screenshot,copiedImage).maxByOrNull { it.timestamp }
         val recentText = recentTextClip(editorInfo)
         val classification = recentText?.let { text ->
             classifiedCopy?.takeIf { it.clip == text } ?: ClassifiedCopy(text,
                 if (dest == SmartPastePolicy.Destination.OTP)
                     listOfNotNull(SmartPastePolicy.copiedOtp(text.content.toString()))
+                else if (validatedText == text) SmartPastePolicy.classifyValidated(text.content.toString())
                 else SmartPastePolicy.classify(text.content.toString()))
         }
         val candidateDecision = classification?.let { snapshot ->
@@ -1294,14 +1584,16 @@ class ClipboardHistoryManager(
             } else 0
             SmartPastePolicy.decide(snapshot.candidates, dest, age, latinIME.cachedSmartPasteSuffix(),
                 latinIME.smartPasteIsComposing(), bias,
-                age < CleanLinkPolicy.WINDOW_MS && CleanLinkPolicy.eligible(snapshot.clip.content.toString()))
+                age < CleanLinkPolicy.WINDOW_MS && snapshot.clip.content.length <= ClipboardEntityExtractor.MAX_CHARS &&
+                    CleanLinkPolicy.eligible(snapshot.clip.content.toString()))
         }
         // Never displace a newer eligible text item with an older screenshot.
         val clip = recentText?.takeIf { candidateDecision != null &&
-            (screenshot == null || screenshot.timestamp < it.timeStamp) }
+            (newestImage == null || newestImage.timestamp < it.timeStamp) }
         val decision = candidateDecision?.takeIf { clip != null }
+        if (decision != null) ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SUGGESTION_ELIGIBLE)
         val rich = if (clip == null && dest == SmartPastePolicy.Destination.GENERAL)
-            screenshot ?: recentRichPaste(editorInfo) else null
+            newestImage else null
         if (clip == null && rich == null) {
             releaseRecentClipboardAccessory()
             return null
@@ -1394,10 +1686,12 @@ class ClipboardHistoryManager(
                     markClipDismissed(clip)
                     releaseRecentClipboardAccessory()
                 } else {
-                    recordPasteDecision(true)
+                    val outcome = latinIME.commitClipboardText(clip.content.toString(),editorEpoch,connection)
+                    showPasteOutcome(outcome)
+                    if (!outcome.mayHaveDispatched) return@setOnClickListener
+                    if (outcome.verified) recordPasteDecision(true)
                     markClipDismissed(clip)
                     releaseRecentClipboardAccessory()
-                    latinIME.onClipboardTextInput(clip.content.toString())
                 }
             } else if (rich != null) {
                 if (!latinIME.commitKlipyContent(rich.uri, label.toString(), rich.mimeType)) return@setOnClickListener
@@ -1657,9 +1951,19 @@ class ClipboardHistoryManager(
         return root
     }
 
+    private fun imageRetryKey(clip: RecentClip.Image) = "${clip.timeStamp}:${clip.uri}"
+    private fun imageRetryPending(clip: RecentClip.Image): Boolean = synchronized(imageRetries) {
+        val retry = imageRetries[imageRetryKey(clip)] ?: return@synchronized false
+        retry.retryable && retry.attempts < 3 && SystemClock.elapsedRealtime() < retry.expires
+    }
     private fun cacheImageClip(clip: RecentClip.Image): Uri? {
-        val uriString = clip.uri.toString()
-        if (inaccessibleImageClipUris.contains(uriString)) return null
+        val uriString = imageRetryKey(clip)
+        val now = SystemClock.elapsedRealtime()
+        val previous = synchronized(imageRetries) {
+            imageRetries.entries.removeAll { it.value.expires <= now }
+            imageRetries[uriString]
+        }
+        if (previous != null && (!previous.retryable || previous.attempts >= 3 || now < previous.notBefore)) return null
 
         resolveOwnClipboardCacheFile(latinIME, clip.uri)?.let { cachedFile ->
             return if (ClipboardImageVault.ensureEncrypted(latinIME,cachedFile)) clip.uri else null
@@ -1667,21 +1971,48 @@ class ClipboardHistoryManager(
 
         val mimeInfo = normalizeImageMimeType(clip.mimeType)
         val clipboardDir = File(latinIME.cacheDir, "clipboard").apply { mkdirs() }
-        val imageFile = File(clipboardDir, cacheFileNameForSource(clip.uri, clip.timeStamp, mimeInfo.mimeType))
-        val ready = if (ClipboardImageVault.hasStored(imageFile)) ClipboardImageVault.ensureEncrypted(latinIME,imageFile)
-            else ClipboardImageVault.cache(latinIME,clip.uri,imageFile)
-        if (!ready) {
-            if (!isDeviceLocked(latinIME)) {
-                if (inaccessibleImageClipUris.size > 50) inaccessibleImageClipUris.clear()
-                inaccessibleImageClipUris.add(uriString)
+        val canonical = Uri.parse(screenshotIdentity(clip.uri))
+        val captured = if (canonical.authority == "media") captureTimeForMedia(canonical) else null
+        val imageFile = File(clipboardDir, cacheFileNameForSource(canonical, captured ?: clip.timeStamp, mimeInfo.mimeType))
+        val result = ClipboardImageVault.cacheResult(latinIME,clip.uri,imageFile)
+        ClipboardIssueDiagnostics.record(when (result) {
+            ClipboardImageVault.CacheResult.STORED -> ClipboardIssueDiagnostics.Reason.IMAGE_STORAGE_SUCCESS
+            ClipboardImageVault.CacheResult.TEMPORARILY_UNREADABLE -> ClipboardIssueDiagnostics.Reason.IMAGE_TEMPORARILY_UNREADABLE
+            ClipboardImageVault.CacheResult.PERMISSION_DENIED -> ClipboardIssueDiagnostics.Reason.SCREENSHOT_PERMISSION_DENIED
+            ClipboardImageVault.CacheResult.SIZE_UNSUPPORTED -> ClipboardIssueDiagnostics.Reason.IMAGE_SIZE_UNSUPPORTED
+            ClipboardImageVault.CacheResult.STORAGE_FAILED -> ClipboardIssueDiagnostics.Reason.IMAGE_STORAGE_FAILED
+        })
+        if (result != ClipboardImageVault.CacheResult.STORED) {
+            if (!isDeviceLocked(latinIME)) synchronized(imageRetries) {
+                val attempts = (previous?.attempts ?: 0) + 1
+                val retryable = result == ClipboardImageVault.CacheResult.TEMPORARILY_UNREADABLE
+                imageRetries[uriString] = ImageRetry(attempts, now + attempts * 500L, previous?.expires ?: now + 300_000L, retryable)
+                while (imageRetries.size > 32) imageRetries.remove(imageRetries.keys.first())
             }
             return null
         }
+        synchronized(imageRetries) { imageRetries.remove(uriString) }
         return FileProvider.getUriForFile(latinIME, "${latinIME.packageName}.fileprovider", imageFile)
     }
 
+    fun showPasteOutcome(outcome: ClipboardPasteTransaction.Outcome) {
+        val message = when (outcome) {
+            ClipboardPasteTransaction.Outcome.PARTIAL -> "Paste may be incomplete. Check the editor before trying again."
+            ClipboardPasteTransaction.Outcome.AMBIGUOUS -> "Paste delivery is uncertain. Check the editor before trying again."
+            ClipboardPasteTransaction.Outcome.REJECTED -> "Paste unavailable in this editor. Use Android Paste if the original copy is still current."
+            ClipboardPasteTransaction.Outcome.FAILED -> "Paste failed. Check the editor before trying again."
+            else -> null
+        }
+        if (message != null) latinIME.mKeyboardSwitcher.showToast(message,true)
+    }
     fun pasteHistoryEntry(entry: ClipboardHistoryEntry): ClipboardHistoryPasteOutcome {
         if (isHistoryPrivate()) return ClipboardHistoryPasteOutcome.REJECTED
+        if (!ClipboardImageHistoryClip.hasImageHistoryPrefix(entry.text)) {
+            val connection = latinIME.currentInputConnection ?: return ClipboardHistoryPasteOutcome.REJECTED
+            val result = latinIME.commitClipboardText(entry.text,latinIME.editorGeneration(),connection)
+            showPasteOutcome(result)
+            return if (result.mayHaveDispatched) ClipboardHistoryPasteOutcome.COMMITTED else ClipboardHistoryPasteOutcome.REJECTED
+        }
         val outcome = ClipboardHistoryPastePolicy.paste(entry.text) { clip ->
             latinIME.commitKlipyContent(clip.uri, clip.label, normalizeImageMimeType(clip.mimeType).mimeType)
         }
@@ -1693,7 +2024,7 @@ class ClipboardHistoryManager(
     }
 
     private fun currentTextSuggestionChanged(clip: RecentClip.Text): Boolean =
-        recentTextClip(latinIME.currentInputEditorInfo) != clip
+        recentTextClip(latinIME.currentInputEditorInfo,forceRead = true) != clip
 
     private fun removeClipboardSuggestion(recordDismissal: Boolean = true) {
         cancelChromeExpiry()
@@ -1723,6 +2054,7 @@ class ClipboardHistoryManager(
         private const val PREF_LAST_SCREENSHOT_DATE_ADDED = "clipboard_last_screenshot_date_added"
         private const val SCREENSHOT_RECENT_WINDOW_SECONDS = 60L
         private const val MAX_SCREENSHOT_ROWS_TO_CHECK = 10
+        private const val MAX_SAF_ROWS_TO_CHECK = 2000
         private const val MAX_PROCESSED_SCREENSHOT_URIS = 20
         private val SCREENSHOT_RELATIVE_PATHS = listOf(
             "Pictures/Screenshots/",

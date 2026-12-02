@@ -3,6 +3,7 @@ package helium314.keyboard.latin.brain
 
 import android.view.inputmethod.EditorInfo
 import helium314.keyboard.latin.ClipboardEntityExtractor
+import helium314.keyboard.latin.ClipboardTextCapacity
 import java.net.URI
 
 /** Deterministic local policy. No IO, editor queries, clipboard writes or content learning. */
@@ -69,8 +70,16 @@ object SmartPastePolicy {
 
     /** All offsets refer to the exact unmodified copy. Candidates are bounded; no network. */
     @JvmStatic fun classify(text: String): List<Candidate> {
-        if (text.isBlank() || text.length > ClipboardEntityExtractor.MAX_CHARS ||
+        if (!ClipboardTextCapacity.accepts(text) || text.isBlank() ||
             ClipboardEntityExtractor.excludeFromAutomaticHistory(text)) return emptyList()
+        return classifyValidated(text)
+    }
+
+    /** Only for the manager's current exact ordinary-text privacy receipt. */
+    internal fun classifyValidated(text: String): List<Candidate> {
+        if (text.isBlank()) return emptyList()
+        if (text.length > ClipboardEntityExtractor.MAX_CHARS)
+            return listOf(Candidate(Kind.TEXT, 0, text.length))
         val out = ArrayList<Candidate>()
         fun add(kind: Kind, start: Int, end: Int) {
             if (out.size < ClipboardEntityExtractor.MAX_ENTITIES && start >= 0 && end > start &&
@@ -132,7 +141,7 @@ object SmartPastePolicy {
         val lifetime = when {
             dest == Destination.OTP -> 60_000L
             strong -> 180_000L
-            else -> 60_000L
+            else -> 180_000L
         }
         if (age >= lifetime) return null
         val fresh = when { age < 15_000 -> 25; age < 60_000 -> 15; else -> 5 }
@@ -143,8 +152,9 @@ object SmartPastePolicy {
         val compatibility = if (strong) 35 else 30
         val intentScore = when { wanted -> 25; !activeTyping && age < 15_000 -> 25; !activeTyping -> 15; else -> 0 }
         val score = (compatibility + fresh + intentScore + 10 + learned.coerceIn(-5,5)).coerceIn(0,100)
-        if (score < 50 && !chromeEligible) return null
-        return Decision(candidate, dest, lifetime, score, chromeEligible || dest == Destination.OTP || score >= 80)
+        val idleGeneral = dest == Destination.GENERAL && !activeTyping && suffix.isEmpty()
+        if (score < 50 && !chromeEligible && !idleGeneral) return null
+        return Decision(candidate, dest, lifetime, score, chromeEligible || dest == Destination.OTP || idleGeneral || score >= 80)
     }
 }
 

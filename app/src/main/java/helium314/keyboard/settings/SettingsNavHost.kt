@@ -194,6 +194,7 @@ fun SettingsNavHost(
         composable(SettingsDestination.Reset) { ResetOnlyScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.Compatibility) { AdvancedSettingsScreen(onClickBack = ::goBack, section = "compatibility") }
         composable(SettingsDestination.Diagnostics) { AboutScreen(onClickBack = ::goBack, section = "diagnostics") }
+        composable(SettingsDestination.ClipboardDiagnostics) { helium314.keyboard.settings.screens.ClipboardIssueDiagnosticsScreen(onClickBack = ::goBack) }
         composable(SettingsDestination.TypingHub) {
             TypingSettingsHub(onClickBack = ::goBack, navigate = { navController.navigate(it) { launchSingleTop = true } })
         }
@@ -353,6 +354,7 @@ object SettingsDestination {
     const val TextTools = "text_tools"
     const val Reset = "reset_settings"
     const val Compatibility = "compatibility"
+    const val ClipboardDiagnostics = "clipboard_issue_diagnostics"
     const val Diagnostics = "diagnostics"
     const val TypingHub = "typing_hub"
     const val AdvancedHub = "advanced_hub"

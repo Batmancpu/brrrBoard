@@ -74,6 +74,7 @@ fun AboutScreen(
         SettingsWithoutKey.INLINE_VOICE,
         SettingsWithoutKey.VOICE_SERVICE,
         SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT,
+        SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS,
         SettingsWithoutKey.SAVE_LOG,
     )
     SearchSettingsScreen(
@@ -292,6 +293,11 @@ fun createAboutSettings(context: Context) = listOf(
             onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Links.ISSUES.toUri())) },
             icon = R.drawable.ic_brr_issue
         )
+    },
+    Setting(context, SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS,
+        R.string.clipboard_issue_diagnostics, R.string.clipboard_issue_diagnostics_summary) {
+        Preference(name = it.title, description = it.description,
+            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.ClipboardDiagnostics) })
     },
     Setting(context, SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT,
         if (BuildConfig.COMPATIBILITY_EDITION) R.string.compat_diagnostic_title else R.string.copy_diagnostic_report,

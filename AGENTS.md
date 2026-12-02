@@ -71,3 +71,13 @@ Never embed the maintainer's phone/accessory identity, personal paths, email, te
 ## Optical experiment retirement and idle lifecycle — owner decision 2026-12-02
 - Retire the top-edge optical experiment entirely; keep standard frosted material, Original Lift, and separate approved local panel/voice effects. Only migration may reference retired preference keys. Never reset explicit saved frost settings on upgrade. Convert effective nondefault light spread to legacy pixel radius; preserve valid original radius when the saved spread is the experiment default, and retain standard dark radius because dark spread was inactive in v1.0.444.
 - Cancel visual work and release transient view/compositor resources at real IME hide/detach/destroy; defer hidden preference-driven redraws until show. Preserve event-driven clipboard history, privacy boundaries, offline voice cleanup and model caching. Do not claim measured zero power consumption from source checks or CI alone.
+
+## Clipboard reliability invariants (BRR-CLIPBOARD-MASTER-20261202)
+- Ordinary exact-text capture, bounded entity parsing, encrypted storage, backup, and IPC delivery are separate budgets. Never use an entity-parser limit as a general clipboard size limit.
+- Preserve existing encryption keys, AAD and stable IDs; no plaintext fallback. Authenticate migrated image ciphertext before removing an old copy. Keep durable encrypted history outside evictable cache without changing logical provider identities.
+- Automatic screenshot collection requires existing permissions, explicit opt-in and eligible lifecycle; do not infer protected-state provenance. Never expose raw clipboard text, images, URI, paths, or identifiers in diagnostics.
+- An accepted input transaction is not proof of full insertion. Do not retry ambiguous or partial writes automatically. Verify exact-source builds and signer before publication; source candidates are not releases.
+
+
+## Clipboard master follow-up (2026-12-02)
+- Owner accepts physical-device testing responsibility. Automatic screenshot recovery must not admit images with unproven capture time from unobserved/private windows; explicit copies remain available independently. Preserve encrypted rows, pins, canonical URI/AAD, and undo references. Finalize undo and sweep only unreferenced app-owned old images; fail closed on unknown retained metadata. Never bypass exact-SHA CI or original signer.

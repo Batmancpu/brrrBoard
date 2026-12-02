@@ -21,11 +21,18 @@ public final class EncryptedClipboardFileProvider extends FileProvider {
         try { return ClipboardImageVault.clipboardPath(c,uri); }
         catch (Exception e) { throw new SecurityException("Invalid provider path"); }
     }
+    private void requireRecipient(File file) {
+        final int uid = android.os.Binder.getCallingUid();
+        final String pkg = uid == android.os.Process.myUid() ? null : getCallingPackage();
+        if (!ClipboardImageVault.recipientAllowed(file,uid,pkg))
+            throw new SecurityException("Clipboard image delivery expired");
+    }
     @NonNull @Override public ParcelFileDescriptor openFile(@NonNull Uri uri,@NonNull String mode)
             throws FileNotFoundException {
         File file=clipboard(uri);
         if(file==null) return super.openFile(uri,mode);
         if(!"r".equals(mode)) throw new SecurityException("Clipboard image is read-only");
+        requireRecipient(file);
         try { return ClipboardImageVault.openRead(getContext(),file); }
         catch (Exception e) { throw new FileNotFoundException("Clipboard image unavailable"); }
     }
@@ -37,6 +44,7 @@ public final class EncryptedClipboardFileProvider extends FileProvider {
             @Nullable String selection,@Nullable String[] args,@Nullable String sortOrder) {
         File file=clipboard(uri);
         if(file==null) return super.query(uri,projection,selection,args,sortOrder);
+        requireRecipient(file);
         final long size;
         try { size=ClipboardImageVault.plainSize(getContext(),file); }
         catch (Exception e) { throw new SecurityException("Clipboard image unavailable"); }

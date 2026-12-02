@@ -279,6 +279,7 @@ class SettingsContainer(context: Context) {
             SettingsWithoutKey.CUSTOM_EMOJI_FONT to setOf("custom", "emoji", "font", "import", "apple"),
             SettingsWithoutKey.LOAD_GESTURE_LIB to setOf("custom", "swipe", "gesture", "library", "import", "glide"),
             "compat_battery_settings" to setOf("battery", "optimization", "power", "saver", "blur"),
+            SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS to setOf("clipboard", "screenshot", "image", "picture", "copy", "paste", "long prompt", "missing clipboard", "smart paste", "smart snippet", "encrypted clipboard"),
             SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT to setOf("log", "logs", "crash", "diagnostics", "report", "error"),
             SettingsWithoutKey.BRAIN_PAGE to
                 setOf("prediction", "predictive", "emoji", "learning", "correction", "suggestion",
@@ -359,6 +360,7 @@ object SettingsWithoutKey {
     const val REPORT_ISSUE = "report_issue"
     const val INLINE_VOICE = "inline_voice"
     const val VOICE_SERVICE = "voice_service"
+    const val CLIPBOARD_ISSUE_DIAGNOSTICS = "clipboard_issue_diagnostics"
     const val COPY_DIAGNOSTIC_REPORT = "copy_diagnostic_report"
     const val SAVE_LOG = "save_log"
     const val BACKUP_RESTORE = "backup_restore"
