@@ -4,11 +4,11 @@
   "changes": [
     {
       "title": "Verified editing recovery",
-      "detail": "Typed bounded selected cut/delete, grouped deletion, verified clipboard paste and non-draft dictation receipts, Repaste and custom contextual vector assets."
+      "detail": "Typed bounded selection cut/delete, grouped deletion, clipboard paste, voice insertion and changed-word correction/replacement receipts, Repaste and contextual vector assets."
     },
     {
       "title": "Voice accessory lifecycle",
-      "detail": "Separate short presentation deadlines from saved audio retention and expose saved audio in Clipboard. Candidate only; remaining acceptance gates outstanding."
+      "detail": "Separate short presentation deadlines from saved audio retention; explicit saved audio entry in Clipboard. Candidate only; remaining gates outstanding."
     }
   ]
 }

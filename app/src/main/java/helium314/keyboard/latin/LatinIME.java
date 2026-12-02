@@ -550,6 +550,8 @@ public class LatinIME extends InputMethodService implements
     }
 
     public void invalidateAudioRecoveryForPrivacy() {
+        mInputLogic.clearNativeSelectionReceipt();
+        mInputLogic.cancelContextDeleteBurst();
         clearContextualRepaste();
         mInputLogic.clearVerifiedEdits();
         mOfflineDictation.invalidatePrivateRecovery();
@@ -1684,6 +1686,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        mInputLogic.clearNativeSelectionReceipt();
         clearContextualRepaste();
         BrContextLmExperiment.clearContextCache();
         helium314.keyboard.latin.brain.BrainPerformanceMetrics
@@ -2315,6 +2318,9 @@ public class LatinIME extends InputMethodService implements
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
             mClipboardHistoryManager.onSmartSnippetSelectionChanged(newSelStart,newSelEnd);
             updateSelectionToolsAccessory(newSelStart, newSelEnd);
+            if(newSelStart!=newSelEnd) mInputLogic.observeContextSelection(newSelStart,newSelEnd);
+            else if(userSelectionChanged) mInputLogic.observeNativeSelectionDeletion(oldSelStart,oldSelEnd,newSelStart,newSelEnd);
+            else mInputLogic.clearNativeSelectionReceipt();
         }
         if (userSelectionChanged) {
             cancelBackspacePresentation();
@@ -2906,14 +2912,20 @@ public class LatinIME extends InputMethodService implements
      * An unavailable or stale receipt is ambiguous, never permission to delete saved audio. */
     boolean commitFinalVoiceWithReceipt(final String text, final boolean replaceVoiceDraft,
             final InputConnection connection, final long epoch, final int start) {
+        return commitFinalVoiceWithReceipt(text,replaceVoiceDraft,connection,epoch,start,
+                replaceVoiceDraft ? null : mInputLogic.captureContextEdit());
+    }
+    boolean commitFinalVoiceWithReceipt(final String text, final boolean replaceVoiceDraft,
+            final InputConnection connection, final long epoch, final int start,
+            final InputLogic.ContextEditCapture capture) {
         if (connection == null || connection != getCurrentInputConnection()
                 || epoch != editorGeneration() || !isInputViewShown()) return false;
-        final InputLogic.ContextEditCapture capture = replaceVoiceDraft ? null : mInputLogic.captureContextEdit();
         mInputLogic.mConnection.resetVoiceCommitReceipt();
         onFinalizedVoiceTextInput(text, replaceVoiceDraft);
         final boolean verified=voiceCommitVerified(text, connection, epoch, start);
         if (verified) {
-            mInputLogic.finishContextEdit(capture,text,InputLogic.ContextEditKind.DICTATION);
+            final String inserted=mInputLogic.mConnection.getExpectedSelectionStart()==start+text.length()+1 ? " "+text : text;
+            mInputLogic.finishContextEdit(capture,inserted,InputLogic.ContextEditKind.DICTATION);
             rememberVoiceRepaste(text,epoch,connection);
         }
         return verified;
@@ -2947,8 +2959,9 @@ public class LatinIME extends InputMethodService implements
                             || surrounding.getOffset() + surrounding.getSelectionStart() != expected) return false;
                 }
             }
-            final CharSequence actual = connection.getTextBeforeCursor(text.length(), 0);
-            return actual != null && text.contentEquals(actual);
+            final String inserted=expected==start+text.length()+1 ? " "+text : text;
+            final CharSequence actual = connection.getTextBeforeCursor(inserted.length(), 0);
+            return actual != null && inserted.contentEquals(actual);
         } catch (RuntimeException unavailable) { return false; }
     }
 
@@ -3244,6 +3257,8 @@ public class LatinIME extends InputMethodService implements
 
     /** Manual incognito switch: forget any unfinished cross-mode swipe receipts. */
     void clearPendingPrivateLearning() {
+        mInputLogic.clearNativeSelectionReceipt();
+        mInputLogic.cancelContextDeleteBurst();
         clearContextualRepaste();
         mOfflineDictation.invalidatePrivateRecovery();
         if (mSuggestionStripView != null) mSuggestionStripView.clearEditorAccessory();
@@ -3973,6 +3988,8 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void resetSuggestionOrigin() {
+        mInputLogic.clearNativeSelectionReceipt();
+        mInputLogic.cancelContextDeleteBurst();
         clearContextualRepaste();
         mSuggestionOrigin.resetEditor();
         mHandler.removeCallbacks(mSettleExternalHostEdit);

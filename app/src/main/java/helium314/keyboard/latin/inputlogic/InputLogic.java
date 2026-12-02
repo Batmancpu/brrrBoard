@@ -410,6 +410,30 @@ public final class InputLogic {
             return new ContextEditCapture(start,end,selected.toString(),pre.toString(),post.toString(),epoch,ic);
         } catch(RuntimeException ignored) { return null; }
     }
+    private ContextEditCapture captureWordReplacement(String replacement, String separator) {
+        if (!mWordComposer.isComposingWord() || mWordComposer.isResumed()
+                || mWordComposer.isCursorFrontOrMiddleOfComposingWord() || !mLatinIME.mayUseContextualEditing()) return null;
+        final String typed=mWordComposer.getTypedWord();
+        final int caret=mConnection.getExpectedSelectionEnd();
+        final android.view.inputmethod.InputConnection ic=mLatinIME.getCurrentInputConnection();
+        final long epoch=mLatinIME.editorGeneration();
+        if(typed==null || typed.isEmpty() || typed.equals(replacement) || typed.length()>512 ||
+                caret<typed.length() || caret!=mConnection.getExpectedSelectionStart() || ic==null) return null;
+        try {
+            final CharSequence left=ic.getTextBeforeCursor(typed.length()+EditorEditJournal.CONTEXT,0);
+            final CharSequence right=ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0);
+            if(left==null || right==null || left.length()<typed.length() ||
+                    left.length()>typed.length()+EditorEditJournal.CONTEXT || right.length()>EditorEditJournal.CONTEXT
+                    || !left.toString().endsWith(typed) || ic!=mLatinIME.getCurrentInputConnection()
+                    || epoch!=mLatinIME.editorGeneration() || caret!=mConnection.getExpectedSelectionEnd()
+                    || caret!=mConnection.getExpectedSelectionStart()) return null;
+            final int start=caret-typed.length();
+            // The separator is a user-entered character; Undo correction restores it, not the
+            // pre-keypress composition state. Only publish after exact final readback.
+            return new ContextEditCapture(start,caret,typed+separator,
+                    left.subSequence(0,left.length()-typed.length()).toString(),right.toString(),epoch,ic);
+        } catch(RuntimeException ignored) { return null; }
+    }
     /** Only accept exact post-mutation readback, never replay an uncertain host commit. */
     public boolean finishContextEdit(ContextEditCapture c,String after,ContextEditKind kind) {
         if(c==null || after==null || after.length()>2048 || c.before.equals(after)
@@ -427,6 +451,42 @@ public final class InputLogic {
         return true;
     }
 
+    private ContextEditCapture mNativeSelection;
+    private String mNativeSelectionRight;
+    private long mNativeSelectionAt;
+    public void clearNativeSelectionReceipt() {
+        mNativeSelection=null;mNativeSelectionRight=null;mNativeSelectionAt=0;
+    }
+    /** Capture only an explicit non-empty selection, never periodically read the editor. */
+    public void observeContextSelection(int start,int end) {
+        clearNativeSelectionReceipt();
+        if(start<0 || end<=start || end-start>2048) return;
+        final ContextEditCapture c=captureContextEdit();
+        if(c==null || c.start!=start || c.end!=end) return;
+        try {
+            final CharSequence right=c.connection.getTextAfterCursor(64,0);
+            if(right==null || right.length()>64 || !right.toString().startsWith(c.suffix)) return;
+            mNativeSelection=c;mNativeSelectionRight=right.toString();mNativeSelectionAt=SystemClock.elapsedRealtime();
+        } catch(RuntimeException ignored) { clearNativeSelectionReceipt(); }
+    }
+    public void observeNativeSelectionDeletion(int oldStart,int oldEnd,int start,int end) {
+        final ContextEditCapture c=mNativeSelection;
+        final String right=mNativeSelectionRight;
+        final long age=SystemClock.elapsedRealtime()-mNativeSelectionAt;
+        clearNativeSelectionReceipt();
+        if(c==null || right==null || age<0 || age>=30_000L || oldStart!=c.start || oldEnd!=c.end
+                || start!=end || start!=c.start || c.connection!=mLatinIME.getCurrentInputConnection()
+                || c.epoch!=mLatinIME.editorGeneration() || !mLatinIME.mayUseContextualEditing()) return;
+        try {
+            final CharSequence live=c.connection.getTextAfterCursor(c.before.length()+64,0);
+            // A mere selection collapse still has the selected text in front of the caret.
+            // Equal/repeated boundary contents are ambiguous; do not offer an undo then.
+            if(live==null || live.toString().startsWith(c.before+right) ||
+                    !live.toString().startsWith(right) ||
+                    (right.length()<64 && !live.toString().equals(right))) return;
+            finishContextEdit(c,"",ContextEditKind.DELETION);
+        } catch(RuntimeException ignored) { /* unsupported host: no offer */ }
+    }
     private ContextEditCapture mDeleteBurst;
     private String mDeleteBurstPrefix;
     public void beginContextDeleteBurst() {
@@ -454,7 +514,7 @@ public final class InputLogic {
         if(offset==0 && end!=0) return; // Cannot verify a bounded prefix for the whole deletion.
         final String removed=before.substring(offset);
         final String prefix=before.substring(Math.max(0,offset-EditorEditJournal.CONTEXT),offset);
-        if(removed.codePointCount(0,removed.length())<12 && removed.trim().split("\\\\s+").length<2) return;
+        if(removed.codePointCount(0,removed.length())<12 && removed.trim().split("\\s+").length<2) return;
         if(!editContextMatches(c.connection,prefix,"",c.suffix)) return;
         final long now=SystemClock.elapsedRealtime();
         if(mEditJournal.remember(end,removed,"",prefix,c.suffix,now,c.epoch,c.connection,ContextEditKind.DELETION)) {
@@ -603,6 +663,16 @@ public final class InputLogic {
             }
             mConnection.commitText(to,1);
             if(editContextMatches(ic,e.prefix(),to,e.suffix())) {
+                if(e.kind==ContextEditKind.CORRECTION) {
+                    clearCorrectionRecall();
+                    mLastComposedWord=LastComposedWord.NOT_A_COMPOSED_WORD;
+                    if(!redo && to.length()>1 && from.length()>1) {
+                        final String original=to.substring(0,to.length()-1);
+                        final String corrected=from.substring(0,from.length()-1);
+                        if(CorrectionSessionMemory.isWord(original) && CorrectionSessionMemory.isWord(corrected))
+                            rememberRejectedCorrection(tx.getSettingsValues(),original,corrected);
+                    }
+                }
                 mEditJournal.applied(redo);
                 publishVerifiedEditAccessory(!redo);
             } else clearVerifiedEdits();
@@ -995,9 +1065,12 @@ public final class InputLogic {
             return inputTransaction;
         }
 
+        final ContextEditCapture replacement = !isInlineEmojiSearchAction() ?
+                captureWordReplacement(suggestion,"") : null;
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
                 LastComposedWord.NOT_A_SEPARATOR);
         mConnection.endBatchEdit();
+        if(replacement!=null) finishContextEdit(replacement,suggestion,ContextEditKind.REPLACEMENT);
         // Don't allow cancellation of manual pick
         mLastComposedWord.deactivate();
         // Space state must be updated before calling updateShiftState
@@ -1189,6 +1262,7 @@ public final class InputLogic {
     public InputTransaction onCodeInput(final SettingsValues settingsValues,
             @NonNull final Event event, final int keyboardShiftMode,
             final String currentKeyboardScript, final LatinIME.UIHandler handler) {
+        clearNativeSelectionReceipt();
         if(event.getKeyCode()!=KeyCode.DELETE) cancelContextDeleteBurst();
         if (event.getKeyCode()!=KeyCode.UNDO && event.getKeyCode()!=KeyCode.REDO) clearVerifiedEdits();
         if (!mRecallMemory.isEmpty() || mRecallCandidate != null) {
@@ -2031,12 +2105,22 @@ public final class InputLogic {
             resetEntireInputState(mConnection.getExpectedSelectionStart(),
                     mConnection.getExpectedSelectionEnd(), true /* clearSuggestionStrip */);
         }
+        ContextEditCapture correctionCapture=null;
+        String correctedWord=null;
+        String correctionSeparator="";
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
             if (settingsValues.mAutoCorrectEnabled && !isInlineEmojiSearchAction()) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
+                final SuggestedWordInfo candidate=mWordComposer.getAutoCorrectionOrNull();
+                if(candidate!=null && separator.length()==1 && !mWordComposer.isBatchMode()) {
+                    correctionSeparator=separator;
+                    correctionCapture=captureWordReplacement(candidate.mWord,separator);
+                }
                 commitCurrentAutoCorrection(settingsValues, separator, handler);
+                if(correctionCapture!=null && mLastComposedWord.mCommittedWord!=null)
+                    correctedWord=mLastComposedWord.mCommittedWord.toString();
                 inputTransaction.setDidAutoCorrect();
             } else {
                 commitTyped(settingsValues, StringUtils.newSingleCodePointString(codePoint));
@@ -2137,6 +2221,9 @@ public final class InputLogic {
             }
         }
 
+        if(correctionCapture!=null && correctedWord!=null &&
+                !correctionCapture.before.equals(correctedWord+correctionSeparator))
+            finishContextEdit(correctionCapture,correctedWord+correctionSeparator,ContextEditKind.CORRECTION);
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
     }
 

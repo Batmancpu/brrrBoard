@@ -44,6 +44,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     private var originalSelectionEnd = -1
     private var autoSendOnComplete = false
     private var composingVoiceDraft = ""
+    private var originalUndoCapture: helium314.keyboard.latin.inputlogic.InputLogic.ContextEditCapture? = null
     private var liveDraftRejected = false
     private var generation = 0L
 
@@ -98,6 +99,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         originalEditorGeneration = ime.editorGeneration()
         originalSelectionStart = start
         originalSelectionEnd = end
+        originalUndoCapture=ime.mInputLogic.captureContextEdit()
         autoSendOnComplete = holdToTalk && VoiceGesturePreferences.isHoldAutoSendEnabled(ime) &&
             !Settings.getValues().mIncognitoModeEnabled
         footer = currentFooter
@@ -220,7 +222,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             val insert = outcome == VoiceTranscriptDeliveryPolicy.Outcome.INSERT
             val verified = if (insert) {
                 recovery.partialWritten() // Dispatch can become ambiguous even before a host receipt.
-                runCatching { ime.commitFinalVoiceWithReceipt(phrase, hadLiveDraft, connection, originalEditorGeneration, originalSelectionStart) }.getOrDefault(false)
+                runCatching { ime.commitFinalVoiceWithReceipt(phrase, hadLiveDraft, connection, originalEditorGeneration, originalSelectionStart,originalUndoCapture) }.getOrDefault(false)
             } else false
             if (insert) VoiceStopMetrics.dispatchReturned()
             finish(OfflineDictationExit.OTHER, clearDraft = !insert,
@@ -300,6 +302,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         originalEditorGeneration = -1L
         originalSelectionStart = -1
         originalSelectionEnd = -1
+        originalUndoCapture=null
         autoSendOnComplete = false
         statusFooter?.showDictationActive(false)
         statusFooter?.showDictationProcessing(false)
