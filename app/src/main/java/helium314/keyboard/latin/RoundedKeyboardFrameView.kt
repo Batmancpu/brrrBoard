@@ -23,6 +23,7 @@ import androidx.core.graphics.ColorUtils
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.PanelGlassOverlayView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
+import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
@@ -70,45 +71,49 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     // frame (including its rows/footer/inset), never a guessed dp offset.
     private val nativeTypingFrame = KeyboardViewportHeightMemory()
     private val staticDustOverlay = StaticSparkleDustOverlay()
-    private var sharedEmojiAction: PanelGlassOverlayView? = null
-    private var sharedEmojiFooter: PanelGlassOverlayView? = null
+    private var sharedLowerAction: PanelGlassOverlayView? = null
+    private var sharedLowerFooter: PanelGlassOverlayView? = null
 
-    private fun setSharedEmojiGlass(action: PanelGlassOverlayView?, footer: PanelGlassOverlayView?) {
-        if (sharedEmojiAction === action && sharedEmojiFooter === footer) return
-        sharedEmojiAction?.setSharedHost(null)
-        sharedEmojiFooter?.setSharedHost(null)
-        sharedEmojiAction = action
-        sharedEmojiFooter = footer
+    private fun setSharedLowerGlass(action: PanelGlassOverlayView?, footer: PanelGlassOverlayView?) {
+        if (sharedLowerAction === action && sharedLowerFooter === footer) return
+        sharedLowerAction?.setSharedHost(null)
+        sharedLowerFooter?.setSharedHost(null)
+        sharedLowerAction = action
+        sharedLowerFooter = footer
         action?.setSharedHost(this, owner = true)
         footer?.setSharedHost(this)
     }
 
-    private fun drawSharedEmojiGlass(canvas: Canvas) {
+    private fun drawSharedLowerGlass(canvas: Canvas) {
         val emoji = findViewById<EmojiPalettesView>(R.id.emoji_palettes_view)
+        val clipboard = findViewById<ClipboardHistoryView>(R.id.clipboard_history_view)
         val footer = findViewById<BoardFooterView>(R.id.board_footer)
-        val actionGlass = if (canvas.isHardwareAccelerated && emoji?.visibility == View.VISIBLE &&
-            emoji.isShown && emoji.alpha == 1f && !emoji.isSearchMode &&
-            emoji.translationX == 0f && emoji.translationY == 0f &&
-            emoji.scaleX == 1f && emoji.scaleY == 1f && footer?.visibility == View.VISIBLE &&
-            footer.alpha == 1f)
-            emoji.findViewById<PanelGlassOverlayView>(R.id.emoji_bottom_glass) else null
-        val footerGlass = if (actionGlass != null) footer?.emojiGlassForSharedFrame() else null
+        fun stable(view: View?): Boolean = view != null && view.isAttachedToWindow &&
+            view.isShown && view.alpha == 1f && view.translationX == 0f &&
+            view.translationY == 0f && view.scaleX == 1f && view.scaleY == 1f
+        val actionGlass = if (canvas.isHardwareAccelerated && stable(footer)) {
+            when {
+                stable(emoji) && emoji != null && !emoji.isSearchMode ->
+                    emoji.findViewById<PanelGlassOverlayView>(R.id.emoji_bottom_glass)
+                stable(clipboard) && clipboard != null && clipboard.glassBrowseSource() != null ->
+                    clipboard.findViewById<PanelGlassOverlayView>(R.id.clipboard_bottom_glass)
+                else -> null
+            }
+        } else null
+        val footerGlass = if (actionGlass != null) footer?.lowerGlassForSharedFrame() else null
         val sharedHeight = if (actionGlass != null && footerGlass != null)
             actionGlass.sharedHeightWith(footerGlass) else 0
         if (sharedHeight <= 0 || actionGlass == null || footerGlass == null) {
-            setSharedEmojiGlass(null, null)
+            setSharedLowerGlass(null, null)
             return
         }
-        setSharedEmojiGlass(actionGlass, footerGlass)
+        setSharedLowerGlass(actionGlass, footerGlass)
         actionGlass.drawShared(canvas, this, sharedHeight)
     }
     private val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.PREF_KEYBOARD_CORNER_RADIUS) {
             cachedRadiusPx = -1f
             invalidateOutline()
-            postInvalidateOnAnimation()
-        } else if (key == Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE) {
-            // The actual IME stays open: re-render only its edge reflection.
             postInvalidateOnAnimation()
         }
     }
@@ -245,7 +250,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        setSharedEmojiGlass(null, null)
+        setSharedLowerGlass(null, null)
         glassLighting.close()
         super.onDetachedFromWindow()
         context.prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
@@ -294,7 +299,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
             staticDustOverlay.clear()
         }
         glassLighting.drawBed(canvas)
-        drawSharedEmojiGlass(canvas)
+        drawSharedLowerGlass(canvas)
         super.dispatchDraw(canvas)
         drawTopGlassHighlight(canvas)
     }
@@ -306,20 +311,16 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         val radius = (if (cachedRadiusPx >= 0f) cachedRadiusPx else keyboardCornerRadiusPx())
             .coerceAtMost(width / 2f)
         val density = resources.displayMetrics.density
-        if (radius <= density && !opticalHostBlurActive) return
+        if (radius <= density) return
 
         val isDark = KeyboardTheme.isDarkThemeActive(context)
-        val baseAlpha = if (opticalHostBlurActive) (if (isDark) 25 else 55) else if (isDark) 0x52 else 0x92
-        val style = (KeyboardTheme.livePreviewHighlightStyle ?: context.prefs().getInt(
-            Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
-            Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE
-        )).coerceIn(0, 3)
+        val baseAlpha = if (isDark) 0x52 else 0x92
 
         if (highlightShaderWidth != width) {
             highlightShaders.clear()
             highlightShaderWidth = width
         }
-        // Every style is an OPEN reflection, never a border around the slab.
+        // Original Lift is an OPEN reflection, never a border around the slab.
         // Fade out before the very left/right edges so the specular reflection
         // cannot form the former bright vertical corner streak.
         fun reflection(path: Path, lineDp: Float, alpha: Int, softSides: Boolean = true) {
@@ -345,57 +346,14 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
 
         val edge = density / 2f
         topHighlightPath.reset()
-        if (opticalHostBlurActive && style == 0) {
-            // The native slab's default rim follows its rounded contour. Three
-            // low-alpha stroke widths approximate a soft 2–3dp inward falloff.
-            if (radius > density) {
-                topHighlightPath.moveTo(edge, radius)
-                topHighlightPath.arcTo(edge, edge, 2f * radius - edge, 2f * radius - edge, 180f, 90f, false)
-                topHighlightPath.lineTo(width - radius, edge)
-                topHighlightPath.arcTo(width - 2f * radius + edge, edge, width - edge, 2f * radius - edge, 270f, 90f, false)
-            } else {
-                topHighlightPath.moveTo(edge, edge)
-                topHighlightPath.lineTo(width - edge, edge)
-            }
-            reflection(topHighlightPath, 5f, if (isDark) 3 else 5)
-            reflection(topHighlightPath, 2.5f, if (isDark) 4 else 7)
-            reflection(topHighlightPath, .9f, if (isDark) 18 else 43)
-            return
-        }
-        when (style) {
-            0 -> {
-                // Original Lift (DEFAULT): first-ever quadratic glint from
-                // a271e5a. Only its outer tips fade, keeping the slab illusion
-                // without turning the reflection into a closed perimeter.
-                topHighlightPath.moveTo(edge, radius)
-                topHighlightPath.quadTo(edge, edge, radius, edge)
-                topHighlightPath.lineTo(width - radius, edge)
-                topHighlightPath.quadTo(width - edge, edge, width - edge, radius)
-                reflection(topHighlightPath, 1f, baseAlpha)
-            }
-            1 -> {
-                // Soft Horizon: a wide, low-energy top glint without side arcs.
-                topHighlightPath.moveTo(width * 0.10f, 1.4f * density)
-                topHighlightPath.lineTo(width * 0.90f, 1.4f * density)
-                reflection(topHighlightPath, 2.8f, (baseAlpha * 0.64f).toInt())
-            }
-            2 -> {
-                // Studio Glints: a quiet full sheen plus an offset specular stroke.
-                topHighlightPath.moveTo(width * 0.13f, edge)
-                topHighlightPath.lineTo(width * 0.87f, edge)
-                reflection(topHighlightPath, 0.85f, (baseAlpha * 0.75f).toInt())
-                topHighlightPath.reset()
-                topHighlightPath.moveTo(width * 0.29f, 2.2f * density)
-                topHighlightPath.lineTo(width * 0.68f, 2.2f * density)
-                reflection(topHighlightPath, 1.4f, (baseAlpha * 0.46f).toInt())
-            }
-            else -> {
-                // Quiet Edge: barely-there centered lift, no curved side streaks.
-                topHighlightPath.moveTo(width * 0.23f, edge)
-                topHighlightPath.lineTo(width * 0.77f, edge)
-                reflection(topHighlightPath, 0.8f, (baseAlpha * 0.65f).toInt())
-            }
-        }
+        // Original Lift (DEFAULT): first-ever quadratic glint from
+        // a271e5a. Only its outer tips fade, keeping the slab illusion
+        // without turning the reflection into a closed perimeter.
+        topHighlightPath.moveTo(edge, radius)
+        topHighlightPath.quadTo(edge, edge, radius, edge)
+        topHighlightPath.lineTo(width - radius, edge)
+        topHighlightPath.quadTo(width - edge, edge, width - edge, radius)
+        reflection(topHighlightPath, 1f, baseAlpha)
     }
 
     private fun keyboardCornerRadiusPx(): Float {
@@ -426,7 +384,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         val alpha = if (KeyboardTheme.isDarkThemeActive(context)) {
             prefs.getFloat(
                 Settings.PREF_FROSTED_DUST_ALPHA_NIGHT,
-                prefs.getFloat(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA_NIGHT)
+                Defaults.PREF_FROSTED_DUST_ALPHA_NIGHT
             )
         } else {
             prefs.getFloat(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA)

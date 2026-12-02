@@ -560,9 +560,10 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             KeyboardTheme.isDarkThemeActive(context))
     }
 
-    /** Only normal Emoji Browse may share the lower frame underlay. */
-    internal fun emojiGlassForSharedFrame(): PanelGlassOverlayView? =
-        glass.takeIf { snippetNavigationOwner == null && requestedEmojiGlass &&
+    /** Normal Emoji and Clipboard Browse may share the bounded lower underlay. */
+    internal fun lowerGlassForSharedFrame(): PanelGlassOverlayView? =
+        glass.takeIf { snippetNavigationOwner == null &&
+            (requestedEmojiGlass || requestedGlassSource?.id == R.id.clipboard_list) &&
             requestedGlassSource != null && it.visibility == VISIBLE }
 
     /** The expanded workspace borrows the real footer without mutating its normal controls. */
@@ -576,6 +577,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             microphone.visibility = INVISIBLE
             applyPanelGlassSource(null,false)
             refreshPrivateGestureAvailability(); reconcileMicPulse()
+            (parent as? RoundedKeyboardFrameView)?.glassLighting?.requestGeometry()
         }
         snippetNavigation?.let { removeView(it) }
         snippetNavigation = controls
@@ -592,6 +594,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         microphone.visibility = if(requestedMicVisible) VISIBLE else INVISIBLE
         applyPanelGlassSource(requestedGlassSource,requestedEmojiGlass)
         refreshPrivateGestureAvailability(); reconcileMicPulse(); invalidate()
+        (parent as? RoundedKeyboardFrameView)?.glassLighting?.requestGeometry()
     }
     override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
         if (snippetNavigationOwner != null && child !== snippetNavigation) return false
@@ -915,6 +918,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             else -> 0
         }
         if (renderedPrimaryIconMode != primaryIconMode || emojiButton.drawable == null) {
+            // ImageView owns exactly one drawable. Clear the previous artwork
+            // before installing the canonical ABC or returning to the smile.
+            emojiButton.setImageDrawable(null)
             when (primaryIconMode) {
                 1 -> emojiButton.setImageResource(R.drawable.ic_board_abc)
                 2 -> emojiButton.setImageResource(R.drawable.ic_chevron_down)

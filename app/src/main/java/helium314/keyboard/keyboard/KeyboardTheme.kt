@@ -67,10 +67,6 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         var livePreviewValues: FrostedLiveValues? = null
 
-        /** Transient Settings preview; never persisted before Apply. */
-        @Volatile
-        var livePreviewHighlightStyle: Int? = null
-
         @JvmStatic
         fun isDarkThemeActive(context: Context): Boolean {
             if (themeOverride == "dark") return true
@@ -121,51 +117,9 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         fun supportedTheme(themeName: String?): String =
             if (themeName != null && themeName in boardThemes) themeName else THEME_FROSTED_GLASS
 
-        private fun migrateBoardThemePreferences(prefs: SharedPreferences) {
-            val migrateActionAccent = !prefs.getBoolean(PREF_ACTION_ACCENT_DEFAULT_MIGRATED, false)
-            val migrateNeutralDefaults = !prefs.getBoolean(PREF_FROSTED_NEUTRAL_DEFAULTS_MIGRATED, false)
-            val migrateKeycapContrast = !prefs.getBoolean(PREF_FROSTED_KEYCAP_CONTRAST_MIGRATED, false)
-            if (!migrateActionAccent && !migrateNeutralDefaults && !migrateKeycapContrast) return
-            val legacyColorDefaults = listOf(
-                Triple(Settings.PREF_FROSTED_SATURATION, 250, Defaults.PREF_FROSTED_SATURATION),
-                Triple(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, 398, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY),
-                Triple(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, 500, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY),
-                Triple(Settings.PREF_FROSTED_SATURATION_NIGHT, 250, Defaults.PREF_FROSTED_SATURATION_NIGHT),
-                Triple(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, 0, Defaults.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT),
-                Triple(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, 72, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT),
-            )
-            prefs.edit {
-                if (migrateActionAccent) {
-                    // Enable once on upgrade per owner request; later explicit off remains valid.
-                    putBoolean(Settings.PREF_THEME_ACTION_TINT,
-                        FrostAccentRoles.actionTintAfterMigration(false,
-                            prefs.getBoolean(Settings.PREF_THEME_ACTION_TINT, Defaults.PREF_THEME_ACTION_TINT)))
-                    putBoolean(PREF_ACTION_ACCENT_DEFAULT_MIGRATED, true)
-                }
-                if (migrateKeycapContrast) {
-                    // Change only the previously shipped *default* keycap opacity.
-                    // User-selected translucency remains authoritative; background
-                    // translucency is NEVER touched by this migration.
-                    if (prefs.getInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, 98) == 98) {
-                        putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY)
-                    }
-                    if (prefs.getInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, 93) == 93) {
-                        putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT)
-                    }
-                    putBoolean(PREF_FROSTED_KEYCAP_CONTRAST_MIGRATED, true)
-                }
-                if (migrateNeutralDefaults) {
-                    // Replace only values that still equal the previous shipped defaults.
-                    // Preserve any frosted-glass values the owner actually customized.
-                    legacyColorDefaults.forEach { (key, previousDefault, neutralDefault) ->
-                        if (prefs.contains(key) && prefs.getInt(key, previousDefault) == previousDefault) {
-                            putInt(key, neutralDefault)
-                        }
-                    }
-                    putBoolean(PREF_FROSTED_NEUTRAL_DEFAULTS_MIGRATED, true)
-                }
-            }
-        }
+        // The historical neutral-profile migration is superseded by the
+        // dark-only recovery. Re-running it could overwrite an explicitly
+        // chosen light value or shared action tint on older installations.
 
         val STYLES = arrayOf(STYLE_DEFAULT, STYLE_MATERIAL, STYLE_HOLO, STYLE_ROUNDED, STYLE_CIRCLE)
 
@@ -225,7 +179,7 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         fun getColorsForCurrentTheme(context: Context): Colors {
             val prefs = context.prefs()
-            migrateBoardThemePreferences(prefs)
+            GlassProfileRecovery.ensure(context, prefs)
             val isNight = SettingsActivity.forceNight ?: ResourceUtils.isNight(context.resources)
 
             val themeName = SettingsActivity.forceTheme ?: if (isNight)

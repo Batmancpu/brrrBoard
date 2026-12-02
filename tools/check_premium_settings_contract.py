@@ -36,8 +36,18 @@ assert "Settings.PREF_SOUND_ON" in ADAPTERS and "Settings.PREF_VIBRATE_ON" in AD
 assert "SettingsWithoutKey.BACKUP_RESTORE" in FOCUSED
 for name in ("KeyboardHub", "InteractionsHub", "ToolsHub", "GlassEditor", "Size", "Correction", "Suggestions", "Writing", "TextTools", "Reset", "Diagnostics", "Compatibility"):
     assert f"composable(SettingsDestination.{name})" in NAV, name
-assert "livePreviewHighlightStyle = selectedHighlightStyle" in GLASS
-assert "KeyboardTheme.livePreviewHighlightStyle = null" in GLASS
+# Original Lift is now the sole renderer; the retired preview UI must not return.
+FRAME = (SETTINGS.parent / "latin/RoundedKeyboardFrameView.kt").read_text()
+HIGHLIGHT = FRAME.split("private fun drawTopGlassHighlight", 1)[1].split("\n    private fun ", 1)[0]
+assert "livePreviewHighlightStyle" not in GLASS and "startAtHighlight" not in GLASS
+assert "PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE" not in HIGHLIGHT
+assert "opticalHostBlurActive" not in HIGHLIGHT
+assert "0x52" in HIGHLIGHT and "0x92" in HIGHLIGHT
+assert "quadTo" in HIGHLIGHT and "0.04f" in HIGHLIGHT and "0.96f" in HIGHLIGHT
+assert "keyboard_glass_highlight_dialog" not in (SETTINGS / "screens/AppearanceScreen.kt").read_text()
+assert "GlassProfileRecovery.lightResetBaseline" in GLASS
+assert "glassBrowseSource()" in (SETTINGS.parent / "latin/InputView.java").read_text()
+assert "glassKeyboardSurface()" in (SETTINGS.parent / "latin/BoardGlassLighting.kt").read_text()
 assert "WorkspaceSettings.destination(key, originalRouteFor(key))" in SEARCH
 assert "fun breadcrumbFor" in SEARCH and "fun routeFor" in SEARCH
 assert "import helium314.keyboard.latin.R" in SEARCH, "Resource ID use requires generated R import"

@@ -65,6 +65,7 @@ import helium314.keyboard.keyboard.FrostedLiveValues
 import helium314.keyboard.keyboard.OpticalGlassOptions
 import helium314.keyboard.keyboard.OpticalGlassPolicy
 import helium314.keyboard.keyboard.OpticalGlassPreferences
+import helium314.keyboard.keyboard.GlassProfileRecovery
 import kotlin.math.roundToInt
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
@@ -100,7 +101,6 @@ private data class FrostedSettingsSnapshot(
 fun FrostedGlassAdjustDialog(
     hazeState: HazeState,
     onDismissRequest: () -> Unit,
-    startAtHighlight: Boolean = false,
     hasBackdropSource: Boolean = true
 ) {
     val context = LocalContext.current
@@ -109,13 +109,17 @@ fun FrostedGlassAdjustDialog(
     val contentScrollState = rememberScrollState()
     val density = LocalDensity.current
 
-    // The previous reflection deep link opens the Surface tab directly.
     var editorSection by remember { mutableIntStateOf(0) }
 
     var activeProfile by remember { mutableStateOf(if (helium314.keyboard.latin.utils.ResourceUtils.isNight(context.resources)) "dark" else "light") }
 
 
-    val glassPrefs = remember(prefs) { GlassStudioPreferences(prefs.all) }
+    val glassPrefs = remember(prefs) {
+        GlassProfileRecovery.ensure(context, prefs)
+        GlassStudioPreferences(prefs.all)
+    }
+    val lightResetBaseline = remember(prefs) { GlassProfileRecovery.lightResetBaseline(context) }
+    val displayDensity = context.resources.displayMetrics.density
     // 1. Snapshot the initial state when the dialog opens
     val initialSnapshot = remember {
         val legacyDustAlpha = glassPrefs.float(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA, 1f, 10f)
@@ -131,7 +135,7 @@ fun FrostedGlassAdjustDialog(
                 dustAlpha = legacyDustAlpha.coerceIn(1f, 10f)
             ),
             dark = FrostedProfileSnapshot(
-                optics = OpticalGlassPreferences.saved(prefs.all, true),
+                optics = OpticalGlassPreferences.saved(prefs.all, true, displayDensity),
                 keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, 0, 255),
                 bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, 0, 255),
                 colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT, 0, 100),
@@ -140,7 +144,7 @@ fun FrostedGlassAdjustDialog(
                 alphabetVibrancy = glassPrefs.int(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, Defaults.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, 0, 500),
                 dustAlpha = glassPrefs.float(
                     Settings.PREF_FROSTED_DUST_ALPHA_NIGHT,
-                    legacyDustAlpha, 1f, 10f
+                    Defaults.PREF_FROSTED_DUST_ALPHA_NIGHT, 1f, 10f
                 ).coerceIn(1f, 10f)
             ),
             dustEnabled = glassPrefs.boolean(Settings.PREF_FROSTED_DUST_ENABLED, Defaults.PREF_FROSTED_DUST_ENABLED)
@@ -149,28 +153,18 @@ fun FrostedGlassAdjustDialog(
 
     // 2. The temporary live state for the sliders
     var snapshot by remember { mutableStateOf(initialSnapshot) }
-    var lighting by remember { mutableStateOf(helium314.keyboard.latin.GlassLightingOptions(
-        glassPrefs.boolean("pref_glass_accent_bleed", true),
-        glassPrefs.int("pref_glass_accent_intensity", 45, 0, 100),
-        glassPrefs.boolean("pref_glass_ruby_harmony", false),
-        glassPrefs.boolean("pref_glass_mic_bleed", true))) }
+    val initialLighting = remember {
+        helium314.keyboard.latin.GlassLightingOptions(
+            glassPrefs.boolean("pref_glass_accent_bleed", true),
+            glassPrefs.int("pref_glass_accent_intensity", 45, 0, 100),
+            glassPrefs.boolean("pref_glass_ruby_harmony", false),
+            glassPrefs.boolean("pref_glass_mic_bleed", true))
+    }
+    var lighting by remember { mutableStateOf(initialLighting) }
     var isSaved by remember { mutableStateOf(false) }
     var previewTouched by remember { mutableStateOf(false) }
-    // Edge reflection uses a transient renderer override; Cancel/process death writes nothing.
-    val initialHighlightStyle = remember {
-        glassPrefs.int(Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
-            Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE, 0, 3)
-    }
-    var selectedHighlightStyle by remember { mutableIntStateOf(initialHighlightStyle) }
-
-    fun previewHighlightStyle(style: Int) {
-        selectedHighlightStyle = style.coerceIn(0, 3)
-        if (selectedHighlightStyle == initialHighlightStyle && !previewTouched) return
-        previewTouched = true
-        KeyboardTheme.livePreviewHighlightStyle = selectedHighlightStyle
-        LatinIME.getInstance()?.requestFrostedLivePreviewRefresh()
-    }
-
+    var lightResetRequested by remember { mutableStateOf(false) }
+    var darkResetRequested by remember { mutableStateOf(false) }
 
     fun previewLighting(next: helium314.keyboard.latin.GlassLightingOptions) {
         lighting=next
@@ -200,28 +194,44 @@ fun FrostedGlassAdjustDialog(
     }
 
     fun writeSnapshotToPrefs(values: FrostedSettingsSnapshot, wallpaperUri: String?) {
-        prefs.edit()
-            .also { OpticalGlassPreferences.persist(it, false, values.light.optics) }
-            .putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, values.light.keyTransparency)
-            .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY, values.light.bgTransparency)
-            .putInt(Settings.PREF_FROSTED_COLOR_BLEND, values.light.colorBlend)
-            .putInt(Settings.PREF_FROSTED_SATURATION, values.light.saturation)
-            .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, values.light.specialVibrancy)
-            .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, values.light.alphabetVibrancy)
-            .putFloat(Settings.PREF_FROSTED_DUST_ALPHA, values.light.dustAlpha.coerceIn(1f, 10f))
-            .also { OpticalGlassPreferences.persist(it, true, values.dark.optics) }
-            .putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, values.dark.keyTransparency)
-            .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, values.dark.bgTransparency)
-            .putInt(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, values.dark.colorBlend)
-            .putInt(Settings.PREF_FROSTED_SATURATION_NIGHT, values.dark.saturation)
-            .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, values.dark.specialVibrancy)
-            .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, values.dark.alphabetVibrancy)
-            .putFloat(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT, values.dark.dustAlpha.coerceIn(1f, 10f))
-            .putBoolean(Settings.PREF_FROSTED_DUST_ENABLED, values.dustEnabled)
-            .putInt(Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE, selectedHighlightStyle)
-            .also { lighting.persist(it) }
-            .also { editor -> if (wallpaperUri == null) editor.remove("pref_frosted_preview_wallpaper_uri") else editor.putString("pref_frosted_preview_wallpaper_uri", wallpaperUri) }
-            .apply()
+        val editor = prefs.edit()
+        // Do not materialize or rewrite the opposite profile merely because Apply
+        // was used in the active one. Shared controls are persisted only if edited.
+        if (values.light != initialSnapshot.light || lightResetRequested) {
+            OpticalGlassPreferences.persist(editor, false, values.light.optics)
+            editor.putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, values.light.keyTransparency)
+                .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY, values.light.bgTransparency)
+                .putInt(Settings.PREF_FROSTED_COLOR_BLEND, values.light.colorBlend)
+                .putInt(Settings.PREF_FROSTED_SATURATION, values.light.saturation)
+                .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY, values.light.specialVibrancy)
+                .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, values.light.alphabetVibrancy)
+                .putFloat(Settings.PREF_FROSTED_DUST_ALPHA, values.light.dustAlpha.coerceIn(1f, 10f))
+            if (lightResetRequested) {
+                editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS, lightResetBaseline.legacyRadius)
+                editor.putString(Settings.PREF_THEME_COLORS, lightResetBaseline.theme)
+            }
+        }
+        if (values.dark != initialSnapshot.dark || darkResetRequested) {
+            OpticalGlassPreferences.persist(editor, true, values.dark.optics)
+            editor.putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, values.dark.keyTransparency)
+                .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, values.dark.bgTransparency)
+                .putInt(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, values.dark.colorBlend)
+                .putInt(Settings.PREF_FROSTED_SATURATION_NIGHT, values.dark.saturation)
+                .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, values.dark.specialVibrancy)
+                .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, values.dark.alphabetVibrancy)
+                .putFloat(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT, values.dark.dustAlpha.coerceIn(1f, 10f))
+            if (darkResetRequested) editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT,
+                Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT)
+        }
+        if (values.dustEnabled != initialSnapshot.dustEnabled)
+            editor.putBoolean(Settings.PREF_FROSTED_DUST_ENABLED, values.dustEnabled)
+        // These controls intentionally remain shared, not part of a profile reset.
+        if (lighting != initialLighting) lighting.persist(editor)
+        if (wallpaperUri != (prefs.all["pref_frosted_preview_wallpaper_uri"] as? String)) {
+            if (wallpaperUri == null) editor.remove("pref_frosted_preview_wallpaper_uri")
+            else editor.putString("pref_frosted_preview_wallpaper_uri", wallpaperUri)
+        }
+        editor.apply()
     }
 
     fun requestFinalFrostedSync() {
@@ -260,7 +270,6 @@ fun FrostedGlassAdjustDialog(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                KeyboardTheme.livePreviewHighlightStyle = null
                 KeyboardTheme.themeOverride = null
                 KeyboardTheme.livePreviewValues = null
                 OpticalGlassPreferences.preview = null
@@ -268,7 +277,6 @@ fun FrostedGlassAdjustDialog(
                 if (previewTouched) requestFinalFrostedSync()
             } else if (event == Lifecycle.Event.ON_RESUME && previewTouched && !isSaved) {
                 KeyboardTheme.themeOverride = activeProfile
-                KeyboardTheme.livePreviewHighlightStyle = selectedHighlightStyle
                 helium314.keyboard.latin.GlassLightingOptions.preview=lighting
                 applyLivePreview(if (activeProfile == "light") snapshot.light else snapshot.dark)
             }
@@ -278,7 +286,6 @@ fun FrostedGlassAdjustDialog(
             lifecycleOwner.lifecycle.removeObserver(observer)
             helium314.keyboard.settings.SettingsActivity.isTopBarHidden = false
             // Nothing was persisted by a preview, including reflections.
-            KeyboardTheme.livePreviewHighlightStyle = null
 
             // Clear spoofing state
             KeyboardTheme.themeOverride = null
@@ -474,78 +481,8 @@ fun FrostedGlassAdjustDialog(
                             onSelected = { editorSection = it })
                         when (editorSection) {
                             0 -> {
-                        Text("Light & reflection", style = MaterialTheme.typography.titleMedium,
+                        Text("Light & material", style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.keyboard_highlight_style_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.keyboard_highlight_style_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
-                            )
-                            val highlightStyles = listOf(
-                                Triple(0, stringResource(R.string.keyboard_highlight_classic),
-                                    stringResource(R.string.keyboard_highlight_classic_detail)),
-                                Triple(1, stringResource(R.string.keyboard_highlight_soft),
-                                    stringResource(R.string.keyboard_highlight_soft_detail)),
-                                Triple(2, stringResource(R.string.keyboard_highlight_studio),
-                                    stringResource(R.string.keyboard_highlight_studio_detail)),
-                                Triple(3, stringResource(R.string.keyboard_highlight_quiet),
-                                    stringResource(R.string.keyboard_highlight_quiet_detail))
-                            )
-                            highlightStyles.chunked(2).forEach { rowStyles ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowStyles.forEach { style ->
-                                        val chosen = selectedHighlightStyle == style.first
-                                        OutlinedButton(
-                                            onClick = {
-                                                previewHighlightStyle(style.first)
-                                                focusRequester.requestFocus()
-                                            },
-                                            modifier = Modifier.weight(1f).height(74.dp),
-                                            shape = RoundedCornerShape(SettingsVisuals.groupRadius),
-                                            border = androidx.compose.foundation.BorderStroke(
-                                                if (chosen) 2.dp else 1.dp,
-                                                if (chosen) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.outlineVariant
-                                            ),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                containerColor = if (chosen)
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                                                else Color.Transparent
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 7.dp)
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(
-                                                    text = style.second,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = style.third,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 2
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
 
                         // 1. Wallpaper Picker Row (styled like a slider row, placed first)
                         Row(
@@ -637,7 +574,11 @@ fun FrostedGlassAdjustDialog(
                                 onValueChange = { value -> updateCurrentProfile {
                                     it.copy(optics = it.optics.copy(spreadDp = OpticalGlassPolicy.spread(value.roundToInt())))
                                 } }, valueRange = 10f..36f, steps = 12)
-                            TextButton(onClick = { updateCurrentProfile { it.copy(optics = OpticalGlassOptions()) } }) {
+                            TextButton(onClick = { updateCurrentProfile {
+                                it.copy(optics = OpticalGlassOptions(spreadDp =
+                                    if (activeProfile == "dark") OpticalGlassPolicy.recoveredDarkSpread(displayDensity)
+                                    else OpticalGlassPolicy.DEFAULT_SPREAD_DP))
+                            } }) {
                                 Text("Reset Optical Defaults")
                             }
                             Text("Applies to the selected light or dark profile. Changes are saved with Apply.",
@@ -821,19 +762,23 @@ fun FrostedGlassAdjustDialog(
                             OutlinedButton(
                                 onClick = {
                                     val resetProfile = if (activeProfile == "light") {
+                                        lightResetRequested = true
+                                        val baseline = lightResetBaseline
                                         FrostedProfileSnapshot(
-                                            optics = OpticalGlassOptions(),
-                                            keyTransparency = Defaults.PREF_FROSTED_KEY_TRANSPARENCY,
-                                            bgTransparency = Defaults.PREF_FROSTED_BG_TRANSPARENCY,
-                                            colorBlend = Defaults.PREF_FROSTED_COLOR_BLEND,
-                                            saturation = Defaults.PREF_FROSTED_SATURATION,
-                                            specialVibrancy = Defaults.PREF_FROSTED_SPECIAL_VIBRANCY,
-                                            alphabetVibrancy = Defaults.PREF_FROSTED_ALPHABET_VIBRANCY,
-                                            dustAlpha = Defaults.PREF_FROSTED_DUST_ALPHA
+                                            optics = baseline.optics,
+                                            keyTransparency = baseline.keyTransparency,
+                                            bgTransparency = baseline.bgTransparency,
+                                            colorBlend = baseline.colorBlend,
+                                            saturation = baseline.saturation,
+                                            specialVibrancy = baseline.specialVibrancy,
+                                            alphabetVibrancy = baseline.alphabetVibrancy,
+                                            dustAlpha = baseline.dustAlpha
                                         )
                                     } else {
+                                        darkResetRequested = true
                                         FrostedProfileSnapshot(
-                                            optics = OpticalGlassOptions(),
+                                            optics = snapshot.dark.optics.copy(spreadDp =
+                                                OpticalGlassPolicy.recoveredDarkSpread(displayDensity)),
                                             keyTransparency = Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT,
                                             bgTransparency = Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT,
                                             colorBlend = Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT,
@@ -843,23 +788,11 @@ fun FrostedGlassAdjustDialog(
                                             dustAlpha = Defaults.PREF_FROSTED_DUST_ALPHA_NIGHT
                                         )
                                     }
-                                    snapshot = if (activeProfile == "light") {
-                                        snapshot.copy(
-                                            light = resetProfile,
-                                            dustEnabled = Defaults.PREF_FROSTED_DUST_ENABLED
-                                        )
-                                    } else {
-                                        snapshot.copy(
-                                            dark = resetProfile,
-                                            dustEnabled = Defaults.PREF_FROSTED_DUST_ENABLED
-                                        )
-                                    }
-                                    applyLivePreview(
-                                        resetProfile,
-                                        Defaults.PREF_FROSTED_DUST_ENABLED
-                                    )
-                                    previewHighlightStyle(Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE)
-                                    previewLighting(helium314.keyboard.latin.GlassLightingOptions())
+                                    // Sparkles enabled, lighting and all other shared controls
+                                    // stay exactly as staged; only the active profile resets.
+                                    snapshot = if (activeProfile == "light")
+                                        snapshot.copy(light = resetProfile) else snapshot.copy(dark = resetProfile)
+                                    applyLivePreview(resetProfile)
                                 },
                                 modifier = actionModifier
                                     .heightIn(min=48.dp),

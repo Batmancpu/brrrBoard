@@ -19,6 +19,12 @@ internal object OpticalGlassPolicy {
         (spread(spreadDp) * density).roundToInt().coerceIn(1, 140)
     fun defaultRadiusPx(density: Float) = radiusPx(DEFAULT_SPREAD_DP, density)
 
+    /** 150px is historical metadata; the current native renderer caps at 140px. */
+    fun recoveredDarkSpread(density: Float): Int {
+        if (!density.isFinite() || density <= 0f) return DEFAULT_SPREAD_DP
+        return (10..36 step 2).minByOrNull { 140 - radiusPx(it, density) } ?: DEFAULT_SPREAD_DP
+    }
+
     fun topAlpha(bedAlpha: Int, dark: Boolean, intensityPercent: Int): Int {
         val bed = bedAlpha.coerceIn(0, 255)
         // Round upward at the floor to never go below the stated percentages.

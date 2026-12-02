@@ -78,15 +78,14 @@ public final class ClipboardGlassFrameLayout extends FrameLayout {
                 canvas.restoreToCount(saved);
             }
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !canvas.isHardwareAccelerated()) {
-            return super.drawChild(canvas, child, drawingTime);
-        }
+        // The backdrop is the fallback when internal GPU blur is unavailable.
+        // Never allow sharp card pixels to overflow into the action/footer controls.
         final View glass = findViewById(R.id.clipboard_bottom_glass);
         if (glass == null || glass.getVisibility() != VISIBLE) {
             return super.drawChild(canvas, child, drawingTime);
         }
         final int cropBottom = sharpViewportBottom(
-                glass.getTop() + Math.round(glass.getTranslationY()), getHeight());
+                glass.getTop(), getHeight());
         if (cropBottom >= getHeight()) return super.drawChild(canvas, child, drawingTime);
         final int saved = canvas.save();
         try {

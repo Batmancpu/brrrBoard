@@ -6,6 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelGlassRecordStateTest {
+    @Test fun clipboardAndEmojiUseContinuousLowerSamplingOnly() {
+        assertTrue(PanelGlassSamplingPolicy.continuousLowerSource(helium314.keyboard.latin.R.id.clipboard_list))
+        assertTrue(PanelGlassSamplingPolicy.continuousLowerSource(helium314.keyboard.latin.R.id.emoji_pager))
+        assertFalse(PanelGlassSamplingPolicy.continuousLowerSource(helium314.keyboard.latin.R.id.access_point_scroll))
+        assertFalse(PanelGlassSamplingPolicy.continuousLowerSource(android.view.View.NO_ID))
+    }
+
     @Test fun sharedEmojiGeometryUsesOneContinuousOutputAndRejectsMismatchedBounds() {
         fun height(footerX: Int = 10, footerY: Int = 260, footerWidth: Int = 600) =
             PanelGlassSamplingPolicy.sharedHeight(10, 100, 600, 160,

@@ -1451,18 +1451,6 @@ New dictionary:
     <string name="about_report_issue_description">Bugs, suggestions and feature requests for brrBoard.</string>
 
     <!-- Four optional specular edge treatments; default preserves the original floating slab illusion. -->
-    <string name="keyboard_highlight_style_title">Glass edge reflection</string>
-    <string name="keyboard_highlight_style_summary">Compare live on the keyboard below. Original Lift is the default.</string>
-    <string name="keyboard_highlight_classic">Original Lift</string>
-    <string name="keyboard_highlight_classic_detail">The first curved glass glint</string>
-    <string name="keyboard_highlight_settings_entry">Keyboard highlight styles</string>
-    <string name="keyboard_highlight_settings_description">Original Lift and three alternatives. Preview on the live keyboard.</string>
-    <string name="keyboard_highlight_soft">Soft Horizon</string>
-    <string name="keyboard_highlight_soft_detail">Broad diffused sheen</string>
-    <string name="keyboard_highlight_studio">Studio Glints</string>
-    <string name="keyboard_highlight_studio_detail">Two delicate reflections</string>
-    <string name="keyboard_highlight_quiet">Quiet Edge</string>
-    <string name="keyboard_highlight_quiet_detail">Subtle centre highlight</string>
     <string name="brr_category_visual_material">Theme &amp; material</string>
     <string name="brr_category_keyboard_geometry">Size &amp; geometry</string>
     <string name="brr_category_lettering_emoji">Lettering &amp; emoji</string>

@@ -133,6 +133,23 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private var heightGeneration = 0L
     fun isSearchMode(): Boolean = searchMode
 
+    /** Only the live ordinary Browse list is an eligible lower-glass source. */
+    fun glassBrowseSource(): View? =
+        if (helium314.keyboard.latin.FooterGlassSourcePolicy.shouldSampleClipboard(
+                visibility == View.VISIBLE, searchMode) && !snippetWorkspaceExpanded &&
+            !passwordPasteOnlyPanel && ::clipboardRecyclerView.isInitialized)
+            clipboardRecyclerView.takeIf { it.visibility == View.VISIBLE } else null
+
+    /** Select the actual drawn keyboard, not the hidden primary keyboard. */
+    internal fun glassKeyboardSurface(): MainKeyboardView? {
+        if (!isAttachedToWindow || !isShown || snippetWorkspaceExpanded || passwordPasteOnlyPanel) return null
+        val surface = if (searchMode) {
+            if (!::searchKeyboardHost.isInitialized || !searchKeyboardHost.isShown) null
+            else KeyboardSwitcher.getInstance().mainKeyboardView?.takeIf { it.parent === searchKeyboardHost }
+        } else clipboardRowKeyboard
+        return surface?.takeIf { it.isAttachedToWindow && it.isShown && it.keyboard != null }
+    }
+
 
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
@@ -352,15 +369,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
         val glass = findViewById<View>(R.id.clipboard_bottom_glass)
         (glass.layoutParams as FrameLayout.LayoutParams).let { params ->
-            // One live slab spans the Search/space/Delete row AND the shared ABC/mic
-            // footer. The previous two RenderNodes met at an obvious horizontal seam.
-            val footerHeight = resources.getDimensionPixelSize(R.dimen.config_board_footer_height)
-            val desiredHeight = rowHeight + extra + footerHeight
+            // Keep the action overlay bounded. The rounded frame joins it
+            // with the actual measured footer, never by child translation.
+            val desiredHeight = rowHeight + extra
             if (params.height != desiredHeight) {
                 params.height = desiredHeight
                 glass.layoutParams = params
             }
-            glass.translationY = footerHeight.toFloat()
+            glass.translationY = 0f
         }
         undoBar?.let { bar ->
             (bar.layoutParams as FrameLayout.LayoutParams).let { params ->

@@ -40,8 +40,10 @@ internal class PanelGlassRecordState {
     fun recordingCompleted() { dirty = false }
 }
 
-/** Keep the adjoining Emoji action and footer slices in one undistorted source space. */
+/** Keep the adjoining panel action and footer slices in one undistorted source space. */
 internal object PanelGlassSamplingPolicy {
+    fun continuousLowerSource(id: Int): Boolean = id == R.id.emoji_pager || id == R.id.clipboard_list
+
     // A common parent can paint one contiguous rectangle only when the two
     // native control surfaces share horizontal bounds and have no large gap.
     fun sharedHeight(actionX: Int, actionY: Int, actionWidth: Int, actionHeight: Int,
@@ -122,10 +124,12 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         val content = source ?: return 0
         if (Build.VERSION.SDK_INT < 31 || edge != Edge.BOTTOM ||
             footer.edge != Edge.BOTTOM || footer.source !== content ||
-            content.id != R.id.emoji_pager || !content.isShown ||
+            !PanelGlassSamplingPolicy.continuousLowerSource(content.id) ||
+            !content.isAttachedToWindow || !content.isShown || sceneRefraction || footer.sceneRefraction ||
             !canDraw() || !footer.canDraw() || content.width <= 0 || content.height <= 0 ||
             alpha != 1f || footer.alpha != 1f ||
-            emojiToneEnabled != footer.emojiToneEnabled || emojiToneDark != footer.emojiToneDark)
+            emojiToneEnabled != footer.emojiToneEnabled ||
+            (emojiToneEnabled && emojiToneDark != footer.emojiToneDark))
             return 0
         getLocationInWindow(overlayPosition)
         footer.getLocationInWindow(footerPosition)
@@ -365,13 +369,14 @@ class PanelGlassOverlayView @JvmOverloads constructor(
         // Add *source pixels* above/below each window, then crop only the
         // final composited result. The host backdrop, tint and sharp keys are
         // unchanged. Top fading remains deliberately clipped to its header.
-        // Both Emoji bottom strips receive the same pager, regardless of the
+        // Both lower strips receive the same live scroll source, regardless of the
         // optional color-tone preference. A lens centered separately in each
         // strip warps opposite sides of the join in opposite directions.
-        val continuousEmoji = edge == Edge.BOTTOM && content.id == R.id.emoji_pager
+        val continuousLower = edge == Edge.BOTTOM && !sceneRefraction &&
+            PanelGlassSamplingPolicy.continuousLowerSource(content.id)
         // Include the Gaussian's full practical neighborhood across the join,
         // so neither slice samples its own transparent recording boundary.
-        val bleed = PanelGlassSamplingPolicy.bleedPx(edge == Edge.BOTTOM, blur, continuousEmoji)
+        val bleed = PanelGlassSamplingPolicy.bleedPx(edge == Edge.BOTTOM, blur, continuousLower)
         val recordedHeight = outputHeight + bleed * 2
         if (blurWidth != width || blurHeight != outputHeight || blurBleed != bleed) {
             blurWidth = width
@@ -380,7 +385,7 @@ class PanelGlassOverlayView @JvmOverloads constructor(
             recordState.invalidate()
             renderNode.setPosition(0, 0, width, recordedHeight)
             val baseEffect = RenderEffect.createBlurEffect(blur, blur, Shader.TileMode.DECAL)
-            renderNode.setRenderEffect(if (PanelGlassSamplingPolicy.useLocalLens(Build.VERSION.SDK_INT, continuousEmoji) && Build.VERSION.SDK_INT >= 33)
+            renderNode.setRenderEffect(if (PanelGlassSamplingPolicy.useLocalLens(Build.VERSION.SDK_INT, continuousLower) && Build.VERSION.SDK_INT >= 33)
                 ClipboardSceneLens.effect(baseEffect,width,recordedHeight,bleed,resources.displayMetrics.density)
                 else baseEffect)
         }

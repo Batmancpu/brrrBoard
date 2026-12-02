@@ -307,24 +307,6 @@ fun createAppearanceSettings(context: Context) = listOf(
             }
         )
     },
-    Setting(context, "keyboard_glass_highlight_dialog",
-        R.string.keyboard_highlight_settings_entry,
-        R.string.keyboard_highlight_settings_description
-    ) { setting ->
-        Preference(
-            name = setting.title,
-            description = setting.description,
-            onClick = {
-                helium314.keyboard.settings.SettingsActivity.activeOverlay = { hazeState ->
-                    helium314.keyboard.settings.dialogs.FrostedGlassAdjustDialog(
-                        hazeState = hazeState,
-                        onDismissRequest = { helium314.keyboard.settings.SettingsActivity.activeOverlay = null },
-                        startAtHighlight = true
-                    )
-                }
-            }
-        )
-    },
 )
 
 @Preview

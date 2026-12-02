@@ -19,18 +19,19 @@ internal object OpticalGlassPreferences {
     private fun key(name: String, dark: Boolean) = "pref_frosted_bleed_" + name + if (dark) "_night" else ""
     @Volatile var preview: OpticalGlassOptions? = null
 
-    fun saved(values: Map<String, *>, dark: Boolean): OpticalGlassOptions {
+    fun saved(values: Map<String, *>, dark: Boolean, density: Float? = null): OpticalGlassOptions {
         fun read(name: String, fallback: Int): Int =
             (values[key(name, dark)] as? Number)?.toInt() ?: fallback
         return OpticalGlassOptions(
             read("intensity", Defaults.PREF_FROSTED_BLEED_INTENSITY),
             read("depth_dp", Defaults.PREF_FROSTED_BLEED_DEPTH_DP),
-            read("spread_dp", Defaults.PREF_FROSTED_BLEED_SPREAD_DP)
+            read("spread_dp", if (dark && density != null) OpticalGlassPolicy.recoveredDarkSpread(density)
+                else Defaults.PREF_FROSTED_BLEED_SPREAD_DP)
         ).normalized()
     }
 
     fun current(context: Context, dark: Boolean): OpticalGlassOptions =
-        preview ?: saved(context.prefs().all, dark)
+        preview ?: saved(context.prefs().all, dark, context.resources.displayMetrics.density)
 
     fun persist(editor: SharedPreferences.Editor, dark: Boolean, options: OpticalGlassOptions) {
         val o = options.normalized()

@@ -304,13 +304,17 @@ public final class InputView extends FrameLayout {
                     // the same bottom footer and IME window height as typing mode.
                     || toolbarActive;
             final boolean showFooter = typingFooter || panelFooter;
-            // Clipboard's bottom glass now extends beneath this footer: do not
-            // independently sample a second RenderNode across the same seam.
+            // Route the live panel source to the bounded footer. The frame
+            // shares adjacent action/footer glass only when geometry is valid.
+            final View clipboardSource = clipboardPanel
+                    ? ((helium314.keyboard.keyboard.clipboard.ClipboardHistoryView) clipboard).glassBrowseSource()
+                    : null;
             if (emojiBrowse && mMeasuredEmojiPager == null)
                 mMeasuredEmojiPager = findViewById(R.id.emoji_pager);
             if (toolbarActive && mMeasuredToolbarScroll == null)
                 mMeasuredToolbarScroll = findViewById(R.id.access_point_scroll);
             mFooter.setPanelGlassSource(emojiBrowse ? mMeasuredEmojiPager
+                    : clipboardSource != null ? clipboardSource
                     : toolbarActive ? mMeasuredToolbarScroll : null, emojiBrowse);
             // All three internal panels expose the same direct ABC return route.
             mFooter.render(showFooter, showFooter && Settings.getValues().mShowsVoiceInputKey,

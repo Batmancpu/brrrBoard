@@ -1,18 +1,22 @@
 {
   "schema": 1,
-  "summary": "Premium subtle optical glass and live Glass Studio controls",
+  "summary": "Clipboard optical repair, Original Lift and dark glass recovery",
   "changes": [
     {
-      "title": "Neutral optical rim",
-      "detail": "Single native host backdrop blur with 13 dithered smoothstep tint stops, restrained rounded specular rim, 25% intensity and 16dp depth defaults. No synthetic host color or capture."
+      "title": "Unified Clipboard glass",
+      "detail": "Routes live Browse content through the existing shared lower glass compositor, replaces translated child overlay, clips sharp cards under controls, and keeps Search and snippet scenes isolated."
     },
     {
-      "title": "Three live optical controls",
-      "detail": "Separate light/dark intensity, depth and unified blur spread (22dp default, capped at 140px), with optical-only reset and staged Apply/Cancel. Legacy pixel radius no longer overrides the new dp controls."
+      "title": "ABC and microphone reflections",
+      "detail": "Reconstructs the canonical ABC vector and routes visible Clipboard keyboards into the existing microphone optical pipeline without a second animation."
     },
     {
-      "title": "Glass diagnostics and compatibility",
-      "detail": "Report actual configured alpha, optical settings and last successful native request; react to system blur state and preserve native touch geometry. Fix diagnostic Kotlin interpolation that prevented the previous candidate from building."
+      "title": "Original Lift only",
+      "detail": "Restores the v1.0.432 white 1dp quadratic highlight, dark 82/255 and light 146/255 peak alpha, and removes alternative highlight controls."
+    },
+    {
+      "title": "Independent profile recovery",
+      "detail": "Restores historical dark raw material defaults, captures current effective light values as a local reset baseline, retains shared preferences, and maps historical blur to supported native spread capped at 140px. Existing customized dark values are preserved unless explicitly reset."
     }
   ]
 }

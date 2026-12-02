@@ -333,6 +333,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     private void onCreate(final Context context) {
         mContext = context;
         mPrefs = KtxKt.prefs(context);
+        helium314.keyboard.keyboard.GlassProfileRecovery.ensure(context, mPrefs);
         mPrefs.registerOnSharedPreferenceChangeListener(this);
     }
 

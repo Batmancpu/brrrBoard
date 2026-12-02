@@ -17,6 +17,7 @@ import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.keyboard.KeyboardView
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
+import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import helium314.keyboard.latin.utils.prefs
 import java.util.IdentityHashMap
 import kotlin.math.exp
@@ -170,8 +171,15 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
         if (!visible()) return
         val emoji=host.findViewById<EmojiPalettesView>(R.id.emoji_palettes_view)
         val primary=host.findViewById<MainKeyboardView>(R.id.keyboard_view)
-        val next=if(emoji?.isShown==true) emoji.getGlassBottomRowKeyboard()?.takeIf{it.isShown}
-            ?: primary?.takeIf{it.isShown} else primary?.takeIf{it.isShown}
+        val clipboard=host.findViewById<ClipboardHistoryView>(R.id.clipboard_history_view)
+        fun visibleSurface(view: MainKeyboardView?) = view?.takeIf { it.isAttachedToWindow &&
+            it.isShown && it.windowVisibility == View.VISIBLE && it.keyboard != null }
+        val next=when {
+            clipboard?.isShown == true -> visibleSurface(clipboard.glassKeyboardSurface())
+            emoji?.isShown == true -> visibleSurface(emoji.getGlassBottomRowKeyboard())
+                ?: visibleSurface(primary)
+            else -> visibleSurface(primary)
+        }
         val newAnchor=next?.opticalAnchorKey
         val oldDark=dark
         val oldIntensity=options.intensity

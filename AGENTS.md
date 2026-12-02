@@ -61,3 +61,9 @@ Never embed the maintainer's phone/accessory identity, personal paths, email, te
 
 ## Voice audio recovery (2026-12-01)
 - Keep captured original PCM before software cleanup; use only authenticated bounded CE/no-backup checkpoints and a dedicated Android Keystore alias. No raw fallback, added permission, network or transcript learning. Preserve the 170-second cap; two slots, oldest first, never silently replace. Expire by monotonic and wall time, fail closed on reboot/invalid clock or protected/locked destination. Recovery is explicit, never auto-send, uses the existing contextual slot and original offline engine. Ambiguous/cross-editor delivery requires confirmation and verified receipt before removal. Physical acceptance is distinct from CI.
+
+
+## Clipboard and glass profile recovery — owner decision 2026-12-02
+- Original Lift from v1.0.432 (2bb3efa2af9396e5ae9e560878157f9bdcabdd76) is the only frame highlight, including native optical blur: white 1dp quadratic open rim, peak dark 0x52/light 0x92, historical tapered gradient. Never reintroduce highlight alternatives or selector controls; ignore imported obsolete style keys.
+- Share adjoining Clipboard Browse action/footer internal glass using the existing Emoji frame compositor; never sample clipboard cards under the Search typing surface or override expanded snippet ownership. Register actual visible Clipboard keyboard in the single existing microphone optical pipeline.
+- Dark reset defaults: raw background 92, key 93, blend 100, saturation 250, alphabet 72, special 0, dust 5f, historical radius 150px as compatibility metadata only; map to nearest supported optical spread under 140px cap. Preserve existing light and shared settings. Capture the installation-local effective light profile once as the light reset target, never export the baseline or restore historical light values. No universal personalized light defaults without a verified current export.
