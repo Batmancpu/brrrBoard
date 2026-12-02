@@ -391,7 +391,7 @@ public final class InputLogic {
         final android.view.inputmethod.InputConnection ic=mLatinIME.getCurrentInputConnection();
         final long epoch=mLatinIME.editorGeneration();
         final int start=mConnection.getExpectedSelectionStart(), end=mConnection.getExpectedSelectionEnd();
-        if(ic==null || start<0 || end<start || end-start>2048) return null;
+        if(ic==null || start<0 || end<start || end-start>EditorEditJournal.MAX_EDIT_CHARS) return null;
         try {
             final CharSequence selected=start==end?"":ic.getSelectedText(0);
             final CharSequence pre=ic.getTextBeforeCursor(EditorEditJournal.CONTEXT,0);
@@ -436,13 +436,14 @@ public final class InputLogic {
     }
     /** Only accept exact post-mutation readback, never replay an uncertain host commit. */
     public boolean finishContextEdit(ContextEditCapture c,String after,ContextEditKind kind) {
-        if(c==null || after==null || after.length()>2048 || c.before.equals(after)
+        if(c==null || after==null || after.length()>EditorEditJournal.MAX_EDIT_CHARS || c.before.equals(after)
                 || c.start>Integer.MAX_VALUE-after.length() || c.epoch!=mLatinIME.editorGeneration()
                 || c.connection!=mLatinIME.getCurrentInputConnection()
                 || !mLatinIME.mayUseContextualEditing()
                 || mWordComposer.isComposingWord()) return false;
         final int expected=c.start+after.length();
         if(mConnection.getExpectedSelectionStart()!=expected || mConnection.getExpectedSelectionEnd()!=expected
+                || !absoluteRangeMatches(c.connection,expected,expected)
                 || !editContextMatches(c.connection,c.prefix,after,c.suffix)) return false;
         final long now=SystemClock.elapsedRealtime();
         final boolean restoreSelection=c.end>c.start && (kind==ContextEditKind.CUT
@@ -579,6 +580,16 @@ public final class InputLogic {
                     && TextUtils.equals(suffix,ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0));
         } catch (RuntimeException ignored) { return false; }
     }
+    private boolean absoluteRangeMatches(android.view.inputmethod.InputConnection ic,int start,int end) {
+        if(ic==null || start<0 || end<start) return false;
+        if(android.os.Build.VERSION.SDK_INT<31) return true;
+        try {
+            final android.view.inputmethod.SurroundingText s=ic.getSurroundingText(EditorEditJournal.CONTEXT,EditorEditJournal.CONTEXT,0);
+            return s!=null && s.getOffset()>=0
+                && (long)s.getOffset()+Math.min(s.getSelectionStart(),s.getSelectionEnd())==start
+                && (long)s.getOffset()+Math.max(s.getSelectionStart(),s.getSelectionEnd())==end;
+        } catch(RuntimeException ignored) { return false; }
+    }
     private boolean selectedContextMatches(android.view.inputmethod.InputConnection ic,String prefix,String value,String suffix) {
         try {
             return TextUtils.equals(value,ic.getSelectedText(0))
@@ -677,6 +688,7 @@ public final class InputLogic {
         final boolean restoredSelection=redo && e.restoreSelection && !from.isEmpty()
                 && mConnection.getExpectedSelectionStart()==e.start && mConnection.getExpectedSelectionEnd()==end;
         if (!mLatinIME.mayUseContextualEditing() || mWordComposer.isComposingWord()
+                || !absoluteRangeMatches(ic,restoredSelection?e.start:end,end)
                 || (restoredSelection ? !selectedContextMatches(ic,e.prefix(),from,e.suffix())
                     : mConnection.hasSelection() || mConnection.getExpectedSelectionStart()!=end
                       || mConnection.getExpectedSelectionEnd()!=end || !editContextMatches(ic,e.prefix(),from,e.suffix()))) {
@@ -696,7 +708,10 @@ public final class InputLogic {
                 clearVerifiedEdits();return true;
             }
             mConnection.commitText(to,1);
-            if(editContextMatches(ic,e.prefix(),to,e.suffix())) {
+            if(epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()
+                    && mLatinIME.mayUseContextualEditing()
+                    && absoluteRangeMatches(ic,e.start+to.length(),e.start+to.length())
+                    && editContextMatches(ic,e.prefix(),to,e.suffix())) {
                 if(e.kind==ContextEditKind.CORRECTION) {
                     clearCorrectionRecall();
                     mLastComposedWord=LastComposedWord.NOT_A_COMPOSED_WORD;

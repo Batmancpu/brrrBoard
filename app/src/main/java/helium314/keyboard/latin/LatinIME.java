@@ -315,7 +315,7 @@ public class LatinIME extends InputMethodService implements
             this.epoch=epoch;this.deadline=deadline;this.voiceId=voiceId;this.connection=connection;
             clipboardText=text==null?null:text.toCharArray();
         }
-        void erase() { if(clipboardText!=null) java.util.Arrays.fill(clipboardText,'\\0'); }
+        void erase() { if(clipboardText!=null) java.util.Arrays.fill(clipboardText,'\0'); }
     }
     private ContextualRepaste mContextualRepaste;
     private final Runnable mContextualRepasteExpiry=this::clearContextualRepaste;
@@ -342,7 +342,7 @@ public class LatinIME extends InputMethodService implements
                 Math.max(0,receipt.deadline-android.os.SystemClock.elapsedRealtime()));
     }
     private void rememberClipboardRepaste(String text,long epoch,InputConnection connection) {
-        if(text==null || text.isEmpty() || text.length()>2048 || !mayUseContextualEditing()
+        if(text==null || text.isEmpty() || text.length()>8192 || !mayUseContextualEditing()
                 || epoch!=editorGeneration() || connection!=getCurrentInputConnection()) return;
         installRepaste(new ContextualRepaste(epoch,android.os.SystemClock.elapsedRealtime()+60_000L,-1,connection,text));
     }
@@ -3142,7 +3142,7 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.preparePrivateCredential();
         if (!clipboardDestinationCurrent(epoch,connection)) return ClipboardPasteTransaction.Outcome.REJECTED;
         if (!allowReceipt) mInputLogic.clearVerifiedEdits();
-        final InputLogic.ContextEditCapture editCapture = allowReceipt && text.length() <= 2048 ? mInputLogic.captureContextEdit() : null;
+        final InputLogic.ContextEditCapture editCapture = allowReceipt && text.length() <= 8192 ? mInputLogic.captureContextEdit() : null;
         final ClipboardPasteTransaction.Receipt[] lastReceipt = {null};
         final ClipboardPasteTransaction.Outcome result = ClipboardPasteTransaction.execute(text,
             new ClipboardPasteTransaction.Host() {

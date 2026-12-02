@@ -25,7 +25,15 @@ public class EditorEditJournalTest {
         j.applied(false);
         assertSame(e,j.next(true,29999,3,c));assertEquals(50,e.created);
         assertNull(j.next(true,30050,3,c));
-        assertEquals("\\0".repeat("selected".length()),e.before());
+        assertEquals("\0".repeat("selected".length()),e.before());
+    }
+    @Test public void boundedLargeExplicitTransactionAndNoTruncation(){
+        EditorEditJournal j=new EditorEditJournal();Object c=new Object();
+        String large="x".repeat(EditorEditJournal.MAX_EDIT_CHARS);
+        assertTrue(j.remember(0,"",large,"","",100,2,c,InputLogic.ContextEditKind.PASTE));
+        assertEquals(large,j.next(false,101,2,c).after());
+        assertFalse(j.remember(0,"",large+"x","","",110,2,c,InputLogic.ContextEditKind.PASTE));
+        assertNull(j.next(false,111,2,c));
     }
     @Test public void newEditInvalidatesRedoAndEditorIsolation(){
         EditorEditJournal j=new EditorEditJournal();Object c=new Object();

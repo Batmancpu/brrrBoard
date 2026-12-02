@@ -7,7 +7,8 @@ import java.util.Arrays;
 final class EditorEditJournal {
     static final long TTL = 30_000;
     static final int CONTEXT = 8;
-    private static final int LIMIT=8, CHARS=4096;
+    static final int MAX_EDIT_CHARS=8192;
+    private static final int LIMIT=8, CHARS=32768;
     private final ArrayList<Entry> entries=new ArrayList<>();
     private int cursor;
     static final class Entry {
@@ -38,7 +39,7 @@ final class EditorEditJournal {
     }
     boolean remember(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c,InputLogic.ContextEditKind kind,boolean restoreSelection){
         if(start<0||kind==null||before==null||after==null||prefix==null||suffix==null||c==null||before.equals(after)
-            ||before.length()>2048||after.length()>2048||prefix.length()>CONTEXT||suffix.length()>CONTEXT
+            ||before.length()>MAX_EDIT_CHARS||after.length()>MAX_EDIT_CHARS||prefix.length()>CONTEXT||suffix.length()>CONTEXT
             ||before.length()+after.length()+prefix.length()+suffix.length()>CHARS
             ||start>Integer.MAX_VALUE-Math.max(before.length(),after.length())){clear();return false;}
         prune(now,epoch,c);
