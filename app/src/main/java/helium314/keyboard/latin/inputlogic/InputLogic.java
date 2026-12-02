@@ -393,7 +393,9 @@ public final class InputLogic {
         final int start=mConnection.getExpectedSelectionStart(), end=mConnection.getExpectedSelectionEnd();
         if(ic==null || start<0 || end<start || end-start>EditorEditJournal.MAX_EDIT_CHARS) return null;
         try {
-            final CharSequence selected=start==end?"":ic.getSelectedText(0);
+            final CharSequence selected=start==end?"":ic.getSelectedText(android.view.inputmethod.InputConnection.GET_TEXT_WITH_STYLES);
+            if(selected instanceof android.text.Spanned styled &&
+                    styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
             final CharSequence pre=ic.getTextBeforeCursor(EditorEditJournal.CONTEXT,0);
             final CharSequence post=ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0);
             if(selected==null || selected.length()!=end-start || pre==null || post==null
@@ -483,9 +485,14 @@ public final class InputLogic {
         final long selectedWall=mNativeSelectionWall;
         clearNativeSelectionReceipt();
         if(c==null || right==null || age<0 || age>=30_000L || oldStart!=c.start || oldEnd!=c.end
-                || start!=end || start!=c.start || c.connection!=mLatinIME.getCurrentInputConnection()
+                || start!=end || start<c.start || c.connection!=mLatinIME.getCurrentInputConnection()
                 || c.epoch!=mLatinIME.editorGeneration() || !mLatinIME.mayUseContextualEditing()) return;
         try {
+            if(start>c.start) {
+                final String inserted=mLatinIME.getClipboardHistoryManager().nativePasteProof(start-c.start);
+                if(inserted!=null) finishContextEdit(c,inserted,ContextEditKind.PASTE);
+                return;
+            }
             final CharSequence live=c.connection.getTextAfterCursor(c.before.length()+64,0);
             // A mere selection collapse still has the selected text in front of the caret.
             // Equal/repeated boundary contents are ambiguous; do not offer an undo then.

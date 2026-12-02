@@ -244,6 +244,15 @@ class ClipboardHistoryManager(
         } catch (_: Exception) { false }
     }
 
+    /** No coercion or URI reads: used only after an observed native replacement. */
+    fun nativePasteProof(length: Int): String? {
+        if(length !in 1..8192 || isHistoryPrivate()) return null
+        return try {
+            val clip=clipboardManager.primaryClip ?: return null
+            ClipboardPrivacyPolicy.boundedPlainText(clip)?.takeIf { it.length==length }
+        } catch (_: Exception) { null }
+    }
+
     private fun chromePrivate(): Boolean {
         val values = latinIME.mSettings.current
         return isHistoryPrivate() || values.mInputAttributes.mNoLearning ||
