@@ -669,6 +669,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                             8f * density,
                             8f * density,
                             Shader.TileMode.CLAMP));
+                    helium314.keyboard.latin.GlassDiagnostics.noteResizeEffect(mMainKeyboardFrame, true);
                 }
                 mMainKeyboardFrame.invalidateOutline();
             }
@@ -694,16 +695,17 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         }
         setResizeOverlayWindowFullscreen(false);
         setResizeModeFrostedTint(false);
-        restoreResizeOverlayBlur();
         if (mMainKeyboardFrame != null) {
             mMainKeyboardFrame.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
             mMainKeyboardFrame.setClipToOutline(false);
             mMainKeyboardFrame.setAlpha(1.0f);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 mMainKeyboardFrame.setRenderEffect(null);
+                helium314.keyboard.latin.GlassDiagnostics.noteResizeEffect(mMainKeyboardFrame, false);
             }
             mMainKeyboardFrame.invalidateOutline();
         }
+        restoreResizeOverlayBlur();
     }
 
     public void onResizeOverlayPreviewHeightChanged(final int previewHeight) {

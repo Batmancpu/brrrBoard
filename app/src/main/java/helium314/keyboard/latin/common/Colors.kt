@@ -638,6 +638,18 @@ class DefaultColors (
     }
 
     override fun setBackground(view: View, color: ColorType) {
+        if (color == MAIN_BACKGROUND && view is helium314.keyboard.latin.RoundedKeyboardFrameView) {
+            val previous = view.background as? helium314.keyboard.keyboard.OpticalScrimDrawable
+            if (isFrosted && view.opticalHostBlurActive && rawKeyboardBackground == null) {
+                val density = view.resources.displayMetrics.density
+                val dark = helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(view.context)
+                if (previous == null || previous.tint != background || previous.dark != dark || previous.density != density) {
+                    view.background = helium314.keyboard.keyboard.OpticalScrimDrawable(background, dark, density)
+                }
+                return
+            }
+            if (previous != null) view.background = null
+        }
         if (view.background == null)
             view.setBackgroundColor(Color.WHITE) // set white to make the color filters work
         val bg = view.background

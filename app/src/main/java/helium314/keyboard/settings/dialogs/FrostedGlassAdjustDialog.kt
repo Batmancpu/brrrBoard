@@ -117,7 +117,7 @@ fun FrostedGlassAdjustDialog(
         val legacyDustAlpha = glassPrefs.float(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA, 1f, 10f)
         FrostedSettingsSnapshot(
             light = FrostedProfileSnapshot(
-                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS, 10, 150),
+                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS, FrostedGlassHelper.opticalDefaultRadiusPx(context), 10, 150),
                 keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY, 0, 255),
                 bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY, Defaults.PREF_FROSTED_BG_TRANSPARENCY, 0, 255),
                 colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND, Defaults.PREF_FROSTED_COLOR_BLEND, 0, 100),
@@ -127,7 +127,7 @@ fun FrostedGlassAdjustDialog(
                 dustAlpha = legacyDustAlpha.coerceIn(1f, 10f)
             ),
             dark = FrostedProfileSnapshot(
-                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT, 10, 150),
+                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, FrostedGlassHelper.opticalDefaultRadiusPx(context), 10, 150),
                 keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, 0, 255),
                 bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, 0, 255),
                 colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT, 0, 100),
@@ -802,7 +802,7 @@ fun FrostedGlassAdjustDialog(
                                 onClick = {
                                     val resetProfile = if (activeProfile == "light") {
                                         FrostedProfileSnapshot(
-                                            blurRadius = Defaults.PREF_FROSTED_BLUR_RADIUS,
+                                            blurRadius = FrostedGlassHelper.opticalDefaultRadiusPx(context),
                                             keyTransparency = Defaults.PREF_FROSTED_KEY_TRANSPARENCY,
                                             bgTransparency = Defaults.PREF_FROSTED_BG_TRANSPARENCY,
                                             colorBlend = Defaults.PREF_FROSTED_COLOR_BLEND,
@@ -813,7 +813,7 @@ fun FrostedGlassAdjustDialog(
                                         )
                                     } else {
                                         FrostedProfileSnapshot(
-                                            blurRadius = Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT,
+                                            blurRadius = FrostedGlassHelper.opticalDefaultRadiusPx(context),
                                             keyTransparency = Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT,
                                             bgTransparency = Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT,
                                             colorBlend = Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT,
@@ -948,12 +948,12 @@ private fun GlassBlurStatus(modifier: Modifier = Modifier) {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
             if (clipboard != null) {
                 clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard blur diagnostics", report))
-                Toast.makeText(context, "Blur diagnostics copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Glass diagnostic report copied", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
             }
         }) {
-            Text("Copy blur diagnostics")
+            Text("Copy Glass Diagnostic Report")
         }
     }
 }

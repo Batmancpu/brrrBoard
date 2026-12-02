@@ -33,6 +33,9 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
+    var opticalHostBlurActive = false
+        internal set
+
     val glassLighting = BoardGlassLighting(this)
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
         super.onLayout(changed,l,t,r,b)
@@ -303,10 +306,10 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         val radius = (if (cachedRadiusPx >= 0f) cachedRadiusPx else keyboardCornerRadiusPx())
             .coerceAtMost(width / 2f)
         val density = resources.displayMetrics.density
-        if (radius <= density) return
+        if (radius <= density && !opticalHostBlurActive) return
 
         val isDark = KeyboardTheme.isDarkThemeActive(context)
-        val baseAlpha = if (isDark) 0x52 else 0x92
+        val baseAlpha = if (opticalHostBlurActive) 32 else if (isDark) 0x52 else 0x92
         val style = (KeyboardTheme.livePreviewHighlightStyle ?: context.prefs().getInt(
             Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
             Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE
@@ -342,6 +345,23 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
 
         val edge = density / 2f
         topHighlightPath.reset()
+        if (opticalHostBlurActive && style == 0) {
+            // The native slab's default rim follows its rounded contour. Three
+            // low-alpha stroke widths approximate a soft 4dp inward falloff.
+            if (radius > density) {
+                topHighlightPath.moveTo(edge, radius)
+                topHighlightPath.arcTo(edge, edge, 2f * radius - edge, 2f * radius - edge, 180f, 90f, false)
+                topHighlightPath.lineTo(width - radius, edge)
+                topHighlightPath.arcTo(width - 2f * radius + edge, edge, width - edge, 2f * radius - edge, 270f, 90f, false)
+            } else {
+                topHighlightPath.moveTo(edge, edge)
+                topHighlightPath.lineTo(width - edge, edge)
+            }
+            reflection(topHighlightPath, 7f, 5)
+            reflection(topHighlightPath, 3.5f, 8)
+            reflection(topHighlightPath, 1.15f, 23)
+            return
+        }
         when (style) {
             0 -> {
                 // Original Lift (DEFAULT): first-ever quadratic glint from

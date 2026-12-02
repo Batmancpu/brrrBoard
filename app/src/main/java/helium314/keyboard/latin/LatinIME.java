@@ -1588,6 +1588,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        GlassDiagnostics.capture(this);
         BrContextLmExperiment.clearContextCache();
         mTextTools.dismiss();
         mClipboardHistoryManager.dismissExtraction();
@@ -2367,6 +2368,7 @@ public class LatinIME extends InputMethodService implements
         }
 
         if (mInsetsUpdater != null) mInsetsUpdater.setInsets(outInsets);
+        GlassDiagnostics.noteInsets(this, outInsets.contentTopInsets, outInsets.visibleTopInsets, outInsets.touchableInsets);
 
         if (keyboardHeight > 0) {
             mLastKeyboardHeight = keyboardHeight + stripHeight + persistentEmojiRowHeight + footerHeight;
@@ -4169,7 +4171,7 @@ public class LatinIME extends InputMethodService implements
     private Boolean mLastBlurCapability;
     private int mBlurListenerGeneration;
     private void startCrossWindowBlurListener() {
-        if (!BuildConfig.COMPATIBILITY_EDITION || Build.VERSION.SDK_INT < 31 || mBlurCapabilityListener != null) return;
+        if (Build.VERSION.SDK_INT < 31 || mBlurCapabilityListener != null) return;
         try {
             mBlurCapabilityManager = getSystemService(android.view.WindowManager.class);
             if (mBlurCapabilityManager == null) return;

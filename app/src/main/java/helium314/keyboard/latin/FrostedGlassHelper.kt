@@ -2,6 +2,8 @@ package helium314.keyboard.latin
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.PixelFormat
+import helium314.keyboard.keyboard.OpticalGlassPolicy
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -638,6 +640,7 @@ object FrostedGlassHelper {
             backgroundBlurOnly = backgroundBlurOnly,
             cornerRadiusPx = keyboardCornerRadiusPx(service)
         )
+        if (!enable) setOpticalMaterial(service, window, false)
         if (!force && defaultBlurStates[window] == desiredState) {
             return false
         }
@@ -653,6 +656,7 @@ object FrostedGlassHelper {
         )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (enable && window.attributes.format != PixelFormat.TRANSLUCENT) window.setFormat(PixelFormat.TRANSLUCENT)
             val params = window.attributes
             window.setBackgroundBlurRadius(targetRadius)
             Log.d(TAG, "window.setBackgroundBlurRadius successfully called without throwing an exception.")
@@ -682,6 +686,8 @@ object FrostedGlassHelper {
         var layoutParamsChanged = false
         window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         window.setBackgroundBlurRadius(0)
+        defaultBlurStates.remove(window)
+        (window.decorView.findViewById<View>(R.id.main_keyboard_frame) as? RoundedKeyboardFrameView)?.opticalHostBlurActive = false
 
         val params = window.attributes
         if (params.blurBehindRadius != 0) {
@@ -735,7 +741,7 @@ object FrostedGlassHelper {
                 return@post
             }
             try {
-                if (BuildConfig.COMPATIBILITY_EDITION && !isSystemBlurAvailable(service)) {
+                if (!isSystemBlurAvailable(service)) {
                     clearNativeBlurReady(nativeState)
                     applyDefaultBlur(service, window, false, solidFallbackColor(service), force = true)
                     applySolidFallbackBackground(service, window, inputView)
@@ -850,6 +856,8 @@ object FrostedGlassHelper {
         nativeState.inputView = inputView
         nativeState.cornerRadiusPx = cornerRadiusPx
         nativeState.blurRadius = targetBlurRadius
+        setOpticalMaterial(window.context, window, targetBlurRadius > 0)
+        GlassDiagnostics.captureWindow(window.context, window)
     }
 
     private fun clearNativeBlurReady(nativeState: NativeBlurState) {
@@ -918,6 +926,17 @@ object FrostedGlassHelper {
         return false
     }
 
+    private fun setOpticalMaterial(context: Context, window: Window, active: Boolean) {
+        val frame = window.decorView.findViewById<View>(R.id.main_keyboard_frame) as? RoundedKeyboardFrameView ?: return
+        frame.opticalHostBlurActive = active
+        if (active || frame.background is helium314.keyboard.keyboard.OpticalScrimDrawable) {
+            val colors = runCatching { KeyboardTheme.getColorsForCurrentTheme(context) }.getOrNull()
+                ?: Settings.getValues()?.mColors
+            colors?.setBackground(frame, ColorType.MAIN_BACKGROUND)
+        }
+        frame.invalidate()
+    }
+
     private fun restoreFrostedThemeBackground(context: Context, inputView: View?) {
         val target = samsungBlurTarget(inputView)
         if (target == null) return
@@ -931,6 +950,7 @@ object FrostedGlassHelper {
     }
 
     private fun applySolidFallbackBackground(context: Context, window: Window, inputView: View?) {
+        setOpticalMaterial(context, window, false)
         val color = solidFallbackColor(context)
         if (lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
         val dark = ColorUtils.calculateLuminance(color) < 0.35
@@ -947,10 +967,10 @@ object FrostedGlassHelper {
         window.setBackgroundDrawable(roundedWindowBackground(context, color).apply {
             orientation = GradientDrawable.Orientation.TOP_BOTTOM
             colors = lighting
-            setStroke(1, ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 45 else 120))
         })
         inputView?.setBackgroundColor(Color.TRANSPARENT)
         samsungBlurTarget(inputView)?.takeIf { it !== inputView }?.setBackgroundColor(Color.TRANSPARENT)
+        GlassDiagnostics.captureWindow(context, window)
     }
 
     /** Detailed compositor/window snapshot copied only when the user requests diagnostics. */
@@ -978,7 +998,10 @@ object FrostedGlassHelper {
             .getString(Settings.PREF_BLUR_RENDER_OVERRIDE, "auto")
             ?.takeIf { it in setOf("auto", "force_native", "force_samsung", "force_solid") }
             ?: "unknown"
-        appendLine("brrBoard blur diagnostics v1")
+        appendLine("brrBoard Glass Diagnostic Report v2")
+        appendLine("build_display=${Build.DISPLAY} incremental=${Build.VERSION.INCREMENTAL}")
+        appendLine("oplusrom=${GlassDiagnostics.romProperty(\"ro.build.version.oplusrom\")} opporom=${GlassDiagnostics.romProperty(\"ro.build.version.opporom\")}")
+        appendLine("density=${context.resources.displayMetrics.density} densityDpi=${context.resources.displayMetrics.densityDpi}")
         appendLine("android_api=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} manufacturer=${Build.MANUFACTURER} model=${Build.MODEL}")
         appendLine("cross_window_blur_supported=$crossWindowBlurSupported cross_window_blur_enabled=$crossWindowBlur optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
         appendLine("theme_is_frosted=${runCatching { isFrostedTheme(service ?: context) }.getOrDefault(false)} override=$overrideMode renderer=$lastRenderer")
@@ -994,6 +1017,8 @@ object FrostedGlassHelper {
         appendLine("native_blur_ready=${nativeState?.ready ?: false} native_blur_requested_radius_px=${nativeState?.blurRadius ?: -1} native_corner_radius_px=${nativeState?.cornerRadiusPx ?: -1f} native_cleanup_pending=${nativeState?.pendingCleanup != null}")
         appendLine("input_frame_visible=${inputFrame?.isShown ?: false} input_frame_bounds_in_window=${if (inputFrame == null) "unavailable" else "${location[0]},${location[1]},${inputFrame.width},${inputFrame.height}"} input_frame_clip_to_outline=${inputFrame?.clipToOutline ?: false} input_frame_background_alpha=${inputFrame?.background?.alpha ?: -1}")
         appendLine("samsung_sem_blur_reflection_initialized=${SemBlurInfoReflect.initialized}")
+        if (service?.isInputViewShown == true && window != null) GlassDiagnostics.captureWindow(service, window)
+        appendLine(GlassDiagnostics.lastSnapshot)
         appendLine("Report contains no host-app text, clipboard contents, file paths, or logcat.")
     }
 
@@ -1017,7 +1042,6 @@ object FrostedGlassHelper {
         private set(value) { renderer.value = value }
 
     @JvmStatic fun onVisibleWindow(service: InputMethodService) {
-        if (!BuildConfig.COMPATIBILITY_EDITION) return
         val window = service.window?.window ?: return
         val state = nativeBlurState(window)
         // Explicit show cancels stale hide cleanup, not a generic layout callback.
@@ -1031,20 +1055,23 @@ object FrostedGlassHelper {
             val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
             windowManager?.isCrossWindowBlurEnabled == true
         } catch (e: Throwable) {
-            Log.w(TAG, "Could not read cross-window blur availability; assuming available", e)
-            true
+            Log.w(TAG, "Could not read cross-window blur availability; using fallback", e)
+            false
         }
     }
 
-    private fun blurRadius(context: Context): Int {
-        val isNight = isNight(context)
-        return helium314.keyboard.keyboard.KeyboardTheme.livePreviewValues?.blurRadius
-            ?: if (isNight) {
-                context.prefs().getInt(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT)
-            } else {
-                context.prefs().getInt(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS)
-            }
+    @JvmStatic
+    fun opticalDefaultRadiusPx(context: Context): Int =
+        OpticalGlassPolicy.defaultRadiusPx(context.resources.displayMetrics.density)
+
+    internal fun blurRadius(context: Context): Int {
+        val key = if (isNight(context)) Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT else Settings.PREF_FROSTED_BLUR_RADIUS
+        val saved = KeyboardTheme.livePreviewValues?.blurRadius
+            ?: runCatching { context.prefs().getInt(key, opticalDefaultRadiusPx(context)) }.getOrNull()
+        return OpticalGlassPolicy.radiusPx(saved, context.resources.displayMetrics.density)
     }
+
+    internal fun lastRequestedNativeRadius(window: Window): Int? = defaultBlurStates[window]?.radius
     /**
      * Computes the Samsung SemBlurInfo tint overlay color from user preferences.
      * This ONLY affects the color/alpha of the overlay on top of the blurred content.

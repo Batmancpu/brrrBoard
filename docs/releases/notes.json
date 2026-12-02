@@ -1,34 +1,18 @@
 {
   "schema": 1,
-  "summary": "Premium settings, brand identity and fluid interactions (Batch 7)",
+  "summary": "Top-edge optical glass and compositor diagnostics",
   "changes": [
     {
-      "title": "A simpler settings hierarchy",
-      "detail": "Keep primary controls in six workspaces; group precise correction, gesture sensitivity, language resources, compatibility and voice maintenance in Advanced."
+      "title": "Optical glass falloff",
+      "detail": "Expose the native backdrop at the keyboard rim with a dithered 56dp gradient that settles into the chosen key-bed tint. No host capture or extra host blur."
     },
     {
-      "title": "Website-inspired settings",
-      "detail": "Introduce a sapphire and pearl palette, compact brand artwork, finite metallic highlights, project information and chronological release cards."
+      "title": "Density-aware native blur",
+      "detail": "Use a 40dp default capped at 150px, preserve stored slider values, and react to system blur capability on ordinary builds."
     },
     {
-      "title": "Necessary microphone access",
-      "detail": "Show permission access only when actually missing; request the native permission or open Android app settings. Optional access remains feature-owned."
-    },
-    {
-      "title": "Permanent brr caption",
-      "detail": "Keep the exact existing spacebar caption geometry and typography with fixed lowercase brr, unaffected by old backups."
-    },
-    {
-      "title": "Private settings and scoped resets",
-      "detail": "Preserve enrolled credentials and private data; reject stale verification results and keep vault flags out of ordinary reset and portable backup data."
-    },
-    {
-      "title": "Explicit text tools",
-      "detail": "Require verified editor changes for success, preserve encrypted saved templates and rules, and protect structured tokens in explicit replacements."
-    },
-    {
-      "title": "Responsive and efficient settings",
-      "detail": "Improve RTL-aware navigation, deterministic search, lifecycle-scoped checks and lazy version history without continuous ordinary-page model polling."
+      "title": "Glass diagnostic report",
+      "detail": "Copy structural IME geometry, requested compositor radius, known local effects, gradient stops and blocker estimates; no typed text or clipboard contents."
     }
   ]
 }
