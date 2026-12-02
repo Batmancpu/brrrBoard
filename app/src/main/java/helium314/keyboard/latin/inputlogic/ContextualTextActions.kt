@@ -43,6 +43,20 @@ object ContextualTextActions {
         if (listOf(crlf,cr,lf).count { it } > 1) return null
         return if (crlf) "\r\n" else if (cr) "\r" else "\n"
     }
+    @JvmStatic
+    fun recommendedWhitespaceAction(value: String): Action? {
+        if(value.isBlank() || value.length>MAX_CHARS || '\t' in value ||
+            value.contains("://") || value.contains('|') || value.contains('{') || value.contains('}') ||
+            value.lineSequence().any { it.startsWith("  ") ||
+                it.startsWith("#") || it.startsWith("- ") || it.startsWith("> ") ||
+                it.startsWith("\u0060") }) return null
+        if(value.lineSequence().any { it.isBlank() } &&
+            value.lineSequence().count { it.isNotBlank() }>=2)
+            return Action.REMOVE_EMPTY.takeIf { transform(value,it,Locale.ROOT)!=null }
+        if(value.contains(Regex(" {2,}")) || value.endsWith(' '))
+            return Action.TRIM_SPACES.takeIf { transform(value,it,Locale.ROOT)!=null }
+        return null
+    }
     fun transform(value: String, action: Action, locale: Locale): String? {
         if (value.isEmpty() || value.length > MAX_CHARS) return null
         val result = when (action) {

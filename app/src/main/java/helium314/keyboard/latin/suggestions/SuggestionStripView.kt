@@ -360,13 +360,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         return showEditorAccessoryInternal(iconId,labelId,callback,null,false,dismiss,deadline,false)
     }
 
-    fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable): Boolean {
+    fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable,
+                                   cleanup: Runnable?): Boolean {
         if (audioRecoveryProcessing || clipboardAccessory?.isVerificationCode == true) return false
         if (verifiedEditAccessory && editorAccessoryLabel==labelId && editorAccessoryDeadline==deadline &&
             editorAccessory?.isShown==true && AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),deadline)) return true
         if (clipboardAccessory?.hasLiveChrome == true && clipboardAccessory?.compact == false)
             moveClipboardToCompact()
-        return showEditorAccessoryInternal(iconId,labelId,callback,null,false,null,deadline,true)
+        return showEditorAccessoryInternal(iconId,labelId,callback,null,false,cleanup,deadline,true)
     }
     fun isTimedEditorAccessoryCurrent(labelId: Int, deadline: Long): Boolean =
         !verifiedEditAccessory && audioRecoveryKey==null && editorAccessoryLabel==labelId &&
@@ -445,6 +446,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
                     resources.getString(if (recoveryKey != null) R.string.board_voice_recovery_discard
+                        else if (verified) R.string.board_context_cleanup_paste
                         else R.string.board_context_dismiss_repaste)) { _, _ ->
                     if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome &&
                         AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),editorAccessoryDeadline)) {

@@ -16,4 +16,13 @@ class ContextualTextActionsTest {
         assertNull(ContextualTextActions.transform("a\r\nb\nc",Action.SORT,Locale.ROOT))
         assertNull(ContextualTextActions.transform("x".repeat(2049),Action.UPPER,Locale.ROOT))
     }
+
+    @Test fun recommendedWhitespaceIsConservativeAndExplicit() {
+        org.junit.Assert.assertEquals(ContextualTextActions.Action.TRIM_SPACES,
+            ContextualTextActions.recommendedWhitespaceAction("one  two"))
+        org.junit.Assert.assertEquals(ContextualTextActions.Action.REMOVE_EMPTY,
+            ContextualTextActions.recommendedWhitespaceAction("one\n\n two"))
+        for (text in listOf("one two","    code  indentation","x\t y","https://example.com  link","| a  | b |","{ a  b }"))
+            org.junit.Assert.assertNull(ContextualTextActions.recommendedWhitespaceAction(text))
+    }
 }

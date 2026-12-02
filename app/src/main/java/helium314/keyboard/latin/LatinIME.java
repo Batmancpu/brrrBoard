@@ -421,7 +421,8 @@ public class LatinIME extends InputMethodService implements
                     final InputTransaction tx = mInputLogic.contextualVerifiedEdit(redo,
                             mKeyboardSwitcher.getKeyboardShiftMode());
                     if (tx != null) updateStateAfterInputTransaction(tx);
-                });
+                }, !redo && kind==InputLogic.ContextEditKind.PASTE && mInputLogic.hasRecentPasteCleanup()
+                    ? mInputLogic::openRecentPasteCleanup : null);
     }
 
     /** Voice failure occupies the same strip slot, never the footer or an extra button. */

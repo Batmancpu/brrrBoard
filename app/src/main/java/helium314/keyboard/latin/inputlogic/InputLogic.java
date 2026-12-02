@@ -576,6 +576,31 @@ public final class InputLogic {
         return mLatinIME.showVerifiedEditAccessory(mOfferRedo,e.kind,e.created+EditorEditJournal.TTL);
     }
 
+    private EditorEditJournal.Entry recentPasteCleanupEntry() {
+        if(mOfferRedo || mEditJournal.isEmpty() || !mLatinIME.mayUseContextualEditing()) return null;
+        final EditorEditJournal.Entry e=mEditJournal.next(false,SystemClock.elapsedRealtime(),
+                mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection());
+        if(e==null || e.kind!=ContextEditKind.PASTE ||
+                ContextualTextActions.recommendedWhitespaceAction(e.after())==null) return null;
+        return e;
+    }
+    public boolean hasRecentPasteCleanup() { return recentPasteCleanupEntry()!=null; }
+    public void openRecentPasteCleanup() {
+        final EditorEditJournal.Entry e=recentPasteCleanupEntry();
+        final android.view.inputmethod.InputConnection ic=mLatinIME.getCurrentInputConnection();
+        if(e==null || ic==null || !mLatinIME.isInputViewShown()) return;
+        final String pasted=e.after();
+        final int end=e.start+pasted.length();
+        if(mWordComposer.isComposingWord() || mConnection.getExpectedSelectionStart()!=end
+                || mConnection.getExpectedSelectionEnd()!=end || !absoluteRangeMatches(ic,end,end)
+                || !editContextMatches(ic,e.prefix(),pasted,e.suffix())) return;
+        try {
+            if(mConnection.setSelection(e.start,end) &&
+                selectedContextMatches(ic,e.prefix(),pasted,e.suffix()) &&
+                e.valid(SystemClock.elapsedRealtime(),mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection())
+                && mLatinIME.mayUseContextualEditing()) mLatinIME.requestContextualTextActions();
+        } catch(RuntimeException ignored) { /* no mutation retry */ }
+    }
     /** Contextual action never falls through to generic host undo/redo. */
     public InputTransaction contextualVerifiedEdit(boolean redo, int shiftState) {
         final SettingsValues values = Settings.getValues();

@@ -187,7 +187,9 @@ class TextToolsController(private val ime: LatinIME) {
         if (selected.length != end-start) return
         val fingerprint = digest(selected)
         val now = SystemClock.elapsedRealtime()
-        val actions = ContextualTextActions.Action.entries
+        val recommended = ContextualTextActions.recommendedWhitespaceAction(selected)
+        val actions = if (recommended == null) ContextualTextActions.Action.entries.toList()
+            else listOf(recommended) + ContextualTextActions.Action.entries.filter { it != recommended }
         val locale = values.mLocale
         try {
             val dialog = AlertDialog.Builder(getPlatformDialogThemeContext(ime))
