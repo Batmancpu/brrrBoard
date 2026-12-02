@@ -787,9 +787,16 @@ class InputLogicTest {
     @Test fun timestamp() {
         reset()
         chainInput("hello")
+        val formatter = getTimestampFormatter(latinIME)
+        // Bound the event by the clock samples, using the formatter's precision.
+        // A slow CI callback must not fail merely because the next second elapsed.
+        val before = formatter.parse(formatter.format(Calendar.getInstance().time))!!.time
         functionalKeyPress(KeyCode.TIMESTAMP)
-        assertEquals(Calendar.getInstance().time.time.toDouble(),
-            getTimestampFormatter(latinIME).parse(text.substring(5))!!.time.toDouble(), 1000.0)
+        val after = formatter.parse(formatter.format(Calendar.getInstance().time))!!.time
+        val inserted = formatter.parse(text.substring(5))!!.time
+        assertEquals("hello", text.substring(0,5))
+        org.junit.Assert.assertTrue("Inserted timestamp outside invocation interval",
+            inserted in before..after)
     }
 
     @Test fun inlineEmojiSearchStart() {

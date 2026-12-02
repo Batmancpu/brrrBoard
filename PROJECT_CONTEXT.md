@@ -535,3 +535,9 @@ BRR-B03-AUTOFILL-20261201 and BRR-B03-SUGGEST-20261201 published together as v1.
 - Exact-source CI and publication pending at candidate creation. Local checkout unavailable; physical battery, latency and visual/feature acceptance not measured.
 
 - Candidate 407c8b9f3ffe845b3bf3d9fe714100adae6505bd: debug 46848993467 compiled APK, but test compilation failed at GlassProfileRecoveryTest.kt:55:56 (uninferrable emptyMap value type); release 46848993526 compiled unsigned APK but same-source debug gate correctly blocked signing/publication. Explicitly type the empty map and rerun full gate. No released APK from this candidate.
+
+
+## CI repair — 2026-12-02
+Run 46858739037: candidate assembleDebug and compilation succeeded; 907/908 Android tests passed, with one assertion in ClipboardPrivacyPolicyTest.kt:43 (explicit plain value accompanying HTML). Normal baseline job independently failed InputLogicTest.kt:791 (timestamp sampled after invocation with a fixed 1 s tolerance). Corrected text MIME admission to allow explicitly supplied plain values in HTML clips only; no URI, intent, HTML conversion or sensitive-clip exception. Added an HTML-only MIME explicit-text and missing-text regression. Timestamp test now bounds the inserted time by samples bracketing invocation at the actual format precision; production timestamp behavior unchanged. Full rerun required.
+
+Validation-only corrected candidate: 0dfc591fc7a4e13a1beed9e1593ae9cda4193180. No app implementation published.

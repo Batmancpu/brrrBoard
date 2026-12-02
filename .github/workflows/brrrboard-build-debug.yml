@@ -332,7 +332,7 @@ jobs:
       - name: Checkout exact unpublished clipboard candidate
         uses: actions/checkout@v4
         with:
-          ref: ed029d5aa64353eda5fecc1347b65d0d46ec84cf
+          ref: 0dfc591fc7a4e13a1beed9e1593ae9cda4193180
           fetch-depth: 0
           submodules: recursive
           lfs: true
@@ -340,7 +340,7 @@ jobs:
       - name: Verify exact candidate and static contracts
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ed029d5aa64353eda5fecc1347b65d0d46ec84cf"
+          test "$(git rev-parse HEAD)" = "0dfc591fc7a4e13a1beed9e1593ae9cda4193180"
           python3 -m unittest discover -s tools/tests -p 'test_ci_workflow_contract.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_private_log_contract.py' -v
           python3 tools/check_premium_settings_contract.py
@@ -369,7 +369,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: clipboard-candidate-test-reports-ed029d5aa643
+          name: clipboard-candidate-test-reports-0dfc591fc7a4
           path: app/build/test-results/testRunTestsUnitTest/*.xml
           if-no-files-found: warn
           retention-days: 7
