@@ -1,22 +1,10 @@
 {
   "schema": 1,
-  "summary": "Clipboard optical repair, Original Lift and dark glass recovery",
+  "summary": "Restore historical dark background blur",
   "changes": [
     {
-      "title": "Unified Clipboard glass",
-      "detail": "Routes live Browse content through the existing shared lower glass compositor, replaces translated child overlay, clips sharp cards under controls, and keeps Search and snippet scenes isolated."
-    },
-    {
-      "title": "ABC and microphone reflections",
-      "detail": "Reconstructs the canonical ABC vector and routes visible Clipboard keyboards into the existing microphone optical pipeline without a second animation."
-    },
-    {
-      "title": "Original Lift only",
-      "detail": "Restores the v1.0.432 white 1dp quadratic highlight, dark 82/255 and light 146/255 peak alpha, and removes alternative highlight controls."
-    },
-    {
-      "title": "Independent profile recovery",
-      "detail": "Restores historical dark raw material defaults, captures current effective light values as a local reset baseline, retains shared preferences, and maps historical blur to supported native spread capped at 140px. Existing customized dark values are preserved unless explicitly reset."
+      "title": "Dark background diffusion",
+      "detail": "Requests the historical 150px native blur in dark mode independently of optical spread. Preserves light mode, Original Lift, Clipboard and recording."
     }
   ]
 }

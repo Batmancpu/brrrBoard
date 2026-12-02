@@ -1075,7 +1075,10 @@ object FrostedGlassHelper {
         OpticalGlassPolicy.defaultRadiusPx(context.resources.displayMetrics.density)
 
     internal fun blurRadius(context: Context): Int {
-        val options = helium314.keyboard.keyboard.OpticalGlassPreferences.current(context, isNight(context))
+        // Restore the owner-approved historical dark native background diffusion.
+        // Optical edge geometry remains independent; light retains its existing spread mapping.
+        if (isNight(context)) return 150
+        val options = helium314.keyboard.keyboard.OpticalGlassPreferences.current(context, false)
         return OpticalGlassPolicy.radiusPx(options.spreadDp, context.resources.displayMetrics.density)
     }
 
