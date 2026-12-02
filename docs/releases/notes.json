@@ -3,8 +3,12 @@
   "summary": "Contextual editing recovery candidate — not for publication",
   "changes": [
     {
-      "title": "Verified edit recovery foundations",
-      "detail": "Typed bounded selected cut/delete, clipboard paste and non-draft dictation receipts, contextual vector assets and separate short voice presentation deadlines. Candidate only; remaining acceptance gates outstanding."
+      "title": "Verified editing recovery",
+      "detail": "Typed bounded selected cut/delete, grouped deletion, verified clipboard paste and non-draft dictation receipts, Repaste and custom contextual vector assets."
+    },
+    {
+      "title": "Voice accessory lifecycle",
+      "detail": "Separate short presentation deadlines from saved audio retention and expose saved audio in Clipboard. Candidate only; remaining acceptance gates outstanding."
     }
   ]
 }

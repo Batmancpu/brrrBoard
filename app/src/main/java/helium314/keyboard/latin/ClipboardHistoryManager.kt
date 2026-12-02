@@ -312,6 +312,7 @@ class ClipboardHistoryManager(
     fun setVoiceRecoveryChangeListener(listener: (() -> Unit)?) {
         recoveryRepository.onChanged = listener
     }
+    fun notifySavedVoiceAudioChanged() { recoveryRepository.onChanged?.invoke() }
 
     fun onCreate() {
         // Purge any legacy encrypted voice-recovery file; new recovery is RAM-only.
@@ -879,6 +880,7 @@ class ClipboardHistoryManager(
     }
 
     override fun onPrimaryClipChanged() {
+        latinIME.invalidateClipboardRepaste()
         ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.COPY_CALLBACK_RECEIVED)
         validatedText = null
         copyGeneration++
@@ -940,6 +942,7 @@ class ClipboardHistoryManager(
     fun onClipboardPrivacyBoundary() = suppressPrivateClipboardSuggestions()
 
     private fun suppressPrivateClipboardSuggestions() {
+        latinIME.clearContextualRepaste()
         if (latinIME.currentInputEditorInfo != null || isDeviceLocked(latinIME)) screenshotProtectedPeriod = true
         smartSnippets.privacyBoundary()
         validatedText = null
@@ -1258,7 +1261,7 @@ class ClipboardHistoryManager(
                         catch (_: Exception) { null }
                     if (!confirmedText.isNullOrEmpty()) {
                         if (passwordPasteOnly) latinIME.onClipboardTextInput(confirmedText)
-                        else if (connection != null) showPasteOutcome(latinIME.commitClipboardText(confirmedText,expectedEpoch,connection))
+                        else if (connection != null) showPasteOutcome(latinIME.commitSensitiveClipboardText(confirmedText,expectedEpoch,connection))
                     }
                 }
                 .create()

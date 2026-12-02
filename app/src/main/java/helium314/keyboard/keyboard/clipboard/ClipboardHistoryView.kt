@@ -625,6 +625,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardHistoryManager = historyManager
         initialize()
         historyManager.setVoiceRecoveryChangeListener(::refreshRecoveredTranscriptSection)
+        getLatinIme()?.scanSavedVoiceAudio()
         refreshRecoveredTranscriptSection()
         val settings = Settings.getInstance()
         setupHeader(settings.current.mColors)
@@ -1146,7 +1147,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private fun refreshRecoveredTranscriptSection() {
         if (!::recoveredSection.isInitialized || !::clipboardHistoryManager.isInitialized) return
         val items = if (searchMode) emptyList() else clipboardHistoryManager.getRecoveredTranscripts()
-        recoveredSection.bind(items, ::insertRecoveredTranscript, ::dismissRecoveredTranscript)
+        val ime=getLatinIme()
+        if (items.isEmpty() && !searchMode && ime?.hasSavedVoiceAudio()==true)
+            recoveredSection.bindSavedAudio({ ime.recoverSavedVoiceAudioFromClipboard() },{ ime.discardSavedVoiceAudio() })
+        else recoveredSection.bind(items, ::insertRecoveredTranscript, ::dismissRecoveredTranscript)
         if (::clipboardRecyclerView.isInitialized)
             clipboardRecyclerView.hasExternalContent = recoveredSection.visibility == View.VISIBLE
         if (::clipboardRecyclerView.isInitialized) {

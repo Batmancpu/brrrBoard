@@ -353,9 +353,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             android.os.SystemClock.elapsedRealtime() + 10_000L, false)
     }
 
-    fun showTimedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable) {
-        if (audioRecoveryKey != null || verifiedEditAccessory) return
-        showEditorAccessoryInternal(iconId,labelId,callback,null,false,null,deadline,false)
+    @JvmOverloads
+    fun showTimedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable,
+                                 dismiss: Runnable? = null): Boolean {
+        if (audioRecoveryProcessing || verifiedEditAccessory) return false
+        return showEditorAccessoryInternal(iconId,labelId,callback,null,false,dismiss,deadline,false)
     }
 
     fun showVerifiedEditorAccessory(iconId: Int, labelId: Int, deadline: Long, callback: Runnable) {
@@ -369,7 +371,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun showAudioRecoveryAccessory(key: String, processing: Boolean, deadline: Long,
                                    callback: Runnable, discard: Runnable): Boolean {
         if (!AccessoryPriorityPolicy.actionIsFresh(android.os.SystemClock.elapsedRealtime(),deadline)) return false
-        if (verifiedEditAccessory || clipboardAccessory?.hasLiveChrome == true) return false
+        if (!processing && (verifiedEditAccessory || clipboardAccessory?.hasLiveChrome == true ||
+            editorAccessoryLabel == R.string.board_context_repaste)) return false
         if (audioRecoveryKey == key && audioRecoveryProcessing == processing &&
             editorAccessoryDeadline == deadline && editorAccessory?.isShown == true) return true
         val mode = Settings.getValues().mToolbarMode
@@ -434,7 +437,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 }
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                    resources.getString(R.string.board_voice_recovery_discard)) { _, _ ->
+                    resources.getString(if (recoveryKey != null) R.string.board_voice_recovery_discard
+                        else R.string.board_context_dismiss_repaste)) { _, _ ->
                     if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome) {
                         discard.run(); true
                     } else false
@@ -534,7 +538,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     fun hasHigherPriorityEditorAccessory(): Boolean =
-        editorAccessory != null && contextualAccessoryKey == null
+        editorAccessory != null && contextualAccessoryKey == null &&
+            editorAccessoryLabel != R.string.board_context_repaste &&
+            (audioRecoveryKey == null || audioRecoveryProcessing)
 
     fun clearEditorAccessory() {
         val accessory = editorAccessory ?: return

@@ -387,7 +387,7 @@ public final class InputLogic {
     /** Bounded and conservative: no capture of active composition or protected input. */
     public ContextEditCapture captureContextEdit() {
         if (!mLatinIME.isInputViewShown() || mWordComposer.isComposingWord()
-                || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return null;
+                || !mLatinIME.mayUseContextualEditing()) return null;
         final android.view.inputmethod.InputConnection ic=mLatinIME.getCurrentInputConnection();
         final long epoch=mLatinIME.editorGeneration();
         final int start=mConnection.getExpectedSelectionStart(), end=mConnection.getExpectedSelectionEnd();
@@ -400,7 +400,7 @@ public final class InputLogic {
                     || pre.length()>EditorEditJournal.CONTEXT || post.length()>EditorEditJournal.CONTEXT
                     || epoch!=mLatinIME.editorGeneration() || ic!=mLatinIME.getCurrentInputConnection()
                     || mConnection.getExpectedSelectionStart()!=start || mConnection.getExpectedSelectionEnd()!=end
-                    || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return null;
+                    || !mLatinIME.mayUseContextualEditing()) return null;
             if(android.os.Build.VERSION.SDK_INT>=31) {
                 final android.view.inputmethod.SurroundingText s=ic.getSurroundingText(0,0,0);
                 if(s!=null && s.getOffset()>=0 &&
@@ -415,7 +415,7 @@ public final class InputLogic {
         if(c==null || after==null || after.length()>2048 || c.before.equals(after)
                 || c.start>Integer.MAX_VALUE-after.length() || c.epoch!=mLatinIME.editorGeneration()
                 || c.connection!=mLatinIME.getCurrentInputConnection()
-                || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())
+                || !mLatinIME.mayUseContextualEditing()
                 || mWordComposer.isComposingWord()) return false;
         final int expected=c.start+after.length();
         if(mConnection.getExpectedSelectionStart()!=expected || mConnection.getExpectedSelectionEnd()!=expected
@@ -425,6 +425,42 @@ public final class InputLogic {
         scheduleVerifiedEditExpiry(now);
         publishVerifiedEditAccessory(false);
         return true;
+    }
+
+    private ContextEditCapture mDeleteBurst;
+    private String mDeleteBurstPrefix;
+    public void beginContextDeleteBurst() {
+        if (mDeleteBurst!=null || mConnection.hasSelection()) return;
+        final ContextEditCapture capture=captureContextEdit();
+        if(capture==null || capture.start==0) return;
+        try {
+            final CharSequence before=capture.connection.getTextBeforeCursor(2048+EditorEditJournal.CONTEXT,0);
+            if(before==null || before.length()>capture.start || before.length()>2048+EditorEditJournal.CONTEXT
+                    || !before.toString().endsWith(capture.prefix)) return;
+            mDeleteBurst=capture;mDeleteBurstPrefix=before.toString();
+        } catch(RuntimeException ignored) { cancelContextDeleteBurst(); }
+    }
+    public void cancelContextDeleteBurst() { mDeleteBurst=null;mDeleteBurstPrefix=null; }
+    public void finishContextDeleteBurst() {
+        final ContextEditCapture c=mDeleteBurst;
+        final String before=mDeleteBurstPrefix;
+        cancelContextDeleteBurst();
+        if(c==null || before==null || c.epoch!=mLatinIME.editorGeneration()
+                || c.connection!=mLatinIME.getCurrentInputConnection() || !mLatinIME.mayUseContextualEditing()) return;
+        final int end=mConnection.getExpectedSelectionStart(), deleted=c.start-end;
+        if(end<0 || end!=mConnection.getExpectedSelectionEnd() || deleted<=0 || deleted>2048
+                || deleted>before.length() || mWordComposer.isComposingWord()) return;
+        final int offset=before.length()-deleted;
+        if(offset==0 && end!=0) return; // Cannot verify a bounded prefix for the whole deletion.
+        final String removed=before.substring(offset);
+        final String prefix=before.substring(Math.max(0,offset-EditorEditJournal.CONTEXT),offset);
+        if(removed.codePointCount(0,removed.length())<12 && removed.trim().split("\\\\s+").length<2) return;
+        if(!editContextMatches(c.connection,prefix,"",c.suffix)) return;
+        final long now=SystemClock.elapsedRealtime();
+        if(mEditJournal.remember(end,removed,"",prefix,c.suffix,now,c.epoch,c.connection,ContextEditKind.DELETION)) {
+            scheduleVerifiedEditExpiry(now);
+            publishVerifiedEditAccessory(false);
+        }
     }
 
     private final EditorEditJournal mEditJournal = new EditorEditJournal();
@@ -465,6 +501,10 @@ public final class InputLogic {
     /** Only explicit selected-text edits; never records typing, voice, clipboard or private fields. */
     public boolean commitVerifiedSelectionEdit(String before, String after, int start, int end, long epoch,
             android.view.inputmethod.InputConnection ic) {
+        return commitVerifiedSelectionEdit(before,after,start,end,epoch,ic,ContextEditKind.OTHER);
+    }
+    public boolean commitVerifiedSelectionEdit(String before, String after, int start, int end, long epoch,
+            android.view.inputmethod.InputConnection ic, ContextEditKind kind) {
         final SettingsValues sv=Settings.getValues();
         if (before==null || after==null || before.isEmpty() || before.equals(after)
                 || before.length()>2048 || after.length()>2048 || start<0 || end-start!=before.length()
@@ -489,7 +529,7 @@ public final class InputLogic {
                         && mLatinIME.mayUseTransientCorrectionMemory(sv) && editContextMatches(ic,prefix,after,suffix);
                 if (verified) {
                     long now=SystemClock.elapsedRealtime();
-                    if (mEditJournal.remember(start,before,after,prefix,suffix,now,epoch,ic)) scheduleVerifiedEditExpiry(now);
+                    if (mEditJournal.remember(start,before,after,prefix,suffix,now,epoch,ic,kind)) scheduleVerifiedEditExpiry(now);
                 } else clearVerifiedEdits();
             } finally { mConnection.endBatchEdit(); }
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
@@ -546,7 +586,7 @@ public final class InputLogic {
         if(e==null) return false;
         final String from=redo?e.before():e.after(), to=redo?e.after():e.before();
         final int end=e.start+from.length();
-        if (!mLatinIME.mayUseTransientCorrectionMemory(tx.getSettingsValues()) || mWordComposer.isComposingWord()
+        if (!mLatinIME.mayUseContextualEditing() || mWordComposer.isComposingWord()
                 || mConnection.hasSelection() || mConnection.getExpectedSelectionStart()!=end
                 || !editContextMatches(ic,e.prefix(),from,e.suffix())) {clearVerifiedEdits();return false;}
         // Once we attempt a selection or commit, consume the action. Never additionally invoke host undo.
@@ -557,7 +597,7 @@ public final class InputLogic {
             }
             if(epoch!=mLatinIME.editorGeneration() || ic!=mLatinIME.getCurrentInputConnection()
                     || !e.valid(SystemClock.elapsedRealtime(),epoch,ic)
-                    || !mLatinIME.mayUseTransientCorrectionMemory(tx.getSettingsValues())) {
+                    || !mLatinIME.mayUseContextualEditing()) {
                 if(epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()) mConnection.setSelection(end,end);
                 clearVerifiedEdits();return true;
             }
@@ -1043,6 +1083,7 @@ public final class InputLogic {
         }
         invalidateSuggestionRequests();
         clearTransientCorrectionMemory();
+        cancelContextDeleteBurst();
         clearVerifiedEdits();
         clearRecallDisplay();
         if (newSelStart != newSelEnd || (oldSelStart == newSelStart && oldSelEnd == newSelEnd))
@@ -1148,6 +1189,7 @@ public final class InputLogic {
     public InputTransaction onCodeInput(final SettingsValues settingsValues,
             @NonNull final Event event, final int keyboardShiftMode,
             final String currentKeyboardScript, final LatinIME.UIHandler handler) {
+        if(event.getKeyCode()!=KeyCode.DELETE) cancelContextDeleteBurst();
         if (event.getKeyCode()!=KeyCode.UNDO && event.getKeyCode()!=KeyCode.REDO) clearVerifiedEdits();
         if (!mRecallMemory.isEmpty() || mRecallCandidate != null) {
             if (event.isFunctionalKeyEvent() && event.getKeyCode() != KeyCode.DELETE) {

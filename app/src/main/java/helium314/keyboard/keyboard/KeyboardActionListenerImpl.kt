@@ -73,6 +73,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onPressKey(primaryCode: Int, repeatCount: Int, isSinglePointer: Boolean, hapticEvent: HapticEvent) {
         if (TouchpadHandler.isTouchpadModeRequested()) return
+        if(primaryCode==KeyCode.DELETE) inputLogic.beginContextDeleteBurst()
+        else inputLogic.cancelContextDeleteBurst()
         metaOnPressKey(primaryCode)
         keyboardSwitcher.onPressKey(primaryCode, isSinglePointer, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
         // we need to use LatinIME for handling of key-down audio and haptics
@@ -86,6 +88,9 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onReleaseKey(primaryCode: Int, withSliding: Boolean) {
         if (TouchpadHandler.isTouchpadModeRequested()) return
+        if(primaryCode==KeyCode.DELETE) {
+            if(withSliding) inputLogic.cancelContextDeleteBurst() else inputLogic.finishContextDeleteBurst()
+        }
         metaOnReleaseKey(primaryCode)
         keyboardSwitcher.onReleaseKey(primaryCode, withSliding, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
     }
@@ -180,7 +185,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     override fun onCancelBatchInput() = latinIME.onCancelBatchInput()
 
     // User released a finger outside any key
-    override fun onCancelInput() { if (deleteAnchor >= 0) onCancelDeletePointer() }
+    override fun onCancelInput() {
+        inputLogic.cancelContextDeleteBurst()
+        if (deleteAnchor >= 0) onCancelDeletePointer()
+    }
 
     override fun onFinishSlidingInput() =
         keyboardSwitcher.onFinishSlidingInput(latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
@@ -454,6 +462,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCancelDeletePointer() {
+        inputLogic.cancelContextDeleteBurst()
         if (deleteOwnerValid()) connection.setSelection(deleteAnchor, deleteAnchor)
         clearDeletePreview()
     }
@@ -473,7 +482,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             }
             val start = deleteHead; val end = deleteAnchor; val epoch = deleteEpoch
             clearDeletePreview()
-            if (!inputLogic.commitVerifiedSelectionEdit(proof, "", start, end, epoch, ic) &&
+            if (!inputLogic.commitVerifiedSelectionEdit(proof, "", start, end, epoch, ic,
+                    helium314.keyboard.latin.inputlogic.InputLogic.ContextEditKind.DELETION) &&
                 ic === latinIME.currentInputConnection && epoch == latinIME.editorGeneration() &&
                 connection.expectedSelectionStart == start && connection.expectedSelectionEnd == end)
                 connection.setSelection(end, end)

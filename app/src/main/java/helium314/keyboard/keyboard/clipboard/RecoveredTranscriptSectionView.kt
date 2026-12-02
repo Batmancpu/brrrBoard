@@ -86,5 +86,39 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    fun bindSavedAudio(onRecover: () -> Unit, onDiscard: () -> Unit) {
+        removeAllViews()
+        visibility = VISIBLE
+        val dark = KeyboardTheme.isDarkThemeActive(context)
+        val ink = if (dark) Color.WHITE else 0xFF202126.toInt()
+        val card = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(12),dp(4),dp(8),dp(4))
+            background = GradientDrawable().apply {
+                cornerRadius=dp(14).toFloat()
+                setColor(if(dark) 0xD92D3039.toInt() else 0xE8F2F3F7.toInt())
+            }
+            isClickable=true
+            isFocusable=true
+            contentDescription=context.getString(R.string.board_voice_recover_audio)
+            setOnClickListener { onRecover() }
+            setOnLongClickListener { onDiscard();true }
+        }
+        card.addView(TextView(context).apply {
+            text=context.getString(R.string.board_voice_recover_audio)
+            setTextColor(ink)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP,13f)
+            KeyboardTypeface.applyToTextView(this)
+        },LinearLayout.LayoutParams(0,LayoutParams.WRAP_CONTENT,1f))
+        card.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_board_context_recover_audio)
+            imageTintList=ColorStateList.valueOf(ink)
+            scaleType=ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO
+        },LinearLayout.LayoutParams(dp(28),dp(28)))
+        addView(card,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 }

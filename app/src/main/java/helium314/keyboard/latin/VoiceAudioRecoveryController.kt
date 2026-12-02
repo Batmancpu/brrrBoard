@@ -140,12 +140,26 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
                 val available = result.getOrNull()
                 if (available != null) revoked.retainAll(available.map { it.id }.toSet())
                 records = available.orEmpty().filterNot { it.id in revoked }
+                if (available != null) offerDeadlines.keys.retainAll(available.map { it.id }.toSet())
+                ime.notifySavedVoiceAudioChanged()
                 VoiceAudioRecoveryDiagnostics.count = records.size
                 VoiceAudioRecoveryDiagnostics.checkpoints = records.firstOrNull()?.checkpointCount ?: 0
                 VoiceAudioRecoveryDiagnostics.durationMs = (records.firstOrNull()?.sampleCount ?: 0) * 1000L / 16000L
                 refresh()
             }
         }) scanPending = false
+    }
+
+    fun hasSavedAudio(): Boolean = ime.mayRecoverVoiceAudio() &&
+        records.any { it.id !in revoked && isFresh(it) }
+
+    fun recoverOldest() {
+        if (!ime.mayShowVoiceAudioRecovery()) return
+        records.firstOrNull { it.id !in revoked && isFresh(it) }?.let(::recover)
+    }
+    fun discardOldest() {
+        if (!ime.mayRecoverVoiceAudio() || busy || recording) return
+        records.firstOrNull { it.id !in revoked && isFresh(it) }?.let { discard(it,true) }
     }
 
     private fun isFresh(record: VoiceRecoveryCheckpointStore.Recording): Boolean {
@@ -306,8 +320,9 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
         if (busy) finishJob()
     }
 
-    private fun discard(item: VoiceRecoveryCheckpointStore.Recording) {
-        if (records.none { it.id == item.id } || !ime.mayShowVoiceAudioRecovery()) return
+    private fun discard(item: VoiceRecoveryCheckpointStore.Recording, manual: Boolean = false) {
+        if (records.none { it.id == item.id } ||
+            !(if (manual) ime.mayRecoverVoiceAudio() else ime.mayShowVoiceAudioRecovery())) return
         cancelRecovery()
         if (origin?.id == item.id) origin = null
         if (cachedResult?.first == item.id) cachedResult = null
@@ -318,6 +333,7 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     private fun revoke(id: UUID) {
         revoked.add(id)
         records = records.filterNot { it.id == id }
+        ime.notifySavedVoiceAudioChanged()
         ime.clearAudioRecoveryAccessory()
         if (!submit {
             val result = runCatching { AndroidVoiceRecoveryStoreFactory.revoke(ime, id) }

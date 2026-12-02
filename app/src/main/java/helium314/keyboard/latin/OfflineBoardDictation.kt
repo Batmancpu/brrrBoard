@@ -255,6 +255,9 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
 
     fun scanRecovery() = recovery.scan()
     fun refreshRecoveryAccessory(): Boolean = recovery.refresh()
+    fun hasSavedAudio(): Boolean = recovery.hasSavedAudio()
+    fun recoverSavedAudio() = recovery.recoverOldest()
+    fun discardSavedAudio() = recovery.discardOldest()
 
     private fun finish(reason: OfflineDictationExit, clearDraft: Boolean = true,
                        successful: Boolean = false, completeText: String? = null,
