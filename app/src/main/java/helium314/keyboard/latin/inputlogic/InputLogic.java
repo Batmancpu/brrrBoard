@@ -371,6 +371,62 @@ public final class InputLogic {
         }
     }
 
+    public enum ContextEditKind { OTHER, CUT, DELETION, PASTE, DICTATION, CORRECTION, REPLACEMENT }
+    /** Stack-local snapshot for one explicit mutation; never serialize or log. */
+    public static final class ContextEditCapture {
+        private final int start, end;
+        private final String before, prefix, suffix;
+        private final long epoch;
+        private final android.view.inputmethod.InputConnection connection;
+        private ContextEditCapture(int start,int end,String before,String prefix,String suffix,long epoch,
+                                   android.view.inputmethod.InputConnection connection) {
+            this.start=start;this.end=end;this.before=before;this.prefix=prefix;this.suffix=suffix;
+            this.epoch=epoch;this.connection=connection;
+        }
+    }
+    /** Bounded and conservative: no capture of active composition or protected input. */
+    public ContextEditCapture captureContextEdit() {
+        if (!mLatinIME.isInputViewShown() || mWordComposer.isComposingWord()
+                || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return null;
+        final android.view.inputmethod.InputConnection ic=mLatinIME.getCurrentInputConnection();
+        final long epoch=mLatinIME.editorGeneration();
+        final int start=mConnection.getExpectedSelectionStart(), end=mConnection.getExpectedSelectionEnd();
+        if(ic==null || start<0 || end<start || end-start>2048) return null;
+        try {
+            final CharSequence selected=start==end?"":ic.getSelectedText(0);
+            final CharSequence pre=ic.getTextBeforeCursor(EditorEditJournal.CONTEXT,0);
+            final CharSequence post=ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0);
+            if(selected==null || selected.length()!=end-start || pre==null || post==null
+                    || pre.length()>EditorEditJournal.CONTEXT || post.length()>EditorEditJournal.CONTEXT
+                    || epoch!=mLatinIME.editorGeneration() || ic!=mLatinIME.getCurrentInputConnection()
+                    || mConnection.getExpectedSelectionStart()!=start || mConnection.getExpectedSelectionEnd()!=end
+                    || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return null;
+            if(android.os.Build.VERSION.SDK_INT>=31) {
+                final android.view.inputmethod.SurroundingText s=ic.getSurroundingText(0,0,0);
+                if(s!=null && s.getOffset()>=0 &&
+                        ((long)s.getOffset()+Math.min(s.getSelectionStart(),s.getSelectionEnd())!=start
+                        || (long)s.getOffset()+Math.max(s.getSelectionStart(),s.getSelectionEnd())!=end)) return null;
+            }
+            return new ContextEditCapture(start,end,selected.toString(),pre.toString(),post.toString(),epoch,ic);
+        } catch(RuntimeException ignored) { return null; }
+    }
+    /** Only accept exact post-mutation readback, never replay an uncertain host commit. */
+    public boolean finishContextEdit(ContextEditCapture c,String after,ContextEditKind kind) {
+        if(c==null || after==null || after.length()>2048 || c.before.equals(after)
+                || c.start>Integer.MAX_VALUE-after.length() || c.epoch!=mLatinIME.editorGeneration()
+                || c.connection!=mLatinIME.getCurrentInputConnection()
+                || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())
+                || mWordComposer.isComposingWord()) return false;
+        final int expected=c.start+after.length();
+        if(mConnection.getExpectedSelectionStart()!=expected || mConnection.getExpectedSelectionEnd()!=expected
+                || !editContextMatches(c.connection,c.prefix,after,c.suffix)) return false;
+        final long now=SystemClock.elapsedRealtime();
+        if(!mEditJournal.remember(c.start,c.before,after,c.prefix,c.suffix,now,c.epoch,c.connection,kind)) return false;
+        scheduleVerifiedEditExpiry(now);
+        publishVerifiedEditAccessory(false);
+        return true;
+    }
+
     private final EditorEditJournal mEditJournal = new EditorEditJournal();
     private final Runnable mExpireEditJournal = this::clearVerifiedEdits;
     public void clearVerifiedEdits() {
@@ -386,8 +442,9 @@ public final class InputLogic {
     }
     private void publishVerifiedEditAccessory(boolean redo) {
         if (!mLatinIME.isInputViewShown() || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return;
-        if (mEditJournal.next(redo, SystemClock.elapsedRealtime(), mLatinIME.editorGeneration(),
-                mLatinIME.getCurrentInputConnection()) != null) mLatinIME.showVerifiedEditAccessory(redo);
+        final EditorEditJournal.Entry e = mEditJournal.next(redo, SystemClock.elapsedRealtime(), mLatinIME.editorGeneration(),
+                mLatinIME.getCurrentInputConnection());
+        if (e != null) mLatinIME.showVerifiedEditAccessory(redo,e.kind,e.created+EditorEditJournal.TTL);
     }
 
     /** Contextual action never falls through to generic host undo/redo. */
@@ -1415,11 +1472,14 @@ public final class InputLogic {
             final String currentKeyboardScript, final LatinIME.UIHandler handler) {
         final int keyCode = event.getKeyCode();
         switch (keyCode) {
-            case KeyCode.DELETE:
+            case KeyCode.DELETE: {
+                final ContextEditCapture deletion = mConnection.hasSelection() ? captureContextEdit() : null;
                 handleBackspaceEvent(event, inputTransaction, currentKeyboardScript);
+                if (deletion != null) finishContextEdit(deletion,"",ContextEditKind.DELETION);
                 // Backspace is a functional key, but it affects the contents of the editor.
                 inputTransaction.setDidAffectContents();
                 break;
+            }
             case KeyCode.SHIFT:
                 if (KeyboardSwitcher.getInstance().getKeyboard() != null
                         && !KeyboardSwitcher.getInstance().getKeyboard().mId.isAlphabetKeyboard())
@@ -1489,11 +1549,13 @@ public final class InputLogic {
                 break;
             case KeyCode.CLIPBOARD_CUT:
                 if (mConnection.hasSelection()) {
+                    final ContextEditCapture cut = captureContextEdit();
                     mConnection.copyText(true);
                     // fake delete keypress to remove the text
                     final Event backspaceEvent = Event.createSoftwareKeypressEvent(KeyCode.DELETE, 0,
                             event.getX(), event.getY(), event.isKeyRepeat());
                     handleBackspaceEvent(backspaceEvent, inputTransaction, currentKeyboardScript);
+                    finishContextEdit(cut,"",ContextEditKind.CUT);
                     inputTransaction.setDidAffectContents();
                 }
                 break;

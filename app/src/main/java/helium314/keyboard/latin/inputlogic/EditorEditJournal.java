@@ -12,11 +12,12 @@ final class EditorEditJournal {
     private int cursor;
     static final class Entry {
         final int start;
+        final InputLogic.ContextEditKind kind;
         final long created, epoch;
         final Object connection;
         private final char[] before, after, prefix, suffix;
-        Entry(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c){
-            this.start=start;created=now;this.epoch=epoch;connection=c;
+        Entry(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c, InputLogic.ContextEditKind kind){
+            this.start=start;created=now;this.epoch=epoch;connection=c;this.kind=kind;
             this.before=before.toCharArray();this.after=after.toCharArray();
             this.prefix=prefix.toCharArray();this.suffix=suffix.toCharArray();
         }
@@ -29,13 +30,16 @@ final class EditorEditJournal {
         void erase(){Arrays.fill(before,'\0');Arrays.fill(after,'\0');Arrays.fill(prefix,'\0');Arrays.fill(suffix,'\0');}
     }
     boolean remember(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c){
-        if(start<0||before==null||after==null||prefix==null||suffix==null||c==null||before.equals(after)
+        return remember(start,before,after,prefix,suffix,now,epoch,c,InputLogic.ContextEditKind.OTHER);
+    }
+    boolean remember(int start,String before,String after,String prefix,String suffix,long now,long epoch,Object c,InputLogic.ContextEditKind kind){
+        if(start<0||kind==null||before==null||after==null||prefix==null||suffix==null||c==null||before.equals(after)
             ||before.length()>2048||after.length()>2048||prefix.length()>CONTEXT||suffix.length()>CONTEXT
             ||before.length()+after.length()+prefix.length()+suffix.length()>CHARS
             ||start>Integer.MAX_VALUE-Math.max(before.length(),after.length())){clear();return false;}
         prune(now,epoch,c);
         while(entries.size()>cursor)entries.remove(entries.size()-1).erase();
-        Entry entry=new Entry(start,before,after,prefix,suffix,now,epoch,c);
+        Entry entry=new Entry(start,before,after,prefix,suffix,now,epoch,c,kind);
         while(!entries.isEmpty()&&(entries.size()>=LIMIT||total()+entry.size()>CHARS)){
             entries.remove(0).erase();cursor--;
         }

@@ -41,6 +41,14 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     @Volatile private var generation = 0L
     private var footer: BoardFooterView? = null
     private var expiryId: UUID? = null
+    // Process-local presentation windows; separate from encrypted checkpoint retention.
+    // Never evict a live ID just to renew its offer. The store has only two slots.
+    private val offerDeadlines = LinkedHashMap<UUID,Long>()
+    private fun offerDeadline(id: UUID, now: Long): Long {
+        offerDeadlines[id]?.let { return it }
+        if (offerDeadlines.size >= 32) return 0L
+        return (now + 60_000L).also { offerDeadlines[id] = it }
+    }
     private val expiry = Runnable { expiryId = null; cancelRecovery(); refresh(); scan() }
 
     private data class Origin(val id: UUID, val epoch: Long, val selection: Int, var partial: Boolean)
@@ -159,8 +167,15 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
             main.postDelayed(expiry, (item.created.elapsed + VoiceRecoveryCheckpointCodec.RETENTION_MS -
                 SystemClock.elapsedRealtime()).coerceAtLeast(1))
         }
-        return ime.showAudioRecoveryAccessory(item.id.toString(), recovering != null && !confirmationPending,
-            Runnable { recover(item) }, Runnable { discard(item) })
+        val now = SystemClock.elapsedRealtime()
+        val deadline = offerDeadline(item.id,now)
+        if (now >= deadline) {
+            ime.clearAudioRecoveryAccessory()
+            return false
+        }
+        return ime.showAudioRecoveryAccessory(item.id.toString(), recovering != null && !confirmationPending, deadline,
+            Runnable { if (SystemClock.elapsedRealtime() < deadline) recover(item) },
+            Runnable { if (SystemClock.elapsedRealtime() < deadline) discard(item) })
     }
 
     private fun destination(): Destination? {
@@ -308,7 +323,7 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
             val result = runCatching { AndroidVoiceRecoveryStoreFactory.revoke(ime, id) }
             main.post {
                 VoiceAudioRecoveryDiagnostics.outcome = if (result.isSuccess) "REVOKED" else "REVOKE_FAILED"
-                if (result.isSuccess) revoked.remove(id)
+                if (result.isSuccess) { revoked.remove(id); offerDeadlines.remove(id) }
                 if (result.isFailure && ime.isInputViewShown) toast(R.string.board_voice_recovery_cleanup_failed)
                 scan()
             }

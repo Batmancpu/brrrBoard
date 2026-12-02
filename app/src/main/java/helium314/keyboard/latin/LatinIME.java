@@ -309,15 +309,31 @@ public class LatinIME extends InputMethodService implements
         if (mSuggestionStripView == null) return;
         mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo);
         mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_redo);
+        mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo_cut);
+        mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo_delete);
+        mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo_paste);
+        mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo_dictation);
+        mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo_correction);
+        mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_undo_replacement);
     }
 
-    public void showVerifiedEditAccessory(final boolean redo) {
+    public void showVerifiedEditAccessory(final boolean redo, final InputLogic.ContextEditKind kind, final long deadline) {
         if (mSuggestionStripView == null || mInlineProviderViewActive || !isInputViewShown()
                 || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
         final long epoch = editorGeneration();
         final android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
-        mSuggestionStripView.showEditorAccessory(redo ? R.drawable.ic_redo : R.drawable.ic_undo,
-                redo ? R.string.board_context_redo : R.string.board_context_undo, () -> {
+        int icon = R.drawable.ic_undo, label = R.string.board_context_undo;
+        if (redo) { icon=R.drawable.ic_board_context_redo_sparkles;label=R.string.board_context_redo; }
+        else switch(kind) {
+            case CUT: icon=R.drawable.ic_board_context_undo_cut;label=R.string.board_context_undo_cut;break;
+            case DELETION: icon=R.drawable.ic_board_context_undo_delete;label=R.string.board_context_undo_delete;break;
+            case PASTE: icon=R.drawable.ic_board_context_undo_paste;label=R.string.board_context_undo_paste;break;
+            case DICTATION: icon=R.drawable.ic_board_context_undo_dictation;label=R.string.board_context_undo_dictation;break;
+            case CORRECTION: icon=R.drawable.ic_board_context_undo_correction;label=R.string.board_context_undo_correction;break;
+            case REPLACEMENT: icon=R.drawable.ic_board_context_undo_correction;label=R.string.board_context_undo_replacement;break;
+            default: break;
+        }
+        mSuggestionStripView.showVerifiedEditorAccessory(icon,label,deadline, () -> {
                     if (epoch != editorGeneration() || ic != getCurrentInputConnection()
                             || !isInputViewShown() || mInlineProviderViewActive
                             || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
@@ -386,9 +402,9 @@ public class LatinIME extends InputMethodService implements
     }
 
     public boolean showAudioRecoveryAccessory(final String key, final boolean processing,
-            final Runnable action, final Runnable discard) {
+            final long deadline, final Runnable action, final Runnable discard) {
         return mayShowVoiceAudioRecovery() && mSuggestionStripView.showAudioRecoveryAccessory(
-                key, processing, action, discard);
+                key, processing, deadline, action, discard);
     }
 
     public void clearAudioRecoveryAccessory() {
@@ -455,8 +471,14 @@ public class LatinIME extends InputMethodService implements
         final int start = mInputLogic.mConnection.getExpectedSelectionStart();
         final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
         if (start < 0 || start != end) return;
-        mSuggestionStripView.showEditorAccessory(R.drawable.ic_board_context_voice_retry,
-                id >= 0 ? R.string.board_context_voice_reinsert : R.string.board_context_voice_retry, () -> {
+        final helium314.keyboard.latin.voice.RecoveredTranscript recovered =
+                id >= 0 ? mClipboardHistoryManager.getRecoveredTranscript(id) : null;
+        if (id >= 0 && recovered == null) return;
+        final long deadline = recovered == null ? android.os.SystemClock.elapsedRealtime()+10_000L
+                : recovered.getTimestamp()+60_000L;
+        mSuggestionStripView.showTimedEditorAccessory(
+                id >= 0 ? R.drawable.ic_board_context_repaste : R.drawable.ic_board_context_voice_retry,
+                id >= 0 ? R.string.board_context_voice_reinsert : R.string.board_context_voice_retry, deadline, () -> {
                     if (epoch != editorGeneration() || ic != getCurrentInputConnection() ||
                             !isInputViewShown() || mInlineProviderViewActive ||
                             !mayUseTransientCorrectionMemory(mSettings.getCurrent()) ||
@@ -2793,9 +2815,12 @@ public class LatinIME extends InputMethodService implements
             final InputConnection connection, final long epoch, final int start) {
         if (connection == null || connection != getCurrentInputConnection()
                 || epoch != editorGeneration() || !isInputViewShown()) return false;
+        final InputLogic.ContextEditCapture capture = replaceVoiceDraft ? null : mInputLogic.captureContextEdit();
         mInputLogic.mConnection.resetVoiceCommitReceipt();
         onFinalizedVoiceTextInput(text, replaceVoiceDraft);
-        return voiceCommitVerified(text, connection, epoch, start);
+        final boolean verified=voiceCommitVerified(text, connection, epoch, start);
+        if (verified) mInputLogic.finishContextEdit(capture,text,InputLogic.ContextEditKind.DICTATION);
+        return verified;
     }
 
     public boolean commitAudioRecoveryText(final String text, final InputConnection connection,
@@ -2994,6 +3019,7 @@ public class LatinIME extends InputMethodService implements
         cancelBackspaceSuggestionHold();
         mInputLogic.preparePrivateCredential();
         if (!clipboardDestinationCurrent(epoch,connection)) return ClipboardPasteTransaction.Outcome.REJECTED;
+        final InputLogic.ContextEditCapture editCapture = text.length() <= 2048 ? mInputLogic.captureContextEdit() : null;
         final ClipboardPasteTransaction.Receipt[] lastReceipt = {null};
         final ClipboardPasteTransaction.Outcome result = ClipboardPasteTransaction.execute(text,
             new ClipboardPasteTransaction.Host() {
@@ -3033,6 +3059,7 @@ public class LatinIME extends InputMethodService implements
             final ClipboardPasteTransaction.Receipt receipt = lastReceipt[0];
             mInputLogic.mConnection.refreshAfterExternalClipboardEdit(receipt == null ? -1 : receipt.getStart(),
                     receipt == null ? -1 : receipt.getEnd());
+            if (result.getVerified()) mInputLogic.finishContextEdit(editCapture,text,InputLogic.ContextEditKind.PASTE);
             mHandler.postResumeSuggestions(false);
         }
         return result;

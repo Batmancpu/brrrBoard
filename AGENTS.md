@@ -81,3 +81,6 @@ Never embed the maintainer's phone/accessory identity, personal paths, email, te
 
 ## Clipboard master follow-up (2026-12-02)
 - Owner accepts physical-device testing responsibility. Automatic screenshot recovery must not admit images with unproven capture time from unobserved/private windows; explicit copies remain available independently. Preserve encrypted rows, pins, canonical URI/AAD, and undo references. Finalize undo and sweep only unreferenced app-owned old images; fail closed on unknown retained metadata. Never bypass exact-SHA CI or original signer.
+
+## Contextual editing directive (2026-12-02)
+- BRR-CONTEXT-INTELLIGENCE-20261202: reuse verified RAM-only editor receipts; keep immutable short presentation deadlines separate from encrypted audio retention, protect OTP/provider/private surfaces, never automatically replay uncertain edits. Repaste is Redo + Play; contextual Redo is Redo + sparkles; correction/replacement share A + Undo. Preserve clipboard/Chrome/calculator. No partial signed release.
