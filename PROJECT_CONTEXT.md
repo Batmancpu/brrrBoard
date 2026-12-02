@@ -527,3 +527,9 @@ BRR-B03-AUTOFILL-20261201 and BRR-B03-SUGGEST-20261201 published together as v1.
 
 ## 2026-12-02 — Dark native blur corrective candidate
 - Owner physically accepts v1.0.443 Original Lift, ABC, Clipboard glass and recording; rejects excessive dark background visibility. Exact parent fcc92b1956a56fa29df0f9ed94430d340b256dae. Restore historical 150px native request in dark mode only, independent of optical spread. Preserve light mapping, material preferences, highlight, panel rendering, native capability and fallback. No claim of actual OEM applied radius or physical acceptance. CI and signed publication pending.
+
+
+## 2026-12-02 — retire top-edge experiment / IME idle hardening (candidate)
+- Owner requested full retirement and targeted efficiency fixes. Baseline signed v1.0.444, source 3a9defd1a00708015db38109fe35ca8ebbfe6fed; debug 46842105235 and release 46842105258 passed. Preserve Clipboard common lower glass, Original Lift, dark profile and other unrelated work. Historical optical documents describe superseded behavior only.
+- See [audit and migration contract](docs/IME_IDLE_HARDENING_2026_12_02.md) for exact affected methods, retained behavior, and limitations. Restore standard saved px radius/opacity; retire six keys via migration only; no user data reset. Cancel hidden blur/refresh/resize/gesture/prediction work, release hidden graphics resources, scope listeners, interrupt blocked PCM pipe writer; retain event-driven capture and offline model behavior.
+- Exact-source CI and publication pending at candidate creation. Local checkout unavailable; physical battery, latency and visual/feature acceptance not measured.

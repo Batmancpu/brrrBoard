@@ -1,10 +1,18 @@
 {
   "schema": 1,
-  "summary": "Restore historical dark background blur",
+  "summary": "Restore standard frosted glass and harden hidden keyboard lifecycle",
   "changes": [
     {
-      "title": "Dark background diffusion",
-      "detail": "Requests the historical 150px native blur in dark mode independently of optical spread. Preserves light mode, Original Lift, Clipboard and recording."
+      "title": "Standard glass controls restored",
+      "detail": "Remove the top-edge optical experiment; restore Blur Radius and Frost Opacity with saved profiles and safe migration. Preserve Original Lift, Clipboard glass, and accepted voice effects."
+    },
+    {
+      "title": "Hidden keyboard cleanup",
+      "detail": "Cancel pending native blur, resize callbacks, visual refreshes, gesture timers and stale prediction work. Release hidden keyboard graphics resources and defer hidden theme refreshes."
+    },
+    {
+      "title": "Voice and clipboard lifecycle",
+      "detail": "Interrupt a blocked PCM pipe writer on cancellation, retain event-driven clipboard capture, and avoid hidden suggestion redraws. Attach view preference listeners only for the view lifetime."
     }
   ]
 }

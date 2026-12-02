@@ -291,7 +291,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
         heightMotion = null
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        context.prefs().registerOnSharedPreferenceChangeListener(this)
+    }
+
     override fun onDetachedFromWindow() {
+        context.prefs().unregisterOnSharedPreferenceChangeListener(this)
         setSnippetWorkspaceExpanded(false)
         if (::clipboardHistoryManager.isInitialized) clipboardHistoryManager.dismissExtraction()
         if (::recoveredSection.isInitialized) recoveredSection.bind(emptyList(), {}, {})
@@ -1201,7 +1207,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             // Ensure settings are reloaded first
             Settings.getInstance().onSharedPreferenceChanged(prefs, key)
             clipboardHistoryManager.sortHistoryEntries()
-            clipboardAdapter.notifyDataSetChanged()
+            if (isShown && windowVisibility == VISIBLE && ::clipboardRecyclerView.isInitialized &&
+                clipboardRecyclerView.adapter != null) clipboardAdapter.notifyDataSetChanged()
         }
     }
 }

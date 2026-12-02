@@ -482,7 +482,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 || (mClipboardHistoryView != null && mClipboardHistoryView.isSearchMode());
         final boolean isEnteringSearch = mSearchModeTransitionPending;
         mSearchModeTransitionPending = false;
-        final boolean animate = (currentPanel != mKeyboardView && !searchPanelActive) || isEnteringSearch;
+        final boolean animate = mLatinIME.isInputViewShown()
+                && ((currentPanel != mKeyboardView && !searchPanelActive) || isEnteringSearch);
 
         final Runnable action = new Runnable() {
             @Override
@@ -669,7 +670,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                             8f * density,
                             8f * density,
                             Shader.TileMode.CLAMP));
-                    helium314.keyboard.latin.GlassDiagnostics.noteResizeEffect(mMainKeyboardFrame, true);
                 }
                 mMainKeyboardFrame.invalidateOutline();
             }
@@ -679,6 +679,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public void exitResizeMode() {
+        cancelResizeOverlayLayoutSync();
         mResizeModeActive = false;
         mResizeOverlayPinnedToPreview = false;
         mResizeOverlayPinnedPreviewHeight = 0;
@@ -701,7 +702,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mMainKeyboardFrame.setAlpha(1.0f);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 mMainKeyboardFrame.setRenderEffect(null);
-                helium314.keyboard.latin.GlassDiagnostics.noteResizeEffect(mMainKeyboardFrame, false);
             }
             mMainKeyboardFrame.invalidateOutline();
         }
@@ -993,6 +993,20 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         scheduleResizeOverlaySyncAfterLayout(pinnedPreviewHeight, true);
     }
 
+    private View mResizeSyncFrame;
+    private View.OnLayoutChangeListener mResizeSyncListener;
+    private Runnable mResizeSyncFinish;
+
+    private void cancelResizeOverlayLayoutSync() {
+        if (mResizeSyncFrame != null) {
+            if (mResizeSyncListener != null) mResizeSyncFrame.removeOnLayoutChangeListener(mResizeSyncListener);
+            if (mResizeSyncFinish != null) mResizeSyncFrame.removeCallbacks(mResizeSyncFinish);
+        }
+        mResizeSyncFrame = null;
+        mResizeSyncListener = null;
+        mResizeSyncFinish = null;
+    }
+
     private void scheduleResizeOverlaySyncAfterLayout(final int pinnedPreviewHeight,
             final boolean anchorBottom) {
         if (!isResizeOverlayVisible() || mCurrentInputView == null) {
@@ -1001,6 +1015,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mResizeOverlayPinnedToPreview && pinnedPreviewHeight <= 0) {
             return;
         }
+        cancelResizeOverlayLayoutSync();
         final boolean keepReleaseOverlayInPlace = pinnedPreviewHeight > 0;
         if (mMainKeyboardFrame == null) {
             if (keepReleaseOverlayInPlace) {
@@ -1019,7 +1034,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 return;
             }
             finished[0] = true;
-            frame.removeOnLayoutChangeListener(listener[0]);
+            cancelResizeOverlayLayoutSync();
+            if (!isResizeOverlayVisible() || frame != mMainKeyboardFrame) return;
             if (mKeyboardResizeOverlay != null) {
                 mKeyboardResizeOverlay.clearDragPreviewHeight();
             }
@@ -1035,6 +1051,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             frame.removeCallbacks(finish);
             frame.postDelayed(finish, finishDelayMs);
         };
+        mResizeSyncFrame = frame;
+        mResizeSyncListener = listener[0];
+        mResizeSyncFinish = finish;
         frame.addOnLayoutChangeListener(listener[0]);
         frame.postDelayed(finish, keepReleaseOverlayInPlace ? 360L : 240L);
     }
@@ -2099,11 +2118,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         // A torn-down IME view must never retain a stale spacebar hold.
         TouchpadHandler.setTouchpadModeActive(false);
         PointerTracker.clearOldViewData();
-        final SharedPreferences prefs = KtxKt.prefs(displayContext);
-        if (mSuggestionStripView != null)
-            prefs.unregisterOnSharedPreferenceChangeListener(mSuggestionStripView);
-        if (mClipboardHistoryView != null)
-            prefs.unregisterOnSharedPreferenceChangeListener(mClipboardHistoryView);
         if (mThemeNeedsReload) // necessary in some cases (e.g. theme switch) when mThemeNeedsReload is set
                                // before first keyboard load
             Settings.getInstance().loadSettings(displayContext, Settings.getValues().mLocale,
@@ -2172,8 +2186,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mStripContainer.setLayoutTransition(null);
         }
 
-        prefs.registerOnSharedPreferenceChangeListener(mSuggestionStripView);
-        prefs.registerOnSharedPreferenceChangeListener(mClipboardHistoryView);
         PointerTracker.switchTo(mKeyboardView);
         return mCurrentInputView;
     }

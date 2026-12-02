@@ -14,8 +14,7 @@ import helium314.keyboard.latin.settings.Settings
  * main preference store. This store contains whitelisted visual settings only.
  */
 internal data class GlassLightBaseline(
-    val optics: OpticalGlassOptions,
-    val legacyRadius: Int,
+    val blurRadius: Int,
     val keyTransparency: Int,
     val bgTransparency: Int,
     val colorBlend: Int,
@@ -30,7 +29,10 @@ object GlassProfileRecovery {
     private const val STORE = "brr_glass_profile_baseline_v1"
     private const val CAPTURED = "light_captured"
     private const val MIGRATED = "dark_recovery_complete"
-    private const val SPREAD_NIGHT = "pref_frosted_bleed_spread_dp_night"
+    // Migration-only names. Remove after successful conversion, never used by rendering.
+    private const val OLD_SPREAD = "pref_frosted_bleed_spread_dp"
+    private val retiredKeys = listOf("pref_frosted_bleed_intensity",
+        "pref_frosted_bleed_depth_dp", OLD_SPREAD).flatMap { listOf(it, it + "_night") }
     @Volatile private var completed = false
 
     private fun local(context: Context): SharedPreferences {
@@ -40,11 +42,32 @@ object GlassProfileRecovery {
         return storage.getSharedPreferences(STORE, Context.MODE_PRIVATE)
     }
 
+    internal fun migratedRadius(values: Map<String, *>, density: Float): Int? {
+        val spread = values[OLD_SPREAD] as? Int ?: return null
+        // A staged default may have been written by Apply, even when no radius
+        // change was intended. Keep a valid pre-experiment custom radius in that case.
+        val legacy = values[Settings.PREF_FROSTED_BLUR_RADIUS] as? Int
+        if (spread == 22 && legacy != null && legacy in 10..150) return legacy
+        val bounded = spread.coerceIn(10, 36)
+        val even = ((bounded + 1) / 2) * 2
+        return (even * density + .5f).toInt().coerceIn(10, 140)
+    }
+
+    private fun retireExperiment(prefs: SharedPreferences, density: Float): Boolean {
+        val values = prefs.all
+        if (retiredKeys.none(values::containsKey)) return true
+        val editor = prefs.edit()
+        migratedRadius(values, density)?.let { editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS, it) }
+        // Dark spread was not the active radius in the last release. Retain the
+        // original standard dark radius (or its 150px default), never migrate the inactive control.
+        retiredKeys.forEach { editor.remove(it) }
+        return editor.commit()
+    }
+
     internal fun readLight(values: Map<String, *>): GlassLightBaseline {
         fun int(key: String, fallback: Int) = (values[key] as? Int) ?: fallback
         return GlassLightBaseline(
-            OpticalGlassPreferences.saved(values, false),
-            int(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS),
+            int(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS).coerceIn(10,150),
             int(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY),
             int(Settings.PREF_FROSTED_BG_TRANSPARENCY, Defaults.PREF_FROSTED_BG_TRANSPARENCY),
             int(Settings.PREF_FROSTED_COLOR_BLEND, Defaults.PREF_FROSTED_COLOR_BLEND),
@@ -65,8 +88,7 @@ object GlassProfileRecovery {
         if (store.getBoolean(CAPTURED, false)) return true
         val profile = readLight(values)
         val editor = store.edit()
-        OpticalGlassPreferences.persist(editor, false, profile.optics)
-        return editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS, profile.legacyRadius)
+        return editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS, profile.blurRadius)
             .putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, profile.keyTransparency)
             .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY, profile.bgTransparency)
             .putInt(Settings.PREF_FROSTED_COLOR_BLEND, profile.colorBlend)
@@ -78,15 +100,6 @@ object GlassProfileRecovery {
             .putBoolean(CAPTURED, true).commit()
     }
 
-    private val oldMaterial = linkedMapOf(
-        Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT to 123,
-        Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT to 174,
-        Settings.PREF_FROSTED_COLOR_BLEND_NIGHT to 100,
-        Settings.PREF_FROSTED_SATURATION_NIGHT to 100,
-        Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT to 100,
-        Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT to 100
-    )
-
     private val recoveredMaterial = linkedMapOf(
         Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT to Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT,
         Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT to Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT,
@@ -97,25 +110,14 @@ object GlassProfileRecovery {
         Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT to Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT
     )
 
-    /** Only a complete old material reset signature is eligible for replacement.
-     * A partially present/customized profile receives missing values only.
-     */
-    internal fun darkUpdates(values: Map<String, *>, density: Float): Map<String, Any> {
-        val reset = oldMaterial.all { (key, value) -> values[key] == value } &&
-            (!values.containsKey(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT) ||
-                values[Settings.PREF_FROSTED_DUST_ALPHA_NIGHT] == 5f) &&
-            (!values.containsKey(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT) ||
-                values[Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT] == 150)
+    /** Fill only missing keys: the owner's existing frost settings win. */
+    internal fun darkUpdates(values: Map<String, *>): Map<String, Any> {
         val out = linkedMapOf<String, Any>()
         recoveredMaterial.forEach { (key, value) ->
-            if (!values.containsKey(key) || reset) out[key] = value
+            if (!values.containsKey(key)) out[key] = value
         }
-        if (!values.containsKey(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT) || reset)
+        if (!values.containsKey(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT))
             out[Settings.PREF_FROSTED_DUST_ALPHA_NIGHT] = Defaults.PREF_FROSTED_DUST_ALPHA_NIGHT
-        val oldOptics = OpticalGlassPreferences.saved(values, true)
-        if (!values.containsKey(SPREAD_NIGHT) ||
-            (reset && oldOptics == OpticalGlassOptions()))
-            out[SPREAD_NIGHT] = OpticalGlassPolicy.recoveredDarkSpread(density)
         return out
     }
 
@@ -126,13 +128,15 @@ object GlassProfileRecovery {
             Application.getProcessName() != context.packageName) return
         if (completed) return
         val store = local(context)
+        val density = context.resources.displayMetrics.density
+        if (!retireExperiment(prefs, density) || !retireExperiment(store, density)) return
         if (store.getBoolean(MIGRATED, false)) {
             completed = true
             return
         }
         val values = prefs.all
         if (!captureLight(store, values)) return
-        val updates = darkUpdates(values, context.resources.displayMetrics.density)
+        val updates = darkUpdates(values)
         val editor = prefs.edit()
         updates.forEach { (key, value) ->
             when (value) {

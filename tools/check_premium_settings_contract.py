@@ -127,3 +127,26 @@ assert "SettingsDestination.ProtectedPrivacy, SettingsDestination.ProtectedBrain
 assert "SettingsResetScope" in (SETTINGS / "SettingsResetManager.kt").read_text()
 assert "SettingsDataBoundary.isNonPortable" in (SETTINGS / "preferences/BackupRestorePreference.kt").read_text()
 print("Premium Settings source contract: PASS")
+
+# Retirement contract: the obsolete names may survive only in migration or historical docs.
+MAIN = SETTINGS.parent
+for path in list(MAIN.rglob("*.kt")) + list(MAIN.rglob("*.java")) + list((MAIN.parents[2] / "res").rglob("*.xml")):
+    source = path.read_text()
+    for obsolete in ("OpticalGlassPolicy", "OpticalScrimDrawable", "OpticalGlassPreferences", "GlassDiagnostics",
+                     "opticalHostBlurActive", "Reset Optical Defaults", "Blur & Bleed Spread", "Copy Glass Diagnostic Report", "Bleed Depth"):
+        assert obsolete not in source, (str(path), obsolete)
+    if path.name != "GlassProfileRecovery.kt":
+        assert "pref_frosted_bleed_" not in source, str(path)
+assert "PREF_FROSTED_BLUR_RADIUS" in GLASS and "Frost Opacity" in GLASS
+print("Retired optical experiment source contract: PASS")
+
+# Repository-wide lifecycle inventory (not a proof that each matching call is a leak).
+runtime_sources = list(MAIN.parents[2].rglob("*.kt")) + list(MAIN.parents[2].rglob("*.java"))
+for term in ("WakeLock", "AlarmManager", "WorkManager", "ScheduledExecutorService", "Timer(",
+             "while (true)", "delay(", "postDelayed(", "registerReceiver(", "AudioRecord",
+             "FrameCallback", "ValueAnimator", "ObjectAnimator", "SpringAnimation", "addOnPreDrawListener",
+             "addOnGlobalLayoutListener", "addOnDrawListener", "addCrossWindowBlurEnabledListener"):
+    matches = [(str(p.relative_to(MAIN.parents[2])), p.read_text().count(term)) for p in runtime_sources if term in p.read_text()]
+    print(f"Lifecycle inventory {term}: {sum(n for _, n in matches)} occurrences in {len(matches)} files")
+    if term in ("WakeLock", "AlarmManager", "WorkManager", "ScheduledExecutorService"):
+        print(matches)

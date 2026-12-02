@@ -849,6 +849,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     @Override
     protected void onDetachedFromWindow() {
+        clearKeyPressMotions();
+        if (mConfirmationLabelAnimator != null) {
+            mConfirmationLabelAnimator.cancel();
+            mConfirmationLabelAnimator = null;
+        }
+        mTimerHandler.cancelAllMessages();
         mCaseLabelMotion = null;
         mCaseLabelScale = 1f;
         mTrackpadLabelMotion = null;

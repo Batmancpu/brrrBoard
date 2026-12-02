@@ -3,7 +3,6 @@ package helium314.keyboard.latin
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
-import helium314.keyboard.keyboard.OpticalGlassPolicy
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -65,6 +64,8 @@ object FrostedGlassHelper {
         var inputView: View? = null
         var cornerRadiusPx = -1f
         var blurRadius = -1
+        var pendingEnable: Runnable? = null
+        var pendingEnableDecorView: View? = null
         var pendingCleanup: Runnable? = null
         var pendingCleanupDecorView: View? = null
     }
@@ -260,6 +261,7 @@ object FrostedGlassHelper {
     ) {
         val window = service.window?.window ?: return
         val nativeState = nativeBlurState(window)
+        cancelPendingNativeBlurEnable(nativeState)
         val generation = ++nativeState.generation
         val overrideMode = service.prefs().getString(Settings.PREF_BLUR_RENDER_OVERRIDE, "auto")
         val isSamsungDevice = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
@@ -640,7 +642,6 @@ object FrostedGlassHelper {
             backgroundBlurOnly = backgroundBlurOnly,
             cornerRadiusPx = keyboardCornerRadiusPx(service)
         )
-        if (!enable) setOpticalMaterial(service, window, false)
         if (!force && defaultBlurStates[window] == desiredState) {
             return false
         }
@@ -687,7 +688,6 @@ object FrostedGlassHelper {
         window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
         window.setBackgroundBlurRadius(0)
         defaultBlurStates.remove(window)
-        (window.decorView.findViewById<View>(R.id.main_keyboard_frame) as? RoundedKeyboardFrameView)?.opticalHostBlurActive = false
 
         val params = window.attributes
         if (params.blurBehindRadius != 0) {
@@ -715,7 +715,7 @@ object FrostedGlassHelper {
             return false
         }
 
-        // Live spread adjustments on the same visible surface update the
+        // Live radius adjustments on the same visible surface update the
         // single compositor request directly, without a zero-radius frame.
         if (nativeState.ready && nativeState.pendingCleanup == null &&
             nativeState.decorView === window.decorView && nativeState.inputView === inputView &&
@@ -744,11 +744,13 @@ object FrostedGlassHelper {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val decorView = window.decorView
         // Post activation so AOSP samples the uniform background outline during the next predraw.
-        decorView.post {
+        val activation = Runnable {
+            nativeState.pendingEnable = null
+            nativeState.pendingEnableDecorView = null
             if (generation != nativeState.generation ||
                     !isFrostedTheme(service) ||
                     !service.isInputViewShown) {
-                return@post
+                return@Runnable
             }
             try {
                 if (!isSystemBlurAvailable(service)) {
@@ -756,7 +758,7 @@ object FrostedGlassHelper {
                     applyDefaultBlur(service, window, false, solidFallbackColor(service), force = true)
                     applySolidFallbackBackground(service, window, inputView)
                     lastRenderer = "capability_changed_before_activation"
-                    return@post
+                    return@Runnable
                 }
                 applyDefaultBlur(service, window, true, force = true)
                 markNativeBlurReady(window, inputView, nativeState, cornerRadiusPx, targetBlurRadius)
@@ -772,6 +774,9 @@ object FrostedGlassHelper {
             inputView?.invalidate()
             decorView.invalidate()
         }
+        nativeState.pendingEnable = activation
+        nativeState.pendingEnableDecorView = decorView
+        decorView.post(activation)
     }
 
     private fun scheduleNativeBlurCleanupIfReady(
@@ -832,11 +837,11 @@ object FrostedGlassHelper {
             return true
         }
         cancelPendingNativeBlurCleanup(nativeState)
-        applyDefaultBlur(service, window, true, force = true)
-        markNativeBlurReady(window, inputView, nativeState, cornerRadiusPx, targetBlurRadius)
-        samsungBlurTarget(inputView)?.invalidateOutline()
-        inputView?.invalidate()
-        window.decorView.invalidate()
+        if (applyDefaultBlur(service, window, true)) {
+            samsungBlurTarget(inputView)?.invalidateOutline()
+            inputView?.invalidate()
+            window.decorView.invalidate()
+        }
         return true
     }
 
@@ -866,8 +871,6 @@ object FrostedGlassHelper {
         nativeState.inputView = inputView
         nativeState.cornerRadiusPx = cornerRadiusPx
         nativeState.blurRadius = targetBlurRadius
-        setOpticalMaterial(window.context, window, targetBlurRadius > 0)
-        GlassDiagnostics.captureWindow(window.context, window)
     }
 
     private fun clearNativeBlurReady(nativeState: NativeBlurState) {
@@ -876,6 +879,27 @@ object FrostedGlassHelper {
         nativeState.inputView = null
         nativeState.cornerRadiusPx = -1f
         nativeState.blurRadius = -1
+    }
+
+    private fun cancelPendingNativeBlurEnable(state: NativeBlurState) {
+        state.pendingEnable?.let { state.pendingEnableDecorView?.removeCallbacks(it) }
+        state.pendingEnable = null
+        state.pendingEnableDecorView = null
+    }
+
+    /** Actual IME hide/destroy, not an in-flight keyboard transition. */
+    @JvmStatic fun onHiddenWindow(service: InputMethodService, inputView: View?) {
+        val window = service.window?.window ?: return
+        configureFrostedGlassInternal(service, inputView, false, allowDelayedNativeCleanup = false)
+        nativeBlurStates.remove(window)?.let {
+            ++it.generation
+            cancelPendingNativeBlurEnable(it)
+            cancelPendingNativeBlurCleanup(it)
+            clearNativeBlurReady(it)
+        }
+        defaultBlurStates.remove(window)
+        windowsWithAppliedFrostedGlass.remove(window)
+        windowsWithResizeOverlayBlurSuppressed.remove(window)
     }
 
     private fun cancelPendingNativeBlurCleanup(nativeState: NativeBlurState) {
@@ -936,17 +960,6 @@ object FrostedGlassHelper {
         return false
     }
 
-    private fun setOpticalMaterial(context: Context, window: Window, active: Boolean) {
-        val frame = window.decorView.findViewById<View>(R.id.main_keyboard_frame) as? RoundedKeyboardFrameView ?: return
-        frame.opticalHostBlurActive = active
-        if (active || frame.background is helium314.keyboard.keyboard.OpticalScrimDrawable) {
-            val colors = runCatching { KeyboardTheme.getColorsForCurrentTheme(context) }.getOrNull()
-                ?: Settings.getValues()?.mColors
-            colors?.setBackground(frame, ColorType.MAIN_BACKGROUND)
-        }
-        frame.invalidate()
-    }
-
     private fun restoreFrostedThemeBackground(context: Context, inputView: View?) {
         val target = samsungBlurTarget(inputView)
         if (target == null) return
@@ -960,7 +973,6 @@ object FrostedGlassHelper {
     }
 
     private fun applySolidFallbackBackground(context: Context, window: Window, inputView: View?) {
-        setOpticalMaterial(context, window, false)
         val color = solidFallbackColor(context)
         if (lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
         val dark = ColorUtils.calculateLuminance(color) < 0.35
@@ -977,10 +989,10 @@ object FrostedGlassHelper {
         window.setBackgroundDrawable(roundedWindowBackground(context, color).apply {
             orientation = GradientDrawable.Orientation.TOP_BOTTOM
             colors = lighting
+            setStroke(1, ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 45 else 120))
         })
         inputView?.setBackgroundColor(Color.TRANSPARENT)
         samsungBlurTarget(inputView)?.takeIf { it !== inputView }?.setBackgroundColor(Color.TRANSPARENT)
-        GlassDiagnostics.captureWindow(context, window)
     }
 
     /** Detailed compositor/window snapshot copied only when the user requests diagnostics. */
@@ -1008,10 +1020,7 @@ object FrostedGlassHelper {
             .getString(Settings.PREF_BLUR_RENDER_OVERRIDE, "auto")
             ?.takeIf { it in setOf("auto", "force_native", "force_samsung", "force_solid") }
             ?: "unknown"
-        appendLine("brrBoard Glass Diagnostic Report v2")
-        appendLine("build_display=${Build.DISPLAY} incremental=${Build.VERSION.INCREMENTAL}")
-        appendLine("oplusrom=${GlassDiagnostics.romProperty("ro.build.version.oplusrom")} opporom=${GlassDiagnostics.romProperty("ro.build.version.opporom")}")
-        appendLine("density=${context.resources.displayMetrics.density} densityDpi=${context.resources.displayMetrics.densityDpi}")
+        appendLine("brrBoard blur diagnostics v1")
         appendLine("android_api=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} manufacturer=${Build.MANUFACTURER} model=${Build.MODEL}")
         appendLine("cross_window_blur_supported=$crossWindowBlurSupported cross_window_blur_enabled=$crossWindowBlur optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
         appendLine("theme_is_frosted=${runCatching { isFrostedTheme(service ?: context) }.getOrDefault(false)} override=$overrideMode renderer=$lastRenderer")
@@ -1027,8 +1036,6 @@ object FrostedGlassHelper {
         appendLine("native_blur_ready=${nativeState?.ready ?: false} native_blur_requested_radius_px=${nativeState?.blurRadius ?: -1} native_corner_radius_px=${nativeState?.cornerRadiusPx ?: -1f} native_cleanup_pending=${nativeState?.pendingCleanup != null}")
         appendLine("input_frame_visible=${inputFrame?.isShown ?: false} input_frame_bounds_in_window=${if (inputFrame == null) "unavailable" else "${location[0]},${location[1]},${inputFrame.width},${inputFrame.height}"} input_frame_clip_to_outline=${inputFrame?.clipToOutline ?: false} input_frame_background_alpha=${inputFrame?.background?.alpha ?: -1}")
         appendLine("samsung_sem_blur_reflection_initialized=${SemBlurInfoReflect.initialized}")
-        if (service?.isInputViewShown == true && window != null) GlassDiagnostics.captureWindow(service, window)
-        appendLine(GlassDiagnostics.lastSnapshot)
         appendLine("Report contains no host-app text, clipboard contents, file paths, or logcat.")
     }
 
@@ -1070,19 +1077,14 @@ object FrostedGlassHelper {
         }
     }
 
-    @JvmStatic
-    fun opticalDefaultRadiusPx(context: Context): Int =
-        OpticalGlassPolicy.defaultRadiusPx(context.resources.displayMetrics.density)
-
     internal fun blurRadius(context: Context): Int {
-        // Restore the owner-approved historical dark native background diffusion.
-        // Optical edge geometry remains independent; light retains its existing spread mapping.
-        if (isNight(context)) return 150
-        val options = helium314.keyboard.keyboard.OpticalGlassPreferences.current(context, false)
-        return OpticalGlassPolicy.radiusPx(options.spreadDp, context.resources.displayMetrics.density)
+        val dark = isNight(context)
+        val key = if (dark) Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT else Settings.PREF_FROSTED_BLUR_RADIUS
+        val fallback = if (dark) Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT else Defaults.PREF_FROSTED_BLUR_RADIUS
+        return (KeyboardTheme.livePreviewValues?.blurRadius
+            ?: runCatching { context.prefs().getInt(key, fallback) }.getOrDefault(fallback)).coerceIn(10, 150)
     }
 
-    internal fun lastRequestedNativeRadius(window: Window): Int? = defaultBlurStates[window]?.radius
     /**
      * Computes the Samsung SemBlurInfo tint overlay color from user preferences.
      * This ONLY affects the color/alpha of the overlay on top of the blurred content.

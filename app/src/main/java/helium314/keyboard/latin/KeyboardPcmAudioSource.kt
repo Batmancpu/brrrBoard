@@ -47,6 +47,7 @@ internal class KeyboardPcmAudioSource(
     private val writerStarted = AtomicBoolean(false)
     private val endQueued = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
+    @Volatile private var pipeWriter: Thread? = null
 
     /** Call only after brrSpeak signals readiness, to avoid filling the pipe while it boots. */
     fun start() {
@@ -188,13 +189,13 @@ internal class KeyboardPcmAudioSource(
         val queue = outgoingFrames ?: return
         val descriptor = writeEnd ?: return
         if (!writerStarted.compareAndSet(false, true)) return
-        Thread({
+        val writer = Thread({
             try {
                 ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
                     while (!closed.get()) {
                         val frame = queue.take()
                         if (frame === endOfStream) break
-                        try { output.write(frame) } finally { frame.fill(0) }
+                        try { if (!closed.get()) output.write(frame) } finally { frame.fill(0) }
                     }
                 }
             } catch (_: Exception) {
@@ -208,7 +209,10 @@ internal class KeyboardPcmAudioSource(
                 }
                 runCatching { descriptor.close() }
             }
-        }, "brrBoard-pcm-pipe-writer").apply { isDaemon = true }.start()
+        }, "brrBoard-pcm-pipe-writer").apply { isDaemon = true }
+        pipeWriter = writer
+        writer.start()
+        if (closed.get()) writer.interrupt()
     }
 
     private fun finishPipeWriter() {
@@ -240,6 +244,8 @@ internal class KeyboardPcmAudioSource(
     fun close() {
         if (!closed.compareAndSet(false, true)) return
         stop()
+        // Closing file descriptors does not unblock a worker waiting on queue.take().
+        pipeWriter?.interrupt()
         runCatching { writeEnd?.close() }
         runCatching { pipe?.get(0)?.close() }
         outgoingFrames?.let { queue ->

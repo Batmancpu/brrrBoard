@@ -90,8 +90,6 @@ class PanelGlassOverlayView @JvmOverloads constructor(
     private val sourcePosition = IntArray(2)
     private val overlayPosition = IntArray(2)
     private var node: RenderNode? = null
-    internal fun hasRecordedLocalBlur(): Boolean = Build.VERSION.SDK_INT >= 31 &&
-        isShown && node?.hasDisplayList() == true
     private var blurWidth = 0
     private var blurHeight = 0
     private var blurBleed = -1

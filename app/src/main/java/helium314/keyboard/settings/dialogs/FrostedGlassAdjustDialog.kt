@@ -5,9 +5,6 @@ import helium314.keyboard.settings.preferences.SettingsSwitch
 import helium314.keyboard.settings.preferences.SettingsSlider
 import helium314.keyboard.settings.preferences.SettingsSegments
 import helium314.keyboard.settings.SettingsVisuals
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
@@ -62,9 +59,6 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import helium314.keyboard.keyboard.FrostedLiveValues
-import helium314.keyboard.keyboard.OpticalGlassOptions
-import helium314.keyboard.keyboard.OpticalGlassPolicy
-import helium314.keyboard.keyboard.OpticalGlassPreferences
 import helium314.keyboard.keyboard.GlassProfileRecovery
 import kotlin.math.roundToInt
 import helium314.keyboard.keyboard.KeyboardTheme
@@ -81,7 +75,7 @@ import kotlin.math.max
 
 
 private data class FrostedProfileSnapshot(
-    val optics: OpticalGlassOptions,
+    val blurRadius: Int,
     val keyTransparency: Int,
     val bgTransparency: Int,
     val colorBlend: Int,
@@ -119,13 +113,12 @@ fun FrostedGlassAdjustDialog(
         GlassStudioPreferences(prefs.all)
     }
     val lightResetBaseline = remember(prefs) { GlassProfileRecovery.lightResetBaseline(context) }
-    val displayDensity = context.resources.displayMetrics.density
     // 1. Snapshot the initial state when the dialog opens
     val initialSnapshot = remember {
         val legacyDustAlpha = glassPrefs.float(Settings.PREF_FROSTED_DUST_ALPHA, Defaults.PREF_FROSTED_DUST_ALPHA, 1f, 10f)
         FrostedSettingsSnapshot(
             light = FrostedProfileSnapshot(
-                optics = OpticalGlassPreferences.saved(prefs.all, false),
+                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS, Defaults.PREF_FROSTED_BLUR_RADIUS, 10, 150),
                 keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY, Defaults.PREF_FROSTED_KEY_TRANSPARENCY, 0, 255),
                 bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY, Defaults.PREF_FROSTED_BG_TRANSPARENCY, 0, 255),
                 colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND, Defaults.PREF_FROSTED_COLOR_BLEND, 0, 100),
@@ -135,7 +128,7 @@ fun FrostedGlassAdjustDialog(
                 dustAlpha = legacyDustAlpha.coerceIn(1f, 10f)
             ),
             dark = FrostedProfileSnapshot(
-                optics = OpticalGlassPreferences.saved(prefs.all, true, displayDensity),
+                blurRadius = glassPrefs.int(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT, 10, 150),
                 keyTransparency = glassPrefs.int(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, 0, 255),
                 bgTransparency = glassPrefs.int(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, 0, 255),
                 colorBlend = glassPrefs.int(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT, 0, 100),
@@ -178,9 +171,8 @@ fun FrostedGlassAdjustDialog(
         dustEnabled: Boolean = snapshot.dustEnabled
     ) {
         previewTouched = true
-        OpticalGlassPreferences.preview = profile.optics
         KeyboardTheme.livePreviewValues = FrostedLiveValues(
-            blurRadius = OpticalGlassPolicy.radiusPx(profile.optics.spreadDp, context.resources.displayMetrics.density),
+            blurRadius = profile.blurRadius,
             keyTransparency = profile.keyTransparency,
             bgTransparency = profile.bgTransparency,
             colorBlend = profile.colorBlend,
@@ -198,8 +190,8 @@ fun FrostedGlassAdjustDialog(
         // Do not materialize or rewrite the opposite profile merely because Apply
         // was used in the active one. Shared controls are persisted only if edited.
         if (values.light != initialSnapshot.light || lightResetRequested) {
-            OpticalGlassPreferences.persist(editor, false, values.light.optics)
-            editor.putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, values.light.keyTransparency)
+            editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS, values.light.blurRadius)
+                .putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY, values.light.keyTransparency)
                 .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY, values.light.bgTransparency)
                 .putInt(Settings.PREF_FROSTED_COLOR_BLEND, values.light.colorBlend)
                 .putInt(Settings.PREF_FROSTED_SATURATION, values.light.saturation)
@@ -207,21 +199,18 @@ fun FrostedGlassAdjustDialog(
                 .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY, values.light.alphabetVibrancy)
                 .putFloat(Settings.PREF_FROSTED_DUST_ALPHA, values.light.dustAlpha.coerceIn(1f, 10f))
             if (lightResetRequested) {
-                editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS, lightResetBaseline.legacyRadius)
                 editor.putString(Settings.PREF_THEME_COLORS, lightResetBaseline.theme)
             }
         }
         if (values.dark != initialSnapshot.dark || darkResetRequested) {
-            OpticalGlassPreferences.persist(editor, true, values.dark.optics)
-            editor.putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, values.dark.keyTransparency)
+            editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT, values.dark.blurRadius)
+                .putInt(Settings.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT, values.dark.keyTransparency)
                 .putInt(Settings.PREF_FROSTED_BG_TRANSPARENCY_NIGHT, values.dark.bgTransparency)
                 .putInt(Settings.PREF_FROSTED_COLOR_BLEND_NIGHT, values.dark.colorBlend)
                 .putInt(Settings.PREF_FROSTED_SATURATION_NIGHT, values.dark.saturation)
                 .putInt(Settings.PREF_FROSTED_SPECIAL_VIBRANCY_NIGHT, values.dark.specialVibrancy)
                 .putInt(Settings.PREF_FROSTED_ALPHABET_VIBRANCY_NIGHT, values.dark.alphabetVibrancy)
                 .putFloat(Settings.PREF_FROSTED_DUST_ALPHA_NIGHT, values.dark.dustAlpha.coerceIn(1f, 10f))
-            if (darkResetRequested) editor.putInt(Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT,
-                Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT)
         }
         if (values.dustEnabled != initialSnapshot.dustEnabled)
             editor.putBoolean(Settings.PREF_FROSTED_DUST_ENABLED, values.dustEnabled)
@@ -272,7 +261,6 @@ fun FrostedGlassAdjustDialog(
             if (event == Lifecycle.Event.ON_STOP) {
                 KeyboardTheme.themeOverride = null
                 KeyboardTheme.livePreviewValues = null
-                OpticalGlassPreferences.preview = null
                 helium314.keyboard.latin.GlassLightingOptions.preview = null
                 if (previewTouched) requestFinalFrostedSync()
             } else if (event == Lifecycle.Event.ON_RESUME && previewTouched && !isSaved) {
@@ -290,7 +278,6 @@ fun FrostedGlassAdjustDialog(
             // Clear spoofing state
             KeyboardTheme.themeOverride = null
             KeyboardTheme.livePreviewValues = null
-                OpticalGlassPreferences.preview = null
                 helium314.keyboard.latin.GlassLightingOptions.preview = null
             
             // Avoid a destructive keyboard-theme rebuild when the sheet was only opened.
@@ -554,48 +541,25 @@ fun FrostedGlassAdjustDialog(
 
                         Text("Clarity", style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
-                        // The three controls share one native compositor blur request.
                         Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                            Text("Bleed Intensity: ${currentValues.optics.intensity}%",
+                            Text("${stringResource(R.string.pref_frosted_blur_radius_title)}: ${currentValues.blurRadius} px",
                                 style = MaterialTheme.typography.bodyMedium)
-                            SettingsSlider(value = currentValues.optics.intensity.toFloat(),
+                            SettingsSlider(value = currentValues.blurRadius.toFloat(),
                                 onValueChange = { value -> updateCurrentProfile {
-                                    it.copy(optics = it.optics.copy(intensity = OpticalGlassPolicy.intensity(value.roundToInt())))
-                                } }, valueRange = 0f..100f, steps = 19)
-                            Text("Bleed Depth: ${currentValues.optics.depthDp} dp",
-                                style = MaterialTheme.typography.bodyMedium)
-                            SettingsSlider(value = currentValues.optics.depthDp.toFloat(),
-                                onValueChange = { value -> updateCurrentProfile {
-                                    it.copy(optics = it.optics.copy(depthDp = OpticalGlassPolicy.depth(value.roundToInt())))
-                                } }, valueRange = 6f..44f, steps = 18)
-                            Text("Blur & Bleed Spread: ${currentValues.optics.spreadDp} dp",
-                                style = MaterialTheme.typography.bodyMedium)
-                            SettingsSlider(value = currentValues.optics.spreadDp.toFloat(),
-                                onValueChange = { value -> updateCurrentProfile {
-                                    it.copy(optics = it.optics.copy(spreadDp = OpticalGlassPolicy.spread(value.roundToInt())))
-                                } }, valueRange = 10f..36f, steps = 12)
-                            TextButton(onClick = { updateCurrentProfile {
-                                it.copy(optics = OpticalGlassOptions(spreadDp =
-                                    if (activeProfile == "dark") OpticalGlassPolicy.recoveredDarkSpread(displayDensity)
-                                    else OpticalGlassPolicy.DEFAULT_SPREAD_DP))
-                            } }) {
-                                Text("Reset Optical Defaults")
-                            }
-                            Text("Applies to the selected light or dark profile. Changes are saved with Apply.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    it.copy(blurRadius = value.roundToInt().coerceIn(10, 150))
+                                } }, valueRange = 10f..150f)
                         }
 
                         // Slider 3: Background Transparency
                         Column(modifier = Modifier.padding(vertical = 8.dp)) {
                             Text(
-                                text = "${stringResource(R.string.pref_frosted_bg_transparency_title)}: ${(100 * currentValues.bgTransparency / 255)}%",
+                                text = "Frost Opacity: ${((if (activeProfile == "dark") currentValues.bgTransparency else 255 - currentValues.bgTransparency) * 100f / 255f).roundToInt()}%",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             SettingsSlider(
-                                value = currentValues.bgTransparency.toFloat(),
+                                value = (if (activeProfile == "dark") currentValues.bgTransparency else 255 - currentValues.bgTransparency).toFloat(),
                                 onValueChange = { newValue ->
-                                    updateCurrentProfile { it.copy(bgTransparency = newValue.toInt()) }
+                                    updateCurrentProfile { it.copy(bgTransparency = if (activeProfile == "dark") newValue.roundToInt() else 255 - newValue.roundToInt()) }
                                 },
                                 valueRange = 0f..255f
                             )
@@ -765,7 +729,7 @@ fun FrostedGlassAdjustDialog(
                                         lightResetRequested = true
                                         val baseline = lightResetBaseline
                                         FrostedProfileSnapshot(
-                                            optics = baseline.optics,
+                                            blurRadius = baseline.blurRadius,
                                             keyTransparency = baseline.keyTransparency,
                                             bgTransparency = baseline.bgTransparency,
                                             colorBlend = baseline.colorBlend,
@@ -777,8 +741,7 @@ fun FrostedGlassAdjustDialog(
                                     } else {
                                         darkResetRequested = true
                                         FrostedProfileSnapshot(
-                                            optics = snapshot.dark.optics.copy(spreadDp =
-                                                OpticalGlassPolicy.recoveredDarkSpread(displayDensity)),
+                                            blurRadius = Defaults.PREF_FROSTED_BLUR_RADIUS_NIGHT,
                                             keyTransparency = Defaults.PREF_FROSTED_KEY_TRANSPARENCY_NIGHT,
                                             bgTransparency = Defaults.PREF_FROSTED_BG_TRANSPARENCY_NIGHT,
                                             colorBlend = Defaults.PREF_FROSTED_COLOR_BLEND_NIGHT,
@@ -896,18 +859,7 @@ private fun GlassBlurStatus(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        TextButton(onClick = {
-            val report = FrostedGlassHelper.blurDiagnostics(context)
-            val clipboard = context.getSystemService(ClipboardManager::class.java)
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard blur diagnostics", report))
-                Toast.makeText(context, "Glass diagnostic report copied", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
-            }
-        }) {
-            Text("Copy Glass Diagnostic Report")
-        }
+
     }
 }
 

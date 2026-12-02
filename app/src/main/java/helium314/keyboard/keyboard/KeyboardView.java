@@ -113,7 +113,8 @@ public class KeyboardView extends View {
 
     /** Canvas-only elastic settle; View bounds, hit detection and glass are never transformed. */
     public void startLayerPresentation() {
-        if (!isHardwareAccelerated() || !KeyboardMotionSpec.isIos27(getContext())
+        if (!isAttachedToWindow() || !isShown() || getWindowVisibility() != VISIBLE
+                || !isHardwareAccelerated() || !KeyboardMotionSpec.isIos27(getContext())
                 || !KeyboardMotionSpec.optionalMotion(getContext())
                 || helium314.keyboard.accessibility.AccessibilityUtils.Companion.getInstance().isAccessibilityEnabled()) {
             cancelLayerPresentation(); return;
@@ -231,11 +232,16 @@ public class KeyboardView extends View {
                 Color.red(color), Color.green(color), Color.blue(color));
     }
 
+    private boolean mHardwareLayerRequested;
+
     public void setHardwareAcceleratedDrawingEnabled(final boolean enabled) {
-        if (!enabled)
-            return;
-        // TODO: Should use LAYER_TYPE_SOFTWARE when hardware acceleration is off?
-        setLayerType(LAYER_TYPE_HARDWARE, null);
+        mHardwareLayerRequested = enabled;
+        updateHardwareLayer(isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE);
+    }
+
+    private void updateHardwareLayer(final boolean visible) {
+        final int desired = visible && mHardwareLayerRequested ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE;
+        if (getLayerType() != desired) setLayerType(desired, null);
     }
 
     /**
@@ -1219,13 +1225,18 @@ public class KeyboardView extends View {
     @Override
     public void onVisibilityAggregated(final boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
-        if (!isVisible) cancelLayerPresentation();
+        if (!isVisible) {
+            cancelLayerPresentation();
+            freeOffscreenBuffer();
+        }
+        updateHardwareLayer(isVisible);
         requestGlassGeometry();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         cancelLayerPresentation();
+        updateHardwareLayer(false);
         super.onDetachedFromWindow();
         freeOffscreenBuffer();
     }

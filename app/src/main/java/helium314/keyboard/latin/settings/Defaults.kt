@@ -198,10 +198,6 @@ object Defaults {
     const val PREF_SAVE_SUBTYPE_PER_APP = true
     const val PREF_SPELLCHECK_SUGGEST = true
 
-    const val PREF_FROSTED_BLEED_INTENSITY = 25
-    const val PREF_FROSTED_BLEED_DEPTH_DP = 16
-    const val PREF_FROSTED_BLEED_SPREAD_DP = 22
-    // Legacy px keys retained for compatibility; native optics use the dp preference.
     const val PREF_FROSTED_BLUR_RADIUS = 80
     const val PREF_FROSTED_KEY_TRANSPARENCY = 36
     const val PREF_FROSTED_COLOR_BLEND = 12

@@ -95,11 +95,6 @@ import helium314.keyboard.latin.utils.updateToolbarButtonActivatedState
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
 import androidx.core.view.isGone
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ButtonGroup
@@ -1208,18 +1203,25 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     // overrides: necessarily public, but not used from outside
 
+    private var toolbarKeysDirty = false
+    private val refreshToolbarKeys = Runnable {
+        if (isAttachedToWindow && isShown && windowVisibility == VISIBLE) {
+            toolbarKeysDirty = false
+            updateKeys()
+        }
+    }
+
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
         activatedStateVersion.value++
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE
             || key == Settings.PREF_PINNED_TOOLBAR_KEYS
-            || key == Settings.PREF_PERSISTENT_TOOLBAR_KEY)
-            GlobalScope.launch {
-                delay(10)
-                withContext(Dispatchers.Main) {
-                    updateKeys()
-                }
-            }
+            || key == Settings.PREF_PERSISTENT_TOOLBAR_KEY) {
+            toolbarKeysDirty = true
+            removeCallbacks(refreshToolbarKeys)
+            if (isAttachedToWindow && isShown && windowVisibility == VISIBLE)
+                postDelayed(refreshToolbarKeys, 10)
+        }
     }
 
     override fun onVisibilityChanged(view: View, visibility: Int) {
@@ -1252,6 +1254,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setViewTreeViewModelStoreOwner(latinIME)
         }
         super.onAttachedToWindow()
+        context.prefs().registerOnSharedPreferenceChangeListener(this)
+        toolbarKeysDirty = true
         if (composeLifecycleOwner == null) {
             setupComposePinnedKeys()
         } else {
@@ -1261,10 +1265,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (!isVisible) wordMorph.cancel(wordViews)
+        if (!isVisible) {
+            removeCallbacks(refreshToolbarKeys)
+            finishTypingPredictionFrame()
+            wordMorph.cancel(wordViews)
+        } else if (toolbarKeysDirty) {
+            removeCallbacks(refreshToolbarKeys)
+            post(refreshToolbarKeys)
+        }
     }
 
     override fun onDetachedFromWindow() {
+        context.prefs().unregisterOnSharedPreferenceChangeListener(this)
+        removeCallbacks(refreshToolbarKeys)
+        finishTypingPredictionFrame()
         discardHeldBackspaceFrame()
         clearEditorAccessory()
         clearClipboardAccessory()

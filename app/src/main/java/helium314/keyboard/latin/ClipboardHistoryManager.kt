@@ -74,7 +74,10 @@ class ClipboardHistoryManager(
     private val smartSnippets by lazy { SmartSnippetController(latinIME,this) }
     fun beginSmartSnippetEditor(editor: EditorInfo?) = smartSnippets.beginEditor(editor)
     fun resumeSmartSnippetEditor(editor: EditorInfo?) = smartSnippets.resumeEditor(editor)
-    fun smartSnippetWindowHidden() = smartSnippets.windowHidden()
+    fun onWindowHidden() {
+        smartSnippets.windowHidden()
+        releaseRecentClipboardAccessory()
+    }
     fun onSmartSnippetTyping() = smartSnippets.onTyping()
     fun onSmartSnippetSelectionChanged(start: Int, end: Int) = smartSnippets.selectionChanged(start,end)
     fun openClipboardItemMenu(id: Long, anchor: View? = null) = smartSnippets.itemMenu(id,anchor)
@@ -340,18 +343,15 @@ class ClipboardHistoryManager(
         
         screenshotObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                super.onChange(selfChange)
                 onScreenshotMediaChanged()
             }
 
             override fun onChange(selfChange: Boolean, uri: Uri?) {
-                super.onChange(selfChange, uri)
                 onScreenshotMediaChanged()
             }
 
             @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
             override fun onChange(selfChange: Boolean, uris: Collection<Uri>, flags: Int) {
-                super.onChange(selfChange, uris, flags)
                 onScreenshotMediaChanged()
             }
         }
@@ -363,6 +363,7 @@ class ClipboardHistoryManager(
                 screenshotObserver!!
             )
         } catch (e: Exception) {
+            screenshotObserver = null
             Log.e("ClipboardHistoryManager", "Failed to register screenshot content observer", e)
         }
     }
@@ -788,6 +789,7 @@ class ClipboardHistoryManager(
     }
 
     private fun refreshClipboardSuggestion() {
+        if (!latinIME.isInputViewShown) return
         latinIME.mHandler.post {
             if (latinIME.isInputViewShown && latinIME.hasSuggestionStripView()) {
                 latinIME.setNeutralSuggestionStrip()

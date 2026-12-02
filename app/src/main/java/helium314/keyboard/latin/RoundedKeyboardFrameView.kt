@@ -34,8 +34,6 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
-    var opticalHostBlurActive = false
-        internal set
 
     val glassLighting = BoardGlassLighting(this)
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
@@ -45,6 +43,9 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     private val clipPath = Path()
     private val outlineClipPath = Path()
     private val topHighlightPath = Path()
+    private var highlightPathWidth = -1
+    private var highlightPathRadius = -1f
+    private var highlightPathDensity = -1f
     private val highlightShaders = android.util.SparseArray<LinearGradient>()
     private var highlightShaderWidth = -1
     private val exclusivePanelIds = intArrayOf(
@@ -246,7 +247,10 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (isVisible) glassLighting.requestGeometry() else glassLighting.close()
+        if (isVisible) glassLighting.requestGeometry() else {
+            glassLighting.close()
+            staticDustOverlay.clear()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -344,15 +348,20 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
             topHighlightPaint.shader = null
         }
 
-        val edge = density / 2f
-        topHighlightPath.reset()
-        // Original Lift (DEFAULT): first-ever quadratic glint from
-        // a271e5a. Only its outer tips fade, keeping the slab illusion
-        // without turning the reflection into a closed perimeter.
-        topHighlightPath.moveTo(edge, radius)
-        topHighlightPath.quadTo(edge, edge, radius, edge)
-        topHighlightPath.lineTo(width - radius, edge)
-        topHighlightPath.quadTo(width - edge, edge, width - edge, radius)
+        if (highlightPathWidth != width || highlightPathRadius != radius || highlightPathDensity != density) {
+            highlightPathWidth = width
+            highlightPathRadius = radius
+            highlightPathDensity = density
+            val edge = density / 2f
+            topHighlightPath.reset()
+            // Original Lift (DEFAULT): first-ever quadratic glint from
+            // a271e5a. Only its outer tips fade, keeping the slab illusion
+            // without turning the reflection into a closed perimeter.
+            topHighlightPath.moveTo(edge, radius)
+            topHighlightPath.quadTo(edge, edge, radius, edge)
+            topHighlightPath.lineTo(width - radius, edge)
+            topHighlightPath.quadTo(width - edge, edge, width - edge, radius)
+        }
         reflection(topHighlightPath, 1f, baseAlpha)
     }
 

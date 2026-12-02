@@ -883,6 +883,9 @@ public class LatinIME extends InputMethodService implements
     private static final long FROSTED_HARD_RESET_DEBOUNCE_MS = 120L;
     private final android.os.Handler mFrostedPrefsHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean mFrostedWindowVisible;
+    private boolean mFrostedRefreshDeferred;
+    private boolean mFrostedHardResetScheduled;
     private boolean mFrostedLiveRedrawScheduled;
     private boolean mFrostedLiveRedrawDirty;
     private long mLastFrostedLiveRedrawUptimeMs;
@@ -890,6 +893,7 @@ public class LatinIME extends InputMethodService implements
         @Override
         public void run() {
             mFrostedLiveRedrawScheduled = false;
+            if (!canRefreshFrostedWindow()) { deferFrostedRefresh(); return; }
             mLastFrostedLiveRedrawUptimeMs = android.os.SystemClock.uptimeMillis();
             mKeyboardSwitcher.updateLiveFrostedGlassColors();
             if (mFrostedLiveRedrawDirty) {
@@ -901,7 +905,9 @@ public class LatinIME extends InputMethodService implements
     private final Runnable mApplyHardFrostedReset = new Runnable() {
         @Override
         public void run() {
-            forceHardThemeReset();
+            mFrostedHardResetScheduled = false;
+            if (canRefreshFrostedWindow()) forceHardThemeReset();
+            else deferFrostedRefresh();
         }
     };
 
@@ -921,6 +927,27 @@ public class LatinIME extends InputMethodService implements
             }
         };
 
+    private boolean canRefreshFrostedWindow() {
+        return !mIsDestroyed && mFrostedWindowVisible && isInputViewShown();
+    }
+
+    private void deferFrostedRefresh() {
+        if (mIsDestroyed) return;
+        mFrostedRefreshDeferred = true;
+        mKeyboardSwitcher.forceUpdateKeyboardTheme(this);
+    }
+
+    private void cancelFrostedRefresh() {
+        if (mFrostedLiveRedrawScheduled || mFrostedLiveRedrawDirty
+                || mFrostedHardResetScheduled) {
+            deferFrostedRefresh();
+        }
+        mFrostedPrefsHandler.removeCallbacksAndMessages(null);
+        mFrostedLiveRedrawScheduled = false;
+        mFrostedLiveRedrawDirty = false;
+        mFrostedHardResetScheduled = false;
+    }
+
     public void requestFrostedLivePreviewRefresh() {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             mFrostedPrefsHandler.post(new Runnable() {
@@ -931,6 +958,8 @@ public class LatinIME extends InputMethodService implements
             });
             return;
         }
+        if (mIsDestroyed) return;
+        if (!canRefreshFrostedWindow()) { deferFrostedRefresh(); return; }
         if (mFrostedLiveRedrawScheduled) {
             mFrostedLiveRedrawDirty = true;
             return;
@@ -952,15 +981,19 @@ public class LatinIME extends InputMethodService implements
             });
             return;
         }
+        if (mIsDestroyed) return;
+        if (!canRefreshFrostedWindow()) { deferFrostedRefresh(); return; }
         mFrostedPrefsHandler.removeCallbacks(mApplyLiveFrostedRedraw);
         mFrostedPrefsHandler.removeCallbacks(mApplyHardFrostedReset);
         mFrostedLiveRedrawScheduled = false;
         mFrostedLiveRedrawDirty = false;
+        mFrostedHardResetScheduled = true;
         mFrostedPrefsHandler.postDelayed(mApplyHardFrostedReset,
                 FROSTED_HARD_RESET_DEBOUNCE_MS);
     }
 
     public void forceHardThemeReset() {
+        if (!canRefreshFrostedWindow()) { deferFrostedRefresh(); return; }
         // 1. Instantly hide the window to stop user interaction
         hideWindow();
 
@@ -968,6 +1001,7 @@ public class LatinIME extends InputMethodService implements
         new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
             @Override
             public void run() {
+                if (mIsDestroyed) return;
                 try {
                     // --- PHASE 1: TARGET THE ABSOLUTE BOTTOM WINDOW LAYERS ---
                     android.view.Window window = getWindow().getWindow();
@@ -1375,13 +1409,16 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        mFrostedWindowVisible = false;
+        mIsDestroyed = true;
+        cancelFrostedRefresh();
         stopCrossWindowBlurListener();
+        FrostedGlassHelper.onHiddenWindow(this, mInputView);
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mInlineDictation.cancel();
-        mIsDestroyed = true;
         mOfflineDictation.onEditorLost();
         SwipeTestSession.leaveTestEditor();
         sInstance = null;
@@ -1588,7 +1625,10 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
-        GlassDiagnostics.capture(this);
+        cancelFrostedRefresh();
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        mKeyboardSwitcher.cancelPanelTransition();
         BrContextLmExperiment.clearContextCache();
         mTextTools.dismiss();
         mClipboardHistoryManager.dismissExtraction();
@@ -1771,6 +1811,7 @@ public class LatinIME extends InputMethodService implements
         }
 
         switcher.updateKeyboardTheme(mDisplayContext);
+        mFrostedRefreshDeferred = false;
         // The input frame can outlive a focused editor. Reapply the freshly loaded
         // theme surface so a recycled background never keeps a stale color filter.
         if (mInputView instanceof InputView inputView) {
@@ -1990,6 +2031,11 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowShown() {
         super.onWindowShown();
+        mFrostedWindowVisible = true;
+        if (mFrostedRefreshDeferred) {
+            mFrostedRefreshDeferred = false;
+            mKeyboardSwitcher.updateKeyboardTheme(KtxKt.getDisplayContext(this));
+        }
         showRecoveredVoiceAccessory();
         mClipboardHistoryManager.resumeSmartSnippetEditor(getCurrentInputEditorInfo());
         FrostedGlassHelper.onVisibleWindow(this);
@@ -2005,8 +2051,15 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        mFrostedWindowVisible = false;
+        cancelFrostedRefresh();
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        mHandler.cancelWaitForDictionaryLoad();
+        mHandler.cancelDeallocateMemory();
+        cancelPendingEmptyPredictionClear();
         clearNativeInlineState();
-        mClipboardHistoryManager.smartSnippetWindowHidden();
+        mClipboardHistoryManager.onWindowHidden();
         stopCrossWindowBlurListener();
         mTextTools.dismiss();
         mClipboardHistoryManager.dismissExtraction();
@@ -2016,7 +2069,7 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.clearCorrectionRecall();
         mInputLogic.clearTransientCorrectionMemory();
         SecureAppTemporaryOptOut.clear();
-        if (mInputView instanceof InputView) ((InputView) mInputView).cancelSlideConfirmation();
+        if (mInputView instanceof InputView) ((InputView) mInputView).resetBoardGesture();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();
@@ -2034,7 +2087,7 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.clearCachedPersistentEmojis();
 
         // Completely disable background blur composition, layout attributes and clear SemBlurInfo/window flags to save GPU context
-        FrostedGlassHelper.configureFrostedGlass(this, mInputView, false);
+        FrostedGlassHelper.onHiddenWindow(this, mInputView);
 
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (mainKeyboardView != null) {
@@ -2048,6 +2101,7 @@ public class LatinIME extends InputMethodService implements
         // Reset to the main alphabet keyboard so that reopening always shows the ABC view
         // instead of whatever panel (emoji, clipboard, AI tools, klipy) was active.
         mKeyboardSwitcher.setAlphabetKeyboard();
+        mKeyboardSwitcher.cancelPanelTransition();
     }
 
     void onFinishInputInternal() {
@@ -2222,6 +2276,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void hideWindow() {
+        mInlineDictation.cancel();
         mOfflineDictation.onEditorLost();
         Log.i(TAG, "hideWindow");
         if (hasSuggestionStripView() && mSettings.getCurrent().mToolbarMode == ToolbarMode.EXPANDABLE)
@@ -2239,6 +2294,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void requestHideSelf(int flags) {
+        mInlineDictation.cancel();
         mOfflineDictation.onEditorLost();
         super.requestHideSelf(flags);
         Log.i(TAG, "requestHideSelf: " + flags);
@@ -2368,7 +2424,6 @@ public class LatinIME extends InputMethodService implements
         }
 
         if (mInsetsUpdater != null) mInsetsUpdater.setInsets(outInsets);
-        GlassDiagnostics.noteInsets(this, outInsets.contentTopInsets, outInsets.visibleTopInsets, outInsets.touchableInsets);
 
         if (keyboardHeight > 0) {
             mLastKeyboardHeight = keyboardHeight + stripHeight + persistentEmojiRowHeight + footerHeight;
@@ -4335,6 +4390,10 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN && !isInputViewShown()) {
+            deallocateMemory();
+            mClipboardHistoryManager.clearDecryptedHistory();
+        }
         switch (level) {
             case TRIM_MEMORY_RUNNING_LOW, TRIM_MEMORY_RUNNING_CRITICAL, TRIM_MEMORY_COMPLETE -> {
                 KeyboardLayoutSet.onSystemLocaleChanged(); // clears caches, nothing else

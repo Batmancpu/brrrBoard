@@ -1350,6 +1350,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             reconcileMicPulse()
             refreshPrivateGestureAvailability()
         } else {
+            cancelMicGesture()
+            cancelEmojiGesture()
+            dismissShortcutArc()
             micUnderlight.setPhase(FooterMicUnderlightView.Phase.IDLE,KeyboardTheme.isDarkThemeActive(context))
             if (micPulse != null || voiceEffectVisible) stopMicPulse()
             privateEmojiIcon.stopAnimation()

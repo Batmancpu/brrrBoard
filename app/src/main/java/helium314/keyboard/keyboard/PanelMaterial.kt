@@ -58,7 +58,7 @@ object PanelMaterial {
         val base = baseColor(context, colors)
         if (header is PanelGlassOverlayView)
             header.configure(content, PanelGlassOverlayView.Edge.TOP, base)
-        else header?.background = if (colors.isFrosted) null else GradientDrawable(
+        else header?.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, headerStops(base))
         if (bottom is PanelGlassOverlayView)
             bottom.configure(content, PanelGlassOverlayView.Edge.BOTTOM, base)
