@@ -647,13 +647,13 @@ object FrostedGlassHelper {
 
         // AOSP background blur reads its corner radius from a uniform round-rect outline.
         // Per-corner radii produce a path outline, which native background blur treats as radius 0.
-        window.setBackgroundDrawable(
-            roundedWindowBackground(
-                service,
-                backgroundColor,
-                topOnlyCorners = !enable
+        val previous = defaultBlurStates[window]
+        if ((!enable && force) || previous == null || previous.enabled != enable ||
+            previous.backgroundColor != backgroundColor || previous.cornerRadiusPx != desiredState.cornerRadiusPx) {
+            window.setBackgroundDrawable(
+                roundedWindowBackground(service, backgroundColor, topOnlyCorners = !enable)
             )
-        )
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (enable && window.attributes.format != PixelFormat.TRANSLUCENT) window.setFormat(PixelFormat.TRANSLUCENT)
@@ -715,6 +715,16 @@ object FrostedGlassHelper {
             return false
         }
 
+        // Live spread adjustments on the same visible surface update the
+        // single compositor request directly, without a zero-radius frame.
+        if (nativeState.ready && nativeState.pendingCleanup == null &&
+            nativeState.decorView === window.decorView && nativeState.inputView === inputView &&
+            nativeState.cornerRadiusPx == cornerRadiusPx) {
+            applyDefaultBlur(service, window, true)
+            markNativeBlurReady(window, inputView, nativeState, cornerRadiusPx, targetBlurRadius)
+            lastRenderer = "native_request_applied"
+            return false
+        }
         cancelPendingNativeBlurCleanup(nativeState)
         clearNativeBlurReady(nativeState)
         applyDefaultBlur(service, window, false, force = true)
@@ -1000,7 +1010,7 @@ object FrostedGlassHelper {
             ?: "unknown"
         appendLine("brrBoard Glass Diagnostic Report v2")
         appendLine("build_display=${Build.DISPLAY} incremental=${Build.VERSION.INCREMENTAL}")
-        appendLine("oplusrom=${GlassDiagnostics.romProperty(\"ro.build.version.oplusrom\")} opporom=${GlassDiagnostics.romProperty(\"ro.build.version.opporom\")}")
+        appendLine("oplusrom=${GlassDiagnostics.romProperty("ro.build.version.oplusrom")} opporom=${GlassDiagnostics.romProperty("ro.build.version.opporom")}")
         appendLine("density=${context.resources.displayMetrics.density} densityDpi=${context.resources.displayMetrics.densityDpi}")
         appendLine("android_api=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} manufacturer=${Build.MANUFACTURER} model=${Build.MODEL}")
         appendLine("cross_window_blur_supported=$crossWindowBlurSupported cross_window_blur_enabled=$crossWindowBlur optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
@@ -1065,10 +1075,8 @@ object FrostedGlassHelper {
         OpticalGlassPolicy.defaultRadiusPx(context.resources.displayMetrics.density)
 
     internal fun blurRadius(context: Context): Int {
-        val key = if (isNight(context)) Settings.PREF_FROSTED_BLUR_RADIUS_NIGHT else Settings.PREF_FROSTED_BLUR_RADIUS
-        val saved = KeyboardTheme.livePreviewValues?.blurRadius
-            ?: runCatching { context.prefs().getInt(key, opticalDefaultRadiusPx(context)) }.getOrNull()
-        return OpticalGlassPolicy.radiusPx(saved, context.resources.displayMetrics.density)
+        val options = helium314.keyboard.keyboard.OpticalGlassPreferences.current(context, isNight(context))
+        return OpticalGlassPolicy.radiusPx(options.spreadDp, context.resources.displayMetrics.density)
     }
 
     internal fun lastRequestedNativeRadius(window: Window): Int? = defaultBlurStates[window]?.radius

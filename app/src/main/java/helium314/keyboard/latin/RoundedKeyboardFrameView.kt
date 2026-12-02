@@ -309,7 +309,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         if (radius <= density && !opticalHostBlurActive) return
 
         val isDark = KeyboardTheme.isDarkThemeActive(context)
-        val baseAlpha = if (opticalHostBlurActive) 32 else if (isDark) 0x52 else 0x92
+        val baseAlpha = if (opticalHostBlurActive) (if (isDark) 25 else 55) else if (isDark) 0x52 else 0x92
         val style = (KeyboardTheme.livePreviewHighlightStyle ?: context.prefs().getInt(
             Settings.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE,
             Defaults.PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE
@@ -347,7 +347,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         topHighlightPath.reset()
         if (opticalHostBlurActive && style == 0) {
             // The native slab's default rim follows its rounded contour. Three
-            // low-alpha stroke widths approximate a soft 4dp inward falloff.
+            // low-alpha stroke widths approximate a soft 2–3dp inward falloff.
             if (radius > density) {
                 topHighlightPath.moveTo(edge, radius)
                 topHighlightPath.arcTo(edge, edge, 2f * radius - edge, 2f * radius - edge, 180f, 90f, false)
@@ -357,9 +357,9 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
                 topHighlightPath.moveTo(edge, edge)
                 topHighlightPath.lineTo(width - edge, edge)
             }
-            reflection(topHighlightPath, 7f, 5)
-            reflection(topHighlightPath, 3.5f, 8)
-            reflection(topHighlightPath, 1.15f, 23)
+            reflection(topHighlightPath, 5f, if (isDark) 3 else 5)
+            reflection(topHighlightPath, 2.5f, if (isDark) 4 else 7)
+            reflection(topHighlightPath, .9f, if (isDark) 18 else 43)
             return
         }
         when (style) {

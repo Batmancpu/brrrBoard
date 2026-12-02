@@ -3,25 +3,46 @@ package helium314.keyboard.keyboard
 
 import kotlin.math.roundToInt
 
-/** Only material parameters: never reads the host surface or requests another blur. */
+/** Neutral material parameters only; no sampling, color injection or second blur. */
 internal object OpticalGlassPolicy {
-    fun defaultRadiusPx(density: Float): Int = (40f * density).roundToInt().coerceIn(10, 150)
-    fun radiusPx(saved: Int?, density: Float): Int =
-        (saved ?: defaultRadiusPx(density)).coerceIn(10, 150)
+    const val DEFAULT_INTENSITY = 25
+    const val DEFAULT_DEPTH_DP = 16
+    const val DEFAULT_SPREAD_DP = 22
 
-    val offsetsDp: FloatArray
-        get() = floatArrayOf(0f, 3f, 6f, 10f, 14f, 19f, 24f, 30f, 36f, 42f, 48f, 52f, 56f)
+    private fun snap(value: Int, min: Int, max: Int, step: Int): Int =
+        min + ((value.coerceIn(min, max) - min).toFloat() / step).roundToInt() * step
 
-    // Samples of a monotone eased curve. The last stop is exactly the user's
-    // key-bed tint, so there is no discontinuity or second scrim behind the keys.
-    private val progression = floatArrayOf(0f, .025f, .065f, .13f, .23f, .34f,
-        .48f, .61f, .74f, .85f, .93f, .98f, 1f)
+    fun intensity(value: Int) = snap(value, 0, 100, 5)
+    fun depth(value: Int) = snap(value, 6, 44, 2)
+    fun spread(value: Int) = snap(value, 10, 36, 2)
+    fun radiusPx(spreadDp: Int, density: Float): Int =
+        (spread(spreadDp) * density).roundToInt().coerceIn(1, 140)
+    fun defaultRadiusPx(density: Float) = radiusPx(DEFAULT_SPREAD_DP, density)
 
-    fun alphas(bedAlpha: Int, dark: Boolean): IntArray {
+    fun topAlpha(bedAlpha: Int, dark: Boolean, intensityPercent: Int): Int {
         val bed = bedAlpha.coerceIn(0, 255)
-        val top = minOf(bed, if (dark) 15 else 26)
-        return IntArray(progression.size) { i ->
-            (top + (bed - top) * progression[i]).roundToInt()
+        // Round upward at the floor to never go below the stated percentages.
+        // A user-configured bed below the floor remains uniform, not inverted.
+        val floor = minOf(bed, if (dark) 36 else 46)
+        return (bed - (bed - floor) * (intensity(intensityPercent) / 100f)).roundToInt()
+    }
+
+    fun alphas(bedAlpha: Int, dark: Boolean, intensityPercent: Int = DEFAULT_INTENSITY): IntArray {
+        val bed = bedAlpha.coerceIn(0, 255)
+        val top = topAlpha(bed, dark, intensityPercent)
+        return IntArray(13) { i ->
+            val t = i / 12f
+            val smooth = t * t * (3f - 2f * t)
+            (top + (bed - top) * smooth).roundToInt()
         }
+    }
+
+    fun offsetsDp(depthDp: Int): FloatArray = FloatArray(13) { i -> depth(depthDp) * i / 12f }
+
+    /** Achromatic RGB at the original tint's perceived brightness. */
+    fun neutralTint(argb: Int): Int {
+        val y = (.2126f * (argb ushr 16 and 255) + .7152f * (argb ushr 8 and 255) +
+            .0722f * (argb and 255)).roundToInt()
+        return (argb and 0xff000000.toInt()) or (y shl 16) or (y shl 8) or y
     }
 }

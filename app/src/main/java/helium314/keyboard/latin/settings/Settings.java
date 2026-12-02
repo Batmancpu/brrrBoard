@@ -272,6 +272,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
             add(PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG);
             add(PREF_SELECTED_SUBTYPE);
             add(PREF_FROSTED_BLUR_RADIUS);
+            add("pref_frosted_bleed_intensity");
+            add("pref_frosted_bleed_depth_dp");
+            add("pref_frosted_bleed_spread_dp");
+            add("pref_frosted_bleed_intensity_night");
+            add("pref_frosted_bleed_depth_dp_night");
+            add("pref_frosted_bleed_spread_dp_night");
             add(PREF_FROSTED_KEY_TRANSPARENCY);
             add(PREF_FROSTED_COLOR_BLEND);
             add(PREF_FROSTED_SATURATION);

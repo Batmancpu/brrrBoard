@@ -643,8 +643,11 @@ class DefaultColors (
             if (isFrosted && view.opticalHostBlurActive && rawKeyboardBackground == null) {
                 val density = view.resources.displayMetrics.density
                 val dark = helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(view.context)
-                if (previous == null || previous.tint != background || previous.dark != dark || previous.density != density) {
-                    view.background = helium314.keyboard.keyboard.OpticalScrimDrawable(background, dark, density)
+                val neutral = helium314.keyboard.keyboard.OpticalGlassPolicy.neutralTint(background)
+                val options = helium314.keyboard.keyboard.OpticalGlassPreferences.current(view.context, dark)
+                if (previous == null || previous.tint != neutral || previous.dark != dark ||
+                    previous.density != density || previous.options != options) {
+                    view.background = helium314.keyboard.keyboard.OpticalScrimDrawable(neutral, dark, density, options)
                 }
                 return
             }

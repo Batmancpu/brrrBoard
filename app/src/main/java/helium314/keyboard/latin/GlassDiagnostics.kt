@@ -87,6 +87,7 @@ object GlassDiagnostics {
             val frameBounds = bounds(frame)
             val root = frame as? RoundedKeyboardFrameView
             val material = frame.background as? OpticalScrimDrawable
+            val optics = material?.options ?: helium314.keyboard.keyboard.OpticalGlassPreferences.current(context, KeyboardTheme.isDarkThemeActive(context))
             val cross = Build.VERSION.SDK_INT >= 31 &&
                 context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
             val lastRadius = FrostedGlassHelper.lastRequestedNativeRadius(window)
@@ -145,6 +146,8 @@ object GlassDiagnostics {
                 appendLine("keyboardCornerRadiusDp=$cornerDp px=${cornerDp*density} windowBackgroundOutline=$outlineDescription")
                 appendLine("contentTopInsets=$contentTop visibleTopInsets=$visibleTop touchableInsets=$touchable")
                 appendLine("mode=${if (KeyboardTheme.isDarkThemeActive(context)) "dark" else "light"} nativeOpticalMaterial=${material != null} renderer=${FrostedGlassHelper.lastRenderer}")
+                appendLine("bleedIntensityPercent=${optics.intensity} bleedDepthDp=${optics.depthDp} bleedSpreadDp=${optics.spreadDp} blurRadiusPx(lastSuccessfulWindowRequest)=$lastRadius")
+                appendLine("topEdgeAlpha=${material?.topEdgeAlpha} (${material?.topEdgeAlpha?.let { it * 100f / 255f }}%) keyBedAlpha=${material?.keyBedAlpha} (${material?.keyBedAlpha?.let { it * 100f / 255f }}%)")
                 appendLine("scrimStops=${material?.describeStops() ?: "not active (solid/OEM/custom background or non-frosted mode)"}")
                 appendLine("orientation=${if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait"} oneHanded=${settings?.mOneHandedModeEnabled} split=${settings?.mIsSplitKeyboardEnabled} floating=not exposed panel=$panel")
                 appendLine("Blocker scan (nominal drawable alpha, may differ after tint/filter; arbitrary view RenderEffect readback unavailable):")

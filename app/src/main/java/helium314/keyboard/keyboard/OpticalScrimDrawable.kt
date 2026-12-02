@@ -14,11 +14,13 @@ import android.graphics.drawable.Drawable
 /** One SRC_OVER tint on the already-composited IME surface. The frame owns
  * its existing top-corner clip; this drawable does not own a blur or a window. */
 internal class OpticalScrimDrawable(
-    val tint: Int, val dark: Boolean, val density: Float
+    val tint: Int, val dark: Boolean, val density: Float, val options: OpticalGlassOptions
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-    private val offsets = OpticalGlassPolicy.offsetsDp
-    private val alphas = OpticalGlassPolicy.alphas(Color.alpha(tint), dark)
+    private val offsets = OpticalGlassPolicy.offsetsDp(options.depthDp)
+    private val alphas = OpticalGlassPolicy.alphas(Color.alpha(tint), dark, options.intensity)
+    val topEdgeAlpha: Int get() = alphas.first()
+    val keyBedAlpha: Int get() = alphas.last()
     private val colors = IntArray(alphas.size) { (tint and 0x00ffffff) or (alphas[it] shl 24) }
 
     override fun onBoundsChange(bounds: Rect) {
@@ -27,10 +29,10 @@ internal class OpticalScrimDrawable(
             paint.shader = null
             return
         }
-        // The shader clamps to the final tint beyond 56dp, even in a short IME.
+        // Clamp to the configured bed immediately after the selected depth.
         paint.shader = LinearGradient(0f, bounds.top.toFloat(), 0f,
-            bounds.top + 56f * density, colors,
-            FloatArray(offsets.size) { offsets[it] / 56f }, Shader.TileMode.CLAMP)
+            bounds.top + options.depthDp * density, colors,
+            FloatArray(offsets.size) { offsets[it] / options.depthDp }, Shader.TileMode.CLAMP)
     }
 
     override fun draw(canvas: Canvas) {
