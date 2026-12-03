@@ -148,6 +148,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private AiWritingToolsView mAiWritingToolsView;
     private AccessPointMenuView mAccessPointMenuView;
     private TextView mFakeToastView;
+    private long mFakeToastGeneration;
     private HorizontalScrollView mPersistentEmojiRowScroll;
     private LinearLayout mPersistentEmojiRowContainer;
     private helium314.keyboard.keyboard.resize.KeyboardResizeOverlayView mKeyboardResizeOverlay;
@@ -473,7 +474,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private void setKeyboard(final int keyboardId, @NonNull final KeyboardSwitchState toggleState) {
         // with a hardware keyboard we might get here without ever calling
         // onCreateInputView, so don't crash
-        if (mKeyboardView == null)
+        if (mKeyboardView == null || mKeyboardView.hasSnippetInput())
             return;
 
         final View currentPanel = getVisibleKeyboardView();
@@ -1895,8 +1896,24 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     // Displays a toast-like message with the provided text for a specified
     // duration.
     private void showFakeToast(final String text, final int timeMillis) {
-        if (mFakeToastView == null || mFakeToastView.getVisibility() == View.VISIBLE)
+        showFakeToast(text,timeMillis,false);
+    }
+
+    /** A verified explicit save receipt must not be swallowed by an older notice. */
+    public void showSnippetSaveReceipt() {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+            showToast("Smart suggestion saved",false);
+        } else {
+            showFakeToast("Smart suggestion saved",3500,true);
+        }
+    }
+
+    private void showFakeToast(final String text, final int timeMillis, final boolean replace) {
+        if (mFakeToastView == null || (!replace && mFakeToastView.getVisibility() == View.VISIBLE))
             return;
+        final TextView target = mFakeToastView;
+        final long receipt = ++mFakeToastGeneration;
+        target.clearAnimation();
 
         final Drawable appIcon = mFakeToastView.getCompoundDrawables()[0];
         if (appIcon != null) {
@@ -1910,9 +1927,10 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mFakeToastView.bringToFront();
         mFakeToastView.startAnimation(AnimationUtils.loadAnimation(mLatinIME, R.anim.fade_in));
 
-        mFakeToastView.postDelayed(() -> {
-            mFakeToastView.startAnimation(AnimationUtils.loadAnimation(mLatinIME, R.anim.fade_out));
-            mFakeToastView.setVisibility(View.GONE);
+        target.postDelayed(() -> {
+            if (receipt != mFakeToastGeneration || target != mFakeToastView) return;
+            target.startAnimation(AnimationUtils.loadAnimation(mLatinIME, R.anim.fade_out));
+            target.setVisibility(View.GONE);
         }, timeMillis);
     }
 
@@ -2039,6 +2057,16 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
     public MainKeyboardView getMainKeyboardView() {
         return mKeyboardView;
+    }
+
+    /** Reuse the loaded keyboard layout without changing the host/panel state machine. */
+    public Keyboard getSnippetInputKeyboard(final int element) {
+        if (mKeyboardLayoutSet == null) return null;
+        try {
+            return mKeyboardLayoutSet.getKeyboard(element);
+        } catch (final KeyboardLayoutSetException e) {
+            return null;
+        }
     }
 
     public void setFooterTrackpadMode(final boolean active) {

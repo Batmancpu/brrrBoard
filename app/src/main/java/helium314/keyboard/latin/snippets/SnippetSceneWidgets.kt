@@ -8,6 +8,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.Drawable
 import android.text.TextUtils
+import android.text.Editable
+import android.text.TextWatcher
+import helium314.keyboard.latin.LatinIME
 import android.util.LruCache
 import android.view.Gravity
 import android.view.View
@@ -64,34 +67,6 @@ internal class SnippetScenePalette(val context: Context, val dark: Boolean) {
     }
 }
 
-/** A local keyboard for app filtering/title editing. Never focuses the host editor,
- * invokes the system IME, or passes characters to BR Brain. */
-internal class SnippetLocalKeys(private val p: SnippetScenePalette,
-    private val onKey: (String) -> Unit, private val done: () -> Unit) : LinearLayout(p.context) {
-    private var upper = false
-    init { orientation = VERTICAL; build() }
-    private fun build() {
-        removeAllViews()
-        listOf("qwertyuiop","asdfghjkl","zxcvbnm").forEachIndexed { index, line ->
-            val row = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
-            if(index == 2) key(row,"⇧",1.3f) { upper = !upper; build() }
-            line.forEach { ch -> val value = if (upper) ch.uppercase() else ch.toString()
-                key(row,value,1f) { onKey(value) }
-            }
-            if(index == 2) key(row,"⌫",1.3f) { onKey("\b") }
-            addView(row,LayoutParams(-1,0,1f))
-        }
-        val row = LinearLayout(context).apply { orientation = HORIZONTAL }
-        key(row,"Space",3f) { onKey(" ") }; key(row,"Done",1.4f) { done() }
-        addView(row,LayoutParams(-1,0,1f))
-    }
-    private fun key(row: LinearLayout,label: String,weight: Float,action: () -> Unit) {
-        row.addView(p.action(label, false, action).apply {
-            minHeight = 0; textSize = 12f; setPadding(0,0,0,0)
-        },LayoutParams(0,-1,weight).apply { setMargins(p.dp(1),p.dp(1),p.dp(1),p.dp(1)) })
-    }
-}
-
 /** Recycled icon rows; no app activity/history collection or per-keystroke package queries. */
 internal class SnippetAppPicker(
     private val p: SnippetScenePalette,
@@ -100,18 +75,19 @@ internal class SnippetAppPicker(
     private val selected: MutableSet<String>,
     allInitial: Boolean,
     private val allChanged: (Boolean) -> Unit,
-    private val allowed: () -> Boolean
+    private val allowed: () -> Boolean,
+    private val ime: LatinIME? = null,
+    private val dockChanged: (SnippetInputDock?) -> Unit = {}
 ) : LinearLayout(p.context) {
     private var all = allInitial
     private var query = ""
     private var rows = emptyList<Map.Entry<String,String>>()
     private val icons = LruCache<String,Drawable>(32)
     private val summary = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    private val search = p.text("Search applications",14f,p.secondary).apply {
-        maxLines=1; ellipsize=TextUtils.TruncateAt.END; setPadding(p.dp(10),0,0,0)
-        setOnClickListener { toggleKeys() }; isFocusable=true
+    private val search = snippetTextField(p,"","Search applications",64).apply {
+        setOnClickListener { toggleKeys(true) }
     }
-    private val clear = p.action("×") { if(allowed()) { query=""; filter() } }.apply {
+    private val clear = p.action("×") { if(allowed()) search.setText("") }.apply {
         background=p.touch(Color.TRANSPARENT); minHeight=0; textSize=20f
         contentDescription="Clear application filter"; visibility=GONE
     }
@@ -121,12 +97,7 @@ internal class SnippetAppPicker(
             if (allowed()) { all = !all; allChanged(all); updateSummary(); adapter.notifyDataSetChanged() }
         }
     }
-    private val keys = SnippetLocalKeys(p,{ key ->
-        if (allowed()) {
-            query = if(key == "\b") query.dropLast(1) else (query+key).take(64)
-            filter()
-        }
-    },{ toggleKeys(false) }).apply { visibility = GONE }
+    private val dock = ime?.let { SnippetInputDock(p.context,it,search,allowed,{ toggleKeys(false) }) }
     private val adapter = AppsAdapter()
     private val chips = HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled=false; addView(summary,ViewGroup.LayoutParams(-2,-1))
@@ -149,22 +120,34 @@ internal class SnippetAppPicker(
         searchRow.addView(p.text("⌕",18f,p.secondary).apply { gravity=Gravity.CENTER; setOnClickListener { toggleKeys() } },LayoutParams(p.dp(30),-1))
         searchRow.addView(search,LayoutParams(0,-1,1f))
         searchRow.addView(clear,LayoutParams(p.dp(36),-1))
-        addView(searchRow,LayoutParams(-1,p.dp(38)))
+        addView(searchRow,LayoutParams(-1,p.dp(38)).apply { marginStart=p.dp(11); marginEnd=p.dp(11) })
         val selection = LinearLayout(context).apply { orientation=HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
         selection.addView(allRow,LayoutParams(-2,-1))
         selection.addView(chips,LayoutParams(0,-1,1f))
-        addView(selection,LayoutParams(-1,p.dp(34)).apply { topMargin=p.dp(3) })
+        addView(selection,LayoutParams(-1,p.dp(34)).apply { topMargin=p.dp(3); marginStart=p.dp(8); marginEnd=p.dp(8) })
         addView(list,LayoutParams(-1,0,1f))
-        addView(keys,LayoutParams(-1,p.dp(132)))
+        dock?.let { addView(it,LayoutParams(-1,-2)) }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?,start: Int,count: Int,after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?,start: Int,before: Int,count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                query = s?.toString().orEmpty()
+                filter()
+            }
+        })
         updateSummary(); filter()
     }
-    private fun toggleKeys(show: Boolean = keys.visibility != VISIBLE) {
-        if(!allowed()) return
-        keys.visibility = if(show) VISIBLE else GONE
-        (allRow.parent as? View)?.visibility = if(show) GONE else VISIBLE
-        // Keep the filtered results visible as the user types.
+    private fun toggleKeys(show: Boolean = dock?.isOpen != true) {
+        if (!allowed()) return
+        val input = dock ?: return
+        if (show) {
+            if (input.open()) dockChanged(input)
+        } else {
+            input.close()
+            dockChanged(null)
+        }
+        // The current target summary remains visible while filtering.
         list.visibility = VISIBLE
-        search.contentDescription = if(show) "Application filter: $query. Tap to view results" else "Search applications"
     }
     private fun updateSummary() {
         allRow.text = if(all) "✓  All apps" else "○  All apps"
@@ -181,9 +164,7 @@ internal class SnippetAppPicker(
         }
     }
     private fun filter() {
-        search.text = if(query.isBlank()) "Search applications" else query
         clear.visibility = if(query.isEmpty()) GONE else VISIBLE
-        search.contentDescription = if(keys.visibility==VISIBLE) "Application filter: $query. Tap to view results" else "Search applications"
         rows = apps.entries.filter { it.value.contains(query,true) || it.key.contains(query,true) }
             .sortedWith(compareBy<Map.Entry<String,String>> { it.key != current }
                 .thenBy { it.key !in selected }.thenBy { it.value.lowercase(Locale.ROOT) })

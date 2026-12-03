@@ -151,6 +151,11 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
 
+    /** Restore the clipboard's own listener after the normal keyboard loan ends. */
+    internal fun restoreSnippetPointerTarget() {
+        clipboardRowKeyboard?.takeIf { isShown && it.isAttachedToWindow }?.activateInputTarget()
+    }
+
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
 

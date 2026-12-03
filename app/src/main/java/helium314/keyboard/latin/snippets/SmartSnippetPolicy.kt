@@ -32,7 +32,7 @@ internal data class SnippetRule(
 internal enum class SnippetBoundary { NONE, EMPTY, NEW_LINE }
 
 internal class SmartSnippetSession {
-    private data class State(val deadline: Long, var shown: Boolean = false, var consumed: Boolean = false)
+    private data class State(var deadline: Long? = null, var shown: Boolean = false, var consumed: Boolean = false)
     private var packageName: String? = null
     private var hiddenAt: Long? = null
     private val states = HashMap<Long, State>()
@@ -42,7 +42,11 @@ internal class SmartSnippetSession {
         if (packageName != pkg || (hidden != null && now - hidden >= 300_000L)) {
             states.clear()
         } else if (hidden != null || newEditor) {
-            rules.filter { it.cadence == SnippetCadence.KEYBOARD }.forEach { states.remove(it.id) }
+            rules.filter { rule ->
+                rule.cadence == SnippetCadence.KEYBOARD ||
+                    (hidden != null && rule.cadence == SnippetCadence.DAILY &&
+                        states[rule.id]?.let { !it.consumed && it.deadline?.let { end -> now >= end } == true } == true)
+            }.forEach { states.remove(it.id) }
         }
         packageName = pkg
         hiddenAt = null
@@ -52,9 +56,14 @@ internal class SmartSnippetSession {
     fun hide(now: Long) { if (hiddenAt == null) hiddenAt = now }
     fun reset() { packageName = null; hiddenAt = null; states.clear() }
     fun forget(id: Long) { states.remove(id) }
-    fun consume(id: Long) { states[id]?.consumed = true }
+    fun consume(id: Long) { states.getOrPut(id) { State() }.consumed = true }
     fun deadline(id: Long) = states[id]?.deadline ?: 0L
-    fun markShown(id: Long) { states[id]?.shown = true }
+    fun markShown(rule: SnippetRule, now: Long) {
+        val state = states.getOrPut(rule.id) { State() }
+        if (state.consumed) return
+        if (state.deadline == null) state.deadline = now + rule.durationSeconds * 1000L
+        state.shown = true
+    }
 
     fun eligible(rule: SnippetRule, pkg: String, now: Long, today: Int,
                  dayOfWeek: Int, hour: Int, boundary: SnippetBoundary, currentlyVisible: Boolean): Boolean {
@@ -62,8 +71,8 @@ internal class SmartSnippetSession {
             !rule.scheduled(dayOfWeek, hour) ||
             (rule.cadence == SnippetCadence.DAILY && rule.usedDay == today)) return false
         // Never renew a visit on repeated callbacks, typing, field changes or deletion.
-        val state = states.getOrPut(rule.id) { State(now + rule.durationSeconds * 1000L) }
-        if (state.consumed || now >= state.deadline || boundary == SnippetBoundary.NONE) return false
+        val state = states.getOrPut(rule.id) { State() }
+        if (state.consumed || state.deadline?.let { now >= it } == true || boundary == SnippetBoundary.NONE) return false
         return when (boundary) {
             SnippetBoundary.EMPTY -> currentlyVisible || !state.shown || rule.emptyAgain
             SnippetBoundary.NEW_LINE -> rule.newLine

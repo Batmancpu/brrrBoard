@@ -38,6 +38,22 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
     var compact = false
         private set
     var onAccessoryChanged: (() -> Unit)? = null
+    internal var onPresented: (() -> Unit)? = null
+    private fun notifyPresented() {
+        if (!retired && isAttachedToWindow && isShown && windowVisibility == VISIBLE && width > 0 && height > 0) {
+            val receipt = onPresented ?: return
+            onPresented = null
+            receipt()
+        }
+    }
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible) notifyPresented()
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed,l,t,r,b)
+        notifyPresented()
+    }
     var prefersProminent = true
     var isVerificationCode = false
     var isSmartSnippet = false
@@ -230,6 +246,7 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
     fun retire() {
         if (retired) return
         retired = true
+        onPresented = null
         chrome.animate().cancel()
         label.animate().cancel()
         animate().cancel()

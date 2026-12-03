@@ -41,6 +41,27 @@ class ClipboardSceneHostTest {
         assertTrue("at least five complete app rows",list.measuredHeight >= p.dp(43)*5)
         assertEquals(20,list.adapter?.itemCount)
     }
+    @Test fun appFilterPreservesExplicitTargets() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val palette = SnippetScenePalette(activity,true)
+        val selected = mutableSetOf("com.anthropic.claude")
+        val apps = mapOf("com.anthropic.claude" to "Claude",
+            "example.clock" to "Clock", "example.other" to "Other")
+        val picker = SnippetAppPicker(palette,apps,null,selected,false,{}, { true })
+        val searchRow = picker.getChildAt(0) as android.widget.LinearLayout
+        val input = searchRow.getChildAt(1) as android.widget.EditText
+        val list = (0 until picker.childCount).map { picker.getChildAt(it) }
+            .filterIsInstance<RecyclerView>().single()
+        assertEquals(3,list.adapter?.itemCount)
+        input.setText("cl")
+        assertEquals(2,list.adapter?.itemCount)
+        input.setText("other")
+        assertEquals(1,list.adapter?.itemCount)
+        assertEquals(setOf("com.anthropic.claude"),selected)
+        assertEquals(View.VISIBLE,picker.getChildAt(1).visibility)
+        input.setText("")
+        assertEquals(3,list.adapter?.itemCount)
+    }
     @Test fun navigationReusesOneHostAndReplacesOldHitTargets() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val parent = FrameLayout(activity)

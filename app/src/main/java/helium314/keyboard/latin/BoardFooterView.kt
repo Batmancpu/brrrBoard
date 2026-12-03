@@ -582,6 +582,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         snippetNavigation?.let { removeView(it) }
         snippetNavigation = controls
         controls.isClickable = true
+        // The old controls are not drawn but remain in the hierarchy. Give the
+        // active navigation layer exclusive front-most hit testing as well.
+        controls.translationZ = (0 until childCount).maxOfOrNull { getChildAt(it).z }?.plus(1f) ?: 1f
         addView(controls,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
         controls.bringToFront(); invalidate()
     }

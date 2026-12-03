@@ -89,6 +89,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     /** Listener for {@link KeyboardActionListener}. */
     private KeyboardActionListener mKeyboardActionListener;
+    private KeyboardActionListener mSnippetInputListener;
 
     /* Space key and its icon and background. */
     private Key mSpaceKey;
@@ -492,8 +493,42 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     }
 
     public void setKeyboardActionListener(final KeyboardActionListener listener) {
+        if (mSnippetInputListener != null && listener != mSnippetInputListener) return;
         mKeyboardActionListener = listener;
         PointerTracker.setKeyboardActionListener(listener);
+    }
+
+    /** Temporary, exclusive listener for the in-IME configuration field. */
+    public boolean beginSnippetInput(final KeyboardActionListener listener) {
+        if (listener == null || mSnippetInputListener != null) return false;
+        PointerTracker.switchTo(this);
+        mSnippetInputListener = listener;
+        setKeyboardActionListener(listener);
+        cancelAllOngoingEvents();
+        return true;
+    }
+
+    public void endSnippetInput(final KeyboardActionListener listener,
+            final KeyboardActionListener restored) {
+        if (mSnippetInputListener != listener) return;
+        activateInputTarget();
+        cancelAllOngoingEvents();
+        mSnippetInputListener = null;
+        setKeyboardActionListener(restored);
+    }
+
+    public boolean hasSnippetInput() { return mSnippetInputListener != null; }
+
+    /** Detached, replaced input roots must not change the current global pointer target. */
+    public void abandonSnippetInput(final KeyboardActionListener listener) {
+        if (mSnippetInputListener != listener) return;
+        mSnippetInputListener = null;
+        mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
+    }
+
+    public void activateInputTarget() {
+        PointerTracker.switchTo(this);
+        PointerTracker.setKeyboardActionListener(mKeyboardActionListener);
     }
 
     // TODO: We should reconsider which coordinate system should be used to represent keyboard event.
@@ -1129,6 +1164,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(final MotionEvent event) {
+        if (mSnippetInputListener != null) activateInputTarget();
         if (event.getActionMasked()==MotionEvent.ACTION_DOWN) cancelLayerPresentation();
         if (handleEditGesture(event)) return true;
         if (getKeyboard() == null) {

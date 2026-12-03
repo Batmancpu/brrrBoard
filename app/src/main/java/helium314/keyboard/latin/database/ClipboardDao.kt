@@ -310,6 +310,13 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     @Synchronized fun get(id: Long) = cache.firstOrNull { it.id == id }?.let { materialize(it) }
 
+    /** Object identity changes when a deleted row id is reused. No payload or digest is exposed. */
+    @Synchronized internal fun snippetSourceToken(id: Long): Any? =
+        cache.firstOrNull { it.id == id && it.isPinned && !it.image }
+
+    @Synchronized internal fun readSnippetSource(id: Long, token: Any): ClipboardHistoryEntry? =
+        cache.firstOrNull { it === token && it.id == id && it.isPinned && !it.image }?.let { materialize(it) }
+
     @Synchronized fun count() = cache.size
 
     /** Scan one decrypted row at a time; return only IDs, never a plaintext results list. */
@@ -325,8 +332,14 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     @Synchronized fun sort() = cache.sort()
 
     @Synchronized fun togglePinned(id: Long) {
-        val entry = cache.first { it.id == id }
-        val pinned = !entry.isPinned
+        val entry = cache.firstOrNull { it.id == id } ?: return
+        setPinned(id, !entry.isPinned)
+    }
+
+    /** Idempotent pin operation: a repeated save must never unpin a source. */
+    @Synchronized fun setPinned(id: Long, pinned: Boolean): Boolean {
+        val entry = cache.firstOrNull { it.id == id } ?: return false
+        if (entry.isPinned == pinned) return true
         val timestamp = System.currentTimeMillis()
         val cv = ContentValues(2).apply { put(COLUMN_PINNED,pinned); put(COLUMN_TIMESTAMP,timestamp) }
         check(db.writableDatabase.update(TABLE,cv,"$COLUMN_ID = ${entry.id}",null) == 1)
@@ -340,6 +353,7 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         } else {
             cache.sort()
         }
+        return true
     }
 
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)

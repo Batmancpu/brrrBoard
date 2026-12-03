@@ -30,6 +30,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.AppsManager
 import helium314.keyboard.latin.ClipboardEntityExtractor
+import helium314.keyboard.latin.ClipboardIssueDiagnostics
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.ClipboardImageHistoryClip
@@ -40,6 +41,14 @@ import helium314.keyboard.latin.databinding.ClipboardSuggestionBinding
 import helium314.keyboard.latin.suggestions.ClipboardAccessoryView
 import helium314.keyboard.latin.utils.getPlatformDialogThemeContext
 import java.util.Calendar
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Main-thread UI receipts, no background monitoring or word-model involvement. */
 internal class SmartSnippetController(
@@ -56,6 +65,7 @@ internal class SmartSnippetController(
     private var sceneHost: ClipboardSceneHost? = null
     private var workspaceClipboard: ClipboardHistoryView? = null
     private var workspaceFooter: BoardFooterView? = null
+    private var inputDock: SnippetInputDock? = null
     private var sceneBack: (() -> Unit)? = null
     private var sourceId: Long? = null
     private var nextBackwards = false
@@ -64,25 +74,35 @@ internal class SmartSnippetController(
     private var notBefore = 0L
     private var activePackage: String? = null
     private var lastEditorEpoch = -1L
+    private var rulesRevision = -1L
+    private val validationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private data class SourceProof(val token: Any,val fingerprint: String,val valid: Boolean)
+    private val proofs = HashMap<Long,SourceProof>()
+    private val pendingProofs = HashMap<Long,Job>()
+    private var pasteJob: Job? = null
+    private fun clearValidation() {
+        pendingProofs.values.forEach { it.cancel() }
+        pendingProofs.clear(); proofs.clear()
+        pasteJob?.cancel(); pasteJob = null
+    }
+    private fun reloadRules(pkg: String) {
+        configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(pkg) }
+        rulesRevision = SmartSnippetStore.revisions.value
+    }
 
     private fun privateEditor() = !history.mayConfigureSmartSnippets()
     private fun mayConfigure() = !privateEditor() && Settings.getInstance().current.mClipboardHistoryEnabled
     private fun eligibleEditor(editor: EditorInfo?) = !privateEditor() &&
-        editor?.packageName != ime.packageName &&
+        editor != null && editor.packageName != ime.packageName &&
         Settings.getInstance().current.mClipboardHistoryEnabled &&
         !Settings.getInstance().current.isApplicationSpecifiedCompletionsOn() &&
-        SmartPastePolicy.destination(editor) == SmartPastePolicy.Destination.GENERAL &&
-        editor?.hintText?.toString()?.let {
-            !Regex("(?i)\\b(search|password|username|user name|login|credit card|security code|card number|cvv|cvc)\\b").containsMatchIn(it.take(160))
-        } != false &&
-        editor?.fieldName?.let {
-            !Regex("(?i)(search|password|username|login|cardnumber|cvv|cvc)").containsMatchIn(it.take(160))
-        } != false
+        SnippetEditorEligibility.ordinaryProse(editor)
     private fun panelOpen() = KeyboardSwitcher.getInstance().run {
         isShowingClipboardHistory || isShowingEmojiPalettes || isShowingAiWritingTools ||
             isShowingAccessPointMenu || isShowingKlipyPalettes
     }
     private fun clock() = SystemClock.elapsedRealtime()
+    private fun diagnostic(reason: ClipboardIssueDiagnostics.Reason) = ClipboardIssueDiagnostics.record(reason)
     private fun boundary(): SnippetBoundary = when (ime.cachedSmartSnippetBoundary()) {
         1 -> SnippetBoundary.EMPTY
         2 -> SnippetBoundary.NEW_LINE
@@ -92,8 +112,7 @@ internal class SmartSnippetController(
     // Only use a coherent surrounding-text receipt in that case; never guess selection.
     private fun verifiedBoundary(connection: InputConnection): SnippetBoundary {
         val cached = boundary()
-        if (cached != SnippetBoundary.NONE)
-            return if (liveBoundary(connection,cached)) cached else SnippetBoundary.NONE
+        if (cached != SnippetBoundary.NONE && liveBoundary(connection,cached)) return cached
         if (Build.VERSION.SDK_INT < 31 || ime.smartPasteIsComposing()) return SnippetBoundary.NONE
         return try {
             val surrounding = connection.getSurroundingText(1,1,0) ?: return SnippetBoundary.NONE
@@ -122,7 +141,10 @@ internal class SmartSnippetController(
     fun beginEditor(editor: EditorInfo?, restarting: Boolean = true) {
         hide()
         dismissDialog()
+        clearValidation()
         if (!eligibleEditor(editor)) {
+            diagnostic(if (privateEditor()) ClipboardIssueDiagnostics.Reason.SNIPPET_EDITOR_PRIVATE
+                else ClipboardIssueDiagnostics.Reason.SNIPPET_EDITOR_TYPE_BLOCKED)
             if (privateEditor()) { SmartSnippetStore.discardCache(); session.reset() }
             configuredRules = emptyList()
             if (editor?.packageName != activePackage) session.reset()
@@ -131,30 +153,36 @@ internal class SmartSnippetController(
         }
         val pkg = editor?.packageName ?: return
         if (pkg != activePackage) notBefore = 0L
-        configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(pkg) }
+        reloadRules(pkg)
+        if (configuredRules.isEmpty() && SmartSnippetStore.snapshot(ime).isNotEmpty())
+            diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_NO_MATCHING_RULE)
         val epoch = ime.editorGeneration()
         val newEditor = !restarting && epoch != lastEditorEpoch
         session.enter(pkg,clock(),configuredRules,newEditor)
         lastEditorEpoch = epoch
         activePackage = pkg
-        candidates(SnippetBoundary.NONE) // Start each fixed window on editor entry, not on first render.
+        if (configuredRules.isNotEmpty()) scheduleRefresh(80,2)
     }
     fun resumeEditor(editor: EditorInfo?) {
         // Startup callbacks can arrive before onWindowShown; do not renew an existing visit.
         if (activePackage != editor?.packageName || configuredRules.isEmpty()) beginEditor(editor)
         else if (eligibleEditor(editor)) session.enter(editor!!.packageName,clock(),configuredRules)
-        if (configuredRules.isNotEmpty()) scheduleRefresh(80)
+        if (configuredRules.isNotEmpty()) scheduleRefresh(80,2)
     }
     fun clipboardClosed() {
         dismissDialog()
         if (configuredRules.isNotEmpty()) scheduleRefresh(120)
     }
     fun windowHidden() {
-        session.hide(clock()); hide(); dismissDialog(); configuredRules = emptyList()
+        session.hide(clock()); hide(); dismissDialog(); configuredRules = emptyList(); clearValidation()
     }
     fun privacyBoundary() {
         hide(); dismissDialog(); session.reset(); configuredRules = emptyList(); activePackage = null
-        SmartSnippetStore.discardCache()
+        clearValidation(); SmartSnippetStore.discardCache()
+    }
+    fun dispose() {
+        privacyBoundary()
+        validationScope.cancel()
     }
     fun hide() {
         expiry?.let { ime.mHandler.removeCallbacks(it) }; expiry = null
@@ -165,36 +193,75 @@ internal class SmartSnippetController(
     }
     fun onTyping() {
         if (root != null) dismissDialog()
+        pasteJob?.cancel(); pasteJob = null
         if (configuredRules.isEmpty() && root == null) return
         notBefore = clock() + 120L
         hide()
         scheduleRefresh(350)
     }
     fun selectionChanged(start: Int, end: Int) {
+        // A new collapsed cursor is still a different paste destination.
+        pasteJob?.cancel(); pasteJob = null
         if (configuredRules.isEmpty() && root == null) return
-        if (start < 0 || start != end || !eligibleEditor(ime.currentInputEditorInfo)) {
+        if (start != end || !eligibleEditor(ime.currentInputEditorInfo)) {
             if (root != null) { hide(); ime.mHandler.postResumeSuggestions(false) }
+            return
+        }
+        if (start < 0) {
+            if (root != null) { hide(); ime.mHandler.postResumeSuggestions(false) }
+            if (configuredRules.isNotEmpty()) scheduleRefresh(120,1)
             return
         }
         if (boundary() == SnippetBoundary.NONE && root != null) { hide(); ime.mHandler.postResumeSuggestions(false) }
         if (root == null && configuredRules.isNotEmpty()) scheduleRefresh(350)
     }
-    private fun scheduleRefresh(delay: Long) {
+    private fun scheduleRefresh(delay: Long, retries: Int = 0) {
         refresh?.let { ime.mHandler.removeCallbacks(it) }
         val epoch = ime.editorGeneration()
         val task = Runnable {
             refresh = null
-            if (ime.editorGeneration() == epoch && ime.isInputViewShown && !panelOpen())
-                ime.tryShowSmartSnippet()
+            if (ime.editorGeneration() == epoch && ime.isInputViewShown && !panelOpen()) {
+                val shown = ime.tryShowSmartSnippet()
+                if (!shown && retries > 0 && configuredRules.isNotEmpty() && eligibleEditor(ime.currentInputEditorInfo))
+                    scheduleRefresh(if (retries == 2) 250 else 600,retries-1)
+            }
         }
         refresh = task
         ime.mHandler.postDelayed(task,delay)
     }
-    private fun textEntry(rule: SnippetRule): ClipboardHistoryEntry? {
-        val entry = history.getHistoryEntryContent(rule.id) ?: return null
-        return entry.takeIf { it.isPinned && !ClipboardImageHistoryClip.hasImageHistoryPrefix(it.text) &&
+    private fun validatedEntry(rule: SnippetRule, entry: ClipboardHistoryEntry?): ClipboardHistoryEntry? =
+        entry?.takeIf { it.isPinned && !ClipboardImageHistoryClip.hasImageHistoryPrefix(it.text) &&
             !ClipboardEntityExtractor.excludeFromAutomaticHistory(it.text) &&
             SmartSnippetStore.fingerprint(it.text) == rule.fingerprint }
+
+    private fun textEntry(rule: SnippetRule): ClipboardHistoryEntry? =
+        validatedEntry(rule,history.getHistoryEntryContent(rule.id))
+
+    /** One bounded off-thread payload verification per immutable pinned source identity.
+     * The strip never retains the prompt, and actual paste verifies it independently.
+     */
+    private fun sourceReady(rule: SnippetRule): Boolean {
+        val token = history.snippetSourceToken(rule.id) ?: return false
+        proofs[rule.id]?.let { if (it.token === token && it.fingerprint == rule.fingerprint) return it.valid }
+        if (pendingProofs[rule.id]?.isActive == true) return false
+        val read = history.prepareSnippetSourceRead(rule.id) ?: return false
+        if (read.first !== token) return false
+        val epoch=ime.editorGeneration()
+        val job = validationScope.launch(start=CoroutineStart.LAZY) {
+            val valid=withContext(Dispatchers.IO) {
+                runCatching { validatedEntry(rule,read.second()) != null }.getOrDefault(false)
+            }
+            pendingProofs.remove(rule.id)
+            if (epoch != ime.editorGeneration() || !eligibleEditor(ime.currentInputEditorInfo) ||
+                history.snippetSourceToken(rule.id) !== token || rule !in configuredRules) return@launch
+            proofs[rule.id]=SourceProof(token,rule.fingerprint,valid)
+            if (!valid) diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_PAYLOAD_INVALID)
+            if (ime.isInputViewShown && !panelOpen()) scheduleRefresh(0)
+        }
+        pendingProofs[rule.id]=job
+        diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_VALIDATION_PENDING)
+        job.start()
+        return false
     }
     private fun liveBoundary(connection: InputConnection, expected: SnippetBoundary): Boolean {
         return try {
@@ -209,6 +276,12 @@ internal class SmartSnippetController(
     }
 
     fun suggestion(editor: EditorInfo?, parent: ViewGroup): View? {
+        if (sceneHost == null && editor?.packageName == activePackage && eligibleEditor(editor) &&
+            rulesRevision != SmartSnippetStore.revisions.value) {
+            clearValidation()
+            reloadRules(activePackage.orEmpty())
+            session.enter(activePackage.orEmpty(),clock(),configuredRules)
+        }
         if (configuredRules.isEmpty() && root == null) return null
         if (sceneHost != null) return root?.takeUnless { it.retired }
         if (clock() < notBefore) return null
@@ -216,8 +289,14 @@ internal class SmartSnippetController(
             hide(); return null
         }
         val connection = ime.currentInputConnection ?: return null
-        val b = if (boundary() != SnippetBoundary.NONE) boundary() else if (candidates(SnippetBoundary.EMPTY).isNotEmpty() || candidates(SnippetBoundary.NEW_LINE).isNotEmpty()) verifiedBoundary(connection) else SnippetBoundary.NONE
-        if (b == SnippetBoundary.NONE) { hide(); return null }
+        if (candidates(SnippetBoundary.EMPTY).isEmpty() && candidates(SnippetBoundary.NEW_LINE).isEmpty()) {
+            hide(); return null
+        }
+        val b = verifiedBoundary(connection)
+        if (b == SnippetBoundary.NONE) {
+            diagnostic(ClipboardIssueDiagnostics.Reason.EDITOR_BOUNDARY_UNVERIFIED)
+            hide(); return null
+        }
         val epoch = ime.editorGeneration()
         val eligible = candidates(b)
         val shown = visibleRule
@@ -225,13 +304,17 @@ internal class SmartSnippetController(
         if (existing != null && !existing.retired && shown != null && shown in eligible &&
             visibleConnection === connection && visibleEpoch == epoch) return existing
         hide()
-        if (eligible.isEmpty() || verifiedBoundary(connection) != b) return null
-        val rule = eligible.firstOrNull { textEntry(it) != null } ?: return null
+        if (eligible.isEmpty()) {
+            diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_CADENCE_BLOCKED)
+            return null
+        }
+        val ready = eligible.filter(::sourceReady)
+        val rule = ready.firstOrNull() ?: return null
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(ime),parent,false)
         val view = binding.root
         view.isSmartSnippet = true
         val colors = Settings.getInstance().current.mColors
-        val title = if (eligible.size > 1) rule.title + "  ·  +" + (eligible.size - 1) else rule.title
+        val title = if (ready.size > 1) rule.title + "  ·  +" + (ready.size - 1) else rule.title
         view.configure(colors,title,false)
         view.prefersProminent = true
         binding.clipboardSuggestionPreview.isGone = true
@@ -254,54 +337,77 @@ internal class SmartSnippetController(
             hide(); ime.mHandler.postResumeSuggestions(false)
         }
         binding.clipboardSuggestionPaste.contentDescription = "Paste " + rule.title +
-            if (eligible.size > 1) ". Long press for other smart snippets." else ""
+            if (ready.size > 1) ". Long press for other smart snippets." else ""
         binding.clipboardSuggestionPaste.setOnClickListener {
             if (root === view && !view.retired && view.isShown) paste(rule,epoch,connection)
         }
         binding.clipboardSuggestionPaste.setOnLongClickListener {
             if (root !== view || view.retired || !view.isShown) false else {
-                chooseSnippet(eligible,epoch,connection); true
+                chooseSnippet(ready,epoch,connection); true
             }
         }
         ViewCompat.addAccessibilityAction(binding.clipboardSuggestionPaste,"Smart snippet options") { _,_ ->
             if (root !== view || view.retired || !view.isShown) false else {
-                chooseSnippet(eligible,epoch,connection); true
+                chooseSnippet(ready,epoch,connection); true
             }
         }
         root = view; visibleRule = rule; visibleConnection = connection; visibleEpoch = epoch
-        session.markShown(rule.id)
-        val task = Runnable {
-            if (root === view) { dismissDialog(); hide(); ime.mHandler.postResumeSuggestions(false) }
+        view.onPresented = {
+            if (root === view && !view.retired) {
+                session.markShown(rule,clock())
+                diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_PRESENTED)
+                val task = Runnable {
+                    if (root === view) { dismissDialog(); hide(); ime.mHandler.postResumeSuggestions(false) }
+                }
+                expiry = task
+                ime.mHandler.postDelayed(task,(session.deadline(rule.id)-clock()).coerceAtLeast(0L))
+            }
         }
-        expiry = task
-        ime.mHandler.postDelayed(task,(session.deadline(rule.id)-clock()).coerceAtLeast(0L))
         return view
     }
 
     private fun paste(rule: SnippetRule, epoch: Long, connection: InputConnection) {
-        if (!ime.isInputViewShown || ime.editorGeneration() != epoch ||
-            ime.currentInputConnection !== connection || !eligibleEditor(ime.currentInputEditorInfo) ||
-            ime.smartPasteIsComposing() || panelOpen() || clock() < notBefore) return
-        val b = verifiedBoundary(connection)
+        if (pasteJob?.isActive == true) return
+        val selectionEpoch = ime.getVaultSelectionEpoch()
+        fun current(): Boolean = ime.isInputViewShown && ime.editorGeneration() == epoch &&
+            ime.getVaultSelectionEpoch() == selectionEpoch &&
+            ime.currentInputConnection === connection && eligibleEditor(ime.currentInputEditorInfo) &&
+            !ime.smartPasteIsComposing() && !panelOpen() && clock() >= notBefore
+        if (!current()) return
+        val boundary = verifiedBoundary(connection)
+        if (boundary == SnippetBoundary.NONE) return
         val live = SmartSnippetStore.snapshot(ime).firstOrNull { it == rule } ?: return
-        if (!eligible(live,b,Calendar.getInstance(),clock()) || b == SnippetBoundary.NONE) {
-            hide(); ime.mHandler.postResumeSuggestions(false); return
+        if (!eligible(live,boundary,Calendar.getInstance(),clock())) return
+        val read = history.prepareSnippetSourceRead(live.id) ?: return
+        val job=validationScope.launch(start=CoroutineStart.LAZY) {
+            val entry=withContext(Dispatchers.IO) {
+                runCatching { validatedEntry(live,read.second()) }.getOrNull()
+            }
+            if (entry == null || !current() || history.snippetSourceToken(live.id) !== read.first ||
+                SmartSnippetStore.snapshot(ime).none { it == live } ||
+                verifiedBoundary(connection) != boundary || !eligible(live,boundary,Calendar.getInstance(),clock())) {
+                diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_PASTE_STALE)
+                pasteJob=null
+                return@launch
+            }
+            // Preserve the exact clipboard payload and the existing verified
+            // commit path. Never send the prompt to the learning pipeline.
+            val outcome=ime.commitClipboardText(entry.text,epoch,connection)
+            history.showPasteOutcome(outcome)
+            if (outcome.mayHaveDispatched) {
+                session.consume(live.id)
+                if (outcome.verified && !SmartSnippetStore.markUsed(ime,live)) toast("Daily usage could not be saved")
+                reloadRules(activePackage.orEmpty())
+                hide(); ime.mHandler.postResumeSuggestions(false)
+            }
+            pasteJob=null
         }
-        val entry = textEntry(live) ?: run { hide(); ime.mHandler.postResumeSuggestions(false); return }
-        // Reuse the guarded explicit commit path; never pass snippet text to word learning.
-        val outcome = ime.commitClipboardText(entry.text,epoch,connection)
-        history.showPasteOutcome(outcome)
-        if (outcome.mayHaveDispatched) {
-            // Ambiguous or partial delivery must never offer an immediate retry.
-            session.consume(live.id)
-            if (outcome.verified && !SmartSnippetStore.markUsed(ime,live)) toast("Daily usage could not be saved")
-            configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(activePackage.orEmpty()) }
-            hide(); ime.mHandler.postResumeSuggestions(false)
-        }
+        pasteJob=job
+        job.start()
     }
 
     private fun chooseSnippet(rules: List<SnippetRule>, epoch: Long, connection: InputConnection) {
-        val choices = rules.filter { textEntry(it) != null }
+        val choices = rules.filter(::sourceReady)
         if (choices.isEmpty()) return
         showPanel("Smart snippets", "Cancel" to { closeScene() }, anchor = root) {
             choices.forEach { rule -> row("Paste " + rule.title) {
@@ -319,6 +425,12 @@ internal class SmartSnippetController(
     private fun toast(message: String) = KeyboardSwitcher.getInstance().showToast(message,false)
 
     fun hasScene(): Boolean = sceneHost != null
+    fun hardwareKey(event: android.view.KeyEvent) { inputDock?.hardwareKey(event) }
+    private fun releaseInputDock() {
+        val old = inputDock
+        inputDock = null
+        old?.close()
+    }
     fun handleSceneBack(): Boolean {
         if (sceneHost == null) return false
         sceneBack?.invoke() ?: dismissDialog()
@@ -326,6 +438,7 @@ internal class SmartSnippetController(
     }
     // Lifecycle/privacy exits are synchronous, even during a reverse animation.
     fun dismissDialog() {
+        releaseInputDock()
         val old = sceneHost
         sceneHost = null; panel = null; sourceId = null; sceneBack = null; nextBackwards = false
         old?.cancelMotion()
@@ -338,6 +451,7 @@ internal class SmartSnippetController(
     }
     private fun closeScene() {
         val current = sceneHost ?: return
+        releaseInputDock()
         panel = null; sceneBack = null
         current.closeAnimated { if (sceneHost === current) dismissDialog() }
     }
@@ -431,9 +545,10 @@ internal class SmartSnippetController(
     }
     private fun showPanel(title: String, vararg actions: Pair<String, () -> Unit>,
                           anchor: View? = null, splitPreview: Boolean = false, scrollable: Boolean = true,
-                          subtitle: String? = null, content: PanelContent.() -> Unit): Boolean {
+                          nativeInput: Boolean = false, subtitle: String? = null, content: PanelContent.() -> Unit): Boolean {
         if (!mayConfigure()) { toast("Smart snippets unavailable in this private editor"); return false }
         val host = panelHost() ?: run { toast("Open Clipboard again to configure Smart snippets"); return false }
+        releaseInputDock()
         val previousSource = sourceId
         if (sceneHost?.parent !== host) { dismissDialog(); sourceId = previousSource }
         val ctx = theme()
@@ -474,7 +589,8 @@ internal class SmartSnippetController(
         val layer = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true; isFocusable = false
-            setPadding(p.dp(11),p.dp(5),p.dp(11),p.dp(4))
+            val side = if (nativeInput) 0 else p.dp(11)
+            setPadding(side,p.dp(5),side,p.dp(4))
         }
         val epoch = ime.editorGeneration()
         val header = p.text(title,16f).apply {
@@ -507,12 +623,17 @@ internal class SmartSnippetController(
         } else layer.addView(body,LinearLayout.LayoutParams(-1,0,1f))
         val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val invokeAction: (Pair<String,()->Unit>) -> Unit = { (name,action) ->
-            if (panel === layer && currentScene.interactionReady()) {
-                if (ime.editorGeneration() != epoch || !mayConfigure()) dismissDialog()
-                else {
-                    nextBackwards = name == "Back" || name == "Cancel" || name == "Close"
-                    action()
-                }
+            if (name == "Save") diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_SAVE_TAPPED)
+            if (panel !== layer || !currentScene.interactionReady()) {
+                diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_ACTION_BLOCKED)
+                if (panel === layer) layer.announceForAccessibility("Please try again when the panel is ready")
+            } else if (ime.editorGeneration() != epoch || !mayConfigure()) {
+                diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_ACTION_BLOCKED)
+                dismissDialog()
+                toast("Editor changed. Open Clipboard to configure again")
+            } else {
+                nextBackwards = name == "Back" || name == "Cancel" || name == "Close"
+                action()
             }
         }
         actions.forEachIndexed { index, pair ->
@@ -639,28 +760,62 @@ internal class SmartSnippetController(
     private fun editRule(rule: SnippetRule, existing: Boolean, epoch: Long) {
         if (epoch != ime.editorGeneration() || !mayConfigure()) return
         var draft = rule
+        var saveStatus: TextView? = null
+        fun report(message: String) {
+            saveStatus?.apply {
+                text = message; visibility = View.VISIBLE; announceForAccessibility(message)
+                post { requestRectangleOnScreen(android.graphics.Rect(0,0,width,height),true) }
+            }
+        }
         showPanel("Smart suggestion", "Back" to { itemMenu(rule.id) }, "Save" to {
-            val live = history.getHistoryEntryContent(rule.id)
-            if (live == null || !isValidText(live) || SmartSnippetStore.fingerprint(live.text) != rule.fingerprint ||
-                !draft.valid() || (!draft.allApps && draft.packages.none { it != ime.packageName })) { toast("Choose at least one target app and a valid clipboard item") }
-            else {
-                if (!live.isPinned) history.toggleClipPinned(live.id)
-                if (history.getHistoryEntryContent(live.id)?.isPinned != true || !SmartSnippetStore.save(ime,draft)) {
-                    toast("Could not save smart suggestion")
-                } else {
+            val result = SnippetSaveTransaction.run(
+                validateDraft = { draft.valid() && (draft.allApps || draft.packages.any { it != ime.packageName }) },
+                validateSource = {
+                    val live = history.getHistoryEntryContent(rule.id)
+                    live != null && isValidText(live) && SmartSnippetStore.fingerprint(live.text) == rule.fingerprint
+                },
+                pinSource = { history.ensureSnippetSourcePinned(rule.id) },
+                persist = { history.snippetSourceToken(rule.id) != null && SmartSnippetStore.save(ime,draft) }
+            )
+            when (result) {
+                SnippetSaveResult.INVALID_DRAFT -> {
+                    diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_SAVE_REJECTED)
+                    report("Choose at least one target app and a valid title.")
+                }
+                SnippetSaveResult.INVALID_SOURCE -> {
+                    diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_SAVE_SOURCE_INVALID)
+                    report("The clipboard item is missing, changed or protected. Your snippet was not saved.")
+                }
+                SnippetSaveResult.PIN_FAILED -> {
+                    diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_SAVE_PIN_FAILED)
+                    report("Could not pin the original clipboard item. Try Save again.")
+                }
+                SnippetSaveResult.STORE_FAILED -> {
+                    diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_SAVE_STORE_FAILED)
+                    report("Could not verify the encrypted snippet. The original item remains pinned. Try Save again.")
+                }
+                SnippetSaveResult.SAVED -> {
+                    diagnostic(ClipboardIssueDiagnostics.Reason.SNIPPET_SAVE_VERIFIED)
                     session.forget(rule.id)
                     val pkg = ime.currentInputEditorInfo?.packageName.orEmpty()
                     activePackage = pkg
-                    configuredRules = SmartSnippetStore.snapshot(ime).filter { it.matches(pkg) }
+                    clearValidation()
+                    reloadRules(pkg)
                     session.enter(pkg,clock(),configuredRules)
-                    candidates(SnippetBoundary.NONE)
-                    hide(); dismissDialog(); toast("Smart suggestion saved")
-                    // Return to the normal keyboard so a new eligible rule can appear now.
+                    hide(); dismissDialog()
                     KeyboardSwitcher.getInstance().setAlphabetKeyboard()
+                    KeyboardSwitcher.getInstance().showSnippetSaveReceipt()
                     scheduleRefresh(120)
                 }
             }
         },subtitle=history.getHistoryEntryContent(rule.id)?.text?.replace('\n',' ')?.take(100)) {
+            val status = p.text("",13f,p.danger).apply {
+                visibility = View.GONE
+                setPadding(p.dp(9),p.dp(5),p.dp(9),p.dp(5))
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            saveStatus = status
+            layout.addView(status)
             row("Title",rule.title,symbol="Aa") { rename(draft,existing,epoch) }
             row("Preview snippet",symbol="▤") {
                 showPanel("Snippet preview","Back" to { editRule(draft,existing,epoch) },splitPreview=true) { label("Original clipboard text") }
@@ -704,24 +859,34 @@ internal class SmartSnippetController(
 
     private fun rename(rule: SnippetRule,existing: Boolean,epoch: Long) {
         if(epoch != ime.editorGeneration() || !mayConfigure()) return
-        var title = rule.title
-        showPanel("Snippet title","Back" to { editRule(rule,existing,epoch) },"Done" to {
-            if(title.isBlank()) toast("Enter a title") else editRule(rule.copy(title=title.trim()),existing,epoch)
-        },scrollable=false) {
-            val field=p.text(title,15f).apply {
-                background=p.shape(p.tile,12,p.rim); maxLines=1; ellipsize=TextUtils.TruncateAt.START
-                setPadding(p.dp(10),0,p.dp(10),0)
+        var field: android.widget.EditText? = null
+        fun done() {
+            val title = field?.text?.toString()?.trim().orEmpty()
+            if (title.isBlank()) toast("Enter a title")
+            else editRule(rule.copy(title=title),existing,epoch)
+        }
+        showPanel("Snippet title","Back" to { editRule(rule,existing,epoch) },"Done" to { done() },scrollable=false,nativeInput=true) {
+            val edit = snippetTextField(p,rule.title,"Snippet title",80)
+            field = edit
+            val fieldRow = LinearLayout(p.context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(p.dp(11),0,p.dp(11),0)
             }
-            val fieldRow = LinearLayout(p.context).apply { orientation=LinearLayout.HORIZONTAL }
-            fieldRow.addView(field,LinearLayout.LayoutParams(0,p.dp(34),1f))
+            fieldRow.addView(edit,LinearLayout.LayoutParams(0,p.dp(40),1f))
             fieldRow.addView(p.action("Clear") {
-                if(allowed()) { title=""; field.text=title }
-            }.apply { minHeight=0 },LinearLayout.LayoutParams(p.dp(58),p.dp(34)).apply { marginStart=p.dp(4) })
+                if(allowed()) edit.setText("")
+            }.apply { minHeight=0 },LinearLayout.LayoutParams(p.dp(58),p.dp(40)).apply { marginStart=p.dp(4) })
             layout.addView(fieldRow,LinearLayout.LayoutParams(-1,-2))
-            layout.addView(SnippetLocalKeys(p,{ key ->
-                if(allowed()) { title=if(key=="\b") title.dropLast(1) else (title+key).take(80); field.text=title }
-            },{ if(allowed() && title.isNotBlank()) editRule(rule.copy(title=title.trim()),existing,epoch) }),
-                LinearLayout.LayoutParams(-1,0,1f))
+            layout.addView(View(p.context),LinearLayout.LayoutParams(-1,0,1f))
+            val dock = SnippetInputDock(p.context,ime,edit,{ allowed() },{ if(allowed()) done() })
+            layout.addView(dock,LinearLayout.LayoutParams(-1,-2))
+            inputDock = dock
+            fun openTitleInput() {
+                if (inputDock === dock && allowed() && !dock.open())
+                    toast("Could not open keyboard. Tap the title to retry.")
+            }
+            edit.setOnClickListener { openTitleInput() }
+            dock.post { openTitleInput() }
         }
     }
     private fun chooseApps(rule: SnippetRule, existing: Boolean, epoch: Long) {
@@ -736,8 +901,9 @@ internal class SmartSnippetController(
         showPanel("Choose applications","Back" to { editRule(rule,existing,epoch) }, "Done" to {
             if ((!all && selected.isEmpty()) || selected.size > 64) toast("Choose 1–64 apps, or All apps")
             else { nextBackwards=true; editRule(rule.copy(allApps=all,packages=selected.toSet()),existing,epoch) }
-        },scrollable=false) {
-            layout.addView(SnippetAppPicker(p,apps,current,selected,all,{ all=it },{ allowed() }),
+        },scrollable=false,nativeInput=true) {
+            layout.addView(SnippetAppPicker(p,apps,current,selected,all,{ all=it },{ allowed() },
+                ime, { dock -> inputDock = dock }),
                 LinearLayout.LayoutParams(-1,-1))
         }
     }

@@ -23,15 +23,20 @@ fun SmartSnippetSettingsScreen(onClickBack: () -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var edit by remember { mutableStateOf<SnippetRule?>(null) }
     var error by remember { mutableStateOf(false) }
-    val rules = remember(revision) { SmartSnippetStore.snapshot(context) }
+    val storeRevision by SmartSnippetStore.revisions.collectAsState()
+    val rules = remember(revision,storeRevision) { SmartSnippetStore.snapshot(context) }
+    val available = remember(revision,storeRevision) { SmartSnippetStore.storageAvailable(context) }
     val apps = remember { AppsManager(context).getPackagesAndNames().toMap() }
     SearchSettingsScreen(onClickBack,"Smart snippets",emptyList(),content = {
         Text("Create a snippet by long-pressing a text card in the keyboard Clipboard, then select Smart suggestion.",
             modifier = Modifier.padding(16.dp),style = MaterialTheme.typography.bodyMedium)
-        if (!remember(revision) { SmartSnippetStore.storageAvailable(context) } || error)
-            Text("Smart snippet storage unavailable. Unlock the device and try again.",
+        if (!available || error) {
+            Text(if (!available) "Smart snippet storage unavailable. Unlock the device and try again."
+                else "The last snippet change could not be verified.",
                 modifier = Modifier.padding(16.dp),color = MaterialTheme.colorScheme.error)
-        if (rules.isEmpty()) Text("No configured snippets",modifier = Modifier.padding(16.dp),
+            TextButton(onClick = { SmartSnippetStore.discardCache(); error = false; revision++ }) { Text("Retry") }
+        }
+        if (rules.isEmpty() && available) Text("No configured snippets",modifier = Modifier.padding(16.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         rules.forEach { rule ->
             val targets = if (rule.allApps) "All apps" else rule.packages.map { apps[it] ?: it }.joinToString(", ")

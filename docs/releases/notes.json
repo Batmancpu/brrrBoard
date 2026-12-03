@@ -1,18 +1,26 @@
 {
   "schema": 1,
-  "summary": "Dictation data integrity and recovery",
+  "summary": "Smart Snippet reliability and shared keyboard",
   "changes": [
     {
-      "title": "Non-destructive dictation finalization",
-      "detail": "Finalize matching live drafts without reinsertion, reject ambiguous replacements, distinguish Stop from explicit discard, and preserve earlier recognized text when recognition or delivery fails."
+      "title": "Reliable snippet saving",
+      "detail": "Validate the original clipboard source, pin idempotently, verify encrypted rules from disk, and show actionable save errors instead of silent failure."
     },
     {
-      "title": "Voice recovery and verification",
-      "detail": "Bounded delayed host readback, independent ten-minute RAM recovery for eligible failed or uncertain transcripts, record-specific Clipboard recovery choices, and an eligible encrypted-audio grace period."
+      "title": "Snippet diagnostics",
+      "detail": "Content-free save, source, storage and delivery rejection reasons; unavailable storage is no longer labeled as an empty snippet collection."
     },
     {
-      "title": "Safety and regression coverage",
-      "detail": "Actual device boot identity for recovery freshness, content-free rejected-checkpoint diagnostics, separate gesture interruption from deliberate discard, and executable finalization and retention regression tests."
+      "title": "Reuse the normal keyboard for configuration",
+      "detail": "Remove miniature QWERTY rows; use the existing keyboard view with an exclusive local input listener for titles and application search."
+    },
+    {
+      "title": "Reliable saved snippet delivery",
+      "detail": "Start the fixed window on visible presentation, retry eligible startup callbacks, verify ordinary prompt fields and full pinned payloads, and keep daily snippets available until verified use."
+    },
+    {
+      "title": "Privacy and low-latency input",
+      "detail": "Verify pinned payloads on lifecycle-owned IO, preserve protected-field and provider priority checks, and route explicit paste through the existing verified clipboard commit."
     }
   ]
 }

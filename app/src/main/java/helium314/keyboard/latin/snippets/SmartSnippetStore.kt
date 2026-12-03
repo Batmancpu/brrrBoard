@@ -7,6 +7,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import helium314.keyboard.compat.isDeviceLocked
+import helium314.keyboard.latin.ClipboardIssueDiagnostics
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -17,6 +18,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** Rules contain only authenticated clipboard references and configuration, never clip bodies.
  *  Separate CE/no-backup AES-GCM store; existing ciphertext is never replaced on read failure.
@@ -28,6 +31,8 @@ internal object SmartSnippetStore {
     private val aad = "brrBoard.smart_snippets.v1".toByteArray(Charsets.UTF_8)
     private var cache: List<SnippetRule>? = null
     private var failed = false
+    private val revisionState = MutableStateFlow(0L)
+    val revisions: StateFlow<Long> get() = revisionState
 
     private fun available(c: Context) = !c.isDeviceProtectedStorage &&
         c.getSystemService(UserManager::class.java)?.isUserUnlocked == true && !isDeviceLocked(c)
@@ -107,6 +112,7 @@ internal object SmartSnippetStore {
             return decode(decoded).also { cache = it }
         } catch (_: Exception) {
             failed = true
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SNIPPET_STORE_READ_FAILED)
             return emptyList()
         } finally { plain?.fill(0) }
     }
@@ -143,9 +149,22 @@ internal object SmartSnippetStore {
             val out = f.startWrite()
             try { out.write(encrypted); f.finishWrite(out) }
             catch (e: Exception) { f.failWrite(out); throw e }
-            cache = rules.toList()
-            true
-        } catch (_: Exception) { false }
+            // AtomicFile.finishWrite does not expose all fsync/rename failures.
+            // Authenticate and decode the actual committed file before publishing a success.
+            cache = null
+            val verified = snapshot(c)
+            if (!available(c) || !exists(f) || failed || verified != rules) {
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SNIPPET_STORE_READBACK_FAILED)
+                false
+            } else {
+                revisionState.value = revisionState.value + 1
+                true
+            }
+        } catch (_: Exception) {
+            cache = null
+            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SNIPPET_STORE_WRITE_FAILED)
+            false
+        }
         finally { plain?.fill(0) }
     }
     @Synchronized fun discardCache() { cache = null; failed = false }

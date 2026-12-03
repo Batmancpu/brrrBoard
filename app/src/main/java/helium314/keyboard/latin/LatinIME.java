@@ -2875,6 +2875,9 @@ public class LatinIME extends InputMethodService implements
     // should
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
+        // Configuration never sends text or actions to the host, even if a
+        // stale host listener is called by an obsolete pointer callback.
+        if (mClipboardHistoryManager.hasSmartSnippetScene()) return;
         if (LockedKeyboardActionPolicy.isRestricted(event.getKeyCode())
                 && helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) return;
         // Keep only the time value: never retain the entered character, editor,
@@ -2960,7 +2963,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void onTextInputWithOrigin(final String rawText, final ChatGptVoiceSuggestionStability.Origin origin) {
-        if (rawText == null) return;
+        if (rawText == null || mClipboardHistoryManager.hasSmartSnippetScene()) return;
         noteLocalSuggestionInput(origin);
         mClipboardHistoryManager.onSmartSnippetTyping();
         cancelBackspaceSuggestionHold();
@@ -3195,7 +3198,8 @@ public class LatinIME extends InputMethodService implements
     public boolean tryShowSmartSnippet() {
         if (mIsDestroyed || !hasSuggestionStripView() || mInlineProviderViewActive
                 || isBackspaceSuggestionHoldActive() || !onEvaluateInputViewShown()
-                || mSettings.getCurrent().isApplicationSpecifiedCompletionsOn()) return false;
+                || mSettings.getCurrent().isApplicationSpecifiedCompletionsOn()
+                || mSuggestionStripView.blocksSmartSnippet()) return false;
         final View view = mClipboardHistoryManager.getSmartSnippetView(getCurrentInputEditorInfo(),mSuggestionStripView);
         if (view == null) return false;
         mSuggestionStripView.setExternalSuggestionView(view,false);
@@ -4458,9 +4462,16 @@ public class LatinIME extends InputMethodService implements
     }
 
     // Hooks for hardware keyboard
+    private final android.util.SparseBooleanArray mSnippetHardwareKeys = new android.util.SparseBooleanArray();
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && mClipboardHistoryManager.hasSmartSnippetScene()) return true;
+        if (mClipboardHistoryManager.hasSmartSnippetScene()) {
+            if (keyCode == KeyEvent.KEYCODE_BACK) return true;
+            if (keyEvent.isSystem()) return super.onKeyDown(keyCode,keyEvent);
+            mSnippetHardwareKeys.put(keyCode,true);
+            mClipboardHistoryManager.onSmartSnippetHardwareKey(keyEvent);
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && mKeyboardSwitcher.isResizeModeActive()) {
             return true;
         }
@@ -4475,7 +4486,12 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent keyEvent) {
+        if (mSnippetHardwareKeys.get(keyCode)) {
+            mSnippetHardwareKeys.delete(keyCode);
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && mClipboardHistoryManager.handleSmartSnippetBack()) return true;
+        if (mClipboardHistoryManager.hasSmartSnippetScene() && !keyEvent.isSystem()) return true;
         if (keyCode == KeyEvent.KEYCODE_BACK && mKeyboardSwitcher.handleResizeOverlayBack()) {
             return true;
         }

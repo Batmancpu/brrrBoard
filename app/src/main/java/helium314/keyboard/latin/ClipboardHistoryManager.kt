@@ -90,6 +90,7 @@ class ClipboardHistoryManager(
     fun openClipboardItemMenu(id: Long, anchor: View? = null) = smartSnippets.itemMenu(id,anchor)
     fun manageSmartSnippets() = smartSnippets.manage()
     fun hasSmartSnippetScene() = smartSnippets.hasScene()
+    fun onSmartSnippetHardwareKey(event: android.view.KeyEvent) = smartSnippets.hardwareKey(event)
     fun handleSmartSnippetBack() = smartSnippets.handleSceneBack()
     fun onSmartSnippetClipboardClosed() = smartSnippets.clipboardClosed()
     fun mayConfigureSmartSnippets(): Boolean = !isHistoryPrivate() &&
@@ -97,6 +98,7 @@ class ClipboardHistoryManager(
         !WhatsAppVaultPolicy.isPrivateEditor(latinIME.prefs(),latinIME.currentInputEditorInfo) &&
         !helium314.keyboard.latin.settings.SecureAppsPolicy.isSecure(latinIME.prefs(),latinIME.currentInputEditorInfo?.packageName)
     fun getSmartSnippetView(editor: EditorInfo?, parent: ViewGroup): View? {
+        if ((parent as? helium314.keyboard.latin.suggestions.SuggestionStripView)?.blocksSmartSnippet() == true) return null
         val view = smartSnippets.suggestion(editor,parent) ?: return null
         releaseRecentClipboardAccessory()
         return view
@@ -360,7 +362,7 @@ class ClipboardHistoryManager(
     fun onDestroy() {
         stopScreenshotWork()
         screenshotScope.cancel()
-        smartSnippets.privacyBoundary()
+        smartSnippets.dispose()
         releaseClipboardAccessory()
         setVoiceRecoveryChangeListener(null)
         clearRecoveredTranscripts()
@@ -1086,6 +1088,14 @@ class ClipboardHistoryManager(
         clipboardDao?.togglePinned(id)
     }
 
+    /** Explicit pin for a snippet save, not a toggle. Recheck the stored source. */
+    internal fun ensureSnippetSourcePinned(id: Long): Boolean {
+        if (!canEditHistory()) return false
+        return try {
+            clipboardDao?.setPinned(id, true) == true && getHistoryEntryContent(id)?.isPinned == true
+        } catch (_: Exception) { false }
+    }
+
     fun clearHistory() {
         if (!canEditHistory()) return
         clipboardDao?.clearNonPinned()
@@ -1373,6 +1383,16 @@ class ClipboardHistoryManager(
     fun getHistoryEntry(position: Int) = if (canBrowseHistory()) clipboardDao?.getAt(position) else null
 
     fun getHistoryEntryContent(id: Long) = if (canBrowseHistory()) clipboardDao?.get(id) else null
+
+    internal fun snippetSourceToken(id: Long): Any? =
+        if (mayConfigureSmartSnippets()) clipboardDao?.snippetSourceToken(id) else null
+
+    internal fun prepareSnippetSourceRead(id: Long): Pair<Any, () -> ClipboardHistoryEntry?>? {
+        if (!mayConfigureSmartSnippets()) return null
+        val dao = clipboardDao ?: return null
+        val token = dao.snippetSourceToken(id) ?: return null
+        return token to { dao.readSnippetSource(id,token) }
+    }
 
     private fun historyAccess() = ClipboardPrivacyPolicy.historyAccess(
         latinIME.currentInputEditorInfo, latinIME.mSettings.current.mIncognitoModeEnabled)

@@ -550,6 +550,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (contextualAccessoryKey != null) clearEditorAccessory()
     }
 
+    /** Never replace an active provider-protected, verification, or verified edit action. */
+    fun blocksSmartSnippet(): Boolean = clipboardAccessory?.let { !it.retired && it.isVerificationCode } == true ||
+        verifiedEditAccessory || audioRecoveryProcessing || hasHigherPriorityEditorAccessory()
+
     fun hasHigherPriorityEditorAccessory(): Boolean =
         editorAccessory != null && contextualAccessoryKey == null &&
             editorAccessoryLabel != R.string.board_context_repaste &&
