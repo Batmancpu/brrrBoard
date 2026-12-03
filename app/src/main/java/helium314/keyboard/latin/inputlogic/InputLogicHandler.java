@@ -22,10 +22,13 @@ class InputLogicHandler implements Handler.Callback {
     final LatinIME.UIHandler mLatinIMEHandler;
     final InputLogic mInputLogic;
     private final Object mLock = new Object();
-    private boolean mInBatchInput; // synchronized using {@link #mLock}.
+    private volatile boolean mInBatchInput; // transitions synchronized using mLock.
+    private volatile long mBatchSerial;
+    private boolean mTailRequested; // guarded by mLock.
     private volatile long mBatchEditorGeneration = -1L;
 
     private static final int MSG_GET_SUGGESTED_WORDS = 1;
+    private static final int MSG_GET_BATCH_WORDS = 2;
 
     public InputLogicHandler(final LatinIME.UIHandler latinIMEHandler, final InputLogic inputLogic) {
         final HandlerThread handlerThread = new HandlerThread(
@@ -37,8 +40,13 @@ class InputLogicHandler implements Handler.Callback {
     }
 
     public void reset() {
-        mNonUIThreadHandler.removeCallbacksAndMessages(null);
-        mBatchEditorGeneration = -1L;
+        synchronized (mLock) {
+            mNonUIThreadHandler.removeCallbacksAndMessages(null);
+            mInBatchInput = false;
+            mTailRequested = false;
+            ++mBatchSerial;
+            mBatchEditorGeneration = -1L;
+        }
     }
 
     /**
@@ -48,7 +56,7 @@ class InputLogicHandler implements Handler.Callback {
     // Called on the Non-UI handler thread by the Handler code.
     @Override
     public boolean handleMessage(final Message msg) {
-        if (msg.what == MSG_GET_SUGGESTED_WORDS)
+        if (msg.what == MSG_GET_SUGGESTED_WORDS || msg.what == MSG_GET_BATCH_WORDS)
             ((Runnable)msg.obj).run();
         return true;
     }
@@ -56,7 +64,10 @@ class InputLogicHandler implements Handler.Callback {
     // Called on the UI thread by InputLogic.
     public void onStartBatchInput() {
         synchronized (mLock) {
+            mNonUIThreadHandler.removeMessages(MSG_GET_BATCH_WORDS);
+            ++mBatchSerial;
             mInBatchInput = true;
+            mTailRequested = false;
             mBatchEditorGeneration = mLatinIMEHandler.editorGeneration();
         }
     }
@@ -80,40 +91,47 @@ class InputLogicHandler implements Handler.Callback {
     private void updateBatchInput(final InputPointers batchPointers,
             final int sequenceNumber, final boolean isTailBatchInput) {
         synchronized (mLock) {
-            if (!mInBatchInput || mBatchEditorGeneration != mLatinIMEHandler.editorGeneration()) {
-                // Batch input has ended or canceled while the message was being delivered.
-                return;
-            }
-            mInputLogic.mWordComposer.setBatchInputPointers(batchPointers);
-            getSuggestedWords(() -> mInputLogic.getSuggestedWords(
-                isTailBatchInput ? SuggestedWords.INPUT_STYLE_TAIL_BATCH : SuggestedWords.INPUT_STYLE_UPDATE_BATCH, sequenceNumber,
-                suggestedWords -> showGestureSuggestionsWithPreviewVisuals(suggestedWords, isTailBatchInput))
-            );
+            if (!mInBatchInput || mTailRequested
+                    || mBatchEditorGeneration != mLatinIMEHandler.editorGeneration()) return;
+            final long generation = mBatchEditorGeneration;
+            final long serial = mBatchSerial;
+            mTailRequested = isTailBatchInput;
+            final InputPointers snapshot = new InputPointers(Math.max(1, batchPointers.getPointerSize()));
+            snapshot.set(batchPointers);
+            // Ordinary prediction refreshes must never replace a pending swipe tail.
+            // Coalesce only intermediate updates of this same gesture.
+            mNonUIThreadHandler.removeMessages(MSG_GET_BATCH_WORDS);
+            mNonUIThreadHandler.obtainMessage(MSG_GET_BATCH_WORDS, (Runnable) () -> {
+                if (!isCurrentBatch(generation, serial)) return;
+                mInputLogic.mWordComposer.setBatchInputPointers(snapshot);
+                mInputLogic.getSuggestedWords(
+                        isTailBatchInput ? SuggestedWords.INPUT_STYLE_TAIL_BATCH : SuggestedWords.INPUT_STYLE_UPDATE_BATCH,
+                        sequenceNumber, words -> showGestureSuggestionsWithPreviewVisuals(words,
+                                isTailBatchInput, generation, serial));
+            }).sendToTarget();
         }
     }
 
-    private void showGestureSuggestionsWithPreviewVisuals(final SuggestedWords suggestedWordsForBatchInput,
-            final boolean isTailBatchInput) {
-        if (mBatchEditorGeneration != mLatinIMEHandler.editorGeneration()) return;
-        final SuggestedWords suggestedWordsToShowSuggestions;
-        // We're now inside the callback. This always runs on the Non-UI thread,
-        // no matter what thread updateBatchInput was originally called on.
-        if (suggestedWordsForBatchInput.isEmpty()) {
-            // Use old suggestions if we don't have any new ones.
-            // Previous suggestions are found in InputLogic#mSuggestedWords.
-            // Since these are the most recent ones and we just recomputed
-            // new ones to update them, then the previous ones are there.
-            suggestedWordsToShowSuggestions = mInputLogic.mSuggestedWords;
-        } else {
-            suggestedWordsToShowSuggestions = suggestedWordsForBatchInput;
-        }
-        mLatinIMEHandler.showGesturePreviewAndSetSuggestions(suggestedWordsToShowSuggestions, isTailBatchInput);
-        if (isTailBatchInput) {
-            mInBatchInput = false;
-            // The following call schedules onEndBatchInputInternal
-            // to be called on the UI thread.
-            mLatinIMEHandler.showTailBatchInputResult(suggestedWordsToShowSuggestions);
-        }
+    private boolean isCurrentBatch(final long generation, final long serial) {
+        return mInBatchInput && generation == mBatchEditorGeneration
+                && serial == mBatchSerial && generation == mLatinIMEHandler.editorGeneration();
+    }
+
+    private void showGestureSuggestionsWithPreviewVisuals(final SuggestedWords words,
+            final boolean isTailBatchInput, final long generation, final long serial) {
+        if (!isCurrentBatch(generation, serial)) return;
+        // Never insert stale predictions from a different gesture when decoding returns empty.
+        // Recheck the gesture and editor on the UI thread immediately before any delivery.
+        mLatinIMEHandler.deliverGestureBatch(words, isTailBatchInput, generation, () -> {
+            synchronized (mLock) {
+                if (!isCurrentBatch(generation, serial)) return false;
+                if (isTailBatchInput) {
+                    mInBatchInput = false;
+                    mTailRequested = false;
+                }
+                return true;
+            }
+        });
     }
 
     /**
@@ -140,7 +158,10 @@ class InputLogicHandler implements Handler.Callback {
     // Called on the UI thread by InputLogic.
     public void onCancelBatchInput() {
         synchronized (mLock) {
+            mNonUIThreadHandler.removeMessages(MSG_GET_BATCH_WORDS);
             mInBatchInput = false;
+            mTailRequested = false;
+            ++mBatchSerial;
             mBatchEditorGeneration = -1L;
         }
     }

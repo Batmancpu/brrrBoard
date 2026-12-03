@@ -106,6 +106,29 @@ class BrContextPolicyTest {
         assertTrue(BrContextPolicy.classify(ambiguous).reservesOrdinaryStrip)
     }
 
+    @Test fun mediaSearchAndFilterMetadataRequireLiteralSwipeCommitWithoutCredentialExceptions() {
+        val noSuggestions = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        for (hint in listOf("Search GIFs", "Search for stickers", "Emoji search", "Search media")) {
+            val state = BrContextPolicy.classify(editor(noSuggestions, hint = hint))
+            assertEquals(BrContextPolicy.Field.SEARCH, state.field)
+            assertTrue(state.shouldCommitSwipeDirectly)
+            assertFalse(state.shouldAutocorrect)
+        }
+        assertTrue(BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT or
+            InputType.TYPE_TEXT_VARIATION_FILTER)).shouldCommitSwipeDirectly)
+        assertFalse(BrContextPolicy.classify(editor(InputType.TYPE_CLASS_TEXT,
+            EditorInfo.IME_ACTION_SEARCH)).shouldCommitSwipeDirectly)
+        assertFalse(BrContextPolicy.classify(editor(noSuggestions, hint = "Write about searching for GIFs")).shouldCommitSwipeDirectly)
+        for (variation in listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)) {
+            assertFalse(BrContextPolicy.classify(editor(noSuggestions or variation,
+                EditorInfo.IME_ACTION_SEARCH, "Search GIFs")).shouldCommitSwipeDirectly)
+        }
+        assertFalse(BrContextPolicy.classify(editor(noSuggestions, EditorInfo.IME_ACTION_SEARCH,
+            "verification code")).shouldCommitSwipeDirectly)
+    }
+
     @Test fun snapshotIsContentFreeAndBehaviorIsConservative() {
         val nonPersonalized = editor(InputType.TYPE_CLASS_TEXT).apply {
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING

@@ -34,6 +34,11 @@ object BrContextPolicy {
         val allowsProsePredictions: Boolean get() = this.field in PROSE_PREDICTIONS
         // Geometry is a semantic reservation, not evidence that the decoder has candidates.
         val reservesOrdinaryStrip: Boolean get() = this.field in ORDINARY_PROSE
+        // Explicit live search/filter editors can replace their composing region on query updates.
+        // Keep protected, URL-only and all non-search editors on the existing path.
+        val shouldCommitSwipeDirectly: Boolean get() = field == Field.SEARCH &&
+            (variation == InputType.TYPE_TEXT_VARIATION_FILTER ||
+                flags and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
 
         /** Small stable cache identity; no hint text, package-private text, or user content. */
         val layoutIdentity: Int get() = (this.field.ordinal shl 24) or (inputClass shl 16) or
@@ -66,6 +71,7 @@ object BrContextPolicy {
     private val tracking = Regex("(?i)(?:^|[^a-z0-9])tracking[ _-]?(?:id|number|code)(?:$|[^a-z0-9])")
     private val address = Regex("(?i)(?:^|[^a-z0-9])(?:postal[ _-]?address|street[ _-]?address|address[ _-]?line)(?:$|[^a-z0-9])")
     private val search = Regex("(?i)(?:^|[^a-z0-9])(?:search|query|search[ _-]?term)(?:$|[^a-z0-9])")
+    private val mediaSearchLabel = Regex("(?i)(?:search(?: for)? (?:gifs?|stickers?|emojis?|media)|(?:gifs?|stickers?|emojis?|media)[ _-]search)")
     private val urlOnly = Regex("(?i)(?:^|[^a-z0-9])(?:website[ _-]?url|url[ _-]?(?:only|address)?|web[ _-]?address|site[ _-]?url)(?:$|[^a-z0-9])")
     private val combinedAddress = Regex("(?i)(?:^|[^a-z0-9])(?:address[ _-]?or[ _-]?search|web[ _-]?search|address[ _-]?search)(?:$|[^a-z0-9])")
     private val omniboxFields = setOf("url_bar", "location_bar", "address_bar", "omnibox")
@@ -125,7 +131,7 @@ object BrContextPolicy {
             if (semantic(username) || (!multi && label in setOf("username or email", "email or username", "username or email address", "email address or username"))) return snapshot(Field.USERNAME)
             if (semantic(identifier)) return snapshot(if (semantic(tracking)) Field.TRACKING else Field.IDENTIFIER)
             if (semantic(personName) || variation == InputType.TYPE_TEXT_VARIATION_PERSON_NAME) return snapshot(Field.PERSON_NAME)
-            if (semantic(search) || action == EditorInfo.IME_ACTION_SEARCH || variation == InputType.TYPE_TEXT_VARIATION_FILTER) return snapshot(Field.SEARCH)
+            if (semantic(search) || semantic(mediaSearchLabel) || action == EditorInfo.IME_ACTION_SEARCH || variation == InputType.TYPE_TEXT_VARIATION_FILTER) return snapshot(Field.SEARCH)
             return snapshot(Field.GENERAL)
         }
         if (clazz == InputType.TYPE_CLASS_PHONE) return snapshot(Field.PHONE)

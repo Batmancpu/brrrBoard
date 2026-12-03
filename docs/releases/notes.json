@@ -1,26 +1,18 @@
 {
   "schema": 1,
-  "summary": "Smart Snippet reliability and shared keyboard",
+  "summary": "Swipe typing in search fields and reliable gesture delivery",
   "changes": [
     {
-      "title": "Reliable snippet saving",
-      "detail": "Validate the original clipboard source, pin idempotently, verify encrypted rules from disk, and show actionable save errors instead of silent failure."
+      "title": "Swipe typing in live search",
+      "detail": "Recognize explicit GIF, sticker, emoji and media search fields and commit decoded words directly in filters or search editors requesting no suggestions, without weakening credential protections."
     },
     {
-      "title": "Snippet diagnostics",
-      "detail": "Content-free save, source, storage and delivery rejection reasons; unavailable storage is no longer labeled as an empty snippet collection."
+      "title": "Reliable swipe completion",
+      "detail": "Separate swipe decoding from ordinary prediction requests so a search refresh cannot cancel a final gesture; bind asynchronous results to the originating gesture and editor."
     },
     {
-      "title": "Reuse the normal keyboard for configuration",
-      "detail": "Remove miniature QWERTY rows; use the existing keyboard view with an exclusive local input listener for titles and application search."
-    },
-    {
-      "title": "Reliable saved snippet delivery",
-      "detail": "Start the fixed window on visible presentation, retry eligible startup callbacks, verify ordinary prompt fields and full pinned payloads, and keep daily snippets available until verified use."
-    },
-    {
-      "title": "Privacy and low-latency input",
-      "detail": "Verify pinned payloads on lifecycle-owned IO, preserve protected-field and provider priority checks, and route explicit paste through the existing verified clipboard commit."
+      "title": "Safe gesture cancellation",
+      "detail": "Reset stale state on editor changes and cancellation; do not insert an unrelated previous prediction when a swipe decoder returns no candidate."
     }
   ]
 }

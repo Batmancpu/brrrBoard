@@ -924,8 +924,19 @@ public class LatinIME extends InputMethodService implements
                     ARG1_NOT_GESTURE_INPUT, ARG2_UNUSED, suggestedWords).sendToTarget();
         }
 
-        public void showTailBatchInputResult(final SuggestedWords suggestedWords) {
-            obtainMessage(MSG_UPDATE_TAIL_BATCH_INPUT_COMPLETED, suggestedWords).sendToTarget();
+        public void deliverGestureBatch(final SuggestedWords words, final boolean tail,
+                final long generation, final java.util.function.BooleanSupplier accept) {
+            post(() -> {
+                final LatinIME ime = getOwnerInstance();
+                if (ime == null || ime.mIsDestroyed || !ime.mEditorSessionGeneration.accepts(generation)
+                        || !accept.getAsBoolean()) return;
+                ime.showGesturePreviewAndSetSuggestions(words, tail);
+                if (tail) {
+                    ime.mInputLogic.onUpdateTailBatchInputCompleted(ime.mSettings.getCurrent(),
+                            words, ime.mKeyboardSwitcher);
+                    ime.onTailBatchInputResultShown(words);
+                }
+            });
         }
 
         public void postSwitchLanguage(final InputMethodSubtype subtype) {

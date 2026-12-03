@@ -2940,6 +2940,8 @@ public final class InputLogic {
     }
 
     public void performUpdateSuggestionStripAsync(final SettingsValues settingsValues, final int inputStyle) {
+        // A host search watcher can request predictions during an active swipe.
+        if (mInputLogicHandler.isInBatchInput()) return;
         if (mLatinIME.suppressWordSuggestions()) {
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.SUPPRESSED);
             return;
@@ -3768,10 +3770,22 @@ public final class InputLogic {
             insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
             mSpaceState = SpaceState.NONE;
         }
-        enterInlineEmojiSearchIfNeeded(batchInputText.codePointAt(0), settingsValues);
-        mWordComposer.setBatchInputWord(batchInputText);
-        setComposingTextInternal(batchInputText, 1);
+        // Filter/live-search hosts may discard composing spans on every query refresh.
+        // Use a single ordinary commit when their metadata explicitly requests literal search.
+        final boolean directSearch = settingsValues.mInputAttributes.mBrContext.getShouldCommitSwipeDirectly();
+        if (directSearch) {
+            resetComposingState(true);
+            mConnection.commitText(batchInputText, 1);
+        } else {
+            enterInlineEmojiSearchIfNeeded(batchInputText.codePointAt(0), settingsValues);
+            mWordComposer.setBatchInputWord(batchInputText);
+            setComposingTextInternal(batchInputText, 1);
+        }
         mConnection.endBatchEdit();
+        if (directSearch) {
+            // The word is already committed; do not leave replaceable composing candidates.
+            mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
+        }
         // Space state must be updated before calling updateShiftState
         if (settingsValues.mAutospaceAfterGestureTyping)
             mSpaceState = SpaceState.PHANTOM;
