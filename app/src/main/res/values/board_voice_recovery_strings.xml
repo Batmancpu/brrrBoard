@@ -10,4 +10,10 @@
     <string name="board_voice_recovery_confirm_title">Insert recovered voice?</string>
     <string name="board_voice_recovery_confirm_message">The original text may already be present or this may be a different editor. Check your draft before inserting the recovered text at the current cursor.</string>
     <string name="board_voice_audio_recovery_insert">Insert text</string>
+    <string name="board_voice_recovery_choices">Voice recovery</string>
+    <string name="board_voice_discard_choice">Choose voice recovery to discard</string>
+    <string name="board_voice_recover_complete_text">Recover transcription · %1$d s ago</string>
+    <string name="board_voice_recover_partial_text">Recover partial transcription · %1$d s ago</string>
+    <string name="board_voice_recover_audio_entry">Recover recording · %1$d s · %2$d s ago</string>
+    <string name="board_voice_text_recovery_capacity">Transcript recovery is full. Saved audio may still be available.</string>
 </resources>

@@ -102,7 +102,8 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertIn("memory.lowMemory", self.pipeline)
         self.assertIn("queuedBatches >= 2", policy)
         self.assertIn("decodeWindows(PrivateVoiceChunker.LEGACY_MAX_SECONDS)", engine)
-        self.assertIn("requested = autoSendOnComplete && !incomplete", self.dictation)
+        self.assertIn("requested = autoSendOnComplete && !partialResult", self.dictation)
+        self.assertIn("val send = settled && shouldSend", self.dictation)
         self.assertIn("board_voice_partial_transcript", self.dictation)
         self.assertIn("onIncomplete()", self.pipeline)
 
@@ -111,10 +112,16 @@ class OfflineVoiceContractTest(unittest.TestCase):
         factory = (SOURCE / "latin/voice/AndroidVoiceRecoveryStoreFactory.kt").read_text()
         ime = (SOURCE / "latin/LatinIME.java").read_text()
         strip = (SOURCE / "latin/suggestions/SuggestionStripView.kt").read_text()
-        self.assertLess(self.dictation.index("checkpoint?.append(bytes, count)"),
+        self.assertLess(self.dictation.index("!checkpoint.append(bytes, count)"),
                         self.dictation.index("pipeline.append(bytes, count)"))
         self.assertIn("source?.close()", self.dictation)
-        self.assertIn("recovery.endCapture(explicitDiscard || successful", self.dictation)
+        self.assertIn("recovery.endCapture(explicitDiscard, recoverable, privacy, successful", self.dictation)
+        self.assertNotIn("recovery.endCapture(explicitDiscard || successful", self.dictation)
+        self.assertIn("recovery.stageTranscript(id, phrase, partialResult)", self.dictation)
+        self.assertIn("verifySettledVoiceText", self.dictation)
+        logic = (SOURCE / "latin/inputlogic/InputLogic.java").read_text()
+        self.assertNotIn('if (replaceVoiceDraft) mConnection.setComposingText("", 1)', logic)
+        self.assertIn("if (explicitDiscard && !privacy", self.dictation)
         self.assertIn("PrivateVoiceStreamingPipeline", recovery)
         self.assertIn("VoiceModelChoice.active", recovery)
         self.assertNotIn("KeyboardPcmAudioSource", recovery)

@@ -786,6 +786,81 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 && previous.contentEquals(mComposingText);
     }
 
+    /** Bounded absolute readback, never used to replay an uncertain mutation. */
+    public boolean verifySettledVoiceText(final InputConnection captured, final int anchor,
+            final String text, final int observedSelection, final int composingStart, final int composingEnd) {
+        if (captured == null || captured != mParent.getCurrentInputConnection() || anchor < 0
+                || text.isEmpty() || text.length() > 16384) return false;
+        try {
+            final int end = anchor + text.length();
+            if (mExpectedSelStart != end || mExpectedSelEnd != end) return false;
+            if (observedSelection == end && composingStart >= 0 && composingEnd >= composingStart) return false;
+            if (Build.VERSION.SDK_INT >= 31) {
+                final var s = captured.getSurroundingText(text.length(), 0, InputConnection.GET_TEXT_WITH_STYLES);
+                if (s == null || s.getOffset() < 0 || s.getSelectionStart() != s.getSelectionEnd()
+                        || s.getOffset() + s.getSelectionStart() != end || s.getSelectionStart() < text.length()) return false;
+                return text.contentEquals(s.getText().subSequence(s.getSelectionStart() - text.length(), s.getSelectionStart()));
+            }
+            if (observedSelection != end || composingStart >= 0 || composingEnd >= 0) return false;
+            final CharSequence actual = captured.getTextBeforeCursor(text.length(), 0);
+            return actual != null && text.contentEquals(actual);
+        } catch (RuntimeException ignored) { return false; }
+    }
+
+    /** Voice finalization never clears the composing region before replacement. */
+    public helium314.keyboard.latin.voice.VoiceDraftFinalizer.Outcome finalizeVoiceDraft(
+            final InputConnection captured, final int anchor, final String draft,
+            final String target, final boolean observedOwnedComposition) {
+        final var result = helium314.keyboard.latin.voice.VoiceDraftFinalizer.deliver(
+            new helium314.keyboard.latin.voice.VoiceDraftFinalizer.Host() {
+                public boolean current() { return captured != null && captured == mParent.getCurrentInputConnection(); }
+                private boolean exact(String text) {
+                    if (!current() || anchor < 0 || text.length() > 16384) return false;
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        final var s = captured.getSurroundingText(text.length(), 0, 0);
+                        if (s == null || s.getOffset() < 0 || s.getSelectionStart() != s.getSelectionEnd()
+                                || s.getOffset() + s.getSelectionStart() != anchor + text.length()) return false;
+                        return s.getSelectionStart() >= text.length() && text.contentEquals(s.getText().subSequence(
+                                s.getSelectionStart() - text.length(), s.getSelectionStart()));
+                    }
+                    if (!observedOwnedComposition && !text.equals(draft)) return false;
+                    if (mExpectedSelStart != anchor + text.length() || mExpectedSelEnd != mExpectedSelStart) return false;
+                    final CharSequence actual = captured.getTextBeforeCursor(text.length(), 0);
+                    return actual != null && text.contentEquals(actual);
+                }
+                public boolean draftMatches() { return exact(draft); }
+                public boolean ownsComposition() {
+                    if (!observedOwnedComposition || !hasVoiceComposingText(anchor, draft)) return false;
+                    final CharSequence styled = captured.getTextBeforeCursor(draft.length(), InputConnection.GET_TEXT_WITH_STYLES);
+                    if (!(styled instanceof android.text.Spanned) || !draft.contentEquals(styled)) return false;
+                    final android.text.Spanned spans = (android.text.Spanned) styled;
+                    for (Object span : spans.getSpans(0, styled.length(), Object.class)) {
+                        if ((spans.getSpanFlags(span) & android.text.Spanned.SPAN_COMPOSING) != 0
+                                && spans.getSpanStart(span) == 0 && spans.getSpanEnd(span) == styled.length()) return true;
+                    }
+                    return false;
+                }
+                public boolean finish() { return captured.finishComposingText(); }
+                public boolean replace() {
+                    mExpectedSelStart = anchor + target.length();
+                    mExpectedSelEnd = mExpectedSelStart;
+                    return captured.commitText(target, 1);
+                }
+                public boolean finalMatches() { return exact(target); }
+            }, draft, target);
+        if (captured == mParent.getCurrentInputConnection()) {
+            // Reconcile, never restore a snapshot after an ambiguous remote mutation.
+            mExpectedSelStart = INVALID_CURSOR_POSITION;
+            mExpectedSelEnd = INVALID_CURSOR_POSITION;
+            mComposingText.setLength(0);
+            mCommittedTextBeforeComposingText.setLength(0);
+            mIC = captured;
+            reloadCursorPosition();
+            reloadTextCache();
+        }
+        return result;
+    }
+
     /** Caller holds a batch edit and has already validated the captured editor. */
     public boolean setVoiceComposingText(final int anchor, final String previous, final String text) {
         if (!isConnected() || !hasVoiceComposingText(anchor, previous)) return false;
@@ -799,11 +874,14 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         } catch (Exception e) {
             Log.w(TAG, "Voice composing update failed");
         }
-        // A rejected write must not leave optimistic cursor or composing state.
-        mExpectedSelStart = anchor + previous.length();
-        mExpectedSelEnd = mExpectedSelStart;
+        // False or exception does not prove the host left the editor untouched.
+        // Reconcile rather than roll back an optimistic snapshot.
+        mExpectedSelStart = INVALID_CURSOR_POSITION;
+        mExpectedSelEnd = INVALID_CURSOR_POSITION;
         mComposingText.setLength(0);
-        mComposingText.append(previous);
+        mCommittedTextBeforeComposingText.setLength(0);
+        reloadCursorPosition();
+        reloadTextCache();
         return false;
     }
 

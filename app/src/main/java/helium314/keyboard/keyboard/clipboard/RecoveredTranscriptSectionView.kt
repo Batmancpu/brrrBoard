@@ -86,6 +86,21 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
+    fun bindCombined(items: List<RecoveredTranscript>, onInsert: (Long) -> Unit, onRemove: (Long) -> Unit,
+                     onRecover: () -> Unit, onDiscard: () -> Unit) {
+        if (items.isEmpty()) { bindSavedAudio(onRecover, onDiscard); return }
+        bind(items, onInsert, onRemove)
+        val transcript = getChildAt(0)
+        removeView(transcript)
+        bindSavedAudio(onRecover, onDiscard)
+        val recovery = getChildAt(0)
+        removeView(recovery)
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(transcript, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        row.addView(recovery, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginStart = dp(6) })
+        addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
     fun bindSavedAudio(onRecover: () -> Unit, onDiscard: () -> Unit) {
         removeAllViews()
         visibility = VISIBLE
@@ -101,12 +116,12 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
             }
             isClickable=true
             isFocusable=true
-            contentDescription=context.getString(R.string.board_voice_recover_audio)
+            contentDescription=context.getString(R.string.board_voice_recovery_choices)
             setOnClickListener { onRecover() }
             setOnLongClickListener { onDiscard();true }
         }
         card.addView(TextView(context).apply {
-            text=context.getString(R.string.board_voice_recover_audio)
+            text=context.getString(R.string.board_voice_recovery_choices)
             setTextColor(ink)
             setTextSize(TypedValue.COMPLEX_UNIT_SP,13f)
             KeyboardTypeface.applyToTextView(this)

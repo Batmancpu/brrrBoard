@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Contextual editing recovery and temporary voice actions",
+  "summary": "Dictation data integrity and recovery",
   "changes": [
     {
-      "title": "Contextual Undo and Redo",
-      "detail": "Verified cut, selected or grouped deletion, text paste, dictation and changed-word correction or suggestion replacement; restore original selection where supported, with distinct contextual icons."
+      "title": "Non-destructive dictation finalization",
+      "detail": "Finalize matching live drafts without reinsertion, reject ambiguous replacements, distinguish Stop from explicit discard, and preserve earlier recognized text when recognition or delivery fails."
     },
     {
-      "title": "Repaste and voice recovery",
-      "detail": "Redo + Play replay, immutable 60-second presentation windows, manual saved-audio access from Clipboard while preserving encrypted recovery retention."
+      "title": "Voice recovery and verification",
+      "detail": "Bounded delayed host readback, independent ten-minute RAM recovery for eligible failed or uncertain transcripts, record-specific Clipboard recovery choices, and an eligible encrypted-audio grace period."
     },
     {
-      "title": "Contextual action safety",
-      "detail": "Bounded RAM-only editing receipts, host range checks, private and sensitive paste exclusions, stale callback guards and prediction-strip spacing. Existing plain-text paste, calculator and Chrome behavior retained."
+      "title": "Safety and regression coverage",
+      "detail": "Actual device boot identity for recovery freshness, content-free rejected-checkpoint diagnostics, separate gesture interruption from deliberate discard, and executable finalization and retention regression tests."
     }
   ]
 }

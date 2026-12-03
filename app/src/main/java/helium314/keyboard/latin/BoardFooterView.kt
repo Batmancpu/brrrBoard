@@ -750,12 +750,13 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
                     MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
                         offlineHoldActive = false
                         resetHoldCancelTarget()
-                        ime.cancelBoardOfflineDictation()
+                        // Android gesture interruption is not explicit consent to discard speech.
+                        ime.stopBoardOfflineDictation()
                     }
                 }
                 return@setOnTouchListener true
             }
-            // Starting, recording and decoding are all immediate Stop/Cancel targets.
+            // Starting, recording and decoding are immediate Stop targets; discard is separate.
             if (FooterMicTapPolicy.isImmediate(dictationActive || cancelDictationActionId != null, dictationProcessing)) {
                 if (event.actionMasked == MotionEvent.ACTION_UP && micActionAvailable()) {
                     view.performClick()

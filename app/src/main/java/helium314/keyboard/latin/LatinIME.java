@@ -500,6 +500,65 @@ public class LatinIME extends InputMethodService implements
     public void scanSavedVoiceAudio() { mOfflineDictation.scanRecovery(); }
     public void notifySavedVoiceAudioChanged() { mClipboardHistoryManager.notifySavedVoiceAudioChanged(); }
     public void discardSavedVoiceAudio() { mOfflineDictation.discardSavedAudio(); }
+    public boolean hasVoiceRecoveryChoices() { return !mOfflineDictation.recoveryChoices().isEmpty(); }
+    public void openVoiceRecoveryChoices(final boolean discard) {
+        if (!mayRecoverVoiceAudio() || !mKeyboardSwitcher.isShowingClipboardHistory()) return;
+        final var choices = mOfflineDictation.recoveryChoices();
+        if (choices.isEmpty()) return;
+        final long epoch = editorGeneration();
+        final InputConnection ic = getCurrentInputConnection();
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        if (ic == null || start < 0 || start != mInputLogic.mConnection.getExpectedSelectionEnd()) return;
+        final String suffix;
+        try {
+            final CharSequence s = ic.getTextBeforeCursor(32, 0);
+            if (s == null) return;
+            suffix = s.toString();
+        } catch (RuntimeException e) { return; }
+        mKeyboardSwitcher.setAlphabetKeyboard();
+        mHandler.post(() -> {
+            if (!validVoiceRecoveryPickerDestination(ic, epoch, start, suffix) || mInputView == null
+                    || mInputView.getWindowToken() == null || isShowingOptionDialog()) {
+                android.widget.Toast.makeText(this, R.string.board_voice_destination_changed, android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            final CharSequence[] labels = new CharSequence[choices.size()];
+            for (int i = 0; i < labels.length; i++) labels[i] = choices.get(i).getLabel();
+            final AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle(discard ? R.string.board_voice_discard_choice : R.string.board_voice_recovery_choices)
+                    .setItems(labels, (d, which) -> {
+                        d.dismiss();
+                        mOptionsDialog = null;
+                        if (!validVoiceRecoveryPickerDestination(ic, epoch, start, suffix)) {
+                            android.widget.Toast.makeText(this, R.string.board_voice_destination_changed, android.widget.Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        final String key = choices.get(which).getKey();
+                        if (discard) mOfflineDictation.discardChoice(key);
+                        else mOfflineDictation.recoverChoice(key);
+                    }).setNegativeButton(android.R.string.cancel, null).create();
+            final android.view.Window window = dialog.getWindow();
+            if (window == null) return;
+            final WindowManager.LayoutParams lp = window.getAttributes();
+            lp.token = mInputView.getWindowToken();
+            lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+            window.setAttributes(lp);
+            window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM | WindowManager.LayoutParams.FLAG_SECURE);
+            dialog.setOnDismissListener(d -> { if (mOptionsDialog == dialog) mOptionsDialog = null; });
+            try { mOptionsDialog = dialog; dialog.show(); }
+            catch (RuntimeException unavailable) { mOptionsDialog = null; }
+        });
+    }
+    private boolean validVoiceRecoveryPickerDestination(final InputConnection ic, final long epoch,
+            final int start, final String suffix) {
+        if (ic != getCurrentInputConnection() || epoch != editorGeneration() || !mayShowVoiceAudioRecovery()
+                || mInputLogic.mConnection.getExpectedSelectionStart() != start
+                || mInputLogic.mConnection.getExpectedSelectionEnd() != start) return false;
+        try {
+            final CharSequence actual = ic.getTextBeforeCursor(32, 0);
+            return actual != null && suffix.contentEquals(actual);
+        } catch (RuntimeException e) { return false; }
+    }
     public void recoverSavedVoiceAudioFromClipboard() {
         if (!mayRecoverVoiceAudio() || !mKeyboardSwitcher.isShowingClipboardHistory()) return;
         final long epoch=editorGeneration(), selection=voiceRecoverySelectionGeneration();
@@ -2280,6 +2339,7 @@ public class LatinIME extends InputMethodService implements
             final int composingSpanStart, final int composingSpanEnd) {
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) mVaultSelectionEpoch++;
         mTextTools.selectionChanged(newSelStart, newSelEnd);
+        mOfflineDictation.observeSelection(newSelStart, newSelEnd, composingSpanStart, composingSpanEnd);
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         final SettingsValues selectionSettings = mSettings.getCurrent();
@@ -2930,15 +2990,38 @@ public class LatinIME extends InputMethodService implements
             final InputLogic.ContextEditCapture capture) {
         if (connection == null || connection != getCurrentInputConnection()
                 || epoch != editorGeneration() || !isInputViewShown()) return false;
+        if (replaceVoiceDraft) return false; // Live drafts require the dedicated owned-range path.
         mInputLogic.mConnection.resetVoiceCommitReceipt();
-        onFinalizedVoiceTextInput(text, replaceVoiceDraft);
+        onFinalizedVoiceTextInput(text, false);
         final boolean verified=voiceCommitVerified(text, connection, epoch, start);
         if (verified) {
             final String inserted=mInputLogic.mConnection.getExpectedSelectionStart()==start+text.length()+1 ? " "+text : text;
-            mInputLogic.finishContextEdit(capture,inserted,InputLogic.ContextEditKind.DICTATION);
-            rememberVoiceRepaste(text,epoch,connection);
+            try { mInputLogic.finishContextEdit(capture,inserted,InputLogic.ContextEditKind.DICTATION); }
+            catch (RuntimeException ignored) { }
+            try { rememberVoiceRepaste(text,epoch,connection); }
+            catch (RuntimeException ignored) { }
         }
         return verified;
+    }
+
+    boolean commitExistingVoiceDraftWithReceipt(final String text, final String previous,
+            final InputConnection connection, final long epoch, final int anchor,
+            final boolean observedOwnedComposition, final InputLogic.ContextEditCapture capture) {
+        if (connection == null || connection != getCurrentInputConnection()
+                || epoch != editorGeneration() || !isInputViewShown()) return false;
+        mClipboardHistoryManager.rememberFinalVoiceTranscript(text);
+        final var outcome = mInputLogic.mConnection.finalizeVoiceDraft(connection, anchor, previous,
+                text, observedOwnedComposition);
+        if (!helium314.keyboard.latin.voice.VoiceDraftFinalizer.immediatelyVerified(outcome)
+                || connection != getCurrentInputConnection() || epoch != editorGeneration()) return false;
+        mSuggestionOrigin.noteBoardText();
+        discardPredictionStateForDictation();
+        // Optional contextual assistance cannot change the delivery outcome.
+        try { mInputLogic.finishContextEdit(capture, text, InputLogic.ContextEditKind.DICTATION); }
+        catch (RuntimeException ignored) { }
+        try { rememberVoiceRepaste(text, epoch, connection); }
+        catch (RuntimeException ignored) { }
+        return true;
     }
 
     public boolean commitAudioRecoveryText(final String text, final InputConnection connection,
@@ -2955,7 +3038,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private boolean voiceCommitVerified(final String text, final InputConnection connection, final long epoch, final int start) {
-        if (!mInputLogic.mConnection.wasLastVoiceCommitAccepted()
+        if (text.length() > 16384 || !mInputLogic.mConnection.wasLastVoiceCommitAccepted()
                 || connection != getCurrentInputConnection() || epoch != editorGeneration()
                 || !isInputViewShown()) return false;
         try {

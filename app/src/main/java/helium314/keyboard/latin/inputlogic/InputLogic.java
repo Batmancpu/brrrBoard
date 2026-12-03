@@ -1035,6 +1035,7 @@ public final class InputLogic {
     private InputTransaction onTextInputWithOrigin(final SettingsValues settingsValues, final Event event,
             final int keyboardShiftMode, final LatinIME.UIHandler handler, final boolean fromVoice,
             final boolean replaceVoiceDraft) {
+        if (replaceVoiceDraft) throw new IllegalArgumentException("Live voice draft requires owned-range finalization");
         clearVerifiedEdits();
         invalidateRecallForEdit();
         clearTransientCorrectionMemory();
@@ -1047,7 +1048,6 @@ public final class InputLogic {
                 getActualCapsMode(settingsValues, keyboardShiftMode));
         mConnection.beginBatchEdit();
         if (fromVoice) {
-            if (replaceVoiceDraft) mConnection.setComposingText("", 1);
             // Don't run commitCurrentAutoCorrection on a user's already-recognized voice phrase.
             mConnection.finishComposingText();
             resetComposingState(true /* alsoResetLastComposedWord */);

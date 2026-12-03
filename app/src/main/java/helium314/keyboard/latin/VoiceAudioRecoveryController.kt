@@ -44,6 +44,26 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     // Process-local presentation windows; separate from encrypted checkpoint retention.
     // Never evict a live ID just to renew its offer. The store has only two slots.
     private val offerDeadlines = LinkedHashMap<UUID,Long>()
+    private val successfulGrace = LinkedHashMap<UUID, Runnable>()
+    private val failedText = helium314.keyboard.latin.voice.FailedVoiceRecoveryWindow()
+    private val textExpiry = Runnable { scheduleTextExpiry(); ime.notifySavedVoiceAudioChanged() }
+
+    private fun scheduleTextExpiry() {
+        main.removeCallbacks(textExpiry)
+        val now = SystemClock.elapsedRealtime()
+        val next = failedText.all(now).minOfOrNull { it.timestamp } ?: return
+        main.postDelayed(textExpiry, (next + helium314.keyboard.latin.voice.FailedVoiceRecoveryWindow.RETENTION_MS - now).coerceAtLeast(1))
+    }
+
+    fun stageTranscript(session: Long, text: String, partial: Boolean) {
+        if (text.isBlank()) return
+        if (!failedText.stage(session, text, partial, SystemClock.elapsedRealtime(), writer?.id?.toString())) {
+            VoiceAudioRecoveryDiagnostics.outcome = "TEXT_RECOVERY_CAPACITY"
+            if (ime.isInputViewShown) toast(R.string.board_voice_text_recovery_capacity)
+        }
+        scheduleTextExpiry()
+        ime.notifySavedVoiceAudioChanged()
+    }
     private fun offerDeadline(id: UUID, now: Long): Long {
         offerDeadlines[id]?.let { return it }
         if (offerDeadlines.size >= 32) return 0L
@@ -58,9 +78,12 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
 
     fun beginCapture(selection: Int) : VoiceRecoveryCheckpointWriter? {
         if (busy) return null
+        // An immediately verified prior result may yield its slot to a new recording.
+        // Never reclaim failed or uncertain recordings.
         recording = true
         ime.clearAudioRecoveryAccessory()
         if (!ime.mayRecoverVoiceAudio()) return null
+        if (records.size >= 2) successfulGrace.keys.firstOrNull()?.let(::revoke)
         val permitted = AtomicBoolean(true)
         val capturedWall = System.currentTimeMillis()
         val capturedElapsed = SystemClock.elapsedRealtime()
@@ -69,7 +92,7 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
             { AndroidVoiceRecoveryStoreFactory.clock(ime).copy(wall = capturedWall, elapsed = capturedElapsed) }, storage,
             { outcome -> main.post {
                 VoiceAudioRecoveryDiagnostics.outcome = outcome.status.name
-                if (outcome.status == VoiceRecoveryCheckpointWriter.Status.CONFLICT && recording)
+                if (outcome.status == VoiceRecoveryCheckpointWriter.Status.CONFLICT && ime.isInputViewShown)
                     toast(R.string.board_voice_recovery_conflict)
                 if (!recording) scan()
             } })
@@ -90,9 +113,16 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     fun partialWritten() { origin?.partial = true }
     fun captureFinished() { writer?.finish() }
 
-    /** Capture has already been stopped. Keep only a valid complete result in RAM. */
-    fun endCapture(remove: Boolean, completeText: String? = null, privacy: Boolean = false) {
+    /** Capture has stopped. Preserve eligible undelivered text independently of saved audio. */
+    fun endCapture(remove: Boolean, completeText: String? = null, privacy: Boolean = false,
+                   immediatelyVerified: Boolean = false, session: Long = -1L,
+                   partial: Boolean = true, rejectedBytes: Long = 0L) {
         val w = writer
+        VoiceAudioRecoveryDiagnostics.rejectedBytes = rejectedBytes
+        if (privacy) failedText.clear()
+        else if (remove || immediatelyVerified) failedText.remove(session)
+        else if (!completeText.isNullOrBlank()) stageTranscript(session, completeText, partial)
+        scheduleTextExpiry()
         writer = null
         recording = false
         if (privacy) writerPrivacy?.set(false)
@@ -105,9 +135,16 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
                 cachedResult = null
             } else {
                 w.finish()
-                cachedResult = completeText?.takeIf { it.length <= 262144 }?.let { w.id to it }
+                cachedResult = completeText?.takeIf { !partial && it.length <= 262144 }?.let { w.id to it }
+                if (immediatelyVerified) {
+                    val id = w.id
+                    val expiry = Runnable { revoke(id) }
+                    successfulGrace[id] = expiry
+                    main.postDelayed(expiry, 5 * 60_000L)
+                }
             }
         }
+        ime.notifySavedVoiceAudioChanged()
         scan()
     }
 
@@ -121,6 +158,9 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     }
 
     fun privacyBoundary() {
+        failedText.clear()
+        main.removeCallbacks(textExpiry)
+        ime.notifySavedVoiceAudioChanged()
         main.removeCallbacks(expiry)
         expiryId = null
         cancelRecovery()
@@ -153,6 +193,56 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     fun hasSavedAudio(): Boolean = ime.mayRecoverVoiceAudio() &&
         records.any { it.id !in revoked && isFresh(it) }
 
+    fun recoveryChoices(): List<VoiceRecoveryChoice> {
+        if (!ime.mayRecoverVoiceAudio() || recording) return emptyList()
+        val now = SystemClock.elapsedRealtime()
+        val texts = failedText.all(now).map {
+            VoiceRecoveryChoice("text:" + it.session, ime.getString(
+                if (it.partial) R.string.board_voice_recover_partial_text else R.string.board_voice_recover_complete_text,
+                ((now - it.timestamp) / 1000).coerceAtLeast(0)))
+        }
+        val saved = records.filter { it.id !in revoked && isFresh(it) }.map {
+            VoiceRecoveryChoice("audio:" + it.id, ime.getString(R.string.board_voice_recover_audio_entry,
+                it.sampleCount / 16000, ((now - it.created.elapsed) / 1000).coerceAtLeast(0)))
+        }
+        return texts + saved
+    }
+
+    fun recoverChoice(key: String) {
+        if (recording || busy || !ime.mayShowVoiceAudioRecovery()) return
+        if (key.startsWith("audio:")) {
+            records.firstOrNull { "audio:" + it.id == key && it.id !in revoked && isFresh(it) }?.let(::recover)
+            return
+        }
+        val id = key.removePrefix("text:").toLongOrNull() ?: return
+        val item = failedText.get(id, SystemClock.elapsedRealtime()) ?: return
+        val d = destination() ?: return
+        if (d.suffix == null) { toast(R.string.board_voice_destination_changed); return }
+        val job = ++generation
+        confirmationPending = true
+        if (!ime.confirmAudioRecoveryInsert(Runnable {
+            if (generation != job || !current(d) || failedText.get(id, SystemClock.elapsedRealtime()) != item) {
+                failed(job); return@Runnable
+            }
+            val verified = runCatching { ime.commitAudioRecoveryText(item.text, d.connection, d.epoch, d.start) }.getOrDefault(false)
+            finishJob()
+            if (!verified) toast(R.string.board_voice_recovery_uncertain)
+        }, Runnable { failed(job, false) })) failed(job, false)
+    }
+
+    fun discardChoice(key: String) {
+        if (recording || busy || !ime.mayRecoverVoiceAudio()) return
+        if (key.startsWith("audio:")) {
+            records.firstOrNull { "audio:" + it.id == key && it.id !in revoked && isFresh(it) }?.let { discard(it, true) }
+            return
+        }
+        val id = key.removePrefix("text:").toLongOrNull() ?: return
+        if (failedText.remove(id)) {
+            scheduleTextExpiry()
+            ime.notifySavedVoiceAudioChanged()
+        }
+    }
+
     fun recoverOldest() {
         if (!ime.mayShowVoiceAudioRecovery()) return
         records.firstOrNull { it.id !in revoked && isFresh(it) }?.let(::recover)
@@ -163,10 +253,9 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     }
 
     private fun isFresh(record: VoiceRecoveryCheckpointStore.Recording): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        return now >= record.created.elapsed && now - record.created.elapsed < VoiceRecoveryCheckpointCodec.RETENTION_MS &&
-            VoiceRecoveryCheckpointCodec.eligible(record.created,
-                VoiceRecoveryCheckpointCodec.Clock(System.currentTimeMillis(), now, record.created.boot))
+        return runCatching {
+            VoiceRecoveryCheckpointCodec.eligible(record.created, AndroidVoiceRecoveryStoreFactory.clock(ime))
+        }.getOrDefault(false)
     }
 
     fun refresh(): Boolean {
@@ -209,7 +298,7 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
         if (!ime.mayShowVoiceAudioRecovery() || ime.currentInputConnection !== d.connection ||
             ime.editorGeneration() != d.epoch || ime.voiceRecoverySelectionGeneration() != d.selectionEpoch) return false
         val rich = ime.mInputLogic.mConnection
-        return rich.expectedSelectionStart == d.start && rich.expectedSelectionEnd == d.start &&
+        return d.suffix != null && rich.expectedSelectionStart == d.start && rich.expectedSelectionEnd == d.start &&
             runCatching { d.connection.getTextBeforeCursor(32, 0)?.toString() == d.suffix }.getOrDefault(false)
     }
 
@@ -286,7 +375,8 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
             finishJob()
             if (verified) {
                 VoiceAudioRecoveryDiagnostics.outcome = "INSERTED"
-                revoke(item.id)
+                // Recovery insertion can also be reconciled away by the host later.
+                // Keep audio for its existing fixed lifetime or explicit dismissal.
                 cachedResult = null
             } else {
                 origin?.takeIf { it.id == item.id }?.partial = true
@@ -335,6 +425,7 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     }
 
     private fun revoke(id: UUID) {
+        successfulGrace.remove(id)?.let { main.removeCallbacks(it) }
         revoked.add(id)
         records = records.filterNot { it.id == id }
         ime.notifySavedVoiceAudioChanged()
@@ -368,6 +459,8 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
     }
 }
 
+data class VoiceRecoveryChoice(val key: String, val label: String)
+
 internal object VoiceRecoveryDeliverySafety {
     fun requiresConfirmation(originalDestination: Boolean, priorInsertionPossible: Boolean,
                              unknownSuffix: Boolean, matchingSuffix: Boolean): Boolean =
@@ -380,6 +473,7 @@ internal object VoiceAudioRecoveryDiagnostics {
     @Volatile var count = 0
     @Volatile var checkpoints = 0
     @Volatile var durationMs = 0L
+    @Volatile var rejectedBytes = 0L
     fun report() = "voice_recovery=" + outcome + " available=" + count +
-        " checkpoints=" + checkpoints + " duration_ms=" + durationMs + " format=pcm16_mono_16000"
+        " checkpoints=" + checkpoints + " duration_ms=" + durationMs + " rejected_bytes=" + rejectedBytes + " format=pcm16_mono_16000"
 }
