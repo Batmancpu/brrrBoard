@@ -4,14 +4,22 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 import java.nio.file.Files;
 import helium314.keyboard.latin.common.InputPointers;
-import java.nio.file.Path;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 
 /** Regression contract for the two queues and editor-bound delivery. */
 public class SwipeBatchDeliverySourceTest {
     private String source(String file) throws Exception {
-        Path relative = Path.of("src/main/java/helium314/keyboard/latin", file);
-        if (!Files.exists(relative)) relative = Path.of("app").resolve(relative);
-        return Files.readString(relative);
+        final String relative = "src/main/java/helium314/keyboard/latin/" + file;
+        for (File root = new File(System.getProperty("user.dir")); root != null;
+                root = root.getParentFile()) {
+            File source = new File(root, relative);
+            if (!source.isFile()) source = new File(root, "app/" + relative);
+            if (source.isFile()) {
+                return new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+            }
+        }
+        throw new java.io.FileNotFoundException(relative);
     }
 
     @Test public void ordinaryQueueCannotReplaceGestureTail() throws Exception {
