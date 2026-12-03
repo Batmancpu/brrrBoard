@@ -3,6 +3,7 @@ package helium314.keyboard.latin.inputlogic;
 import org.junit.Test;
 import static org.junit.Assert.*;
 import java.nio.file.Files;
+import helium314.keyboard.latin.common.InputPointers;
 import java.nio.file.Path;
 
 /** Regression contract for the two queues and editor-bound delivery. */
@@ -18,8 +19,22 @@ public class SwipeBatchDeliverySourceTest {
         assertTrue(handler.contains("obtainMessage(MSG_GET_BATCH_WORDS"));
         assertTrue(handler.contains("removeMessages(MSG_GET_SUGGESTED_WORDS)"));
         assertTrue(handler.contains("mTailRequested = isTailBatchInput"));
-        assertTrue(handler.contains("snapshot.set(batchPointers)"));
+        assertTrue(handler.contains("snapshot.copy(batchPointers)"));
         assertFalse(handler.contains("suggestedWordsToShowSuggestions = mInputLogic.mSuggestedWords"));
+    }
+
+    @Test public void queuedTraceOwnsItsCoordinates() {
+        InputPointers live = new InputPointers(4);
+        live.addPointer(10, 20, 0, 100);
+        InputPointers snapshot = new InputPointers(4);
+        snapshot.copy(live);
+        live.getXCoordinates()[0] = 99;
+        live.getYCoordinates()[0] = 88;
+        live.getTimes()[0] = 77;
+        assertEquals(1, snapshot.getPointerSize());
+        assertEquals(10, snapshot.getXCoordinates()[0]);
+        assertEquals(20, snapshot.getYCoordinates()[0]);
+        assertEquals(100, snapshot.getTimes()[0]);
     }
 
     @Test public void deliveryRechecksEditorAndGesture() throws Exception {

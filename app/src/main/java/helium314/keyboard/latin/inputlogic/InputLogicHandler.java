@@ -97,7 +97,7 @@ class InputLogicHandler implements Handler.Callback {
             final long serial = mBatchSerial;
             mTailRequested = isTailBatchInput;
             final InputPointers snapshot = new InputPointers(Math.max(1, batchPointers.getPointerSize()));
-            snapshot.set(batchPointers);
+            snapshot.copy(batchPointers);
             // Ordinary prediction refreshes must never replace a pending swipe tail.
             // Coalesce only intermediate updates of this same gesture.
             mNonUIThreadHandler.removeMessages(MSG_GET_BATCH_WORDS);

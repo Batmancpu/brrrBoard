@@ -36,7 +36,7 @@ object BrContextPolicy {
         val reservesOrdinaryStrip: Boolean get() = this.field in ORDINARY_PROSE
         // Explicit live search/filter editors can replace their composing region on query updates.
         // Keep protected, URL-only and all non-search editors on the existing path.
-        val shouldCommitSwipeDirectly: Boolean get() = field == Field.SEARCH &&
+        val shouldCommitSwipeDirectly: Boolean get() = this.field == Field.SEARCH &&
             (variation == InputType.TYPE_TEXT_VARIATION_FILTER ||
                 flags and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
 

@@ -13,6 +13,10 @@
     {
       "title": "Safe gesture cancellation",
       "detail": "Reset stale state on editor changes and cancellation; do not insert an unrelated previous prediction when a swipe decoder returns no candidate."
+    },
+    {
+      "title": "Stable swipe traces",
+      "detail": "Copy pointer coordinate arrays into the queued decoder request so later motion cannot alter an earlier gesture."
     }
   ]
 }
