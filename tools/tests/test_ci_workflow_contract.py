@@ -1,93 +1,83 @@
-"""Protect the one-test-suite, two-workflow release trust boundary."""
-
+"""Protect the coordinated exact-source release trust boundary."""
 import json
 from pathlib import Path
+import re
 import unittest
-
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
-DEBUG = WORKFLOWS / "brrrboard-build-debug.yml"
 RELEASE = WORKFLOWS / "obtainium-release.yml"
 
-
 class CiWorkflowContractTest(unittest.TestCase):
-    def test_only_live_main_branch_workflows_remain(self):
-        self.assertEqual(
-            {path.name for path in WORKFLOWS.glob("*.yml")},
-            {DEBUG.name, RELEASE.name},
-        )
-        self.assertNotIn("brrrboard-audit-*", DEBUG.read_text())
+    def setUp(self):
+        self.text = RELEASE.read_text()
+        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|build|publish):\n(.*?)(?=^  (?:preflight|verify|build|publish):\n|\Z)", self.text))
 
-    def test_full_android_unit_suite_runs_in_non_publishing_debug_once(self):
-        debug = DEBUG.read_text()
-        release = RELEASE.read_text()
-        invocation = "./gradlew --no-daemon --stacktrace testRunTests"
-        self.assertEqual(debug.count(invocation), 1)
-        self.assertNotIn(invocation, release)
-        self.assertIn("name: Run unit tests", debug)
-        self.assertIn("actions/upload-artifact@v4", debug)
-        self.assertLess(debug.index("name: Fail workflow when tests fail"),
-                        debug.index("name: Upload verified debug APK artifact"))
-        self.assertNotIn("gh release create", debug)
-        self.assertIn("if: steps.unit_tests.outcome == 'failure'", debug)
-        self.assertIn("verify_contextlm_experiment_packaging.py", debug)
-        self.assertIn("Verify ContextLM stays opt-in and bounded in the APK", release)
+    def test_single_entrypoint(self):
+        self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, {RELEASE.name})
+        self.assertEqual(set(self.jobs), {"preflight", "verify", "build", "publish"})
+        for obsolete in ("assembleDebug", "Waiting for exact-commit debug CI", "actions/runs?per_page"):
+            self.assertNotIn(obsolete, self.text)
 
-    def test_release_notes_repair_triggers_both_workflows(self):
-        debug = DEBUG.read_text()
-        release = RELEASE.read_text()
-        self.assertIn("Require per-release change notes", debug)
-        self.assertIn("- 'docs/releases/notes.json'", release)
-        notes = json.loads((ROOT / "docs" / "releases" / "notes.json").read_text())
+    def test_main_and_exact_source_parallel_required_jobs(self):
+        self.assertIn("branches: [main]", self.text)
+        for name in self.jobs:
+            self.assertIn("ref: ${{ github.sha }}", self.jobs[name])
+            self.assertIn("git rev-parse HEAD", self.jobs[name])
+        for name in ("verify", "build"):
+            self.assertIn("needs: preflight", self.jobs[name])
+        publish = self.jobs["publish"]
+        for needle in ("needs: [preflight, verify, build]", "github.ref == 'refs/heads/main'", "needs.verify.result == 'success'", "needs.build.result == 'success'"):
+            self.assertIn(needle, publish)
+
+    def test_full_unit_suite_both_flags_failure_and_skip_gate(self):
+        verify = self.jobs["verify"]
+        self.assertIn('compatibility: ["true", "false"]', verify)
+        self.assertEqual(verify.count("./gradlew --no-daemon --stacktrace testRunTests"), 1)
+        self.assertNotIn("continue-on-error:", verify)
+        self.assertIn("assert reports", verify)
+        self.assertIn('r.get("skipped", 0)', verify)
+        self.assertIn("if: failure()", verify)
+        self.assertIn("testRunTestsUnitTest/*.xml", verify)
+
+    def test_scope_and_release_notes(self):
+        preflight = self.jobs["preflight"]
+        for needle in ("refs/tags/$last_signed_tag^{commit}", 'git diff --name-only "$release_base" "$GITHUB_SHA"', "workflow_dispatch", "No shipped application or release infrastructure inputs changed", "docs/releases/notes.json"):
+            self.assertIn(needle, preflight)
+        for name in ("build", "publish"):
+            self.assertIn("needs.preflight.outputs.product_changed == 'true'", self.jobs[name])
+        self.assertIn("- 'docs/releases/notes.json'", self.text)
+        self.assertNotIn("- 'docs/**'", self.text)
+        notes = json.loads((ROOT / "docs/releases/notes.json").read_text())
         self.assertEqual(notes["schema"], 1)
-        self.assertTrue(notes["summary"].strip())
-        self.assertTrue(notes["changes"])
+        self.assertTrue(notes["summary"].strip() and notes["changes"])
 
-    def test_release_notes_gate_handles_unavailable_force_push_base(self):
-        debug = DEBUG.read_text()
-        self.assertIn('git cat-file -e "${BEFORE_SHA}^{commit}"', debug)
-        self.assertIn("git fetch --no-tags origin main", debug)
-        self.assertIn('git merge-base origin/main "$GITHUB_SHA"', debug)
-        self.assertIn('git diff --name-only "$diff_base" "$GITHUB_SHA"', debug)
+    def test_artifact_integrity_and_signing_isolation(self):
+        build, publish = self.jobs["build"], self.jobs["publish"]
+        for identity in ("GITHUB_RUN_ID", "GITHUB_SHA", "GITHUB_RUN_NUMBER", "BUNDLE_MODE"):
+            self.assertIn(identity, build)
+            self.assertIn(identity, publish)
+        self.assertIn("ci_release_artifact.py create", build)
+        self.assertIn("ci_release_artifact.py verify", publish)
+        self.assertIn("needs.build.outputs.artifact_name", publish)
+        self.assertIn("needs.build.outputs.attempt", publish)
+        self.assertLess(publish.index("ci_release_artifact.py verify"), publish.index("OBTAINIUM_KEYSTORE_BASE64"))
+        for name in ("preflight", "verify", "build"):
+            self.assertNotIn("OBTAINIUM_KEYSTORE", self.jobs[name])
+            self.assertNotIn("contents: write", self.jobs[name])
+        for needle in ("contents: write", "keystore_cert", "apksigner", "zipalign"):
+            self.assertIn(needle, publish)
 
-    def test_test_only_changes_do_not_require_application_release_notes(self):
-        debug = DEBUG.read_text()
-        self.assertIn("sed '/^app\\/src\\/test\\//d' <<< \"$changes\"", debug)
-        gate = debug.partition("name: Require per-release change notes")[2].partition(
-            "name: Validate bundled Version History catalog"
-        )[0]
-        self.assertNotIn("|| true", gate)
-        self.assertIn("docs/releases/notes.json", debug)
+    def test_apk_checks_before_and_after_signing(self):
+        for name in ("build", "publish"):
+            for needle in ("audit_public_apk.py --apk", "verify_futo_swipe_packaging.py", "verify_clean_dictionary_assets.py", "verify-voice-model-packaging.sh", "verify-gtcrn-packaging.sh", "verify-brrclean-packaging.sh", "verify-voice-endpoints-packaging.sh", "verify_contextlm_experiment_packaging.py", "application-debuggable", "allowBackup", "fullBackupContent", "version_history.json", "ACCESS_NETWORK_STATE"):
+                self.assertIn(needle, self.jobs[name])
+        self.assertIn("gh release download", self.jobs["publish"])
 
-    def test_obtainium_skips_publication_for_test_and_documentation_only_pushes(self):
-        release = RELEASE.read_text()
-        self.assertIn("id: release_scope", release)
-        self.assertIn("grep -Ev '^app/src/test/'", release)
-        self.assertIn("No shipped application or build inputs changed", release)
-        self.assertIn(
-            "if: github.event_name != 'push' || steps.release_scope.outputs.product_changed == 'true'",
-            release,
-        )
-
-    def test_original_signer_requires_matching_successful_debug_gate(self):
-        release = RELEASE.read_text()
-        self.assertIn('head_sha=$GITHUB_SHA', release)
-        self.assertIn('.head_sha == $sha', release)
-        self.assertIn('.event == "push"', release)
-        self.assertIn('.head_branch == "main"', release)
-        self.assertIn('actions/runs?per_page=100" | select_run', release)
-        self.assertIn('.github/workflows/brrrboard-build-debug.yml', release)
-        self.assertIn('"$observed_sha" == "$GITHUB_SHA"', release)
-        self.assertIn('"$status" == "completed"', release)
-        self.assertIn('"$conclusion" == "success"', release)
-        self.assertIn('name: Sign and verify APK', release)
-        self.assertLess(
-            release.index("name: Require same-commit debug CI success"),
-            release.index("name: Sign and verify APK"),
-        )
-        self.assertIn('if: github.ref == \'refs/heads/main\'', release)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_queue_and_version_immutability(self):
+        self.assertIn("queue: max", self.text)
+        self.assertIn("cancel-in-progress: false", self.text)
+        publish = self.jobs["publish"]
+        for needle in ("last_run >= GITHUB_RUN_NUMBER", "Refusing to overwrite an existing tag", "publish=false", '--target "$GITHUB_SHA"'):
+            self.assertIn(needle, publish)
+        self.assertNotIn("--clobber", publish)

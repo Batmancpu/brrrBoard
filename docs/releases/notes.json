@@ -1,22 +1,10 @@
 {
   "schema": 1,
-  "summary": "Swipe typing in search fields and reliable gesture delivery",
+  "summary": "More reliable release delivery",
   "changes": [
     {
-      "title": "Swipe typing in live search",
-      "detail": "Recognize explicit GIF, sticker, emoji and media search fields and commit decoded words directly in filters or search editors requesting no suggestions, without weakening credential protections."
-    },
-    {
-      "title": "Reliable swipe completion",
-      "detail": "Separate swipe decoding from ordinary prediction requests so a search refresh cannot cancel a final gesture; bind asynchronous results to the originating gesture and editor."
-    },
-    {
-      "title": "Safe gesture cancellation",
-      "detail": "Reset stale state on editor changes and cancellation; do not insert an unrelated previous prediction when a swipe decoder returns no candidate."
-    },
-    {
-      "title": "Stable swipe traces",
-      "detail": "Copy pointer coordinate arrays into the queued decoder request so later motion cannot alter an earlier gesture."
+      "title": "Release infrastructure",
+      "detail": "Coordinate verification and APK assembly, remove redundant debug APK production, and verify exact-source release artifacts before original signing. Keyboard functionality and user data are unchanged."
     }
   ]
 }

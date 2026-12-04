@@ -27,8 +27,8 @@ class UltraVoicePackagingContractTest(unittest.TestCase):
         self.assertIn("curl -fSL", fetch)
 
     def test_no_ab_test_or_model_staging_job_exists(self):
-        debug = self.read(".github/workflows/brrrboard-build-debug.yml")
         release = self.read(".github/workflows/obtainium-release.yml")
+        debug = release.split("\n  verify:\n", 1)[1].split("\n  build:\n", 1)[0]
         manifest = self.read("app/src/main/AndroidManifest.xml")
         settings = self.read("app/src/main/java/helium314/keyboard/settings/screens/FocusedSettingsScreens.kt")
         for forbidden in ("ultra_ab_test_artifact", "sign-ultra-abtest-apk.sh",
@@ -41,21 +41,13 @@ class UltraVoicePackagingContractTest(unittest.TestCase):
         self.assertIn("prepare-ultra-voice-pack.sh", release)
         self.assertIn("inputs.bundle_ultra_model", release)
         self.assertRegex(release, r"bundle_ultra_model:[\s\S]{0,180}default: false")
-        self.assertRegex(release, r"if: steps\.release_scope\.outputs\.bundle_ultra == 'true'[\s\S]{0,120}prepare-ultra-voice-pack\.sh")
-        push_scope = release.split('changed_files="$(git diff', 1)[1].split("          special=false", 1)[0]
-        self.assertNotIn("bundle_ultra=true", push_scope)
-        self.assertNotIn("offline-ultra-voice-model.lock", push_scope)
-        # One explicit, owner-authorized, publication-consumed selector. No default
-        # inclusion from normal pushes, model lock changes or unrelated source.
-        selector = release.split("          special=false", 1)[1].split('          echo "special=$special"', 1)[0]
-        self.assertIn('select(.draft == false and .prerelease == false', selector)
-        self.assertIn('contains("<!-- brrboard-compatibility-edition-20261128 -->")', selector)
-        self.assertIn('.name == "brrBoard.apk" and .size > 600000000', selector)
-        self.assertIn('if [[ -z "$prior" && -f docs/releases/compatibility-edition-20261128 ]]; then\n            special=true\n            bundle_ultra=true\n          fi', selector)
-        self.assertEqual(1, selector.count("bundle_ultra=true"))
-        self.assertIn('if [[ "$SPECIAL_EDITION" == true ]]; then', release)
-        self.assertIn('[[ "$BUNDLE_MODE" == ultra ]]', release)
-        self.assertIn('release_title="Yashthetic 69"', release)
+        self.assertRegex(release, r"if: needs\.preflight\.outputs\.bundle_ultra == 'true'[\s\S]{0,120}prepare-ultra-voice-pack\.sh")
+        scope = release.split("\n  preflight:\n", 1)[1].split("\n  verify:\n", 1)[0]
+        self.assertIn("bundle_ultra=false", scope)
+        self.assertIn('if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REQUEST_ULTRA" == true ]]', scope)
+        self.assertEqual(1, scope.count("bundle_ultra=true"))
+        self.assertNotIn('release_title="Yashthetic 69"', release)
+        self.assertIn('SPECIAL_EDITION: "false"', release)
 
     def test_ultra_remains_keyboard_default_when_installed_and_normal_update_is_lightweight(self):
         choice = self.read("app/src/main/java/helium314/keyboard/latin/voice/VoiceModelChoice.kt")

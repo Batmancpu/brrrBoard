@@ -88,22 +88,15 @@ class BundledOfflineMicContractTest(unittest.TestCase):
     def test_normal_apks_exclude_voice_models_and_release_requires_explicit_opt_in(self):
         prep = "bash tools/prepare-offline-voice-pack.sh"
         verify = "bash tools/verify-voice-model-packaging.sh"
-        for path in (
-            ".github/workflows/brrrboard-build-debug.yml",
-            ".github/workflows/obtainium-release.yml",
-        ):
-            with self.subTest(path=path):
-                workflow = self.read(path)
-                self.assertIn(verify, workflow)
-                self.assertNotIn("offline_model_bootstrap", workflow)
-        debug = self.read(".github/workflows/brrrboard-build-debug.yml")
         release = self.read(".github/workflows/obtainium-release.yml")
-        self.assertNotIn(prep, debug)
-        self.assertIn(f'{verify} "$APK" unbundled', debug)
-        self.assertNotIn("ultra_ab_test_artifact:", debug)
-        self.assertNotIn("bash tools/prepare-ultra-voice-pack.sh", debug)
-        self.assertNotIn("split -b 300M", debug)
-        self.assertNotIn("gh release create", debug)
+        verification = release.split("\n  verify:\n", 1)[1].split("\n  build:\n", 1)[0]
+        build = release.split("\n  build:\n", 1)[1].split("\n  publish:\n", 1)[0]
+        publish = release.split("\n  publish:\n", 1)[1]
+        for job in (build, publish):
+            self.assertIn(f'{verify} "$apk" "$BUNDLE_MODE"', job)
+            self.assertNotIn("offline_model_bootstrap", job)
+        for forbidden in (prep, "ultra_ab_test_artifact:", "bash tools/prepare-ultra-voice-pack.sh", "split -b 300M", "gh release create"):
+            self.assertNotIn(forbidden, verification)
         self.assertNotIn('bundle_voice_model:', release)
         self.assertIn('bundle_ultra_model:', release)
         self.assertIn('default: false', release)
@@ -122,13 +115,16 @@ class BundledOfflineMicContractTest(unittest.TestCase):
                         installer.index("hasBundled(appContext, pack)"))
 
     def test_gtcrn_model_is_in_every_apk_with_private_fail_safe_processing(self):
-        debug = self.read(".github/workflows/brrrboard-build-debug.yml")
         release = self.read(".github/workflows/obtainium-release.yml")
-        for workflow in (debug, release):
-            self.assertIn("bash tools/fetch-board-gtcrn.sh", workflow)
-            self.assertIn("bash tools/verify-gtcrn-packaging.sh", workflow)
-            self.assertIn("bash tools/fetch-board-brrclean.sh", workflow)
-            self.assertIn("bash tools/verify-brrclean-packaging.sh", workflow)
+        verification = release.split("\n  verify:\n", 1)[1].split("\n  build:\n", 1)[0]
+        build = release.split("\n  build:\n", 1)[1].split("\n  publish:\n", 1)[0]
+        publish = release.split("\n  publish:\n", 1)[1]
+        for job in (verification, build):
+            self.assertIn("bash tools/fetch-board-gtcrn.sh", job)
+            self.assertIn("bash tools/fetch-board-brrclean.sh", job)
+        for job in (build, publish):
+            self.assertIn("bash tools/verify-gtcrn-packaging.sh", job)
+            self.assertIn("bash tools/verify-brrclean-packaging.sh", job)
         native_fetch = self.read("tools/fetch-board-brrclean.sh")
         native_verify = self.read("tools/verify-brrclean-packaging.sh")
         self.assertIn("2014cd0d06b2effa24b1ab1c95013f785f38dc80", native_fetch)
@@ -149,9 +145,10 @@ class BundledOfflineMicContractTest(unittest.TestCase):
                      "assets/voice/silero_vad_v6_2_3.onnx",
                      "assets/voice/smart-turn-v3.2-cpu.onnx"):
             self.assertIn(f"-e '{name}'", parakeet_policy)
-        for workflow in (debug, release):
-            self.assertIn("bash tools/fetch-board-voice-endpoints.sh", workflow)
-            self.assertIn("bash tools/verify-voice-endpoints-packaging.sh", workflow)
+        for job in (verification, build):
+            self.assertIn("bash tools/fetch-board-voice-endpoints.sh", job)
+        for job in (build, publish):
+            self.assertIn("bash tools/verify-voice-endpoints-packaging.sh", job)
         endpoint_verify = self.read("tools/verify-voice-endpoints-packaging.sh")
         self.assertIn("1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3", endpoint_verify)
         self.assertIn("2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f", endpoint_verify)
