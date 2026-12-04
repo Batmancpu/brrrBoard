@@ -2,7 +2,7 @@
 
 Date: 2026-11-19. Base: `main` `89f9b56` (signed v1.0.137 already CI-green).
 This is a **source candidate until BOTH authoritative CI workflows pass**. A green
-Android build is not physical Oppo Reno 10 5G visual or gesture acceptance.
+Android build is not physical reference Android device visual or gesture acceptance.
 
 Build checkpoint: first uploaded code commit `f566a5c` failed both debug run
 `44461419515` and signing run `44461419585` at `ClipboardAdapter.kt`'s
@@ -67,7 +67,7 @@ full debug workflow, then original-keystore pinned release workflow. Keep
 main-only and independent Dictate code unchanged. Do NOT claim on-device QA
 without actual feedback.
 
-Oppo acceptance steps:
+reference Android device acceptance steps:
 
 1. Open Clipboard > Search and glide `grand` across the internal alphabet.
    It must populate *only* the search field; the host app's text must stay put.
@@ -83,7 +83,7 @@ Oppo acceptance steps:
 4. Hold the left emoji footer key: labels and three touch targets appear,
    keyboard keycaps temporarily fade; slide into each target, release to act;
    cancel restores keycaps, normal tap and accessible actions still work.
-5. Test three-theme contrast, light/dark, RTL, ColorOS animations, voice mic,
+5. Test three-theme contrast, light/dark, RTL, OEM Android skin animations, voice mic,
    and normal gesture typing plus brrBrain dashboard. Distinguish measured
    learner counts from any asserted accuracy (not measured by this batch).
 
