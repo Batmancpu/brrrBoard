@@ -93,6 +93,11 @@ class AccessPointMenuView @JvmOverloads constructor(
         scroll.isVerticalScrollBarEnabled = false
         scroll.isSmoothScrollingEnabled = true
         PanelMaterial.extendIntoFooter(scroll.parent as View, scroll)
+        // The extended source is only for optical sampling. Include that same
+        // extension in the scroll range so the last complete tile clears ABC.
+        scroll.setPadding(scroll.paddingLeft, scroll.paddingTop, scroll.paddingRight,
+            resources.getDimensionPixelSize(R.dimen.panel_toolbar_content_bottom_inset) +
+                resources.getDimensionPixelSize(R.dimen.config_board_footer_height))
         scroll.setOnScrollChangeListener { _, _, _, _, _ ->
             findViewById<PanelGlassOverlayView>(R.id.access_point_header_scrim)?.invalidateSource()
             findViewById<PanelGlassOverlayView>(R.id.access_point_bottom_glass)?.invalidateSource()

@@ -96,6 +96,17 @@ class ClipboardPanelLifecycleTest {
         assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, input.layoutParams.width)
     }
 
+    @Test fun recoveryStartsHiddenAndUsesCompactHeight() {
+        val ime = Robolectric.setupService(LatinIME::class.java)
+        val panel = LayoutInflater.from(ime).inflate(R.layout.clipboard_history_view, null)
+        val recovery = panel.findViewById<RecoveredTranscriptSectionView>(R.id.clipboard_recovered_transcripts)
+        assertEquals(View.GONE, recovery.visibility)
+        assertEquals((56 * ime.resources.displayMetrics.density + 0.5f).toInt(), recovery.layoutParams.height)
+        recovery.bind(emptyList(), {}, {})
+        assertEquals(View.GONE, recovery.visibility)
+        assertEquals(0, recovery.childCount)
+    }
+
     private class MutableRows : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var rows = 0
         override fun getItemCount() = rows

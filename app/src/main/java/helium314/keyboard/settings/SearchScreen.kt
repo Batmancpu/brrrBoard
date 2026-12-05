@@ -439,23 +439,23 @@ fun <T: Any?> SearchScreen(
                                 }
                             }
                         ) {
-                            MaterialTheme(
-                                colorScheme = MaterialTheme.colorScheme,
-                                shapes = MaterialTheme.shapes,
-                                typography = MaterialTheme.typography.copy(
-                                    headlineSmall = MaterialTheme.typography.headlineSmall.copy(
+                            val baseTypography = MaterialTheme.typography
+                            val toolbarTypography = remember(baseTypography) {
+                                baseTypography.copy(
+                                    headlineSmall = baseTypography.headlineSmall.copy(
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                                         fontSize = 28.sp,
                                         letterSpacing = (-.5).sp,
                                         lineHeight = 34.sp,
                                         fontWeight = FontWeight.SemiBold
                                     ),
-                                    titleLarge = MaterialTheme.typography.titleLarge.copy(
+                                    titleLarge = baseTypography.titleLarge.copy(
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
                                         fontWeight = FontWeight.Medium
                                     )
                                 )
-                            ) {
+                            }
+                            MaterialTheme(typography = toolbarTypography) {
                                 MediumTopAppBar(
                                     title = { 
                                         Box(

@@ -275,20 +275,23 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             val shouldSend = OfflineDictationAutoSendPolicy.shouldSend(
                 requested = autoSendOnComplete && !partialResult, validDestination = true,
                 privateMode = Settings.getValues().mIncognitoModeEnabled, imeOptions = originalEditorInfo?.imeOptions ?: 0)
-            var firstMatch = false
+            var consecutiveMatches = 0
             var checks = 0
             val task = object : Runnable {
                 override fun run() {
                     if (id != generation || phase != Phase.VERIFYING) return
                     val match = sameEditor(connection) && ime.mInputLogic.mConnection.verifySettledVoiceText(
                         connection, anchor, exact, observedSelection, observedCompositionStart, observedCompositionEnd)
-                    if (checks++ == 0) {
-                        firstMatch = match
+                    checks++
+                    consecutiveMatches = if (match) consecutiveMatches + 1 else 0
+                    val settled = consecutiveMatches >= 2
+                    // Permit one transient initial readback mismatch, but still
+                    // require two consecutive exact observations. Never replay text.
+                    if (!settled && checks < 3 && sameEditor(connection)) {
                         ime.mHandler.postDelayed(this, 500L)
                         return
                     }
-                    val settled = firstMatch && match
-                    val send = settled && shouldSend && sameEditor(connection)
+                    val send = settled && checks == 2 && shouldSend && sameEditor(connection)
                     finish(OfflineDictationExit.OTHER, successful = settled && !partialResult, completeText = phrase)
                     if (partialResult) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
                     else if (!settled) statusFooter?.showDictationError(R.string.board_voice_recovery_uncertain)

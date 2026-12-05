@@ -24,7 +24,7 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        setPadding(dp(10), dp(4), dp(10), dp(6))
+        setPadding(dp(10), dp(2), dp(10), dp(2))
     }
 
     fun bind(items: List<RecoveredTranscript>, onInsert: (Long) -> Unit,
@@ -35,7 +35,7 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
         if (item == null) return
         val dark = KeyboardTheme.isDarkThemeActive(context)
         val ink = if (dark) Color.WHITE else 0xFF202126.toInt()
-        val accent = if (dark) 0xFFFF8A8E.toInt() else 0xFFB92D39.toInt()
+        val accent = if (dark) 0xFFB9D5FA.toInt() else 0xFF365D91.toInt()
         val card = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
@@ -49,7 +49,8 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
         }
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(43), dp(7))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(36), 0)
         }
         body.addView(TextView(context).apply {
             text = context.getString(R.string.board_voice_recovery_title)
@@ -59,7 +60,7 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
         })
         body.addView(TextView(context).apply {
             text = item.text.take(320)
-            maxLines = 2
+            maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(ink)
@@ -71,16 +72,9 @@ class RecoveredTranscriptSectionView @JvmOverloads constructor(
             imageTintList = ColorStateList.valueOf(accent)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                gradientType = GradientDrawable.RADIAL_GRADIENT
-                colors = intArrayOf(if (dark) 0x60FF424D else 0x35FF424D, Color.TRANSPARENT)
-                gradientRadius = dp(18).toFloat()
-            }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        card.addView(mic, LayoutParams(dp(36), dp(36), Gravity.TOP or Gravity.RIGHT).apply {
-            topMargin = dp(2)
+        card.addView(mic, LayoutParams(dp(36), dp(36), Gravity.CENTER_VERTICAL or Gravity.END).apply {
             rightMargin = dp(4)
         })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))

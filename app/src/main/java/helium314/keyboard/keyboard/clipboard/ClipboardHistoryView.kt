@@ -496,7 +496,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         else if (viewOnly)
             "Clipboard history is view only in Incognito. Selecting an item will not paste it."
         else "Clipboard. Long press for Smart snippets."
-        clearButton.visibility = if (viewOnly && !passwordPasteOnly) View.INVISIBLE else View.VISIBLE
+        clearButton.visibility = if (passwordPasteOnly) View.VISIBLE else View.GONE
         titleView.setOnClickListener(null)
         titleView.setOnLongClickListener {
             if (searchMode || !::clipboardHistoryManager.isInitialized ||
@@ -658,7 +658,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             }
         }
         clipboardRecyclerView.visibility = if (passwordPasteOnly) View.GONE else View.VISIBLE
-        recoveredSection.visibility = if (passwordPasteOnly) View.GONE else View.VISIBLE
+        refreshRecoveredTranscriptSection()
         findViewById<View>(R.id.clipboard_search_header).visibility = View.GONE
         findViewById<View>(R.id.clipboard_search_keyboard_host).visibility = View.GONE
         findViewById<View>(R.id.bottom_row_keyboard).visibility =
@@ -705,7 +705,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         lastDismissedEntry = null
         lastDismissedPosition = -1
         if (::recoveredSection.isInitialized) recoveredSection.bind(emptyList(), {}, {})
-        if (::clipboardRecyclerView.isInitialized) clipboardRecyclerView.hasExternalContent = false
+        if (::clipboardRecyclerView.isInitialized) {
+            clipboardRecyclerView.hasExternalContent = false
+            clipboardRecyclerView.clipToPadding = false
+        }
         if (!this::clipboardAdapter.isInitialized) return
         // Do not retain transient Clipboard pixels in the offscreen GPU list.
         PanelMaterial.apply(context, Settings.getValues().mColors, headerScrim,
@@ -876,6 +879,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private fun applySearchResultsLayout(search: Boolean) {
         val list = clipboardRecyclerView
         if (search) {
+            list.clipToPadding = false
             normalListState = list.layoutManager?.onSaveInstanceState()
             clipboardAdapter.horizontalSearchRow = true
             list.horizontalSearchMode = true
@@ -1151,14 +1155,19 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     private fun refreshRecoveredTranscriptSection() {
         if (!::recoveredSection.isInitialized || !::clipboardHistoryManager.isInitialized) return
-        val items = if (searchMode) emptyList() else clipboardHistoryManager.getRecoveredTranscripts()
+        val recoveryAllowed = !searchMode && !clipboardHistoryManager.isPasswordPasteOnly() &&
+            !clipboardHistoryManager.isHistoryReadOnly()
+        val items = if (recoveryAllowed) clipboardHistoryManager.getRecoveredTranscripts() else emptyList()
         val ime=getLatinIme()
-        if (!searchMode && ime?.hasVoiceRecoveryChoices()==true)
+        if (recoveryAllowed && ime?.hasVoiceRecoveryChoices()==true)
             recoveredSection.bindCombined(items, ::insertRecoveredTranscript, ::dismissRecoveredTranscript,
                 { ime.openVoiceRecoveryChoices(false) }, { ime.openVoiceRecoveryChoices(true) })
         else recoveredSection.bind(items, ::insertRecoveredTranscript, ::dismissRecoveredTranscript)
-        if (::clipboardRecyclerView.isInitialized)
+        if (::clipboardRecyclerView.isInitialized) {
             clipboardRecyclerView.hasExternalContent = recoveredSection.visibility == View.VISIBLE
+            // The recovery heading is a fixed sibling. Do not draw scrolling text through it.
+            clipboardRecyclerView.clipToPadding = recoveredSection.visibility == View.VISIBLE
+        }
         if (::clipboardRecyclerView.isInitialized) {
             val top = resources.getDimensionPixelSize(R.dimen.panel_content_top_inset) +
                 if (recoveredSection.visibility == View.VISIBLE) recoveredSection.layoutParams.height else 0

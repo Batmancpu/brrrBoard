@@ -1,10 +1,22 @@
 {
   "schema": 1,
-  "summary": "More reliable release delivery",
+  "summary": "Clipboard, toolbar and dictation reliability",
   "changes": [
     {
-      "title": "Release infrastructure",
-      "detail": "Coordinate verification and APK assembly, remove redundant debug APK production, and verify exact-source release artifacts before original signing. Keyboard functionality and user data are unchanged."
+      "title": "Clipboard",
+      "detail": "Hide empty recovery, compact recovery cards, prevent scrolling text overlapping recovery, retain one ordinary clear action and preserve password-only paste."
+    },
+    {
+      "title": "Toolbar",
+      "detail": "Include the shared footer extension in the scroll range so the final tools can be fully revealed."
+    },
+    {
+      "title": "Dictation",
+      "detail": "Allow one transient readback mismatch while still requiring two consecutive exact observations; ambiguous delivery is never retried."
+    },
+    {
+      "title": "Settings",
+      "detail": "Reuse unchanged toolbar typography during recomposition without changing the visual theme."
     }
   ]
 }
