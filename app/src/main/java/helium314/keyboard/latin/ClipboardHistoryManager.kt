@@ -1380,6 +1380,8 @@ class ClipboardHistoryManager(
 
     fun getHistorySize() = if (canBrowseHistory()) clipboardDao?.count() ?: 0 else 0
 
+    fun historyPinnedAt(position: Int): Boolean? = if (canBrowseHistory()) clipboardDao?.pinnedAt(position) else null
+
     fun getHistoryEntry(position: Int) = if (canBrowseHistory()) clipboardDao?.getAt(position) else null
 
     fun getHistoryEntryContent(id: Long) = if (canBrowseHistory()) clipboardDao?.get(id) else null

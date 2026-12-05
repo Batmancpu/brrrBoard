@@ -986,7 +986,11 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             }
         }
         syncRightFooterAccessibilityActions()
-        requestedMicVisible = show && (showMicrophone || toolbarActive)
+        val compactClipboard = rootView.findViewById<helium314.keyboard.keyboard.clipboard.ClipboardHistoryView>(
+            R.id.clipboard_history_view)?.isCompactClipboardBrowse() == true
+        // Layout 2 is a browser; retain Stop/Cancel while real dictation is active.
+        requestedMicVisible = show && (toolbarActive || (showMicrophone &&
+            (!compactClipboard || dictationActive || dictationProcessing)))
         microphone.visibility = if (requestedMicVisible && snippetNavigationOwner == null) VISIBLE else INVISIBLE
         reconcileMicPulse()
         // Do not add a password icon on ordinary text, email, incognito, etc.

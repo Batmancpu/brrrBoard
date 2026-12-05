@@ -153,6 +153,7 @@ fun ClipboardSettingsScreen(onClickBack: () -> Unit) {
         R.string.settings_category_clipboard_history,
         "smart_snippets_page",
         Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
+        Settings.PREF_CLIPBOARD_LAYOUT,
         Settings.PREF_SHOW_SCREENSHOTS_IN_CLIPBOARD,
         if (screenshotsOn) Settings.PREF_CHANGE_SCREENSHOTS_FOLDER else null,
         if (historyOn) Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,

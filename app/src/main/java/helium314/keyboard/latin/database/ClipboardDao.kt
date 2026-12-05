@@ -319,6 +319,9 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     @Synchronized fun count() = cache.size
 
+    /** Browse section geometry needs only cached pin metadata, not plaintext. */
+    @Synchronized fun pinnedAt(index: Int): Boolean? = cache.getOrNull(index)?.isPinned
+
     /** Scan one decrypted row at a time; return only IDs, never a plaintext results list. */
     @Synchronized fun searchIds(query: String): List<Long> {
         val q=query.trim()

@@ -107,6 +107,17 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private var searchMode = false
     private var snippetWorkspaceExpanded = false
     private var passwordPasteOnlyPanel = false
+    private var compactLayout = false
+    private var recoveryExpanded = false
+    private lateinit var compactRecoveryButton: TextView
+    private lateinit var compactRecoveryScroll: android.widget.ScrollView
+    private lateinit var compactRecoveryBody: LinearLayout
+
+    fun isCompactClipboardBrowse(): Boolean = compactLayout && !searchMode &&
+        !passwordPasteOnlyPanel && !snippetWorkspaceExpanded && isShown
+
+    private fun browseColumns(): Int = if (compactLayout) 1 else
+        resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
 
     /** Share the established expanded Emoji/Search endpoint; never resize per page. */
     fun setSnippetWorkspaceExpanded(expanded: Boolean) {
@@ -306,6 +317,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         setSnippetWorkspaceExpanded(false)
         if (::clipboardHistoryManager.isInitialized) clipboardHistoryManager.dismissExtraction()
         if (::recoveredSection.isInitialized) recoveredSection.bind(emptyList(), {}, {})
+        clearCompactRecovery()
         cancelHeightMotion()
         super.onDetachedFromWindow()
     }
@@ -324,11 +336,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
         headerScrim = findViewById(R.id.clipboard_header_scrim)
         placeholderView = findViewById(R.id.clipboard_empty_view)
         clipboardRecyclerView = findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list).apply {
-            val colCount = resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
+            val colCount = browseColumns()
             layoutManager = StaggeredGridLayoutManager(colCount, StaggeredGridLayoutManager.VERTICAL)
             @Suppress("deprecation") // "no cache" should be fine according to warning in https://developer.android.com/reference/android/view/ViewGroup#setPersistentDrawingCache(int)
             persistentDrawingCache = PERSISTENT_NO_CACHE
             clipboardLayoutParams.setListProperties(this)
+            addItemDecoration(ClipboardBrowseSectionDecoration())
             placeholderView = this@ClipboardHistoryView.placeholderView
             clipDismissListener = this@ClipboardHistoryView
             onEmptyStateChanged = { isEmpty ->
@@ -342,6 +355,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
             })
         }
         recoveredSection = findViewById(R.id.clipboard_recovered_transcripts)
+        compactRecoveryButton = findViewById(R.id.clipboard_compact_recovery_button)
+        compactRecoveryScroll = findViewById(R.id.clipboard_compact_recovery_scroll)
+        compactRecoveryBody = findViewById(R.id.clipboard_compact_recovery_body)
+        compactRecoveryButton.setOnClickListener {
+            recoveryExpanded = !recoveryExpanded
+            refreshRecoveredTranscriptSection()
+            if (recoveryExpanded) compactRecoveryScroll.scrollTo(0, 0)
+        }
         PanelMaterial.extendIntoFooterUnless(clipboardRecyclerView.parent as View,
             clipboardRecyclerView) { searchMode }
         clearButton = findViewById(R.id.clipboard_clear_button)
@@ -377,6 +398,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 clipboardRecyclerView.paddingLeft, topInset,
                 clipboardRecyclerView.paddingRight, reserved,
             )
+        }
+        if (::compactRecoveryScroll.isInitialized) {
+            val params = compactRecoveryScroll.layoutParams as FrameLayout.LayoutParams
+            if (params.bottomMargin != rowHeight + extra) {
+                params.bottomMargin = rowHeight + extra
+                compactRecoveryScroll.layoutParams = params
+            }
         }
         val glass = findViewById<View>(R.id.clipboard_bottom_glass)
         (glass.layoutParams as FrameLayout.LayoutParams).let { params ->
@@ -499,7 +527,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clearButton.visibility = if (passwordPasteOnly) View.VISIBLE else View.GONE
         titleView.setOnClickListener(null)
         titleView.setOnLongClickListener {
-            if (searchMode || !::clipboardHistoryManager.isInitialized ||
+            if (searchMode || recoveryExpanded || !::clipboardHistoryManager.isInitialized ||
                 clipboardHistoryManager.isHistoryReadOnly() || passwordPasteOnly) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
@@ -507,7 +535,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         titleView.isClickable = false
         titleView.isLongClickable = !viewOnly && !passwordPasteOnly
         androidx.core.view.ViewCompat.addAccessibilityAction(titleView,"Manage Smart snippets") { _,_ ->
-            if (searchMode || !::clipboardHistoryManager.isInitialized ||
+            if (searchMode || recoveryExpanded || !::clipboardHistoryManager.isInitialized ||
                 clipboardHistoryManager.isHistoryReadOnly() || passwordPasteOnly) false else {
                 clipboardHistoryManager.manageSmartSnippets(); true
             }
@@ -639,6 +667,15 @@ class ClipboardHistoryView @JvmOverloads constructor(
         historyManager.setHistoryChangeListener(if (passwordPasteOnly) null else this)
         clipboardAdapter.clipboardHistoryManager = if (passwordPasteOnly) null else historyManager
         if (searchMode) closeSearch(animate = false)
+        clearCompactRecovery()
+        compactLayout = !passwordPasteOnly && runCatching {
+            context.prefs().getString(Settings.PREF_CLIPBOARD_LAYOUT, "1") == "2"
+        }.getOrDefault(false)
+        clipboardAdapter.compactBrowse = compactLayout
+        val browseManager = clipboardRecyclerView.layoutManager as? StaggeredGridLayoutManager
+        if (browseManager?.spanCount != browseColumns()) {
+            clipboardRecyclerView.layoutManager = StaggeredGridLayoutManager(browseColumns(), StaggeredGridLayoutManager.VERTICAL)
+        }
         clipboardAdapter.setSearchQuery("")
 
         val params = KeyDrawParams()
@@ -651,12 +688,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
             KeyboardTypeface.applyToTextView(this)
             setTextColor(settings.current.mColors.get(ColorType.KEY_TEXT))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            if (passwordPasteOnly) {
-                setText(R.string.clipboard_password_paste_explanation)
-                visibility = View.VISIBLE
-            }
+            setText(if (passwordPasteOnly) R.string.clipboard_password_paste_explanation else R.string.clipboard_empty_state)
+            if (passwordPasteOnly) visibility = View.VISIBLE
         }
         clipboardRecyclerView.visibility = if (passwordPasteOnly) View.GONE else View.VISIBLE
+        placeholderView.visibility = if (passwordPasteOnly) View.VISIBLE else View.INVISIBLE
+        clipboardRecyclerView.contentSuppressed = false
         refreshRecoveredTranscriptSection()
         findViewById<View>(R.id.clipboard_search_header).visibility = View.GONE
         findViewById<View>(R.id.clipboard_search_keyboard_host).visibility = View.GONE
@@ -704,6 +741,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         lastDismissedEntry = null
         lastDismissedPosition = -1
         if (::recoveredSection.isInitialized) recoveredSection.bind(emptyList(), {}, {})
+        clearCompactRecovery()
         if (::clipboardRecyclerView.isInitialized) {
             clipboardRecyclerView.hasExternalContent = false
             clipboardRecyclerView.clipToPadding = false
@@ -886,7 +924,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         } else {
             clipboardAdapter.horizontalSearchRow = false
             list.horizontalSearchMode = false
-            val columns = resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
+            val columns = browseColumns()
             val manager = StaggeredGridLayoutManager(columns, StaggeredGridLayoutManager.VERTICAL)
             list.layoutManager = manager
             normalListState?.let { manager.onRestoreInstanceState(it) }
@@ -939,6 +977,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val typing = switcher.mainKeyboardView ?: return
         prepareHeightMotion()
         searchMode = true
+        clearCompactRecovery()
         recoveredSection.bind(emptyList(), {}, {})
         clipboardRecyclerView.hasExternalContent = false
         searchShifted = false
@@ -1158,6 +1197,17 @@ class ClipboardHistoryView @JvmOverloads constructor(
             !clipboardHistoryManager.isHistoryReadOnly()
         val items = if (recoveryAllowed) clipboardHistoryManager.getRecoveredTranscripts() else emptyList()
         val ime=getLatinIme()
+        if (compactLayout) {
+            if (recoveredSection.visibility == View.VISIBLE) recoveredSection.bind(emptyList(), {}, {})
+            refreshCompactRecovery(items, ime, recoveryAllowed && ime?.hasVoiceRecoveryChoices() == true)
+            clipboardRecyclerView.hasExternalContent = false
+            clipboardRecyclerView.clipToPadding = !searchMode
+            val top = resources.getDimensionPixelSize(R.dimen.panel_content_top_inset)
+            if (!searchMode && clipboardRecyclerView.paddingTop != top)
+                clipboardRecyclerView.setPadding(clipboardRecyclerView.paddingLeft, top,
+                    clipboardRecyclerView.paddingRight, clipboardRecyclerView.paddingBottom)
+            return
+        }
         if (recoveryAllowed && ime?.hasVoiceRecoveryChoices()==true)
             recoveredSection.bindCombined(items, ::insertRecoveredTranscript, ::dismissRecoveredTranscript,
                 { ime.openVoiceRecoveryChoices(false) }, { ime.openVoiceRecoveryChoices(true) })
@@ -1174,6 +1224,119 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 clipboardRecyclerView.setPadding(clipboardRecyclerView.paddingLeft, top,
                     clipboardRecyclerView.paddingRight, clipboardRecyclerView.paddingBottom)
             }
+        }
+    }
+
+    private fun clearCompactRecovery() {
+        val wasExpanded = recoveryExpanded
+        recoveryExpanded = false
+        if (!::compactRecoveryButton.isInitialized) return
+        compactRecoveryButton.visibility = View.GONE
+        compactRecoveryScroll.visibility = View.GONE
+        compactRecoveryBody.removeAllViews()
+        clipboardRecyclerView.contentSuppressed = false
+        if (wasExpanded && ::titleView.isInitialized &&
+            ::clipboardHistoryManager.isInitialized &&
+            !clipboardHistoryManager.isPasswordPasteOnly() &&
+            !clipboardHistoryManager.isHistoryReadOnly()) {
+            titleView.setText(R.string.clipboard)
+            titleView.contentDescription = "Clipboard. Long press for Smart snippets."
+        }
+    }
+
+    private fun refreshCompactRecovery(
+        items: List<helium314.keyboard.latin.voice.RecoveredTranscript>,
+        ime: LatinIME?,
+        hasAudio: Boolean,
+    ) {
+        if (!::compactRecoveryButton.isInitialized) return
+        if (items.isEmpty() && !hasAudio) {
+            clearCompactRecovery()
+            return
+        }
+        val colors = Settings.getValues().mColors
+        val ink = colors.get(ColorType.FUNCTIONAL_KEY_TEXT)
+        compactRecoveryButton.apply {
+            visibility = View.VISIBLE
+            isFocusable = true
+            background = createHeaderButtonBackground(colors)
+            setTextColor(ink)
+            text = if (!recoveryExpanded && items.isNotEmpty()) items.size.toString() else ""
+            val icon = context.getDrawable(if (recoveryExpanded) R.drawable.ic_arrow_back
+                else if (hasAudio) R.drawable.ic_board_context_recover_audio else R.drawable.ic_board_mic)
+                ?.mutate()?.apply {
+                    setTint(ink)
+                    val size = 22.dpToPx(resources)
+                    setBounds(0, 0, size, size)
+                }
+            setCompoundDrawablesRelative(icon, null, null, null)
+            compoundDrawablePadding = 2.dpToPx(resources)
+            contentDescription = context.getString(if (recoveryExpanded)
+                R.string.clipboard_recovery_back else R.string.board_voice_recovery_title)
+            KeyboardTypeface.applyToTextView(this)
+        }
+        clipboardRecyclerView.contentSuppressed = recoveryExpanded
+        compactRecoveryScroll.visibility = if (recoveryExpanded) View.VISIBLE else View.GONE
+        compactRecoveryBody.removeAllViews()
+        if (!recoveryExpanded) {
+            titleView.setText(R.string.clipboard)
+            titleView.contentDescription = "Clipboard. Long press for Smart snippets."
+            return
+        }
+        titleView.setText(R.string.board_voice_recovery_title)
+        titleView.contentDescription = titleView.text
+        val bodyInk = colors.get(ColorType.KEY_TEXT)
+        fun action(label: Int, perform: () -> Unit): TextView = TextView(context).apply {
+            setText(label)
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            minHeight = 44.dpToPx(resources)
+            background = createHeaderButtonBackground(colors)
+            isFocusable = true
+            setOnClickListener { perform() }
+            KeyboardTypeface.applyToTextView(this)
+        }
+        if (hasAudio && ime != null) {
+            val audio = RecoveredTranscriptSectionView(context)
+            audio.bindSavedAudio({ ime.openVoiceRecoveryChoices(false) }, { ime.openVoiceRecoveryChoices(true) })
+            compactRecoveryBody.addView(audio, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 52.dpToPx(resources)))
+        }
+        for (item in items) {
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(8.dpToPx(resources), 6.dpToPx(resources), 8.dpToPx(resources), 4.dpToPx(resources))
+                background = GradientDrawable().apply {
+                    cornerRadius = 14.dpToPx(resources).toFloat()
+                    colors.setColor(this, ColorType.FUNCTIONAL_KEY_BACKGROUND)
+                }
+            }
+            val preview = TextView(context).apply {
+                text = item.text.take(320)
+                maxLines = 3
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(bodyInk)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                KeyboardTypeface.applyToTextView(this)
+            }
+            card.addView(preview, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val actions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            fun addAction(button: TextView) = actions.addView(button,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addAction(action(R.string.clipboard_recovery_paste) { insertRecoveredTranscript(item.id) })
+            addAction(action(R.string.clipboard_recovery_preview) {
+                preview.text = item.text
+                preview.maxLines = Int.MAX_VALUE
+                preview.ellipsize = null
+            })
+            addAction(action(R.string.clipboard_recovery_dismiss) { dismissRecoveredTranscript(item.id) })
+            card.addView(actions)
+            compactRecoveryBody.addView(card, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = 6.dpToPx(resources)
+            })
         }
     }
 

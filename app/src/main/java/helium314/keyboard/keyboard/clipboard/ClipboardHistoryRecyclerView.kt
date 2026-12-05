@@ -9,8 +9,6 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
-import androidx.core.view.isVisible
-import androidx.core.view.isInvisible
 
 class ClipboardHistoryRecyclerView @JvmOverloads constructor(
         context: Context,
@@ -28,6 +26,13 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
     var placeholderView: View? = null
     /** The transcript recovery rail is a sibling, not an ordinary clip card. */
     var hasExternalContent: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            checkAdapterContentChange()
+        }
+    /** The compact recovery page temporarily owns the content viewport. */
+    var contentSuppressed: Boolean = false
         set(value) {
             if (field == value) return
             field = value
@@ -80,13 +85,11 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
         if (placeholderView == null) return
         val adapterIsEmpty = (adapter == null || adapter?.itemCount == 0) && !hasExternalContent
         onEmptyStateChanged?.invoke(adapterIsEmpty)
-        if (isVisible && adapterIsEmpty) {
-            placeholderView!!.visibility = VISIBLE
-            visibility = INVISIBLE
-        } else if (isInvisible && !adapterIsEmpty) {
-            placeholderView!!.visibility = INVISIBLE
-            visibility = VISIBLE
-        }
+        // Password-only paste explicitly owns GONE and its explanatory label.
+        // Derive both other views from the snapshot, not previous visibility.
+        if (visibility == GONE) return
+        placeholderView?.visibility = if (adapterIsEmpty && !contentSuppressed) VISIBLE else INVISIBLE
+        visibility = if (adapterIsEmpty || contentSuppressed) INVISIBLE else VISIBLE
     }
 
     override fun setAdapter(adapter: Adapter<*>?) {

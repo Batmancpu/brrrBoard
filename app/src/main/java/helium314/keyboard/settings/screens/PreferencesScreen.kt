@@ -111,6 +111,7 @@ fun PreferencesScreen(
         Settings.PREF_REMOVE_REDUNDANT_POPUPS,
         R.string.settings_category_clipboard_history,
         Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
+        Settings.PREF_CLIPBOARD_LAYOUT,
         Settings.PREF_SHOW_SCREENSHOTS_IN_CLIPBOARD,
         if (showScreenshotsEnabled) Settings.PREF_CHANGE_SCREENSHOTS_FOLDER else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME else null,
@@ -242,6 +243,12 @@ fun createPreferencesSettings(context: Context) = listOf(
             },
             range = 1f..121f,
         ) { ClipboardDao.getInstance(ctx)?.clearOldClips(true) }
+    },
+    Setting(context, Settings.PREF_CLIPBOARD_LAYOUT, R.string.clipboard_layout_title, R.string.clipboard_layout_summary) {
+        ListPreference(it, listOf(
+            stringResource(R.string.clipboard_layout_one) to "1",
+            stringResource(R.string.clipboard_layout_two) to "2"
+        ), "1")
     },
     Setting(context, Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST, R.string.clipboard_history_pinned_first) {
         SwitchPreference(it, Defaults.PREF_CLIPBOARD_HISTORY_PINNED_FIRST)

@@ -61,7 +61,7 @@ internal object WorkspaceSettings {
         key in diagnosticKeys -> SettingsDestination.Diagnostics
         key in setOf(SettingsWithoutKey.MANGOLOADS, SettingsWithoutKey.GITHUB, SettingsWithoutKey.PRIVACY_POLICY, SettingsWithoutKey.LICENSE, SettingsWithoutKey.RELEASES) -> SettingsDestination.ProjectInfo
         key == SettingsWithoutKey.SECONDARY_LAYOUTS_PAGE -> SettingsDestination.Layouts
-        key == S.PREF_ABC_AFTER_CLIP -> SettingsDestination.Clipboard
+        key == S.PREF_ABC_AFTER_CLIP || key == S.PREF_CLIPBOARD_LAYOUT -> SettingsDestination.Clipboard
         key == S.PREF_TIMESTAMP_FORMAT || key == S.PREF_EMOJI_MAX_SDK -> SettingsDestination.Compatibility
         key == S.PREF_URL_DETECTION -> SettingsDestination.TextTools
         key == SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY -> SettingsDestination.PersonalDictionaries

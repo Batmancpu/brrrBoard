@@ -90,3 +90,6 @@ Keep public engineering records free of maintainer-specific device/accessory nam
 
 ## Coordinated production CI — 2026-12-04
 Keep the Obtainium workflow identity, exact-parent non-force main updates, monotonic run-number version and original signer. No automatic debug APK assembly or upload. Full runTests verification with both compatibility flags and unsigned production assembly run concurrently after preflight. Native job dependencies and exact-run artifact provenance must pass before signing; retain privacy/model/dictionary/native checks and failed reports. Preserve explicit Ultra dispatch; never reactivate the consumed special edition. Queue pending runs without canceling them within GitHub limits. Reject stale versions and never overwrite published bytes. Benchmark cold and warm CI separately; preserve test coverage, actively poll and repair until verified signed publication. No arbitrary wait.
+
+## Clipboard presentation variants — owner decision 2026-12-05
+- Layout 1 remains the default original presentation. Preserve the native Search button beside spacebar, bottom-row hit targets and search animation in both layouts; never move Search to the header. Layout 2 is opt-in and shares encrypted history, privacy, paste, snippets and recovery ownership. Compact recovery entry must reserve no row when closed. No data reset when switching layouts.

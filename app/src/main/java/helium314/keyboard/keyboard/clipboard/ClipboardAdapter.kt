@@ -57,6 +57,7 @@ class ClipboardAdapter(
     private var filterQuery: String = ""
     private var filteredIds: List<Long> = emptyList()
     var horizontalSearchRow: Boolean = false
+    var compactBrowse: Boolean = false
 
     val isFiltered: Boolean get() = filterQuery.isNotEmpty()
 
@@ -229,6 +230,18 @@ class ClipboardAdapter(
         val manager = clipboardHistoryManager ?: return null
         return if (isFiltered) filteredIds.getOrNull(position)?.let(manager::getHistoryEntryContent)
                else manager.getHistoryEntry(position)
+    }
+
+    /** Section headers do not add adapter rows or change swipe/delete positions. */
+    internal fun compactSectionHeading(position: Int): Int? {
+        if (!compactBrowse || horizontalSearchRow || isFiltered || position < 0) return null
+        val manager = clipboardHistoryManager ?: return null
+        val pinned = manager.historyPinnedAt(position) ?: return null
+        if (!Settings.getValues().mClipboardHistoryPinnedFirst)
+            return if (position == 0) R.string.clipboard_section_recent else null
+        val previous = if (position == 0) null else manager.historyPinnedAt(position - 1)
+        if (previous == pinned) return null
+        return if (pinned) R.string.clipboard_section_pinned else R.string.clipboard_section_recent
     }
 
     private fun hasClearAction(): Boolean = !isFiltered && clipboardHistoryManager?.let { manager ->
@@ -453,7 +466,7 @@ class ClipboardAdapter(
                 contentView?.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                     if (horizontalSearchRow) itemTextSize * 1.07f else itemTextSize)
 
-                contentView?.maxLines = if (horizontalSearchRow) 6 else 4
+                contentView?.maxLines = if (horizontalSearchRow || compactBrowse) 6 else 4
                 // Search shows one horizontally scrollable row of bounded
                 // cards; full original clip text is retained for insertion.
                 if (lp != null) {

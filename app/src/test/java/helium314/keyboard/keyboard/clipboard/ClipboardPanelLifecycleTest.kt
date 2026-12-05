@@ -107,6 +107,53 @@ class ClipboardPanelLifecycleTest {
         assertEquals(0, recovery.childCount)
     }
 
+    @Test fun stalePlaceholderCannotOverlapClipsAfterReopen() {
+        val ime = Robolectric.setupService(LatinIME::class.java)
+        val panel = LayoutInflater.from(ime).inflate(R.layout.clipboard_history_view, null) as ClipboardHistoryView
+        ClipboardHistoryView::class.java.getDeclaredMethod("initialize").apply {
+            isAccessible = true
+        }.invoke(panel)
+        val list = panel.findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list)
+        val empty = panel.findViewById<View>(R.id.clipboard_empty_view)
+        val rows = MutableRows()
+        list.adapter = rows
+        assertEquals(View.VISIBLE, empty.visibility)
+        // startClipboardHistory resets list visibility before installing data.
+        list.visibility = View.VISIBLE
+        rows.rows = 1
+        rows.notifyDataSetChanged()
+        assertEquals(View.INVISIBLE, empty.visibility)
+        assertEquals(View.VISIBLE, list.visibility)
+        list.contentSuppressed = true
+        assertEquals(View.INVISIBLE, list.visibility)
+        assertEquals(View.INVISIBLE, empty.visibility)
+        list.contentSuppressed = false
+        assertEquals(View.VISIBLE, list.visibility)
+        rows.rows = 0
+        rows.notifyDataSetChanged()
+        assertEquals(View.VISIBLE, empty.visibility)
+    }
+
+    @Test fun compactBrowseReturnsToSingleColumnAfterSearch() {
+        val ime = Robolectric.setupService(LatinIME::class.java)
+        val panel = LayoutInflater.from(ime).inflate(R.layout.clipboard_history_view, null) as ClipboardHistoryView
+        ClipboardHistoryView::class.java.getDeclaredMethod("initialize").apply {
+            isAccessible = true
+        }.invoke(panel)
+        ClipboardHistoryView::class.java.getDeclaredField("compactLayout").apply {
+            isAccessible = true
+            setBoolean(panel, true)
+        }
+        val layout = ClipboardHistoryView::class.java.getDeclaredMethod(
+            "applySearchResultsLayout", Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        val list = panel.findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list)
+        layout.invoke(panel, true)
+        assertEquals(RecyclerView.HORIZONTAL, (list.layoutManager as LinearLayoutManager).orientation)
+        layout.invoke(panel, false)
+        assertEquals(1, (list.layoutManager as StaggeredGridLayoutManager).spanCount)
+        assertEquals(View.GONE, panel.findViewById<View>(R.id.clipboard_compact_recovery_button).visibility)
+    }
+
     private class MutableRows : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var rows = 0
         override fun getItemCount() = rows

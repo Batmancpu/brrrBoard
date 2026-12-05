@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Recovery and toolbar interaction refinement",
+  "summary": "Optional compact clipboard layout",
   "changes": [
     {
+      "title": "Clipboard layout",
+      "detail": "Choose Layout 1 (original default) or Layout 2 (single-column, compact recovery access) in Clipboard settings. Both retain the original search key, spacebar and search transitions. Pinned and Recent section labels follow the existing pinned-first preference."
+    },
+    {
       "title": "Voice recovery",
-      "detail": "Require an actual accepted and verified host receipt before reporting manual recovered-text insertion success; no automatic retry."
+      "detail": "Layout 2 opens an on-demand scrollable recovery page with transcript preview, paste and dismissal. Idle footer microphone hidden only in compact browse; existing dictation stop/processing and recovery policies remain."
     },
     {
-      "title": "Toolbar",
-      "detail": "Use the real visible scroll viewport in drag edge speed calculations and stop stale drag callbacks."
-    },
-    {
-      "title": "Clipboard",
-      "detail": "Avoid redundant initial recovery binding before history preparation."
+      "title": "Clipboard reliability",
+      "detail": "Derive the empty message and list visibility together from the current data; preserve the password-only paste explanation."
     }
   ]
 }

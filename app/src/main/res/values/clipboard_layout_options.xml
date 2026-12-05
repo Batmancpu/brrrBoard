@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clipboard_layout_title">Clipboard layout</string>
+    <string name="clipboard_layout_summary">Choose the original grid or a compact list with separate voice recovery.</string>
+    <string name="clipboard_layout_one">Layout 1 — Original</string>
+    <string name="clipboard_layout_two">Layout 2 — Compact</string>
+    <string name="clipboard_recovery_back">Return to clipboard history</string>
+    <string name="clipboard_recovery_paste">Paste</string>
+    <string name="clipboard_recovery_preview">Preview</string>
+    <string name="clipboard_recovery_dismiss">Dismiss</string>
+    <string name="clipboard_section_pinned">Pinned</string>
+    <string name="clipboard_section_recent">Recent</string>
+    <item type="id" name="clipboard_section_heading_tag"/>
+</resources>
