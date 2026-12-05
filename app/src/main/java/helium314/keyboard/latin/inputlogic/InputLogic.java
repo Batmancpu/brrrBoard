@@ -796,6 +796,7 @@ public final class InputLogic {
     // Written on UI thread and read by optional decoder work for cooperative cancellation.
     // A completed result must never revive an older prefix, keyboard session, or editor.
     private volatile long mSuggestionRequestSerial;
+    private final PredictionRequestRecovery mPredictionRecovery = new PredictionRequestRecovery();
     // Stable reader avoids allocating a cancellation callback for each typing request.
     private final LongSupplier mSuggestionRequestSerialSupplier = () -> mSuggestionRequestSerial;
 
@@ -2905,6 +2906,26 @@ public final class InputLogic {
         ++mSuggestionRequestSerial;
     }
 
+    public void noteOrdinaryPredictionDemand() {
+        mPredictionRecovery.demand(mLatinIME.mHandler.editorGeneration());
+    }
+
+    public boolean hasCurrentOrdinaryPredictionRequest() {
+        return mPredictionRecovery.hasCurrent(mLatinIME.mHandler.editorGeneration(), mSuggestionRequestSerial);
+    }
+
+    public boolean isSwipePredictionActive() { return mInputLogicHandler.isInBatchInput(); }
+
+    private void recoverAbandonedPrediction(final long generation, final long serial) {
+        final LatinIME.UIHandler handler = mLatinIME.mHandler;
+        if (mPredictionRecovery.claimReplacement(generation, handler.editorGeneration(), serial,
+                mSuggestionRequestSerial, handler.hasPendingUpdateSuggestions() || handler.hasPendingResumeSuggestions(),
+                mLatinIME.canRefreshVisiblePredictions())) {
+            helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.RECOVERY_REQUESTED);
+            handler.postRecoveredSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
+        }
+    }
+
     /**
      * Never leave an eligible new prefix visually empty while the decoder runs.
      * Compatible native suggestions are provisional manual choices; otherwise
@@ -2974,13 +2995,16 @@ public final class InputLogic {
         final String expectedTypedWord = mWordComposer.getTypedWord();
         final int selectionStart = mConnection.getExpectedSelectionStart();
         final int selectionEnd = mConnection.getExpectedSelectionEnd();
+        final WordComposer snapshot = mWordComposer.snapshotForSuggestions();
+        mPredictionRecovery.started(editorGeneration, requestSerial);
         // Never block the IME's UI thread or silently discard a result after 40ms.
         // The callback runs on the existing decoder thread, then returns to UI.
         mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
-                inputStyle, SuggestedWords.NOT_A_SEQUENCE_NUMBER, requestSerial,
+                inputStyle, SuggestedWords.NOT_A_SEQUENCE_NUMBER, requestSerial, false,
+                snapshot, settingsValues, editorGeneration,
                 suggestedWords -> mLatinIME.mHandler.post(() -> applySuggestionResultIfCurrent(
                         editorGeneration, requestSerial, expectedTypedWord,
-                        selectionStart, selectionEnd, suggestedWords))));
+                        selectionStart, selectionEnd, settingsValues, suggestedWords))));
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.d(TAG, "performUpdateSuggestionStripAsync() : " + runTimeMillis + " ms to schedule");
@@ -3000,12 +3024,19 @@ public final class InputLogic {
         final long editorGeneration = mLatinIME.mHandler.editorGeneration();
         final int selectionStart = mConnection.getExpectedSelectionStart();
         final int selectionEnd = mConnection.getExpectedSelectionEnd();
+        if (!mConnection.isCursorPositionKnown() || mConnection.hasSelection()) {
+            publishTypedWordFallback(expectedTyped);
+            return;
+        }
+        final WordComposer snapshot = mWordComposer.snapshotForSuggestions();
+        // Commit lookup replaces pending ordinary work on the same worker.
+        mPredictionRecovery.completed(editorGeneration, requestSerial);
         final AsyncResultHolder<SuggestedWords> holder = new AsyncResultHolder<>("SuggestCommit");
         mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
                 SuggestedWords.INPUT_STYLE_TYPING, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
-                requestSerial, true, holder::set));
+                requestSerial, true, snapshot, settingsValues, editorGeneration, holder::set));
         final SuggestedWords fresh = holder.get(null, Constants.GET_SUGGESTED_WORDS_TIMEOUT);
-        if (fresh != null && fresh.size() > 1
+        if (fresh != null && fresh.size() > 1 && settingsValues == Settings.getValues()
                 && SuggestionDeliveryPolicy.isCurrent(editorGeneration, mLatinIME.mHandler.editorGeneration(),
                         requestSerial, mSuggestionRequestSerial, expectedTyped, mWordComposer.getTypedWord(),
                         selectionStart, mConnection.getExpectedSelectionStart(),
@@ -3021,25 +3052,35 @@ public final class InputLogic {
     private void applySuggestionResultIfCurrent(final long editorGeneration,
             final long requestSerial, final String expectedTypedWord,
             final int expectedSelectionStart, final int expectedSelectionEnd,
-            final SuggestedWords suggestedWords) {
-        if (!SuggestionDeliveryPolicy.isCurrent(editorGeneration, mLatinIME.mHandler.editorGeneration(),
+            final SettingsValues expectedSettings, final SuggestedWords suggestedWords) {
+        mPredictionRecovery.completed(editorGeneration, requestSerial);
+        helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.COMPUTED);
+        if (expectedSettings != Settings.getValues()
+                || !SuggestionDeliveryPolicy.isCurrent(editorGeneration, mLatinIME.mHandler.editorGeneration(),
                 requestSerial, mSuggestionRequestSerial,
                 expectedTypedWord, mWordComposer.getTypedWord(),
                 expectedSelectionStart, mConnection.getExpectedSelectionStart(),
                 expectedSelectionEnd, mConnection.getExpectedSelectionEnd())) {
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.STALE);
+            recoverAbandonedPrediction(editorGeneration, requestSerial);
             return;
         }
         final SettingsValues values = Settings.getValues();
         if (mLatinIME.suppressWordSuggestions()
                 || values == null || !values.needsToLookupSuggestions()
-                || values.isApplicationSpecifiedCompletionsOn()) return;
+                || values.isApplicationSpecifiedCompletionsOn()) {
+            helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.SUPPRESSED);
+            return;
+        }
         // Do not resurrect obsolete completions from a previous prefix when the
         // dictionary genuinely has no candidate. The typed-word fallback stays.
         helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(suggestedWords.isEmpty()
                 ? helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.EMPTY
                 : helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.DELIVERED);
-        if (suggestedWords.isEmpty() && !expectedTypedWord.isEmpty()) return;
+        if (suggestedWords.isEmpty() && !expectedTypedWord.isEmpty()) {
+            recoverAbandonedPrediction(editorGeneration, requestSerial);
+            return;
+        }
         // Clipboard/OS accessory suggestions retain their established priority.
         if (!(suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_BEGINNING_OF_SENTENCE_PREDICTION
                 && mLatinIME.tryShowClipboardSuggestion())) {
@@ -3101,8 +3142,11 @@ public final class InputLogic {
         }
         final TextRange range = mConnection.getWordRangeAtCursor(settingsValues.mSpacingAndPunctuations,
                 currentKeyboardScript);
-        if (null == range)
-            return; // Happens if we don't have an input connection at all
+        if (null == range) {
+            // No composing-region write when the host cannot return a range.
+            mLatinIME.requestVisiblePredictionRefresh();
+            return;
+        }
         if (range.length() <= 0) {
             // Race condition, or touching a word in a non-supported script.
             mLatinIME.setNeutralSuggestionStrip();
@@ -3203,25 +3247,42 @@ public final class InputLogic {
     }
 
     private void requestGuardedRecorrection() {
-        final long serial = mSuggestionRequestSerial;
         final OnGetSuggestedWordsCallback callback = guardedRecorrectionCallback();
+        final long serial = mSuggestionRequestSerial;
+        final long generation = mLatinIME.mHandler.editorGeneration();
+        final WordComposer snapshot = mWordComposer.snapshotForSuggestions();
+        final SettingsValues values = Settings.getValues();
         mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(SuggestedWords.INPUT_STYLE_TYPING,
-                SuggestedWords.NOT_A_SEQUENCE_NUMBER, serial, callback));
+                SuggestedWords.NOT_A_SEQUENCE_NUMBER, serial, false, snapshot, values, generation, callback));
     }
 
     private OnGetSuggestedWordsCallback guardedRecorrectionCallback() {
+        invalidateSuggestionRequests();
         final long generation = mLatinIME.mHandler.editorGeneration();
         final long serial = mSuggestionRequestSerial;
+        mPredictionRecovery.demand(generation);
+        mPredictionRecovery.started(generation, serial);
         final String expected = mWordComposer.getTypedWord();
         final int start = mConnection.getExpectedSelectionStart();
         final int end = mConnection.getExpectedSelectionEnd();
+        final SettingsValues expectedSettings = Settings.getValues();
         return words -> mLatinIME.mHandler.post(() -> {
-            if (mLatinIME.suppressWordSuggestions()
-                    || !SuggestionDeliveryPolicy.isCurrent(generation, mLatinIME.mHandler.editorGeneration(),
+            mPredictionRecovery.completed(generation, serial);
+            if (expectedSettings != Settings.getValues() || !SuggestionDeliveryPolicy.isCurrent(generation, mLatinIME.mHandler.editorGeneration(),
                     serial, mSuggestionRequestSerial, expected, mWordComposer.getTypedWord(),
-                    start, mConnection.getExpectedSelectionStart(), end, mConnection.getExpectedSelectionEnd()))
+                    start, mConnection.getExpectedSelectionStart(), end, mConnection.getExpectedSelectionEnd())) {
+                helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.STALE);
+                recoverAbandonedPrediction(generation, serial);
                 return;
+            }
+            final SettingsValues current = Settings.getValues();
+            if (mLatinIME.suppressWordSuggestions() || current == null || !current.needsToLookupSuggestions()
+                    || current.isApplicationSpecifiedCompletionsOn()) return;
             mIsAutoCorrectionIndicatorOn = false;
+            if (words.isEmpty() && !expected.isEmpty()) {
+                recoverAbandonedPrediction(generation, serial);
+                return;
+            }
             mSuggestionStripViewAccessor.setSuggestions(words);
         });
     }
@@ -4098,11 +4159,23 @@ public final class InputLogic {
 
     private void getSuggestedWords(final int inputStyle, final int sequenceNumber,
             final long requestSerial, final boolean forCommit, final OnGetSuggestedWordsCallback callback) {
+        getSuggestedWords(inputStyle, sequenceNumber, requestSerial, forCommit, null,
+                Settings.getValues(), mLatinIME.mHandler.editorGeneration(), callback);
+    }
+
+    private void getSuggestedWords(final int inputStyle, final int sequenceNumber,
+            final long requestSerial, final boolean forCommit, final WordComposer snapshot,
+            final SettingsValues settingsValues, final long generation, final OnGetSuggestedWordsCallback callback) {
         // Skip obsolete queued word work before accessing composing/context state.
         // Gesture batches retain their native sequence/cancellation rules.
         if (!forCommit && inputStyle != SuggestedWords.INPUT_STYLE_UPDATE_BATCH
                 && inputStyle != SuggestedWords.INPUT_STYLE_TAIL_BATCH
                 && requestSerial != mSuggestionRequestSerial) {
+            callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
+            return;
+        }
+        if (snapshot != null && (generation != mLatinIME.mHandler.editorGeneration()
+                || settingsValues != Settings.getValues() || requestSerial != mSuggestionRequestSerial)) {
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
             return;
         }
@@ -4116,27 +4189,28 @@ public final class InputLogic {
             searchForEmojiInline(sequenceNumber, callback);
             return;
         }
-        final SettingsValues settingsValues = Settings.getValues();
-        mWordComposer.adviseCapitalizedModeBeforeFetchingSuggestions(
-                getActualCapsMode(settingsValues, KeyboardSwitcher.getInstance().getKeyboardShiftMode()));
+        final WordComposer queryComposer = snapshot == null ? mWordComposer : snapshot;
         try {
-            final SuggestedWords suggestedWords = mSuggest.getSuggestedWords(mWordComposer,
-                    getNgramContextFromNthPreviousWordForSuggestion(
-                            settingsValues.mSpacingAndPunctuations,
-                            // Get the word on which we should search the bigrams. If we are composing
-                            // a word, it's whatever is *before* the half-committed word in the buffer,
-                            // hence 2; if we aren't, we should just skip whitespace if any, so 1.
-                            mWordComposer.isComposingWord() ? 2 : 1),
-                    keyboard,
-                    settingsValues.mSettingsValuesForSuggestion,
-                    settingsValues.mAutoCorrectEnabled,
-                    inputStyle, sequenceNumber, requestSerial, mSuggestionRequestSerialSupplier, forCommit);
+            queryComposer.adviseCapitalizedModeBeforeFetchingSuggestions(
+                    getActualCapsMode(settingsValues, KeyboardSwitcher.getInstance().getKeyboardShiftMode()));
+            final NgramContext context = getNgramContextFromNthPreviousWordForSuggestion(
+                    settingsValues.mSpacingAndPunctuations, queryComposer.isComposingWord() ? 2 : 1);
+            if (snapshot != null && (generation != mLatinIME.mHandler.editorGeneration()
+                    || settingsValues != Settings.getValues() || requestSerial != mSuggestionRequestSerial)) {
+                callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
+                return;
+            }
+            final SuggestedWords suggestedWords = mSuggest.getSuggestedWords(queryComposer,
+                    context, keyboard, settingsValues.mSettingsValuesForSuggestion,
+                    settingsValues.mAutoCorrectEnabled && (snapshot == null ||
+                            (mConnection.isCursorPositionKnown() && !mConnection.hasSelection())),
+                    inputStyle, sequenceNumber, requestSerial, mSuggestionRequestSerialSupplier, forCommit, generation);
             callback.onGetSuggestedWords(suggestedWords);
         } catch (Exception e) {
-            // better go without suggestions than have the keyboard crash
-            Log.e(TAG, "Error fetching suggested words, using empty words instead", e);
+            // No exception message or editor payload in prediction diagnostics.
+            helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.QUERY_FAILED);
+            Log.w(TAG, "Suggestion query failed");
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());
-            KeyboardSwitcher.getInstance().showToast("Error getting suggestions", true);
         }
     }
 

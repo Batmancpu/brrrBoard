@@ -113,6 +113,27 @@ public class InputAttributesRestartTest {
         }
     }
 
+    @Test public void fullscreenTransitionInvalidatesEditorPolicy() {
+        final EditorInfo info = editor();
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE;
+        final InputAttributes attributes = new InputAttributes(info, false, null);
+        assertTrue(attributes.isSameInputType(info, false));
+        assertFalse(attributes.isSameInputType(info, true));
+    }
+
+    @Test public void ordinaryChatHintsRemainOverridableWithoutEnablingLearning() {
+        final EditorInfo info = editor();
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        info.imeOptions |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        final InputAttributes attributes = new InputAttributes(info, false, null);
+        assertTrue(attributes.mMayOverrideShowingSuggestions);
+        assertFalse(attributes.mShouldShowSuggestions);
+        assertTrue(attributes.mNoLearning);
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+        assertFalse(new InputAttributes(info, false, null).mMayOverrideShowingSuggestions);
+    }
+
     @Test public void appCompletionsAreRestrictedToFullscreenEditors() {
         final EditorInfo info = editor();
         info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE;

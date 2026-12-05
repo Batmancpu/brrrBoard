@@ -223,6 +223,8 @@ public class LatinIME extends InputMethodService implements
     private final Runnable mExpireBackspaceFrame = this::expireBackspaceFrame;
     private final ChatGptVoiceSuggestionStability mSuggestionOrigin = new ChatGptVoiceSuggestionStability();
     private final Runnable mSettleExternalHostEdit = this::settleExternalHostEdit;
+    private long mVisiblePredictionRefreshGeneration = -1L;
+    private final Runnable mRefreshVisiblePredictions = this::refreshVisiblePredictions;
     private long mEditorFocusEpoch;
     private java.util.List<PersonalLearningVault.Entry> mPersonalEntries = java.util.Collections.emptyList();
     private boolean mPersonalFieldEdited;
@@ -727,6 +729,7 @@ public class LatinIME extends InputMethodService implements
                     if (!latinIme.suppressWordSuggestions())
                         latinIme.mInputLogic.performUpdateSuggestionStripAsync(
                                 latinIme.mSettings.getCurrent(), msg.arg1 /* inputStyle */);
+                    else PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.SUPPRESSED);
                     break;
                 case MSG_UPDATE_SHIFT_STATE:
                     latinIme.mKeyboardSwitcher.requestUpdatingShiftState(latinIme.getCurrentAutoCapsState(),
@@ -763,6 +766,13 @@ public class LatinIME extends InputMethodService implements
                     latinIme.onTailBatchInputResultShown(suggestedWords);
                     break;
                 case MSG_RESET_CACHES:
+                    if (!(msg.obj instanceof Long)
+                            || !latinIme.mEditorSessionGeneration.accepts((Long) msg.obj)) break;
+                    // A delayed startup retry must not reset a newly composed word.
+                    if (latinIme.mInputLogic.getComposingLength() > 0) {
+                        latinIme.requestVisiblePredictionRefresh();
+                        break;
+                    }
                     final SettingsValues settingsValues = latinIme.mSettings.getCurrent();
                     if (latinIme.mInputLogic.retryResetCachesAndReturnSuccess(
                             msg.arg1 == ARG1_TRUE /* tryResumeSuggestions */,
@@ -770,6 +780,7 @@ public class LatinIME extends InputMethodService implements
                         // If we were able to reset the caches, then we can reload the keyboard.
                         // Otherwise, we'll do it when we can.
                         latinIme.mKeyboardSwitcher.reloadMainKeyboard();
+                        latinIme.requestVisiblePredictionRefresh();
                     }
                     break;
                 case MSG_WAIT_FOR_DICTIONARY_LOAD:
@@ -789,17 +800,30 @@ public class LatinIME extends InputMethodService implements
         }
 
         public void postUpdateSuggestionStrip(final int inputStyle) {
+            scheduleSuggestionStrip(inputStyle, true);
+        }
+
+        /** A bounded replacement must not renew its own retry allowance. */
+        public void postRecoveredSuggestionStrip(final int inputStyle) {
+            scheduleSuggestionStrip(inputStyle, false);
+        }
+
+        private void scheduleSuggestionStrip(final int inputStyle, final boolean newDemand) {
             final LatinIME ime = getOwnerInstance();
             if (ime == null) return;
+            if (newDemand) ime.mInputLogic.noteOrdinaryPredictionDemand();
             ime.mInputLogic.invalidateSuggestionRequests();
             if (ime.suppressWordSuggestions()) {
                 removeMessages(MSG_UPDATE_SUGGESTION_STRIP);
+                PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.SUPPRESSED);
                 return;
             }
             if (ime.isBackspaceSuggestionHoldActive()) return;
             if (inputStyle == SuggestedWords.INPUT_STYLE_TYPING) {
                 ime.mInputLogic.showImmediateTypedWordIfNeeded(ime.mSettings.getCurrent(),
-                        ime.mSuggestionStripView != null && ime.mSuggestionStripView.hasHeldBackspaceFrame());
+                        ime.mSuggestionStripView != null && (ime.mSuggestionStripView.hasHeldBackspaceFrame()
+                                || (!ime.mSuggestionStripView.hasExclusivePredictionAccessory()
+                                    && !ime.mSuggestionStripView.hasBoundPredictionWords())));
             }
             removeMessages(MSG_UPDATE_SUGGESTION_STRIP);
             // The frame already contains a synchronous prefix-filtered preview.
@@ -840,7 +864,7 @@ public class LatinIME extends InputMethodService implements
         public void postResetCaches(final boolean tryResumeSuggestions, final int remainingTries) {
             removeMessages(MSG_RESET_CACHES);
             sendMessageDelayed(obtainMessage(MSG_RESET_CACHES, tryResumeSuggestions ? 1 : 0,
-                    remainingTries, null), 50); // 50ms debounce delay
+                    remainingTries, editorGeneration()), 50); // 50ms debounce delay
         }
 
         public void postWaitForDictionaryLoad() {
@@ -1483,7 +1507,12 @@ public class LatinIME extends InputMethodService implements
             // focus changed before this callback ran. Only editor UI work is gated.
             final boolean currentDictionaryReady = mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary();
             PointerTracker.setMainDictionaryAvailability(currentDictionaryReady);
-            if (!mEditorSessionGeneration.accepts(generation)) return;
+            if (!mEditorSessionGeneration.accepts(generation)) {
+                // Dictionary readiness belongs to the live facilitator, not
+                // the editor that initiated asynchronous initialization.
+                if (currentDictionaryReady) requestVisiblePredictionRefresh();
+                return;
+            }
             if (mHandler.hasPendingWaitForDictionaryLoad()) {
                 mHandler.cancelWaitForDictionaryLoad();
                 mHandler.postResumeSuggestions(false /* shouldDelay */);
@@ -1983,7 +2012,7 @@ public class LatinIME extends InputMethodService implements
                 editorInfo == null ? null : editorInfo.packageName);
         if (secureEditor && !currentSettingsValues.mIncognitoModeEnabled)
             mInputLogic.clearPendingPrivateLearning();
-        boolean inputTypeChanged = !currentSettingsValues.isSameInputType(editorInfo)
+        boolean inputTypeChanged = !currentSettingsValues.mInputAttributes.isSameInputType(editorInfo, isFullscreenMode())
                 // Two apps can focus identical editor types during an IME
                 // restart. Secure-app membership must be recomputed for each
                 // target package, not inherited from the previous editor.
@@ -2217,6 +2246,7 @@ public class LatinIME extends InputMethodService implements
         // offered again as soon as its keyboard is shown.
         showRecoveredVoiceAccessory();
         scheduleNativeInlineRender();
+        requestVisiblePredictionRefresh();
 
         if (TRACE)
             Debug.startMethodTracing("/data/trace/latinime");
@@ -2236,6 +2266,7 @@ public class LatinIME extends InputMethodService implements
         startCrossWindowBlurListener();
         mLifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
         scheduleNativeInlineRender();
+        requestVisiblePredictionRefresh();
         if (isInputViewShown()) {
             setNavigationBarColor();
             workaroundForHuaweiStatusBarIssue();
@@ -2369,6 +2400,9 @@ public class LatinIME extends InputMethodService implements
                 final var origin = mSuggestionOrigin.noteUnexpectedSelection(oldSelStart, oldSelEnd,
                         newSelStart, newSelEnd, after != null && after.length() == 0,
                         composingSpanStart >= 0 && composingSpanEnd >= composingSpanStart,
+                        newSelStart >= 0 && newSelStart == newSelEnd
+                                && newSelStart == mInputLogic.mConnection.getExpectedSelectionStart()
+                                && newSelEnd == mInputLogic.mConnection.getExpectedSelectionEnd(),
                         android.os.SystemClock.uptimeMillis());
                 hostTextUpdate = origin == ChatGptVoiceSuggestionStability.Origin.HOST_EDIT
                         || origin == ChatGptVoiceSuggestionStability.Origin.EXTERNAL_DICTATION;
@@ -2379,6 +2413,7 @@ public class LatinIME extends InputMethodService implements
                     mHandler.postDelayed(mSettleExternalHostEdit, mSuggestionOrigin.recoveryDelayMillis());
                 } else if (origin == ChatGptVoiceSuggestionStability.Origin.CURSOR) {
                     mHandler.removeCallbacks(mSettleExternalHostEdit);
+                    if (wasSuppressed) requestVisiblePredictionRefresh();
                 }
             } else if (!mSuggestionOrigin.isBoardActive()) {
                 mSuggestionOrigin.noteLocal(ChatGptVoiceSuggestionStability.Origin.CURSOR,
@@ -2706,7 +2741,10 @@ public class LatinIME extends InputMethodService implements
         mInlineProviderViewActive = false;
         if (hadProvider && mSuggestionStripView != null)
             mSuggestionStripView.setExternalSuggestionView(null, false);
-        if (hadProvider) PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.CLOSED, 0);
+        if (hadProvider) {
+            PredictionDiagnostics.inline(PredictionDiagnostics.InlineEvent.CLOSED, 0);
+            requestVisiblePredictionRefresh();
+        }
     }
 
     @Override
@@ -3590,12 +3628,16 @@ public class LatinIME extends InputMethodService implements
         // Dictation-independent credentials come from the Android provider. A
         // delayed dictionary refresh must not evict an active autofill chip.
         if (!AccessoryPriorityPolicy.canReplaceVisible(mInlineProviderViewActive,
-                AccessoryPriorityPolicy.Incoming.WORDS)) return;
+                AccessoryPriorityPolicy.Incoming.WORDS)) {
+            PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.OWNER_BLOCKED);
+            return;
+        }
         // TODO: Modify this when we support suggestions with hard keyboard
         if (!hasSuggestionStripView()) {
             return;
         }
         if (!onEvaluateInputViewShown()) {
+            PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.WINDOW_NOT_READY);
             notePredictionReason("RENDER_NOT_VISIBLE");
             return;
         }
@@ -3622,12 +3664,19 @@ public class LatinIME extends InputMethodService implements
                 // We should clear the contextual strip if there is no suggestion from
                 // dictionaries.
                 || noSuggestionsFromDictionaries) {
-            if (!mOfflineDictation.refreshRecoveryAccessory() && tryShowSmartSnippet()) return;
+            if (!mOfflineDictation.refreshRecoveryAccessory() && tryShowSmartSnippet()) {
+                PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.OWNER_BLOCKED);
+                return;
+            }
             if (mClipboardHistoryManager.hasActiveSmartPaste())
                 mClipboardHistoryManager.updateSmartPasteIntent(cachedSmartPasteSuffix(), smartPasteIsComposing());
             updateBrContextActionAccessory();
             mSuggestionStripView.setSuggestions(suggestedWords,
                     mRichImm.getCurrentSubtype().isRtlSubtype());
+            if (!noSuggestionsFromDictionaries) PredictionDiagnostics.delivery(
+                    mSuggestionStripView.hasExclusivePredictionAccessory()
+                            ? PredictionDiagnostics.Delivery.OWNER_BLOCKED
+                            : PredictionDiagnostics.Delivery.WORDS_BOUND);
             // Auto hide the toolbar if dictionary suggestions are available
             if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);
@@ -4098,6 +4147,47 @@ public class LatinIME extends InputMethodService implements
         return mSuggestionOrigin.shouldSuppress(android.os.SystemClock.uptimeMillis());
     }
 
+    /** Shared event-driven recovery gate; preserve explicit panels, user and
+     * privacy policy, native provider/OTP ownership, swipe and dictation. */
+    public boolean canRefreshVisiblePredictions() {
+        if (mIsDestroyed || !mFrostedWindowVisible || !isInputViewShown()
+                || mSuggestionStripView == null || mInlineProviderViewActive
+                || mClipboardHistoryManager.hasSmartSnippetScene()
+                || mSuggestionStripView.hasExclusivePredictionAccessory()
+                || suppressWordSuggestions() || isBackspaceSuggestionHoldActive()
+                || mInputLogic.isSwipePredictionActive() || getCurrentInputConnection() == null) return false;
+        final SettingsValues values = mSettings.getCurrent();
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        return values != null && editor != null && values.mInputAttributes.isSameInputType(editor, isFullscreenMode())
+                && values.isSuggestionsEnabledPerUserSettings() && values.needsToLookupSuggestions()
+                && !values.isApplicationSpecifiedCompletionsOn()
+                && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)
+                && !mKeyboardSwitcher.isShowingEmojiPalettes() && !mKeyboardSwitcher.isShowingKlipyPalettes()
+                && !mKeyboardSwitcher.isShowingClipboardHistory() && !mKeyboardSwitcher.isShowingAiWritingTools()
+                && !mKeyboardSwitcher.isShowingAccessPointMenu();
+    }
+
+    /** Lifecycle/owner transitions only. No draw-loop or polling callback. */
+    public void requestVisiblePredictionRefresh() {
+        if (mIsDestroyed || !mFrostedWindowVisible) return;
+        final long generation = mEditorSessionGeneration.current();
+        if (mVisiblePredictionRefreshGeneration == generation) return;
+        mHandler.removeCallbacks(mRefreshVisiblePredictions);
+        mVisiblePredictionRefreshGeneration = generation;
+        mHandler.post(mRefreshVisiblePredictions);
+    }
+
+    private void refreshVisiblePredictions() {
+        final long generation = mVisiblePredictionRefreshGeneration;
+        mVisiblePredictionRefreshGeneration = -1L;
+        if (!mEditorSessionGeneration.accepts(generation) || !canRefreshVisiblePredictions()
+                || mHandler.hasPendingUpdateSuggestions() || mHandler.hasPendingResumeSuggestions()
+                || mInputLogic.hasCurrentOrdinaryPredictionRequest()
+                || !mKeyboardSwitcher.restoreSuggestionStripForTyping()) return;
+        PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.RECOVERY_REQUESTED);
+        mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
+    }
+
     private void settleExternalHostEdit() {
         if (mSuggestionOrigin.settleHostEdit(android.os.SystemClock.uptimeMillis())
                 && !mIsDestroyed && isInputViewShown())
@@ -4110,6 +4200,8 @@ public class LatinIME extends InputMethodService implements
         clearContextualRepaste();
         mSuggestionOrigin.resetEditor();
         mHandler.removeCallbacks(mSettleExternalHostEdit);
+        mHandler.removeCallbacks(mRefreshVisiblePredictions);
+        mVisiblePredictionRefreshGeneration = -1L;
         mInputLogic.invalidateSuggestionRequests();
         if (mSuggestionStripView != null) mSuggestionStripView.finishTypingPredictionFrame();
     }

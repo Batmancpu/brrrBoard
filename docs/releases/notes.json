@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Optional compact clipboard layout",
+  "summary": "Prediction lifecycle reliability",
   "changes": [
     {
-      "title": "Clipboard layout",
-      "detail": "Choose Layout 1 (original default) or Layout 2 (single-column, compact recovery access) in Clipboard settings. Both retain the original search key, spacebar and search transitions. Pinned and Recent section labels follow the existing pinned-first preference."
+      "title": "Typing suggestions",
+      "detail": "Refresh ordinary predictions after keyboard reopen, panel return, dictionary readiness and exclusive accessory release; replace abandoned current-editor requests with bounded retries, while rejecting stale candidates."
     },
     {
-      "title": "Voice recovery",
-      "detail": "Layout 2 opens an on-demand scrollable recovery page with transcript preview, paste and dismissal. Idle footer microphone hidden only in compact browse; existing dictation stop/processing and recovery policies remain."
+      "title": "Editor synchronization",
+      "detail": "Separate delayed local caret acknowledgements from inferred dictation, bind delayed cursor-cache retries to the editor generation, and refresh on fullscreen policy changes."
     },
     {
-      "title": "Clipboard reliability",
-      "detail": "Derive the empty message and list visibility together from the current data; preserve the password-only paste explanation."
+      "title": "Prediction processing",
+      "detail": "Decode ordinary words from independent composing snapshots, avoid caching empty or cold next-word results, preserve swipe and protected-field policies, and report content-free delivery and recovery reasons."
     }
   ]
 }

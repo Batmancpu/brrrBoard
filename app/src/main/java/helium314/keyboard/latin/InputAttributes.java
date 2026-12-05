@@ -65,6 +65,7 @@ public final class InputAttributes {
     private final String mOriginalFieldName;
     private final String mOriginalPrivateImeOptions;
     private final int mOriginalContextLayoutIdentity;
+    private final boolean mOriginalFullscreenMode;
 
     public InputAttributes(final EditorInfo editorInfo, final boolean isFullscreenMode,
             final String packageNameForPrivateImeOptions) {
@@ -74,6 +75,7 @@ public final class InputAttributes {
     public InputAttributes(final EditorInfo editorInfo, final boolean isFullscreenMode,
             final String packageNameForPrivateImeOptions, final boolean vaultPrivateEditor) {
         mVaultPrivateEditor = vaultPrivateEditor;
+        mOriginalFullscreenMode = isFullscreenMode;
         mEditorInfo = editorInfo;
         mPackageNameForPrivateImeOptions = packageNameForPrivateImeOptions;
         mBrContext = BrContextPolicy.classify(editorInfo);
@@ -182,6 +184,10 @@ public final class InputAttributes {
 
     public boolean isTypeNull() {
         return InputType.TYPE_NULL == mInputType;
+    }
+
+    public boolean isSameInputType(final EditorInfo editorInfo, final boolean fullscreenMode) {
+        return fullscreenMode == mOriginalFullscreenMode && isSameInputType(editorInfo);
     }
 
     public boolean isSameInputType(final EditorInfo editorInfo) {

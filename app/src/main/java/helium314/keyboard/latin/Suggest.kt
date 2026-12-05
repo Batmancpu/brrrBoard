@@ -73,12 +73,23 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
     fun getSuggestedWords(wordComposer: WordComposer, ngramContext: NgramContext, keyboard: Keyboard,
                           settingsValuesForSuggestion: SettingsValuesForSuggestion, isCorrectionEnabled: Boolean,
                           inputStyle: Int, sequenceNumber: Int, requestSerial: Long,
-                          requestSerialSupplier: LongSupplier?, forCommit: Boolean): SuggestedWords {
+                          requestSerialSupplier: LongSupplier?, forCommit: Boolean): SuggestedWords =
+        getSuggestedWords(wordComposer, ngramContext, keyboard, settingsValuesForSuggestion,
+            isCorrectionEnabled, inputStyle, sequenceNumber, requestSerial, requestSerialSupplier,
+            forCommit, LatinIME.getInstance()?.editorGeneration() ?: -1L)
+
+    fun getSuggestedWords(wordComposer: WordComposer, ngramContext: NgramContext, keyboard: Keyboard,
+                          settingsValuesForSuggestion: SettingsValuesForSuggestion, isCorrectionEnabled: Boolean,
+                          inputStyle: Int, sequenceNumber: Int, requestSerial: Long,
+                          requestSerialSupplier: LongSupplier?, forCommit: Boolean,
+                          requestedEditorGeneration: Long): SuggestedWords {
+        if (requestedEditorGeneration >= 0 &&
+            LatinIME.getInstance()?.editorGeneration() != requestedEditorGeneration)
+            return SuggestedWords.getEmptyInstance()
         // Only content-free timing/counts, and never while an incognito/protected editor is active.
         // The timing covers this entire local candidate generation call, not display latency.
         val values = Settings.getValues()
         val cacheEpoch = nextWordSuggestionsCache.epoch()
-        val requestedEditorGeneration = LatinIME.getInstance()?.editorGeneration() ?: -1L
         val measurable = values != null && values.mInputAttributes.mShouldShowSuggestions
             && EmojiContextEligibility.isEligible(
                 LatinIME.getInstance()?.currentInputEditorInfo, values.mIncognitoModeEnabled)
@@ -570,7 +581,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         }
         val snapshot = NativePredictionSnapshot(Collections.unmodifiableList(ArrayList(newResults)),
             newResults.mIsBeginningOfSentence, newResults.mRawSuggestions?.toList())
-        if (key != null && cacheable()) nextWordSuggestionsCache.put(cacheEpoch, key, snapshot)
+        // Cold or empty results must not mask later available candidates.
+        if (key != null && snapshot.words.isNotEmpty() &&
+            mDictionaryFacilitator.hasAtLeastOneInitializedMainDictionary() && cacheable())
+            nextWordSuggestionsCache.put(cacheEpoch, key, snapshot)
         return snapshot
     }
 

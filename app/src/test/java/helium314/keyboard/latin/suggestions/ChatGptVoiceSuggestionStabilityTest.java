@@ -53,6 +53,16 @@ public final class ChatGptVoiceSuggestionStabilityTest {
         p.noteBoardText(); assertTrue(p.shouldSuppress(100002));
         p.noteLocal(MANUAL,100003); assertFalse(p.shouldSuppress(100003));
     }
+    @Test public void delayedMatchingLocalCaretIsNotInferredDictation() {
+        ChatGptVoiceSuggestionStability p = new ChatGptVoiceSuggestionStability();
+        p.anchor(10,10,true);
+        p.noteLocal(MANUAL,1000);
+        assertEquals(MANUAL,p.noteUnexpectedSelection(10,10,11,11,true,false,true,1400));
+        assertFalse(p.shouldSuppress(1400));
+        assertEquals(HOST_EDIT,p.noteUnexpectedSelection(11,11,15,15,true,true,false,1600));
+        assertTrue(p.shouldSuppress(1600));
+    }
+
     @Test public void resetRevokesEditorAndPrivacyState() {
         p.anchor(2,2,true);
         p.noteUnexpectedSelection(2,2,10,10,true,false,1000);

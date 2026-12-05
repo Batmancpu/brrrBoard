@@ -81,6 +81,24 @@ public final class WordComposer {
         refreshTypedWordCache();
     }
 
+    /** Decoder-only snapshot captured by the UI thread; no shared mutable
+     * combiner, pointer arrays or correction. */
+    public WordComposer snapshotForSuggestions() {
+        final WordComposer copy = new WordComposer();
+        copy.mTypedWordCache = mTypedWordCache.toString();
+        copy.mCodePointSize = mCodePointSize;
+        copy.mCursorPositionWithinWord = mCursorPositionWithinWord;
+        copy.mCapsCount = mCapsCount;
+        copy.mDigitsCount = mDigitsCount;
+        copy.mCapitalizedMode = mCapitalizedMode;
+        copy.mIsOnlyFirstCharCapitalized = mIsOnlyFirstCharCapitalized;
+        copy.mIsResumed = mIsResumed;
+        copy.mIsBatchMode = mIsBatchMode;
+        copy.mRejectedBatchModeSuggestion = mRejectedBatchModeSuggestion;
+        copy.mInputPointers.copy(mInputPointers);
+        return copy;
+    }
+
     public ComposedData getComposedDataSnapshot() {
         return new ComposedData(getInputPointers(), isBatchMode(), mTypedWordCache.toString());
     }

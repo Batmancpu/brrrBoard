@@ -49,10 +49,19 @@ public final class ChatGptVoiceSuggestionStability {
     }
     public Origin noteUnexpectedSelection(int oldStart,int oldEnd,int newStart,int newEnd,
             boolean verifiedEnd,boolean hostComposing,long now) {
+        return noteUnexpectedSelection(oldStart, oldEnd, newStart, newEnd, verifiedEnd, hostComposing, false, now);
+    }
+    public Origin noteUnexpectedSelection(int oldStart,int oldEnd,int newStart,int newEnd,
+            boolean verifiedEnd,boolean hostComposing,boolean matchesExpectedCaret,long now) {
         boolean oldAtEnd = atEnd && caret == oldEnd && oldStart == oldEnd;
         anchor(newStart,newEnd,verifiedEnd);
         if (boardActive && origin == Origin.BOARD_DICTATION) return origin;
         if (lastLocal >= 0 && now >= lastLocal && now-lastLocal < LOCAL_ECHO_MS) return origin;
+        // A delayed local caret acknowledgement with a shortened composing
+        // span is synchronization, not positive evidence of host speech.
+        final boolean localMutation = origin == Origin.MANUAL || origin == Origin.SWIPE || origin == Origin.CLIPBOARD;
+        if (localMutation && matchesExpectedCaret && lastLocal >= 0 && now >= lastLocal
+                && now-lastLocal <= SETTLE_MS) return origin;
         boolean append = oldAtEnd && verifiedEnd && oldEnd >= 0 && newStart == newEnd && newEnd > oldEnd;
         boolean replacement = origin == Origin.EXTERNAL_DICTATION && now < holdUntil && oldAtEnd && verifiedEnd
                 && hostComposing && newStart == newEnd && newEnd >= 0;

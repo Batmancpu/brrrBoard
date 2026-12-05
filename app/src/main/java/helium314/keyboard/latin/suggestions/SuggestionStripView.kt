@@ -320,14 +320,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         setAccessoryMargin(suggestionsChipScroll, inset, symmetric)
     }
 
+    /** Full-row chrome is exclusive; a compact side accessory is not. */
+    fun hasExclusivePredictionAccessory(): Boolean = isExternalSuggestionVisible ||
+        (editorAccessory?.let { it.hasLiveChrome && !it.compact && it.isVisible } == true)
+
+    /** The model's last prefix may still exist after an exclusive view detached
+     * all of the word children. Do not treat that prefix as already rendered. */
+    fun hasBoundPredictionWords(): Boolean = !isExternalSuggestionVisible &&
+        ((suggestionsStrip.isVisible && wordViews.any { it.parent === suggestionsStrip && it.tag is Int }) ||
+            (suggestionsChipScroll.isVisible && suggestionsChipStrip.childCount > 0))
+
     private fun clearClipboardAccessory() {
         val accessory = clipboardAccessory ?: return
+        val wasExclusive = accessory.parent === suggestionsStrip && isExternalSuggestionVisible
         clipboardAccessory = null
         accessory.onAccessoryChanged = null
         if (accessory.parent === suggestionsStrip) isExternalSuggestionVisible = false
         (accessory.parent as? ViewGroup)?.removeView(accessory)
         accessory.retire()
         setPredictionAccessoryMargins(0)
+        if (wasExclusive) getLatinIME()?.requestVisiblePredictionRefresh()
     }
 
     private fun moveClipboardToCompact() {
@@ -561,6 +573,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     fun clearEditorAccessory() {
         val accessory = editorAccessory ?: return
+        val wasExclusive = !accessory.compact && accessory.isVisible
         editorAccessory = null
         editorAccessoryLabel = 0
         editorAccessoryDeadline = 0L
@@ -574,6 +587,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         suggestionsMiddleContainer.removeView(accessory)
         accessory.retire()
         updateSuggestionContainersVisibility(!toolbarContainer.isVisible)
+        if (wasExclusive) getLatinIME()?.requestVisiblePredictionRefresh()
     }
 
     private fun updateCompactAccessory(show: Boolean) {

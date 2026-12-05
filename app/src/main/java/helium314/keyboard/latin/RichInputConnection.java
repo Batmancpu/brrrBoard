@@ -1122,7 +1122,8 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             return NgramContext.EMPTY_PREV_WORDS_INFO;
         }
         final CharSequence prev = getTextBeforeCursor(NUM_CHARS_TO_GET_BEFORE_CURSOR, 0);
-        if (DEBUG_PREVIOUS_TEXT && null != prev) {
+        if (prev == null) return NgramContext.EMPTY_PREV_WORDS_INFO;
+        if (DEBUG_PREVIOUS_TEXT) {
             final int checkLength = NUM_CHARS_TO_GET_BEFORE_CURSOR - 1;
             final String reference = prev.length() <= checkLength ? prev.toString()
                     : prev.subSequence(prev.length() - checkLength, prev.length()).toString();

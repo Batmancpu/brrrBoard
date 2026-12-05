@@ -1271,6 +1271,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private void setMainKeyboardFrame(
             @NonNull final SettingsValues settingsValues,
             @NonNull final KeyboardSwitchState toggleState) {
+        final boolean returningToTyping = isShowingEmojiPalettes() || isShowingKlipyPalettes()
+                || isShowingClipboardHistory() || isShowingAiWritingTools() || isShowingAccessPointMenu()
+                || (mStripContainer != null && mStripContainer.getVisibility() != View.VISIBLE);
         final int visibility = isImeSuppressedByHardwareKeyboard(settingsValues, toggleState) ? View.GONE
                 : View.VISIBLE;
         final boolean klipySearchActive = mKlipyPalettesView != null && mKlipyPalettesView.isSearchMode();
@@ -1320,6 +1323,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         updatePersistentEmojiRow();
         logTypingListenerInvariant("KeyboardSwitcher.setMainKeyboardFrame", false /* logWhenOk */);
         mLatinIME.scheduleNativeInlineRender();
+        if (returningToTyping && stripVisibility == View.VISIBLE && visibility == View.VISIBLE)
+            mLatinIME.requestVisiblePredictionRefresh();
     }
 
     // Implements {@link KeyboardState.SwitchActions}.

@@ -12,7 +12,8 @@ public final class PredictionDiagnostics {
     public enum InlineEvent { REQUEST, REQUEST_BLOCKED, REQUEST_FAILED, REQUEST_CREATED,
         RESPONSE_BLOCKED, RESPONSE_EMPTY, RESPONSE_ACCEPTED, WAIT_VIEW, WAIT_PANEL,
         INFLATE_STARTED, INFLATE_OK, INFLATE_NULL, INFLATE_FAILED, INFLATE_UNAVAILABLE, CLOSED }
-    public enum Delivery { REQUESTED, NOT_ELIGIBLE, SUPPRESSED, STALE, EMPTY, DELIVERED }
+    public enum Delivery { REQUESTED, NOT_ELIGIBLE, SUPPRESSED, STALE, EMPTY, DELIVERED,
+        COMPUTED, QUERY_FAILED, RECOVERY_REQUESTED, OWNER_BLOCKED, WORDS_BOUND, WINDOW_NOT_READY }
     private static final int LIMIT = 48;
     private static final ArrayDeque<String> events = new ArrayDeque<>(LIMIT);
     private static final Map<String,String> last = new HashMap<>();
