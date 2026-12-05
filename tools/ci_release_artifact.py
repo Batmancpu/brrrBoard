@@ -21,7 +21,7 @@ def check(directory, operation, run, attempt, source, version, mode):
     directory = Path(directory)
     if not all(re.fullmatch(r"[1-9][0-9]*", n) for n in (run, attempt, version)):
         raise ValueError("Invalid run, attempt or version")
-    if not re.fullmatch(r"[a-f0-9]{40}", source) or mode not in ("ultra", "unbundled"):
+    if not re.fullmatch(r"[a-f0-9]{40}", source) or mode not in ("fluid_pro", "unbundled"):
         raise ValueError("Invalid source or model mode")
     expected = set(PAYLOADS)
     if operation == "verify":

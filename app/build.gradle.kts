@@ -46,7 +46,7 @@ plugins {
 android {
     compileSdk = 36
 
-    // The Ultra pack is optional, but if manually bundled its ONNX weights
+    // The Fluid Pro pack is optional, but if manually bundled its ONNX weights
     // should be read directly from APK assets rather than inflated at runtime.
     androidResources {
         noCompress += "onnx"

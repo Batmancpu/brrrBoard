@@ -39,6 +39,15 @@ class VoiceModelStorageCompatibilityTest {
         }
     }
 
+    @Test fun fluidProManifestPinsExactSizeAndUniqueMigrationId() {
+        val pack = FluidProVoiceModelManifest.pack
+        assertEquals(727_877_572L, pack.assets.sumOf { it.size })
+        assertEquals(4, pack.assets.size)
+        assertTrue(pack.assets.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
+        assertTrue(FluidProVoiceModelManifest.retiredPacks.none { it.id == pack.id })
+        assertEquals(2, FluidProVoiceModelManifest.retiredPacks.size)
+    }
+
     @Test fun retireLegacyRequiresReplacement() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val legacy = VoiceModelPack("test-legacy-retire","unused",listOf(VoiceModelAsset("encoder.onnx",4L,"unused")))
@@ -46,6 +55,8 @@ class VoiceModelStorageCompatibilityTest {
         val oldDirs = listOf(File(context.applicationContext.noBackupFilesDir,legacy.modelDir),
             File(context.createDeviceProtectedStorageContext().noBackupFilesDir,legacy.modelDir)).distinct()
         val replacement = File(context.applicationContext.noBackupFilesDir,ultra.modelDir)
+        val unrelated = File(context.applicationContext.noBackupFilesDir,"test-unrelated-keep")
+        unrelated.writeText("must survive")
         assertFalse(context.applicationContext.isDeviceProtectedStorage)
         fun stage(dir: File,pack: VoiceModelPack) {
             dir.mkdirs()
@@ -60,7 +71,8 @@ class VoiceModelStorageCompatibilityTest {
             assertTrue(VoiceModelInstaller.retireLegacyAfterReplacement(context,ultra,legacy))
             assertTrue(oldDirs.none { it.exists() })
             assertTrue(VoiceModelInstaller.isInstalled(context,ultra))
-        } finally { oldDirs.forEach { it.deleteRecursively() }; replacement.deleteRecursively() }
+            assertEquals("must survive", unrelated.readText())
+        } finally { oldDirs.forEach { it.deleteRecursively() }; replacement.deleteRecursively(); unrelated.delete() }
     }
 
 }

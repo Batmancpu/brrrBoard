@@ -4,29 +4,28 @@ package helium314.keyboard.latin.voice
 import android.content.Context
 import helium314.keyboard.latin.utils.prefs
 
-/** Selects only verified on-device packs; default to Ultra when it is installed. */
+/** One normal ASR model. The old packs remain usable only until migration succeeds. */
 internal object VoiceModelChoice {
     const val PREFERENCE_KEY = "brr_active_offline_voice_model_v1"
-    private const val SELECTED_110M = VoiceModelManifest.ID
-    private const val SELECTED_ULTRA = UltraVoiceModelManifest.ID
+    @Volatile private var fluidFailedThisProcess = false
 
-    fun installed(context: Context): List<VoiceModelPack> = buildList(2) {
-        if (VoiceModelInstaller.isInstalled(context, UltraVoiceModelManifest.pack))
-            add(UltraVoiceModelManifest.pack)
-        if (VoiceModelInstaller.isInstalled(context, VoiceModelManifest.pack))
-            add(VoiceModelManifest.pack)
-    }
+    fun installed(context: Context): List<VoiceModelPack> =
+        (listOf(FluidProVoiceModelManifest.pack) + FluidProVoiceModelManifest.retiredPacks)
+            .filter { VoiceModelInstaller.isInstalled(context, it) }
 
-    /** Always prefer verified Ultra; legacy is migration-only until Ultra exists. */
     fun active(context: Context): VoiceModelPack? {
         val available = installed(context)
-        return available.firstOrNull { it.id == SELECTED_ULTRA }
-            ?: available.firstOrNull { it.id == SELECTED_110M }
+        return available.firstOrNull { it.id == FluidProVoiceModelManifest.ID && !fluidFailedThisProcess }
+            ?: available.firstOrNull { it.id != FluidProVoiceModelManifest.ID }
+    }
+
+    fun noteInitializationFailure(pack: VoiceModelPack) {
+        if (pack.id == FluidProVoiceModelManifest.ID) fluidFailedThisProcess = true
     }
 
     fun select(context: Context, pack: VoiceModelPack): Boolean {
-        if (!VoiceModelInstaller.isInstalled(context, pack)) return false
-        if (pack.id != SELECTED_ULTRA) return false
+        if (pack.id != FluidProVoiceModelManifest.ID || !VoiceModelInstaller.isInstalled(context, pack)) return false
+        fluidFailedThisProcess = false
         context.prefs().edit().putString(PREFERENCE_KEY, pack.id).apply()
         return true
     }

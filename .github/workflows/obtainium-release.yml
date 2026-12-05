@@ -19,8 +19,8 @@ on:
       - '.github/actions/**'
   workflow_dispatch:
     inputs:
-      bundle_ultra_model:
-        description: 'Include the pinned Parakeet Ultra 0.6B model (about 640 MiB)'
+      bundle_fluid_pro_model:
+        description: 'Explicitly include the pinned Fluid Speech Pro INT8 model (727.88 MB)'
         type: boolean
         required: true
         default: false
@@ -40,8 +40,9 @@ jobs:
     outputs:
       product_changed: ${{ steps.scope.outputs.product_changed }}
       release_base: ${{ steps.scope.outputs.release_base }}
-      bundle_ultra: ${{ steps.scope.outputs.bundle_ultra }}
+      bundle_fluid_pro: ${{ steps.scope.outputs.bundle_fluid_pro }}
       model_mode: ${{ steps.scope.outputs.model_mode }}
+      bootstrap_fluid_pro: ${{ steps.scope.outputs.bootstrap_fluid_pro }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,13 +54,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUEST_ULTRA: ${{ inputs.bundle_ultra_model }}
+          REQUEST_FLUID_PRO: ${{ inputs.bundle_fluid_pro_model }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/preflight-releases.json"
+          bootstrap_tag="$(python3 tools/fluid_pro_release_policy.py "$RUNNER_TEMP/preflight-releases.json")"
           last_signed_tag="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft == false and .prerelease == false and any(.assets[]?; .name == "brrBoard.apk" and (.digest // "" | startswith("sha256:"))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))' \
-            | sort -V | tail -n 1)"
+            --jq '.[] | select(.draft == false and .prerelease == false and any(.assets[]?; .name == "brrBoard.apk" and (.digest // "" | startswith("sha256:"))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))' \
+            | grep -Fvx "v1.0.$GITHUB_RUN_NUMBER" | sort -V | tail -n 1)"
           test -n "$last_signed_tag"
           release_base="$(git rev-parse --verify "refs/tags/$last_signed_tag^{commit}")"
           git merge-base --is-ancestor "$release_base" "$GITHUB_SHA"
@@ -68,7 +71,7 @@ jobs:
           shipped_changes="$(sed '/^app\/src\/test\//d; /^app\/src\/androidTest\//d' <<< "$changed_files")"
           product_changed=false
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ||
-             grep -Eq '^(app/|buildSrc/|gradle/|tools/make-emoji-keys/|tools/fetch-board-|tools/prepare-ultra-voice-pack\.sh$|tools/audit_public_apk\.py$|tools/verify_clean_dictionary_assets\.py$|tools/clean_dictionary_assets\.json$|tools/verify-(voice-model|gtcrn|brrclean|voice-endpoints)-packaging\.sh$|tools/ci_release_artifact\.py$|\.github/workflows/|\.github/actions/|\.gitmodules$|build.gradle.kts$|settings.gradle(\.kts)?$|gradle.properties$|gradlew(\.bat)?$)' <<< "$shipped_changes"; then
+             grep -Eq '^(app/|buildSrc/|gradle/|tools/make-emoji-keys/|tools/fetch-board-|tools/prepare-fluid-pro-voice-pack\.sh$|tools/offline-fluid-pro-voice-model\.lock$|tools/fluid_pro_release_policy\.py$|tools/verify-bundled-fluid-pro-voice-model\.sh$|tools/voice/smoke_fluid_pro\.py$|tools/audit_public_apk\.py$|tools/verify_clean_dictionary_assets\.py$|tools/clean_dictionary_assets\.json$|tools/verify-(voice-model|gtcrn|brrclean|voice-endpoints)-packaging\.sh$|tools/ci_release_artifact\.py$|\.github/workflows/|\.github/actions/|\.gitmodules$|build.gradle.kts$|settings.gradle(\.kts)?$|gradle.properties$|gradlew(\.bat)?$)' <<< "$shipped_changes"; then
             product_changed=true
           else
             echo "No shipped application or release infrastructure inputs changed; signing/publication will be skipped."
@@ -78,15 +81,22 @@ jobs:
             echo "::error::Update cumulative release notes against the last published source."
             exit 1
           fi
-          bundle_ultra=false
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REQUEST_ULTRA" == true ]]; then
-            bundle_ultra=true
+          bundle_fluid_pro=false
+          bootstrap_fluid_pro=false
+          # The owner-authorized migration is consumed only by the immutable bootstrap release.
+          # A rerun of its own tag must still verify the identical bundled artifact mode.
+          if [[ -z "$bootstrap_tag" || "$bootstrap_tag" == "v1.0.$GITHUB_RUN_NUMBER" ]]; then
+            bundle_fluid_pro=true
+            bootstrap_fluid_pro=true
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REQUEST_FLUID_PRO" == true ]]; then
+            bundle_fluid_pro=true
           fi
           # Yashthetic 69 was consumed by v1.0.378; never reactivate.
           model_mode=unbundled
-          if [[ "$bundle_ultra" == true ]]; then model_mode=ultra; fi
+          if [[ "$bundle_fluid_pro" == true ]]; then model_mode=fluid_pro; fi
+          echo "bootstrap_fluid_pro=$bootstrap_fluid_pro" >> "$GITHUB_OUTPUT"
           echo "product_changed=$product_changed" >> "$GITHUB_OUTPUT"
-          echo "bundle_ultra=$bundle_ultra" >> "$GITHUB_OUTPUT"
+          echo "bundle_fluid_pro=$bundle_fluid_pro" >> "$GITHUB_OUTPUT"
           echo "model_mode=$model_mode" >> "$GITHUB_OUTPUT"
 
   verify:
@@ -187,8 +197,10 @@ jobs:
         run: python3 -m unittest discover -s tools -p 'test_bundled_voice_contract.py' -v
       - name: Verify private offline voice processing and stable mic routing
         run: python3 -m unittest discover -s tools -p 'test_offline_voice_contract.py' -v
-      - name: Verify optional voice models stay opt-in
-        run: python3 -m unittest discover -s tools -p 'test_ultra_voice_packaging.py' -v
+      - name: Verify one-time Fluid Pro and explicit subsequent packaging
+        run: |
+          python3 -m unittest discover -s tools -p 'test_fluid_pro_voice_packaging.py' -v
+          python3 -m unittest discover -s tools -p 'test_fluid_pro_release_policy.py' -v
       - name: Replay native English tap fixtures with the reviewed overlay
         shell: bash
         run: |
@@ -278,9 +290,16 @@ jobs:
         run: bash tools/fetch-board-brrclean.sh
       - name: Fetch and verify adaptive voice models
         run: bash tools/fetch-board-voice-endpoints.sh
-      - name: Bundle pinned Parakeet Ultra only when explicitly requested
-        if: needs.preflight.outputs.bundle_ultra == 'true'
-        run: bash tools/prepare-ultra-voice-pack.sh
+      - name: Stage pinned Fluid Pro only for bootstrap or explicit re-bundling
+        if: needs.preflight.outputs.bundle_fluid_pro == 'true'
+        run: bash tools/prepare-fluid-pro-voice-pack.sh
+      - name: Execute Fluid Pro with pinned Sherpa-ONNX CPU runtime
+        if: needs.preflight.outputs.bundle_fluid_pro == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fluid-pro-smoke"
+          "$RUNNER_TEMP/fluid-pro-smoke/bin/pip" install --disable-pip-version-check sherpa-onnx==2.0.2 'numpy<3'
+          command -v espeak-ng >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng)
+          "$RUNNER_TEMP/fluid-pro-smoke/bin/python" tools/voice/smoke_fluid_pro.py app/src/main/assets/voice-model/fluid-speech-pro-int8
       - name: Assemble offline Version History from signed GitHub releases
         shell: bash
         env:
@@ -378,6 +397,7 @@ jobs:
       contents: write
     env:
       BUNDLE_MODE: ${{ needs.preflight.outputs.model_mode }}
+      BOOTSTRAP_FLUID_PRO: ${{ needs.preflight.outputs.bootstrap_fluid_pro }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -407,7 +427,7 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          last_run="$(jq -r '.[][] | select(.draft == false and .prerelease == false and any(.assets[]?; .name == "brrBoard.apk") and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$")) | split(".") | last' "$RUNNER_TEMP/releases.json" | sort -n | tail -n 1)"
+          last_run="$(jq -r '.[][] | select(.draft == false and .prerelease == false and any(.assets[]?; .name == "brrBoard.apk") and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$")) | split(".") | last' "$RUNNER_TEMP/releases.json" | sort -n | tail -n 1)"
           test -n "$last_run"
           if (( last_run >= GITHUB_RUN_NUMBER )); then
             echo "::error::Stale version: dispatch a new run, preserving any explicit model request."
@@ -515,14 +535,22 @@ jobs:
         run: |
           set -euo pipefail
           version="1.0.$GITHUB_RUN_NUMBER"
-          model_note='No Parakeet model weights in this update; retains the previously installed verified private model.'
-          if [[ "$BUNDLE_MODE" == ultra ]]; then
-            model_note='Includes SHA-256-verified Parakeet Ultra 0.6B INT8 for offline dictation; no legacy 110M weights.'
+          model_note='No ASR model weights in this update; retains the previously installed verified private Fluid Pro model.'
+          release_title="brrBoard Obtainium $version"
+          if [[ "$BUNDLE_MODE" == fluid_pro ]]; then
+            model_note='Includes SHA-256-verified Fluid Speech Pro by FluidVoice, optimized INT8 compute, for offline dictation. No legacy Parakeet ASR weights.'
+          fi
+          if [[ "$BOOTSTRAP_FLUID_PRO" == true ]]; then
+            [[ "$BUNDLE_MODE" == fluid_pro ]]
+            release_title='BRR board fluid pro engine'
           fi
           notes="$RUNNER_TEMP/brr-release-input/release-notes.md"
           printf '\n%s\nThe 535 KB GTCRN denoising model is bundled permanently in this APK; no audio is uploaded or model fetched at runtime.\nAPK SHA-256: %s.\n' "$model_note" "$SHA256" >> "$notes"
+          if [[ "$BOOTSTRAP_FLUID_PRO" == true ]]; then
+            printf '\n%s\n' '<!-- brrboard-fluid-pro-bootstrap-v1 -->' >> "$notes"
+          fi
           gh release create "v$version" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "brrBoard Obtainium $version" --latest --notes-file "$notes"
+            --title "$release_title" --latest --notes-file "$notes"
       - name: Verify published APK from GitHub
         shell: bash
         env:
@@ -533,6 +561,10 @@ jobs:
           tag="v1.0.$GITHUB_RUN_NUMBER"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/published.json"
           jq -e --arg sha "$GITHUB_SHA" '.draft == false and .prerelease == false and .target_commitish == $sha and ([.assets[] | select(.name == "brrBoard.apk")] | length == 1)' "$RUNNER_TEMP/published.json" >/dev/null
+          if [[ "$BOOTSTRAP_FLUID_PRO" == true ]]; then
+            jq -s '.' "$RUNNER_TEMP/published.json" > "$RUNNER_TEMP/bootstrap-verified.json"
+            test "$(python3 tools/fluid_pro_release_policy.py "$RUNNER_TEMP/bootstrap-verified.json")" = "$tag"
+          fi
           expected="$(jq -er '.assets[] | select(.name == "brrBoard.apk") | .digest' "$RUNNER_TEMP/published.json")"
           [[ "$expected" =~ ^sha256:[0-9a-f]{64}$ ]]
           jq -er '.body' "$RUNNER_TEMP/published.json" | grep -F "APK SHA-256: ${expected#sha256:}." >/dev/null

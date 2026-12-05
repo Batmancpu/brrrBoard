@@ -49,7 +49,7 @@ import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.voice.VoiceModelInstaller
 import helium314.keyboard.latin.voice.VoiceModelChoice
-import helium314.keyboard.latin.voice.UltraVoiceModelManifest
+import helium314.keyboard.latin.voice.FluidProVoiceModelManifest
 import helium314.keyboard.latin.voice.VoiceModelPack
 import helium314.keyboard.latin.voice.VoiceNoiseChoice
 import helium314.keyboard.latin.voice.VoiceGesturePreferences
@@ -218,16 +218,16 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
     var refresh by remember { mutableIntStateOf(0) }
     var installed by remember { mutableStateOf<List<VoiceModelPack>>(emptyList()) }
     var selected by remember { mutableStateOf<VoiceModelPack?>(null) }
-    var ultraBundled by remember { mutableStateOf(false) }
+    var fluidBundled by remember { mutableStateOf(false) }
     var modelStateLoaded by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(refresh) {
         val snapshot = withContext(Dispatchers.IO) {
             val available = VoiceModelChoice.installed(ctx)
-            Triple(available, available.firstOrNull(), VoiceModelInstaller.hasBundled(ctx, UltraVoiceModelManifest.pack))
+            Triple(available, VoiceModelChoice.active(ctx), VoiceModelInstaller.hasBundled(ctx, FluidProVoiceModelManifest.pack))
         }
         installed = snapshot.first
         selected = snapshot.second
-        ultraBundled = snapshot.third
+        fluidBundled = snapshot.third
         modelStateLoaded = true
     }
     val scope = rememberCoroutineScope()
@@ -251,7 +251,7 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                     Text(selected?.let { "Keyboard model: ${modelTitle(it)}" }
                         ?: if (modelStateLoaded) "No verified offline model is installed" else "Checking installed models…",
                         style = MaterialTheme.typography.titleMedium)
-                    Text("Ultra is preferred. A legacy installed model remains usable until Ultra is available; after successful Ultra recognition unused 110M files are removed. No model is downloaded by the keyboard.",
+                    Text("Fluid Speech Pro is the default. Old Parakeet weights are retained only until a complete Fluid Pro dictation has a verified delivery receipt, then removed from private model storage. No model is downloaded by the keyboard.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -260,15 +260,19 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
             Text("Offline models", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
             if (installed.isEmpty()) {
-                Text("Voice models stay in private app storage. Lightweight updates do not bundle model weights.",
+                Text("Voice models stay in private app storage. If Fluid Pro is missing, install the signed BRR board fluid pro engine bootstrap release first, open brrBoard, then update. Lightweight updates do not bundle model weights.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                installed.filter { it.id == UltraVoiceModelManifest.ID }.forEach { pack ->
+                if (installed.none { it.id == FluidProVoiceModelManifest.ID }) {
+                    Text("Legacy migration fallback only. Install the signed Fluid Pro bootstrap before the next lightweight update.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                installed.filter { it.id == FluidProVoiceModelManifest.ID }.forEach { pack ->
                     VoiceModelOption(
                         title = modelTitle(pack),
-                        summary = if (pack.id == UltraVoiceModelManifest.ID)
-                            "Default · highest-capacity · more memory and slower first load"
+                        summary = if (pack.id == FluidProVoiceModelManifest.ID)
+                            "Default · optimized INT8 · 727.88 MB · offline"
                         else "Compact · lower memory and quicker first load",
                         selected = selected?.id == pack.id,
                         onClick = {
@@ -285,9 +289,9 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
             Text("Voice recovery", style = MaterialTheme.typography.titleMedium)
             Text("Interrupted dictation can be recovered explicitly from authenticated, encrypted on-device audio for up to 24 hours, subject to privacy and expiry checks. Recovery never auto-sends.", style = MaterialTheme.typography.bodySmall)
             installMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            if (ultraBundled && UltraVoiceModelManifest.pack !in installed) {
+            if (fluidBundled && FluidProVoiceModelManifest.pack !in installed) {
                 Button(onClick = {
-                    val pack = UltraVoiceModelManifest.pack
+                    val pack = FluidProVoiceModelManifest.pack
                     if (installingModel != null) return@Button
                     installingModel = pack.id
                     installMessage = "Verifying and installing ${modelTitle(pack)}… keep brrBoard open."
@@ -442,4 +446,8 @@ private fun VoiceModelOption(
 }
 
 private fun modelTitle(pack: VoiceModelPack): String =
-    if (pack.id == UltraVoiceModelManifest.ID) "Parakeet Ultra 0.6B" else "Parakeet 110M"
+    when (pack.id) {
+        FluidProVoiceModelManifest.ID -> "Fluid Speech Pro INT8"
+        helium314.keyboard.latin.voice.UltraVoiceModelManifest.ID -> "Parakeet Ultra (migration fallback)"
+        else -> "Parakeet 110M (migration fallback)"
+    }

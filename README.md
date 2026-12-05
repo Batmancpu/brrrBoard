@@ -39,10 +39,10 @@ Choose **OG Frosted Glass**, **iOS Clear**, or **iOS Tinted**. The suggestion st
 
 <picture>
   <source media="(max-width: 640px)" srcset="art/brand/mangoloads/voice-signal-mobile.webp">
-  <img src="art/brand/mangoloads/voice-signal.webp" width="100%" alt="Offline English dictation with Parakeet and optional brrClean microphone noise reduction.">
+  <img src="art/brand/mangoloads/voice-signal.webp" width="100%" alt="Offline English dictation with Fluid Speech Pro and optional brrClean microphone noise reduction.">
 </picture>
 
-Tap the mic to start and tap again to finish, or hold it while speaking. brrBoard keeps listening across short processing batches, so you can dictate a paragraph. **Parakeet Ultra 0.6B** handles recognition on the phone. An installed **Parakeet 110M** serves as a smaller fallback when Ultra is unavailable.
+Tap the mic to start and tap again to finish, or hold it while speaking. brrBoard keeps listening across short processing batches, so you can dictate a paragraph. **Fluid Speech Pro by FluidVoice**, optimized INT8 (727.88 MB), handles recognition on the phone. Previously installed Parakeet models are retained only until a complete replacement dictation has been delivered and verified.
 
 **brrClean** handles background noise locally. **Silero VAD** detects speech, and **Smart Turn** helps the keyboard decide whether a pause ends a phrase. If an app loses your dictation, a recovery card can offer it again for up to one minute in eligible fields with clipboard history enabled. That copy lives in memory.
 
@@ -51,7 +51,7 @@ Voice requires an installed model. Standard APK updates reuse the verified model
 <details>
 <summary>Get the offline speech model</summary>
 
-On a fresh installation, start with the [signed Ultra model edition](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.378). Open brrBoard, let **Voice** finish preparing the model, then install the latest signed APK over it. If you already use a newer version without a model, use a model-inclusive release with a higher version when available. Uninstalling clears private data. brrBoard never downloads speech weights in the background.
+On a fresh installation, find **BRR board fluid pro engine** in [signed releases](https://github.com/Batmancpu/brrrBoard/releases). Install its APK, open brrBoard and let **Voice** finish preparing the model, then install the latest signed APK over it. If you already use a newer version without the model, a newer explicitly model-inclusive release is required; do not uninstall or clear data to force a downgrade. The keyboard never downloads speech weights. The Obtainium title filter must also allow the special bootstrap title (see [Obtainium setup](docs/OBTAINIUM.md)).
 
 </details>
 

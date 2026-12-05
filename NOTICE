@@ -48,3 +48,9 @@ Gandhinagar (CC BY 4.0). Dataset revisions and terms for derived assets are
 recorded in app/src/main/assets/licenses/br-offline-context.txt.
 
 Footer icons (modified for brrBoard): Material Symbols Rounded sentiment_satisfied fill, Google, Apache-2.0, and Phosphor Icons microphone-fill and sunglasses-fill, MIT. Original pinned SVGs and modification details: docs/licenses/footer-icons/README.md. Full notices and licenses are included in app/src/main/assets/licenses/footer-icons.txt.
+
+Fluid Speech Pro by FluidVoice (CC BY 4.0), https://huggingface.co/FluidVoice-Labs/fluid-speech-pro .
+Post-trained from Moondream Parakeet Ultra and NVIDIA Parakeet TDT 0.6B v3.
+Dictate Keyboard Android repack (INT8 compute and self-contained ONNX),
+https://github.com/DevEmperor/DictateKeyboard/commit/8a6a686f94d2ca35e5de8103d30be7e76f98cab1 .
+Model weights unchanged by this brrBoard integration. License: https://creativecommons.org/licenses/by/4.0/legalcode .

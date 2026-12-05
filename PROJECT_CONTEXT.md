@@ -1,5 +1,9 @@
 # brrBoard — active project context
 
+## 2026-12-05 — Fluid Pro migration source candidate (verification pending)
+Owner GO: migrate from Ultra to Fluid Speech Pro optimized INT8, exactly 727,877,572 bytes, source catalog 8a6a686f94d2ca35e5de8103d30be7e76f98cab1. Preserve all current data and auxiliary models. Obsolete Ultra and 110M private pack cleanup only after a successful complete settled delivery. One signed bootstrap APK titled BRR board fluid pro engine, future pushes unbundled; explicit re-bundle only. Native CPU smoke and exact one-time release metadata policy are in the production gate. Added tools/voice/benchmark_fluid_pro_pair.py for matched English/Indian English/Roman Hinglish WER and latency; actual matched corpus and physical device results remain pending. No physical performance or CI pass claimed at this checkpoint.
+
+
 Snapshot: 2026-12-01. Read with [AGENTS.md](AGENTS.md). Entries and statuses below describe observed checkpoints, not claims about future main or the installed phone. Re-fetch before acting.
 
 ## 2026-12-01 — BRR-B05-VOICE-20261201 / BRR-B05-C01-20261201 (v1.0.438 published; physical acceptance pending)

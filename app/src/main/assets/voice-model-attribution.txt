@@ -33,3 +33,14 @@ offline dictation across lightweight APK updates. See
 tools/offline-ultra-voice-model.lock.
 
 Adaptive speech batching: Silero VAD v6.2.3 (MIT; Silero Team), Smart Turn v3.2 CPU INT8 (BSD-2-Clause; Daily). Model sources: https://github.com/snakers4/silero-vad ; https://huggingface.co/pipecat-ai/smart-turn-v3 . Whisper feature extraction adapted from Marmalade (MIT), blob 437b863cb8fb18fee5be78162030325f0dcfeda2; see source and bundled licenses.
+
+Active recognition model: Fluid Speech Pro by FluidVoice
+https://huggingface.co/FluidVoice-Labs/fluid-speech-pro (CC BY 4.0).
+Derived from Moondream Parakeet Ultra and NVIDIA Parakeet TDT 0.6B v3.
+Dictate Keyboard repack: original trained weights unchanged, MatMulNBits INT8
+compute (accuracy_level 4), self-contained ONNX files; source catalog commit
+8a6a686f94d2ca35e5de8103d30be7e76f98cab1.
+https://github.com/DevEmperor/DictateKeyboard/releases/tag/whisper-models-v1
+The one-time bootstrap includes the four pinned model assets. Later updates
+reuse the verified private copy. Earlier Parakeet entries above are historical
+migration attribution, not normal bundled models. No runtime downloads.

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.StatFs
 import android.os.UserManager
+import android.util.AtomicFile
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -27,13 +28,13 @@ internal object VoiceModelInstaller {
         private set
     private val progressByModel = ConcurrentHashMap<String, Progress>()
 
-    fun modelDir(context: Context): File = modelDir(context, UltraVoiceModelManifest.pack)
+    fun modelDir(context: Context): File = modelDir(context, FluidProVoiceModelManifest.pack)
     fun modelDir(context: Context, pack: VoiceModelPack): File {
         val directories = modelDirectories(context, pack)
         return directories.firstOrNull { isInstalledAt(it, pack) } ?: directories.first()
     }
 
-    fun isInstalled(context: Context): Boolean = isInstalled(context, UltraVoiceModelManifest.pack)
+    fun isInstalled(context: Context): Boolean = isInstalled(context, FluidProVoiceModelManifest.pack)
 
     fun isInstalled(context: Context, pack: VoiceModelPack): Boolean {
         return modelDirectories(context, pack).any { isInstalledAt(it, pack) }
@@ -62,12 +63,12 @@ internal object VoiceModelInstaller {
         return directories.distinctBy { it.absolutePath }
     }
 
-    /** Called only after actual native Ultra recognition; preserve the legacy
+    /** Called only after actual native replacement recognition and verified delivery; preserve the legacy
      * pack when replacement verification fails or credential storage is locked. */
     @Synchronized
     internal fun retireLegacyAfterReplacement(context: Context,
-        replacement: VoiceModelPack = UltraVoiceModelManifest.pack,
-        legacy: VoiceModelPack = VoiceModelManifest.pack): Boolean {
+        replacement: VoiceModelPack = FluidProVoiceModelManifest.pack,
+        legacy: VoiceModelPack = UltraVoiceModelManifest.pack): Boolean {
         if (replacement.id == legacy.id || !isInstalled(context,replacement)) return false
         val user = context.getSystemService(UserManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && user?.isUserUnlocked != true) return false
@@ -95,6 +96,65 @@ internal object VoiceModelInstaller {
         }.getOrDefault(false)
     }
 
+    private const val DELIVERY_MARKER = ".delivery-verified-v1"
+
+    /** Persist only a content-free migration receipt after the settled native result. */
+    @Synchronized
+    internal fun confirmFluidDeliveryAndRetire(context: Context): Boolean {
+        val pack = FluidProVoiceModelManifest.pack
+        if (!isInstalled(context, pack)) return false
+        val receipt = AtomicFile(File(modelDir(context, pack), DELIVERY_MARKER))
+        val saved = runCatching {
+            val stream = receipt.startWrite()
+            try {
+                stream.write("verified delivery v1\n".toByteArray(Charsets.UTF_8))
+                receipt.finishWrite(stream)
+            } catch (error: Exception) {
+                receipt.failWrite(stream)
+                throw error
+            }
+        }.isSuccess
+        return saved && retireObsoleteAsrPacks(context)
+    }
+
+    /** After process death resume only previously authorized, verified private ASR cleanup. */
+    @Synchronized
+    internal fun resumeVerifiedRetirement(context: Context): Boolean {
+        val pack = FluidProVoiceModelManifest.pack
+        if (!isInstalled(context, pack)) return false
+        val receipt = File(modelDir(context, pack), DELIVERY_MARKER)
+        val confirmed = runCatching {
+            receipt.isFile && receipt.length() <= 64 && receipt.readText() == "verified delivery v1\n"
+        }.getOrDefault(false)
+        return confirmed && retireObsoleteAsrPacks(context)
+    }
+
+    /** Only known ASR packs and known staging files; never touch other model families or user data. */
+    @Synchronized
+    private fun retireObsoleteAsrPacks(context: Context): Boolean {
+        val replacement = FluidProVoiceModelManifest.pack
+        if (!isInstalled(context, replacement)) return false
+        val outcomes = FluidProVoiceModelManifest.retiredPacks.map { old ->
+            retireLegacyAfterReplacement(context, replacement, old)
+        }
+        return outcomes.all { it }
+    }
+
+    /** The installer owns these exact names. Refuse to remove unknown files or follow links. */
+    private fun clearStagedPack(dir: File, pack: VoiceModelPack): Boolean {
+        if (!dir.exists()) return true
+        return runCatching {
+            val parent = requireNotNull(dir.parentFile)
+            check(dir.isDirectory && dir.canonicalFile == File(parent.canonicalFile, dir.name))
+            val allowed = (pack.assets.map { it.name } + listOf(".verified-${pack.id}", DELIVERY_MARKER,
+                "$DELIVERY_MARKER.bak", "$DELIVERY_MARKER.new")).toSet()
+            val children = requireNotNull(dir.listFiles())
+            check(children.all { child -> child.name in allowed && child.isFile &&
+                child.canonicalFile == File(dir.canonicalFile, child.name) })
+            children.all { it.delete() } && dir.delete()
+        }.getOrDefault(false)
+    }
+
     fun hasBundled(context: Context, pack: VoiceModelPack): Boolean {
         if (pack.assets.isEmpty()) return false
         return runCatching {
@@ -104,7 +164,7 @@ internal object VoiceModelInstaller {
     }
 
     @Synchronized
-    fun installBundledIfPresent(context: Context): Boolean = installBundledIfPresent(context, UltraVoiceModelManifest.pack)
+    fun installBundledIfPresent(context: Context): Boolean = installBundledIfPresent(context, FluidProVoiceModelManifest.pack)
 
     /** Installs model assets only when this app update explicitly contains them. */
     @Synchronized
@@ -130,7 +190,7 @@ internal object VoiceModelInstaller {
             return false
         }
         val stage = File(parent, ".installing-${pack.id}")
-        if (stage.exists() && !stage.deleteRecursively()) {
+        if (!clearStagedPack(stage, pack)) {
             setProgress(pack, InstallState.FAILED, 0)
             return false
         }
@@ -166,26 +226,26 @@ internal object VoiceModelInstaller {
                 completedBytes += asset.size
             }
             File(stage, ".verified-${pack.id}").writeText("verified v1\n")
-            if (destination.exists()) destination.deleteRecursively()
+            require(clearStagedPack(destination, pack)) { "Unknown or inaccessible model files; preserving them" }
             require(stage.renameTo(destination)) { "Could not activate the offline voice model" }
             val ready = isInstalled(context, pack)
             setProgress(pack, if (ready) InstallState.READY else InstallState.FAILED, if (ready) 100 else 0)
             return ready
         } catch (_: Exception) {
-            stage.deleteRecursively()
+            clearStagedPack(stage, pack)
             setProgress(pack, InstallState.FAILED, 0)
             return false
         }
     }
 
     fun progress(pack: VoiceModelPack): Progress = progressByModel[pack.id]
-        ?: if (pack.id == UltraVoiceModelManifest.ID) Progress(installState, installPercent)
+        ?: if (pack.id == FluidProVoiceModelManifest.ID) Progress(installState, installPercent)
         else Progress(InstallState.NOT_INSTALLED, 0)
 
     private fun setProgress(pack: VoiceModelPack, state: InstallState, percent: Int) {
         val safePercent = percent.coerceIn(0, 100)
         progressByModel[pack.id] = Progress(state, safePercent)
-        if (pack.id == UltraVoiceModelManifest.ID) {
+        if (pack.id == FluidProVoiceModelManifest.ID) {
             installState = state
             installPercent = safePercent
         }

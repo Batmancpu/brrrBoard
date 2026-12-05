@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets
 
 /**
  * Single-use, opt-in, offline native GTCRN crash check. The real keyboard
- * microphone/Parakeet path is NEVER changed or touched by this probe.
+ * microphone/ASR path is NEVER changed or touched by this probe.
  *
  * Persist only fixed protocol codes and a timestamp in noBackupFilesDir.
  * No microphone, typing, transcript, app, contact, trace or exception message

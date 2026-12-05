@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible arm64 voice runtime for the privately hosted brrBoard Parakeet engine.
+# Reproducible arm64 voice runtime for the privately hosted brrBoard offline ASR engine.
 # Native libraries are not checked into Git; the GitHub Actions build verifies their hashes.
 set -euo pipefail
 

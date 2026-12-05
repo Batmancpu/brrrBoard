@@ -22,7 +22,7 @@ import java.util.concurrent.Future
  */
 internal class OfflineVoiceEngine(
     private val context: Context,
-    private val modelPack: VoiceModelPack = UltraVoiceModelManifest.pack,
+    private val modelPack: VoiceModelPack = FluidProVoiceModelManifest.pack,
 ) {
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread({
@@ -120,15 +120,22 @@ internal class OfflineVoiceEngine(
             }
             if (!request.isCancelled) {
                 handler.post { if (!request.isCancelled) callback(result) }
-                // A successful nonblank Ultra decode proves the replacement can run.
-                // Post the transcript first; deletion never runs on the UI/audio thread.
-                if (!legacyRetired && modelPack.id == UltraVoiceModelManifest.ID && !result.getOrNull().isNullOrBlank()) {
-                    legacyRetired = VoiceModelInstaller.retireLegacyAfterReplacement(context)
-                }
+                // Do not retire the previous ASR until the final editor receipt is verified.
             }
             scheduleIdleUnload()
         }
         return request
+    }
+
+    /** Called only by the settled, complete delivery path; do not delete on a partial/cancelled decode. */
+    fun onVerifiedDelivery() {
+        if (modelPack.id != FluidProVoiceModelManifest.ID) return
+        worker.execute {
+            if (!legacyRetired) {
+                legacyRetired = VoiceModelInstaller.confirmFluidDeliveryAndRetire(context)
+                if (legacyRetired) VoiceModelChoice.select(context, modelPack)
+            }
+        }
     }
 
     /** Defer unloading while a native decode is active; release runs on the same worker. */
@@ -162,7 +169,11 @@ internal class OfflineVoiceEngine(
             ),
         )
         VoiceSessionCrashTrail.note(context, "ASR_LOADING")
-        return OfflineRecognizer(config = config).also {
+        val created = try { OfflineRecognizer(config = config) } catch (failure: Throwable) {
+            VoiceModelChoice.noteInitializationFailure(modelPack)
+            throw failure
+        }
+        return created.also {
             recognizer = it
             lastUsedAt = SystemClock.elapsedRealtime()
             VoiceSessionCrashTrail.note(context, "ASR_READY")
@@ -173,9 +184,9 @@ internal class OfflineVoiceEngine(
         private const val IDLE_UNLOAD_MS = 90_000L
         private val instances = HashMap<String, OfflineVoiceEngine>()
 
-        /** Keyboard dictation prefers installed Ultra and unloads stale model workers. */
+        /** Keyboard dictation prefers Fluid Pro and unloads stale model workers. */
         fun shared(context: Context): OfflineVoiceEngine = forKeyboard(
-            context, VoiceModelChoice.active(context) ?: UltraVoiceModelManifest.pack)
+            context, VoiceModelChoice.active(context) ?: FluidProVoiceModelManifest.pack)
 
         @Synchronized
         fun forKeyboard(context: Context, modelPack: VoiceModelPack): OfflineVoiceEngine {

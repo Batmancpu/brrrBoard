@@ -18,7 +18,7 @@ class ArtifactContractTest(unittest.TestCase):
         check(self.d, "verify", *self.identity)
 
     def test_identity_mismatches(self):
-        for i, value in enumerate(["124", "2", "b" * 40, "458", "ultra"]):
+        for i, value in enumerate(["124", "2", "b" * 40, "458", "fluid_pro"]):
             wrong = self.identity.copy()
             wrong[i] = value
             with self.subTest(i=i), self.assertRaises(ValueError):

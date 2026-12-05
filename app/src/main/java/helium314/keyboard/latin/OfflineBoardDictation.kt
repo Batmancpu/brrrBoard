@@ -165,7 +165,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         val pipeline = PrivateVoiceStreamingPipeline(ime, selectedEngine,
             VoiceNoiseChoice.selected(ime), onDone = { result ->
             if (generation == id) {
-                if (phase == Phase.DECODING) onTranscriptionCompleted(result, id, connection, incompleteBatch)
+                if (phase == Phase.DECODING) onTranscriptionCompleted(result, id, connection, incompleteBatch, selectedEngine)
                 else if (result.isFailure) fail(R.string.board_voice_offline_failed)
             }
         }, onPartialText = { partial ->
@@ -262,7 +262,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     }
 
     private fun onTranscriptionCompleted(answer: Result<String>, id: Long,
-                                         connection: InputConnection, incomplete: Boolean = false) {
+                                         connection: InputConnection, incomplete: Boolean, engine: OfflineVoiceEngine) {
             if (id != generation || phase != Phase.DECODING) return
             VoiceStopMetrics.resultReady()
             val validEditor = sameEditor(connection)
@@ -338,6 +338,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                         return
                     }
                     val send = settled && shouldSend && checks == 2 && sameEditor(connection)
+                    if (settled && !partialResult) engine.onVerifiedDelivery()
                     finish(OfflineDictationExit.OTHER, successful = settled && !partialResult, completeText = phrase)
                     if (partialResult) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
                     else if (!settled) statusFooter?.showDictationError(R.string.board_voice_recovery_uncertain)

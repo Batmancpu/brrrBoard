@@ -110,6 +110,10 @@ object TransitionDiagnostics {
         if (BuildConfig.COMPATIBILITY_EDITION) appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health_unavailable=${it.javaClass.simpleName}" })
         appendLine("Draw gaps are app traversal intervals, NOT physical display FPS.")
         appendLine("Fields: shown/alpha_percent@left,top,width,height; hideS/hideD=native key suppression.")
+        val activeAsr = helium314.keyboard.latin.voice.VoiceModelChoice.active(context)
+        val asrInstall = helium314.keyboard.latin.voice.VoiceModelInstaller.progress(
+            helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
+        appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${asrInstall.state} percent=${asrInstall.percent}")
         appendLine("--- latest voice timing (RAM only; -1 = unavailable) ---")
         val stop = helium314.keyboard.latin.voice.VoiceStopMetrics.snapshot()
         val voice = helium314.keyboard.latin.voice.VoiceDenoiseMetrics.snapshot()

@@ -36,7 +36,7 @@ internal object VoiceModelManifest {
     const val MODEL_LICENSE = "CC-BY-4.0 (NVIDIA); sherpa-onnx ONNX export Apache-2.0"
 }
 
-/** Official sherpa-onnx maintainer INT8 TDT 0.6B export, test-only side-by-side profile. */
+/** Historical installed ASR pack, retained solely for verified migration and temporary fallback. */
 internal object UltraVoiceModelManifest {
     const val ID = "parakeet-ultra-0.6b-int8-test-v1"
     const val ASSET_DIR = "voice-model/parakeet-ultra-0.6b-int8"
@@ -48,4 +48,19 @@ internal object UltraVoiceModelManifest {
         VoiceModelAsset("tokens.txt", 93_939L, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
     )
     val pack = VoiceModelPack(ID, ASSET_DIR, assets)
+}
+
+/** Fluid Speech Pro by FluidVoice: Dictate's self-contained INT8 compute TDT export. */
+internal object FluidProVoiceModelManifest {
+    const val ID = "fluid-speech-pro-int8-v1"
+    const val ASSET_DIR = "voice-model/fluid-speech-pro-int8"
+    const val MODEL_LICENSE = "CC-BY-4.0 (FluidVoice/Moondream/NVIDIA)"
+    val assets = listOf(
+        VoiceModelAsset("encoder.onnx", 674_000_326L, "fe24c491cea76d0ebc51895677366bf302a5175c4210c397788da91790681878"),
+        VoiceModelAsset("decoder.onnx", 47_234_001L, "d13b4731d9c85f95cdd7a19bf1ccd1c9ed287a9f5830cdb365cd1db8ca699687"),
+        VoiceModelAsset("joiner.onnx", 6_549_306L, "021aabcc9c2ab64cbe7ad8611640d84ccd4b69a89f70f06a047a92c8e675acf3"),
+        VoiceModelAsset("tokens.txt", 93_939L, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+    )
+    val pack = VoiceModelPack(ID, ASSET_DIR, assets)
+    val retiredPacks = listOf(UltraVoiceModelManifest.pack, VoiceModelManifest.pack)
 }

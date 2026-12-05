@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Voice-reactive dictation with automatic silence stop",
+  "summary": "Fluid Speech Pro offline engine migration",
   "changes": [
     {
-      "title": "Speech-reactive microphone",
-      "detail": "Offline recording glow now follows live audio amplitude with a deeper ruby palette, faster smoothing and bounded glass updates. Processing retains a distinct teal pulse."
+      "title": "Fluid Speech Pro INT8",
+      "detail": "Switches the normal offline dictation recognizer to the Android-optimized Fluid Speech Pro by FluidVoice, with 727,877,572 bytes of checksum-pinned ASR weights and the existing Sherpa-ONNX CPU runtime."
     },
     {
-      "title": "Recording countdowns",
-      "detail": "The 170-second recording limit is unchanged. The existing Cancel area displays the final 30 seconds, amber in the final ten and red in the final three. Twenty seconds of confirmed silence triggers normal Stop, with only the final five seconds displayed; resumed speech or uncertain detection withdraws the silence warning."
+      "title": "Safe private model migration",
+      "detail": "The first complete Fluid Pro dictation with settled editor delivery permits cleanup of the known obsolete Parakeet Ultra and 110M model files in private application storage. User data, auxiliary voice models, BR Brain and recovery remain intact."
     },
     {
-      "title": "Dictation safety",
-      "detail": "Both automatic endpoints preserve normal transactional finalization and recovery without triggering auto-send. Capture, silence evidence and UI timers are session-scoped; the final PCM frame stays within the existing buffer and recovery limits."
+      "title": "One-time bootstrap release",
+      "detail": "This signed model-inclusive update installs Fluid Pro locally; future automatic updates reuse the installed model without bundling its weights. No network permission or runtime download is added."
     }
   ]
 }

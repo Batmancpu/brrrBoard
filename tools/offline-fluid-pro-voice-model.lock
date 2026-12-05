@@ -1,0 +1,7 @@
+# Fluid Speech Pro by FluidVoice, CC-BY-4.0. Dictate Keyboard INT8 compute, self-contained ONNX.
+# source catalog commit 8a6a686f94d2ca35e5de8103d30be7e76f98cab1
+# source filename|APK asset filename|bytes|sha256
+fluid-speech-pro-encoder.int8.onnx|encoder.onnx|674000326|fe24c491cea76d0ebc51895677366bf302a5175c4210c397788da91790681878
+fluid-speech-pro-decoder.int8.onnx|decoder.onnx|47234001|d13b4731d9c85f95cdd7a19bf1ccd1c9ed287a9f5830cdb365cd1db8ca699687
+fluid-speech-pro-joiner.int8.onnx|joiner.onnx|6549306|021aabcc9c2ab64cbe7ad8611640d84ccd4b69a89f70f06a047a92c8e675acf3
+fluid-speech-pro-tokens.txt|tokens.txt|93939|d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d

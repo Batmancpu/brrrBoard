@@ -37,6 +37,8 @@ class VoiceModelPackagingTest(unittest.TestCase):
 
     def test_accidental_weight_file_is_rejected(self):
         self.check_apk({"assets/voice-model/parakeet-tdt-110m-en/encoder.onnx": b"weights"}, 1)
+        self.check_apk({"assets/voice-model/parakeet-ultra-0.6b-int8/encoder.onnx": b"weights"}, 1)
+        self.check_apk({"assets/voice-model/fluid-speech-pro-int8/encoder.onnx": b"weights"}, 1)
 
     def test_model_weights_outside_expected_directory_are_rejected(self):
         self.check_apk({"assets/another-model/encoder.onnx": b"weights"}, 1)

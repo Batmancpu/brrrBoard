@@ -23,7 +23,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.voice.VoiceModelInstaller
+import helium314.keyboard.latin.voice.VoiceModelChoice
 import java.util.Locale
 import helium314.keyboard.latin.utils.Log
 
@@ -82,7 +82,7 @@ internal class InlineDictation(private val ime: LatinIME) {
         ime.onBoardDictationLifecycle(true)
         generation++
         val currentGeneration = generation
-        val backup = if (VoiceModelInstaller.isInstalled(ime)) HybridVoiceBackup(
+        val backup = if (VoiceModelChoice.active(ime) != null) HybridVoiceBackup(
             ime, footer, connection,
         ) { phrase ->
             if (generation == currentGeneration && isOriginalEditor(connection, editor)) {

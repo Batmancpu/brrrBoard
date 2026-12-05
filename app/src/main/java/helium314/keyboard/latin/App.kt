@@ -17,7 +17,7 @@ import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.upgradeToolbarPrefs
 import helium314.keyboard.latin.voice.VoiceModelInstaller
-import helium314.keyboard.latin.voice.UltraVoiceModelManifest
+import helium314.keyboard.latin.voice.FluidProVoiceModelManifest
 import helium314.keyboard.latin.voice.PrivateVoiceCacheCleanup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,11 +60,13 @@ class App : Application() {
 
         // An optional manual bootstrap release carries ASR weights. Regular updates
         // reuse the verified private noBackup copy without packaging it again.
-        // Only the main process may extract the large optional Ultra bootstrap.
+        // Only the main process may extract the large optional Fluid Pro bootstrap.
         // Isolated denoiser processes must not race the same staging directory.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName() == packageName) {
             scope.launch(Dispatchers.IO) {
-                VoiceModelInstaller.installBundledIfPresent(this@App, UltraVoiceModelManifest.pack)
+                if (VoiceModelInstaller.installBundledIfPresent(this@App, FluidProVoiceModelManifest.pack)) {
+                    VoiceModelInstaller.resumeVerifiedRetirement(this@App)
+                }
             }
         }
 
