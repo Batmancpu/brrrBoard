@@ -1,22 +1,18 @@
 {
   "schema": 1,
-  "summary": "Clipboard, toolbar and dictation reliability",
+  "summary": "Recovery and toolbar interaction refinement",
   "changes": [
     {
-      "title": "Clipboard",
-      "detail": "Hide empty recovery, compact recovery cards, prevent scrolling text overlapping recovery, retain one ordinary clear action and preserve password-only paste."
+      "title": "Voice recovery",
+      "detail": "Require an actual accepted and verified host receipt before reporting manual recovered-text insertion success; no automatic retry."
     },
     {
       "title": "Toolbar",
-      "detail": "Include the shared footer extension in the scroll range so the final tools can be fully revealed."
+      "detail": "Use the real visible scroll viewport in drag edge speed calculations and stop stale drag callbacks."
     },
     {
-      "title": "Dictation",
-      "detail": "Allow one transient readback mismatch while still requiring two consecutive exact observations; ambiguous delivery is never retried. Revalidate an unknown cached caret using two live absolute host readings before starting dictation."
-    },
-    {
-      "title": "Settings",
-      "detail": "Reuse unchanged toolbar typography during recomposition without changing the visual theme. Compose ordinary preference groups lazily rather than rendering every group as one large list item."
+      "title": "Clipboard",
+      "detail": "Avoid redundant initial recovery binding before history preparation."
     }
   ]
 }

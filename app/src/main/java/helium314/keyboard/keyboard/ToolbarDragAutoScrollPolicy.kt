@@ -15,6 +15,16 @@ internal object ToolbarDragAutoScrollPolicy {
         }
     }
 
+    fun penetration(pointer: Float, viewportExtent: Int, edgePx: Float, direction: Int): Float {
+        val edge = edgePx.coerceAtLeast(1f)
+        val distance = when {
+            direction < 0 -> edge - pointer
+            direction > 0 -> pointer - (viewportExtent - edge)
+            else -> 0f
+        }
+        return (distance / edge).coerceIn(0f, 1f)
+    }
+
     fun frameStepPx(density: Float, penetration: Float): Int {
         val fraction = penetration.coerceIn(0f, 1f)
         return ((3f + 5f * fraction) * density.coerceAtLeast(0.1f))

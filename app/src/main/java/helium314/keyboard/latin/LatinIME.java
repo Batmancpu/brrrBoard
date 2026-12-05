@@ -3335,9 +3335,17 @@ public class LatinIME extends InputMethodService implements
     public boolean insertRecoveredVoiceText(final String text) {
         if (text == null || text.isEmpty() || !isInputViewShown()
                 || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return false;
+        final InputConnection connection = getCurrentInputConnection();
+        final long epoch = editorGeneration();
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        if (connection == null || start < 0 || end < 0) return false;
+        mInputLogic.mConnection.resetVoiceCommitReceipt();
         noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.CLIPBOARD);
         onPrivateVoiceTextInput(text);
-        return true;
+        // Explicit recovery is not successful merely because dispatch returned.
+        // Never retry an uncertain insertion, and leave the recovery item available.
+        return voiceCommitVerified(text, connection, epoch, Math.min(start, end));
     }
 
     /** Editing receipts exclude additional contextual credential/structured destinations. */

@@ -631,7 +631,6 @@ class ClipboardHistoryView @JvmOverloads constructor(
         initialize()
         historyManager.setVoiceRecoveryChangeListener(::refreshRecoveredTranscriptSection)
         getLatinIme()?.scanSavedVoiceAudio()
-        refreshRecoveredTranscriptSection()
         val settings = Settings.getInstance()
         setupHeader(settings.current.mColors)
         setupUndoBar(settings.current.mColors)

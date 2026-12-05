@@ -65,17 +65,18 @@ class AccessPointMenuView @JvmOverloads constructor(
     private val dragAutoScroll = object : Runnable {
         override fun run() {
             val direction = dragAutoScrollDirection
-            if (direction == 0 || !scroll.isLaidOut || grid.width <= 0) return
+            if (direction == 0 || !isShown || !scroll.isLaidOut || grid.width <= 0) {
+                stopDragAutoScroll()
+                return
+            }
             val maxScroll = (grid.height - scroll.height + scroll.paddingTop + scroll.paddingBottom)
                 .coerceAtLeast(0)
             val edge = (48f * resources.displayMetrics.density).coerceAtLeast(1f)
-            val penetration = if (direction < 0) {
-                (edge - dragAutoScrollY).coerceIn(0f, edge)
-            } else {
-                (dragAutoScrollY - (scroll.height - edge)).coerceIn(0f, edge)
-            }
+            val viewportHeight = scroll.height - scroll.paddingTop - scroll.paddingBottom
+            val penetration = ToolbarDragAutoScrollPolicy.penetration(
+                dragAutoScrollY, viewportHeight, edge, direction)
             val frameStep = ToolbarDragAutoScrollPolicy.frameStepPx(
-                resources.displayMetrics.density, penetration / edge)
+                resources.displayMetrics.density, penetration)
             val nextScroll = (scroll.scrollY + direction * frameStep).coerceIn(0, maxScroll)
             if (nextScroll == scroll.scrollY) {
                 stopDragAutoScroll()
@@ -149,6 +150,7 @@ class AccessPointMenuView @JvmOverloads constructor(
     }
 
     fun populateMenu() {
+        stopDragAutoScroll()
         grid.removeAllViews()
         scroll.scrollTo(0, 0)
         val colors = Settings.getValues().mColors
