@@ -16,22 +16,36 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /** A session-owned, volatile scalar. No recording copies, logging, or persistence. */
-class VoiceVisualMeter {
+class VoiceVisualMeter(private val responsive: Boolean = false) {
     @Volatile private var amplitude=0f
     @Volatile private var updated=0L
-    fun accept(bytes:ByteArray,count:Int) {
+    // Capture-thread-only bounded noise estimate. No per-frame buffer or model.
+    private var noiseFloor=.002f
+    fun accept(bytes:ByteArray,count:Int): Boolean {
         val end=minOf(bytes.size,count)
         var i=0; var sum=0.0; var n=0
         while(i+1<end) {
             val sample=((bytes[i].toInt() and 255) or (bytes[i+1].toInt() shl 8))/32768f
             sum+=sample*sample; n++; i+=8
         }
-        if(n>0) {
-            amplitude=(sqrt(sum/n).toFloat()*5f).coerceIn(0f,1f)
+        if(n<=0) return false
+        val rms=sqrt(sum/n).toFloat()
+        if (!responsive) {
+            amplitude=(rms*5f).coerceIn(0f,1f)
             updated=SystemClock.uptimeMillis()
+            return rms>.008f
         }
+        // Adapt slowly and only in quiet frames; normal words cannot train the
+        // floor upward and make the glow insensitive to the next syllable.
+        if(rms < .008f) noiseFloor=(noiseFloor+.025f*(rms-noiseFloor)).coerceIn(.001f,.006f)
+        val above=(rms-noiseFloor*1.4f).coerceAtLeast(0f)
+        amplitude=sqrt((above/.11f).coerceIn(0f,1f))
+        updated=SystemClock.uptimeMillis()
+        // A raw tail that might be speech vetoes auto-stop until VAD catches up.
+        return rms > maxOf(.008f, noiseFloor*3f)
     }
-    fun value(now:Long):Float = amplitude*exp(-((now-updated-120L).coerceAtLeast(0L).toFloat()/160f))
+    fun value(now:Long):Float = amplitude*exp(-((now-updated-(if(responsive)80L else 120L))
+        .coerceAtLeast(0L).toFloat()/(if(responsive)120f else 160f)))
 }
 
 /** Local optical emission only; the real microphone and privacy badge stay above it. */
@@ -53,7 +67,7 @@ internal class RubyMicAura(private val context:Context) {
         if(w==width&&h==height&&dark==isDark&&harmony==redHarmony&&processing==isProcessing&&fallbackShader!=null)return
         w=width;h=height;dark=isDark;harmony=redHarmony;processing=isProcessing
         val c=if(processing) FooterIndicatorPolicy.processingTint(dark) else RubyVoicePalette.ink(dark,harmony)
-        val core=if(processing) 0xffa0faff.toInt() else 0xffffb0a0.toInt()
+        val core=if(processing) 0xff75c8d5.toInt() else 0xffb54a60.toInt()
         fallbackShader=RadialGradient(0f,0f,1f,intArrayOf(core,c, c and 0xffffff),
             floatArrayOf(0f,.32f,1f),Shader.TileMode.CLAMP)
         fallback.shader=fallbackShader
@@ -63,7 +77,7 @@ internal class RubyMicAura(private val context:Context) {
     }
     fun update(level:Float,breath:Float,fade:Float) {
         energy=level.coerceIn(0f,1f);phase=breath;opacity=fade.coerceIn(0f,1f)
-        val strength=opacity*(.35f+.65f*energy)*(if(dark) 1f else .72f)
+        val strength=opacity*(if(processing) .35f+.65f*energy else .17f+.83f*energy)*(if(dark) 1f else .72f)
         paint.alpha=(255*strength).roundToInt()
         fallback.alpha=(55*strength).roundToInt()
         val d=context.resources.displayMetrics.density
@@ -100,12 +114,12 @@ internal class RubyMicAura(private val context:Context) {
                 float d=max(0.0,min(min(body,cradle),min(stem,base)));
                 float halo=exp(-d*d/(20.0+30.0*energy));
                 float wave=0.5+0.5*sin(atan(p.y,p.x)+phase*6.283);
-                float3 ruby=mix(float3(0.65,0.08,0.22),float3(1.0,0.32,0.38),wave);
-                ruby=mix(ruby,float3(0.94,0.27,0.20),harmony*0.25);
+                float3 ruby=mix(float3(0.30,0.035,0.13),float3(0.76,0.13,0.30),wave*0.5+0.5*energy);
+                ruby=mix(ruby,float3(0.70,0.14,0.19),harmony*0.25);
                 float core=exp(-d*d/5.0);
-                float3 cyan=mix(float3(0.02,0.62,0.85),float3(0.17,0.93,1.0),wave);
-                float3 rgb=mix(ruby,float3(1.0,0.69,0.63),core*0.60);
-                rgb=mix(rgb,mix(cyan,float3(0.63,0.98,1.0),core*0.60),processing);
+                float3 cyan=mix(float3(0.035,0.38,0.48),float3(0.15,0.71,0.79),wave);
+                float3 rgb=mix(ruby,float3(0.79,0.25,0.35),core*0.55);
+                rgb=mix(rgb,mix(cyan,float3(0.46,0.78,0.84),core*0.60),processing);
                 float a=halo*(0.10+0.13*energy)+core*0.18;
                 return half4(half3(rgb*a),half(a));
             }

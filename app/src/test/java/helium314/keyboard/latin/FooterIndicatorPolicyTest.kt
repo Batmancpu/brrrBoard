@@ -36,8 +36,8 @@ class FooterIndicatorPolicyTest {
     }
 
     @Test fun cyanProcessingIsDistinctFromBlueRecordingAndRedLegacy() {
-        assertEquals(0xFF25DFFF.toInt(), FooterIndicatorPolicy.processingTint(true))
-        assertEquals(0xFF0085A2.toInt(), FooterIndicatorPolicy.processingTint(false))
+        assertEquals(0xFF42B7CE.toInt(), FooterIndicatorPolicy.processingTint(true))
+        assertEquals(0xFF08758B.toInt(), FooterIndicatorPolicy.processingTint(false))
         for (dark in listOf(false, true)) {
             val processing = FooterIndicatorPolicy.processingTint(dark)
             assertEquals(0xFF, processing ushr 24)

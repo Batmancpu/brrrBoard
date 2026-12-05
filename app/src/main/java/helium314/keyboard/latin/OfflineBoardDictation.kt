@@ -53,6 +53,38 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     private var observedCompositionEnd = -1
     private var generation = 0L
     private var settlement: Runnable? = null
+    private var countdown: Runnable? = null
+
+    private fun clearCountdown() {
+        countdown?.let { ime.mHandler.removeCallbacks(it) }
+        countdown = null
+        footer?.setVoiceCountdown(null)
+    }
+
+    private fun startCountdown(session: Long) {
+        clearCountdown()
+        val task = object : Runnable {
+            override fun run() {
+                if (generation != session || phase != Phase.CAPTURING || countdown !== this) return
+                val deadline = source?.captureDeadlineElapsedMs ?: 0L
+                val now = android.os.SystemClock.elapsedRealtime()
+                val quiet = streaming?.silenceRemainingMs(now)
+                if (deadline > 0L) {
+                    footer?.setVoiceCountdown(VoiceCountdownPolicy.warning(deadline - now, quiet))
+                    if (quiet == 0L) {
+                        // Automatic endpointing is a normal non-destructive Stop.
+                        // Never auto-send because a timer, rather than the user, stopped capture.
+                        autoSendOnComplete = false
+                        stop()
+                        return
+                    }
+                }
+                ime.mHandler.postDelayed(this, 200L)
+            }
+        }
+        countdown = task
+        task.run()
+    }
     private var recognizedIncomplete = true
     private var rejectedPcmBytes = 0L
 
@@ -143,7 +175,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             }
         }, onIncomplete = {
             if (generation == id) incompleteBatch = true
-        })
+        }, detectSilence = true)
         streaming = pipeline
         phase = Phase.STARTING
         ime.onBoardDictationLifecycle(true)
@@ -152,7 +184,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         currentFooter.clearDictationError()
         currentFooter.showDictationStatus(R.string.board_voice_starting)
         currentFooter.setDictationCancelAvailable(true, offline = true)
-        val meter=VoiceVisualMeter()
+        val meter=VoiceVisualMeter(responsive = true)
         currentFooter.installVoiceMeter(meter)
         val firstPcm = java.util.concurrent.atomic.AtomicBoolean(false)
         val rejected = java.util.concurrent.atomic.AtomicLong(0L)
@@ -166,6 +198,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                         phase = Phase.CAPTURING
                         footer?.showDictationActive(true, offline = true)
                         footer?.showDictationStatus(R.string.board_voice_offline_listening)
+                        startCountdown(id)
                     }
                 }
             },
@@ -176,7 +209,8 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                 }
             },
             onPcmFrame = { bytes, count ->
-                meter.accept(bytes,count)
+                val audible = meter.accept(bytes,count)
+                pipeline.noteCapturedAudio(count, audible)
                 if (count > 0 && firstPcm.compareAndSet(false, true))
                     helium314.keyboard.latin.voice.VoiceDenoiseMetrics.microphoneStarted(
                         android.os.SystemClock.elapsedRealtime() - requestedAt)
@@ -199,6 +233,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             Phase.IDLE, Phase.DECODING, Phase.FINALIZING, Phase.VERIFYING -> return
             Phase.STARTING, Phase.CAPTURING -> {
                 phase = Phase.DECODING
+                clearCountdown()
                 VoiceStopMetrics.stop()
                 source?.stop()
             }
@@ -208,6 +243,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     private fun finishCapture() {
         if (phase == Phase.CAPTURING) {
             // The 170s recording cap is a normal end, not a discarded take.
+            autoSendOnComplete = false
             phase = Phase.DECODING
             VoiceStopMetrics.stop()
         }
@@ -216,6 +252,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             cancel()
             return
         }
+        clearCountdown()
         footer?.showDictationProcessing(offline = true)
         VoiceStopMetrics.captureReleased()
         VoiceSessionCrashTrail.note(ime, "MIC_CAPTURE_STOPPED")
@@ -347,6 +384,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         val session = generation
         settlement?.let { ime.mHandler.removeCallbacks(it) }
         settlement = null
+        clearCountdown()
         generation++ // Revoke asynchronous ownership before stopping workers.
         val explicitDiscard = OfflineDictationFeedbackPolicy.showDiscard(reason, wasActive)
         source?.close() // Stop requesting microphone frames before touching a possibly dead editor.

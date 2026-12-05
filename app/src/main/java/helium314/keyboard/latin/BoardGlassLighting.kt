@@ -359,6 +359,6 @@ class BoardGlassLighting(private val host: RoundedKeyboardFrameView) {
 
 object RubyVoicePalette {
     fun ink(dark:Boolean,harmony:Boolean=false,accent:Int=0):Int = if(dark) {
-        if(harmony) { if(Color.red(accent)>Color.blue(accent)) 0xffff827d.toInt() else 0xffff597f.toInt() } else 0xffff6579.toInt()
-    } else if(harmony) { if(Color.red(accent)>Color.blue(accent)) 0xffa82f42.toInt() else 0xffb22558.toInt() } else 0xffbd2449.toInt()
+        if(harmony) { if(Color.red(accent)>Color.blue(accent)) 0xffd34b4d.toInt() else 0xffcf395e.toInt() } else 0xffd13a5b.toInt()
+    } else if(harmony) { if(Color.red(accent)>Color.blue(accent)) 0xff981f31.toInt() else 0xff951643.toInt() } else 0xff981638.toInt()
 }

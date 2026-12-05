@@ -96,3 +96,6 @@ Keep the Obtainium workflow identity, exact-parent non-force main updates, monot
 
 ## Ordinary prediction lifecycle — 2026-12-05
 - An abandoned ordinary word request may only recover for the live editor, under bounded event-driven retry and existing eligibility/ownership checks. Never weaken stale delivery or show other-editor words. Preserve explicit user opt-outs, secure field policy, provider and clipboard actions, voice and swipe. Keep decoder snapshots transient, separate from the live composing state; never retain text in diagnostics. Window/panel/owner/dictionary changes must have a current prediction refresh opportunity, not periodic polling.
+
+## Dictation endpoint and feedback — owner decision 2026-12-05
+- Keep the 170-second hard cap. Auto-stop after 20 seconds of confirmed silence, only final five seconds visible; cap warning final 30 seconds, last three red. Never count unknown/stale VAD or decoder stalls as silence. Reuse bounded original PCM activity, allow speech to revoke the warning, preserve explicit Cancel/hold/mic semantics, automatic endpoints finalize and never auto-send. No extra model, microphone, text/audio retention, or permission. Owner-approved deeper ruby recording/teal processing, real voice-reactive glow, reduced-motion/terminal cleanup, bounded glass rendering. Physical mic and visual acceptance separate from CI.

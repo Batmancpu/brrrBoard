@@ -26,6 +26,7 @@ internal class PrivateVoiceStreamingPipeline(
     private val onDone: (Result<String>) -> Unit,
     private val onPartialText: (String) -> Unit = {},
     private val onIncomplete: () -> Unit = {},
+    detectSilence: Boolean = false,
 ) {
     private data class Pending(val pcm: ByteArray, val enhanced: BrrCleanResult?, val enqueuedAtMs: Long)
 
@@ -44,6 +45,13 @@ internal class PrivateVoiceStreamingPipeline(
     private val framePool = VoiceFramePool()
     private val endpoint = PrivateVoiceEndpointDetector(context)
     private val adaptive = VoiceEndpointPreference.enabled(context)
+    private val silence = if (detectSilence) VoiceSilenceTracker() else null
+
+    fun noteCapturedAudio(count: Int, audible: Boolean) {
+        silence?.captured(count, audible, SystemClock.elapsedRealtime())
+    }
+
+    fun silenceRemainingMs(nowMs: Long): Long? = silence?.remainingMs(nowMs)
     private val batchBudget = VoiceBatchBudget()
     @Volatile private var queuedBatches = 0
     @Volatile private var lastDecodeRealtimePermille = -1L
@@ -90,6 +98,7 @@ internal class PrivateVoiceStreamingPipeline(
             if (!adaptive) null else aligned?.activity(from, to) ?: endpoint.speech(raw, from, to)
         },
         boundaryPenalty = { from, to -> aligned?.boundaryPenalty(from,to) ?: 0.0 },
+        onActivity = if (silence == null) null else { count, speech -> silence.analyzed(count, speech) },
         capSeconds = ::nextBatchCap,
         thoughtComplete = { raw, count ->
             if (aligned == null) endpoint.thoughtComplete(raw, count)

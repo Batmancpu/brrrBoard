@@ -46,6 +46,9 @@ internal class KeyboardPcmAudioSource(
     private val endOfStream = ByteArray(0)
     private val writerStarted = AtomicBoolean(false)
     private val endQueued = AtomicBoolean(false)
+    /** Exact monotonic deadline used by the capture loop, not button-press time. */
+    @Volatile var captureDeadlineElapsedMs = 0L
+        private set
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var pipeWriter: Thread? = null
 
@@ -127,16 +130,19 @@ internal class KeyboardPcmAudioSource(
                 }
                 if (!toBrrSpeak) VoiceDenoiseMetrics.blueCaptureStarted()
                 startPipeWriter()
+                val startedAt = android.os.SystemClock.elapsedRealtime()
+                captureDeadlineElapsedMs = startedAt + MAX_CAPTURE_MS
                 mainHandler.post {
                     if (wanted.get() && !closed.get()) onRecordingStarted()
                 }
                 // Keep the hardware buffer roomy, but deliver offline PCM in 40 ms frames.
                 val samples = ByteArray(if (toBrrSpeak) bufferSize else SAMPLE_RATE_HZ * 2 * 40 / 1000)
                 try {
-                    val startedAt = android.os.SystemClock.elapsedRealtime()
                     var nextCallCheck = startedAt + 2_000L
+                    var offlineBytesRemaining = (SAMPLE_RATE_HZ.toLong() * 2 * MAX_CAPTURE_MS / 1000L)
                     while (wanted.get() && !closed.get() &&
-                        android.os.SystemClock.elapsedRealtime() - startedAt < MAX_CAPTURE_MS) {
+                        android.os.SystemClock.elapsedRealtime() < captureDeadlineElapsedMs &&
+                        (toBrrSpeak || offlineBytesRemaining > 0L)) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (!toBrrSpeak && now >= nextCallCheck) {
                             nextCallCheck = now + 2_000L
@@ -152,7 +158,11 @@ internal class KeyboardPcmAudioSource(
                         if (count > 0 && !closed.get()) {
                             // Fan out once. The remote pipe has its own bounded writer; slow
                             // brrSpeak reads cannot stall AudioRecord or the local PCM backup.
-                            onPcmFrame?.invoke(samples, count)
+                            // The final blocking read can straddle the wall deadline.
+                            // Never exceed the exact shared PCM/checkpoint byte ceiling.
+                            val accepted = if (toBrrSpeak) count else minOf(count.toLong(), offlineBytesRemaining).toInt() and -2
+                            if (accepted > 0) onPcmFrame?.invoke(samples, accepted)
+                            if (!toBrrSpeak) offlineBytesRemaining -= accepted.toLong()
                             if (outgoingFrames != null &&
                                 !outgoingFrames.offer(samples.copyOf(count))) {
                                 throw IOException("brrSpeak pipe writer stopped draining PCM")

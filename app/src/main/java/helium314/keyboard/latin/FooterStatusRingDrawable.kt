@@ -94,9 +94,9 @@ internal object FooterIndicatorPolicy {
         else -> 0xFFAC1537.toInt() // elegant crimson on light glass
     }
 
-    /** Saturated cyan, with a contrast-adjusted ink on light glass. */
+    /** Distinct teal processing ink; preserve the full carrier, not neon. */
     fun processingTint(dark: Boolean): Int =
-        if (dark) 0xFF25DFFF.toInt() else 0xFF0085A2.toInt()
+        if (dark) 0xFF42B7CE.toInt() else 0xFF08758B.toInt()
 
     /** Both active phases share the full-strength pulse envelope. */
     @Suppress("UNUSED_PARAMETER")

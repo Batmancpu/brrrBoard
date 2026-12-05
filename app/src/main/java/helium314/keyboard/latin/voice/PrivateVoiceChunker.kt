@@ -15,6 +15,7 @@ internal class PrivateVoiceChunker(
     private val thoughtComplete: ((ByteArray, Int) -> Boolean?)? = null,
     private val boundaryPenalty: ((Int, Int) -> Double)? = null,
     private val capSeconds: () -> Int = { LEGACY_MAX_SECONDS },
+    private val onActivity: ((Int, Boolean?) -> Unit)? = null,
 ) {
     private val pcm = ByteArray(MAX_BYTES)
     private var used = 0
@@ -48,8 +49,17 @@ internal class PrivateVoiceChunker(
             position += bytes
             if (used - scanBytes >= ENERGY_WINDOW_BYTES) {
                 val windowEnd = scanBytes + ENERGY_WINDOW_BYTES
-                val speech = activity?.invoke(pcm, scanBytes, windowEnd)
-                    ?: (averageAbsAmplitude(scanBytes, windowEnd) >= SPEECH_ENERGY_THRESHOLD)
+                val neuralSpeech = activity?.invoke(pcm, scanBytes, windowEnd)
+                val energy = if (neuralSpeech == null) averageAbsAmplitude(scanBytes, windowEnd) else 0.0
+                val speech = neuralSpeech ?: (energy >= SPEECH_ENERGY_THRESHOLD)
+                // The original segmentation policy is unchanged. Only the
+                // stop policy needs conservative evidence when neural VAD is
+                // unavailable: ordinary quiet speech/uncertain noise isn't silence.
+                onActivity?.invoke(ENERGY_WINDOW_BYTES, neuralSpeech ?: when {
+                    speech -> true
+                    energy < 60.0 -> false
+                    else -> null
+                })
                 scanBytes = windowEnd
                 if (speech) {
                     speechSeen = true

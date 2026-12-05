@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Prediction lifecycle reliability",
+  "summary": "Voice-reactive dictation with automatic silence stop",
   "changes": [
     {
-      "title": "Typing suggestions",
-      "detail": "Refresh ordinary predictions after keyboard reopen, panel return, dictionary readiness and exclusive accessory release; replace abandoned current-editor requests with bounded retries, while rejecting stale candidates."
+      "title": "Speech-reactive microphone",
+      "detail": "Offline recording glow now follows live audio amplitude with a deeper ruby palette, faster smoothing and bounded glass updates. Processing retains a distinct teal pulse."
     },
     {
-      "title": "Editor synchronization",
-      "detail": "Separate delayed local caret acknowledgements from inferred dictation, bind delayed cursor-cache retries to the editor generation, and refresh on fullscreen policy changes."
+      "title": "Recording countdowns",
+      "detail": "The 170-second recording limit is unchanged. The existing Cancel area displays the final 30 seconds, amber in the final ten and red in the final three. Twenty seconds of confirmed silence triggers normal Stop, with only the final five seconds displayed; resumed speech or uncertain detection withdraws the silence warning."
     },
     {
-      "title": "Prediction processing",
-      "detail": "Decode ordinary words from independent composing snapshots, avoid caching empty or cold next-word results, preserve swipe and protected-field policies, and report content-free delivery and recovery reasons."
+      "title": "Dictation safety",
+      "detail": "Both automatic endpoints preserve normal transactional finalization and recovery without triggering auto-send. Capture, silence evidence and UI timers are session-scoped; the final PCM frame stays within the existing buffer and recovery limits."
     }
   ]
 }

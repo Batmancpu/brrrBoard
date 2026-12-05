@@ -198,4 +198,18 @@ class PrivateVoiceChunkerTest {
         return output.toByteArray()
     }
 
+
+    @Test fun silenceEvidenceCountsRealPcmOnceAcrossChunkOverlap() {
+        val second = PrivateVoiceChunker.BYTES_PER_SECOND
+        val silence = VoiceSilenceTracker()
+        val chunker = PrivateVoiceChunker(activity = { _, _, _ -> false },
+            onActivity = { count, speaking -> silence.analyzed(count, speaking) })
+        val frame = ByteArray(second / 25)
+        for (index in 1..500) {
+            silence.captured(frame.size, false, index * 40L)
+            chunker.append(frame, frame.size) { it.fill(0) }
+        }
+        assertEquals(0L, silence.remainingMs(20_000L))
+        chunker.discard()
+    }
 }

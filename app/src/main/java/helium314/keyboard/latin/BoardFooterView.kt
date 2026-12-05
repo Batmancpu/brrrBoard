@@ -109,6 +109,10 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     private var voiceVisualMeter: VoiceVisualMeter? = null
     private var smoothedVoice=0f
     private var voiceFrameTime=0L
+    private var voiceCountdown: VoiceCountdownPolicy.Warning? = null
+    private var lastGlassVoiceLevel=0f
+    private var lastGlassVoiceFrame=0L
+    private var lastGlassVoiceProcessing=false
     private var opticalEmojiColor=0
     private var opticalEmojiAmount=0f
     private var lastOpticalInk=0
@@ -124,7 +128,22 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             emojiButton.imageTintList=ColorStateList.valueOf(ink)
     }
     fun installVoiceMeter(meter: VoiceVisualMeter) { voiceVisualMeter=meter; smoothedVoice=0f; voiceFrameTime=0L }
-    private fun presentVoiceLight(level:Float) { (parent as? RoundedKeyboardFrameView)?.glassLighting?.voiceFrame(level,dictationProcessing) }
+    private fun presentVoiceLight(level:Float) {
+        val lighting=(parent as? RoundedKeyboardFrameView)?.glassLighting ?: return
+        val now=android.os.SystemClock.uptimeMillis()
+        val transition=lastGlassVoiceProcessing!=dictationProcessing ||
+            (lastGlassVoiceLevel==0f)!=(level==0f)
+        // The mic itself follows every rendered frame. Glass bleed invalidates
+        // the keyboard keys, so recording-only updates are capped at 25 Hz
+        // and insignificant changes are skipped. Preserve the full processing
+        // envelope and clear synchronously on a terminal event.
+        if(dictationActive && dictationOffline && level>0f && !transition &&
+            (now-lastGlassVoiceFrame<40L || abs(level-lastGlassVoiceLevel)<.035f))return
+        lastGlassVoiceLevel=level
+        lastGlassVoiceFrame=now
+        lastGlassVoiceProcessing=dictationProcessing
+        lighting.voiceFrame(level,dictationProcessing)
+    }
     private fun rubyInk(dark:Boolean)=RubyVoicePalette.ink(dark,GlassLightingOptions.current(context).harmony,Settings.getValues().mColors.ogFrostKeyAccent)
     private var privateGestureDeadline = 0L
     private var footerRenderedHidden = false
@@ -892,8 +911,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         voiceError.scaleX = 1f
         voiceError.scaleY = 1f
         if (voiceError.visibility == VISIBLE && dictationActive) {
-            voiceError.setText(R.string.board_voice_cancel)
-            voiceError.setTextColor(Settings.getValues().mColors.get(ColorType.KEY_ICON))
+            renderVoiceCountdown()
         }
         microphone.animate().cancel()
         microphone.translationX = 0f
@@ -1027,7 +1045,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             )
             microphone.background = idleMicBackground
         }
-        if (!active) { voiceVisualMeter=null; smoothedVoice=0f; voiceFrameTime=0L }
+        if (!active) { voiceVisualMeter=null; smoothedVoice=0f; voiceFrameTime=0L; voiceCountdown=null }
         reconcileMicPulse()
         refreshPrivateGestureAvailability()
     }
@@ -1044,6 +1062,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
                 voiceVisualMeter=null
                 smoothedVoice=0f
                 voiceFrameTime=0L
+                voiceCountdown=null
+                if(offline) showVoiceStatusLabel(R.string.board_dictation_processing)
             }
             if(!toolbarNavigationActive) {
                 microphone.background=idleMicBackground
@@ -1138,9 +1158,49 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         configureVoiceStatusAction(visibleMessage == R.string.board_voice_cancel,
             offline = blueRecording || dictationOffline)
         showVoiceStatusLabel(visibleMessage)
+        if (blueRecording && voiceCountdown != null) renderVoiceCountdown()
+    }
+
+    /** Retain Cancel's existing click and drag-discard target. Only its text
+     * changes, at most once per countdown second; no per-second fade/rebuild. */
+    internal fun setVoiceCountdown(warning: VoiceCountdownPolicy.Warning?) {
+        if (voiceCountdown == warning) return
+        voiceCountdown = warning
+        if (dictationActive && dictationOffline && !holdCancelArmed &&
+            voiceError.visibility == VISIBLE) renderVoiceCountdown()
+    }
+
+    private fun renderVoiceCountdown() {
+        if (holdCancelArmed) return
+        val dark=KeyboardTheme.isDarkThemeActive(context)
+        val ink=Settings.getValues().mColors.get(ColorType.KEY_ICON)
+        voiceError.setTextColor(ink)
+        val warning=voiceCountdown
+        if (warning == null) {
+            voiceError.setText(R.string.board_voice_cancel)
+            voiceError.contentDescription=resources.getString(R.string.board_cancel_dictation)
+            return
+        }
+        val time=String.format(java.util.Locale.ROOT,"%d:%02d",warning.seconds/60,warning.seconds%60)
+        val cancel=resources.getString(R.string.board_voice_cancel)
+        val label=android.text.SpannableString("$time\n$cancel")
+        val tint=when {
+            warning.seconds<=3 -> if(dark) 0xFFFF6464.toInt() else 0xFFB51E29.toInt()
+            warning.seconds<=10 -> if(dark) 0xFFD39D58.toInt() else 0xFF8B551B.toInt()
+            else -> ink
+        }
+        label.setSpan(android.text.style.ForegroundColorSpan(tint),0,time.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        label.setSpan(android.text.style.TypefaceSpan("monospace"),0,time.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        voiceError.animate().cancel()
+        voiceError.alpha=1f
+        voiceError.text=label
+        voiceError.contentDescription=resources.getString(
+            if(warning.silence) R.string.board_voice_silence_countdown_accessibility
+            else R.string.board_voice_limit_countdown_accessibility,time)
     }
 
     fun clearDictationError() {
+        voiceCountdown=null
         removeCallbacks(clearVoiceError)
         configureVoiceStatusAction(false)
         voiceError.animate().cancel()
@@ -1261,7 +1321,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             else FooterMicUnderlightView.Phase.RECORDING,dark)
         if(canPresentMicPulse()) {
             if(phaseChanged || micPulse==null || !voiceEffectVisible)
-                applyVoiceFrame(FooterIndicatorPolicy.frameLevel(0f,smoothedVoice,dictationProcessing),true)
+                applyVoiceFrame(if(dictationActive && dictationOffline)
+                    VoiceCountdownPolicy.recordingGlow(smoothedVoice)
+                    else FooterIndicatorPolicy.frameLevel(0f,smoothedVoice,dictationProcessing),true)
             startMicPulse()
         } else {
             if(micPulse!=null) stopMicPulse()
@@ -1295,9 +1357,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
                 val now=android.os.SystemClock.uptimeMillis()
                 val elapsed=if(voiceFrameTime==0L)16L else (now-voiceFrameTime).coerceIn(1L,100L)
                 voiceFrameTime=now
-                val tau=if(amplitude>smoothedVoice)85f else 240f
+                val reactive=dictationActive && dictationOffline
+                val tau=if(reactive) { if(amplitude>smoothedVoice)38f else 140f }
+                    else { if(amplitude>smoothedVoice)85f else 240f }
                 smoothedVoice += (amplitude-smoothedVoice)*(1f-kotlin.math.exp(-elapsed.toFloat()/tau))
-                applyVoiceFrame(FooterIndicatorPolicy.frameLevel(breath,smoothedVoice,dictationProcessing),true)
+                applyVoiceFrame(if(reactive) VoiceCountdownPolicy.recordingGlow(smoothedVoice)
+                    else FooterIndicatorPolicy.frameLevel(breath,smoothedVoice,dictationProcessing),true)
             }
             start()
         }
