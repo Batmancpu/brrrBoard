@@ -69,13 +69,22 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         val requestedAt = android.os.SystemClock.elapsedRealtime()
         val info = ime.currentInputEditorInfo ?: return
         val connection = ime.currentInputConnection ?: return
-        val start = ime.mInputLogic.mConnection.expectedSelectionStart
-        val end = ime.mInputLogic.mConnection.expectedSelectionEnd
         val currentFooter = root?.findViewById<BoardFooterView>(R.id.board_footer) ?: return
         if (!ime.isInputViewShown || !Settings.getValues().mShowsVoiceInputKey || !isAllowed(info)) return
+        val rich = ime.mInputLogic.mConnection
+        // An explicit mic tap may establish a fresh anchor in the live editor.
+        // Paste-to-attachment conversion can invalidate the cached selection.
+        if ((rich.expectedSelectionStart < 0 || rich.expectedSelectionStart != rich.expectedSelectionEnd) &&
+            !rich.refreshVoiceStartCaret(connection)) {
+            currentFooter.showDictationError(R.string.board_voice_destination_changed)
+            return
+        }
+        val start = rich.expectedSelectionStart
+        val end = rich.expectedSelectionEnd
         // A delayed result must never overwrite selected text or commit into
         // an editor that cannot report a stable caret position.
-        if (start < 0 || start != end) {
+        if (start < 0 || start != end || ime.currentInputConnection !== connection ||
+            ime.currentInputEditorInfo !== info) {
             currentFooter.showDictationError(R.string.board_voice_destination_changed)
             return
         }
@@ -291,7 +300,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                         ime.mHandler.postDelayed(this, 500L)
                         return
                     }
-                    val send = settled && checks == 2 && shouldSend && sameEditor(connection)
+                    val send = settled && shouldSend && checks == 2 && sameEditor(connection)
                     finish(OfflineDictationExit.OTHER, successful = settled && !partialResult, completeText = phrase)
                     if (partialResult) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
                     else if (!settled) statusFooter?.showDictationError(R.string.board_voice_recovery_uncertain)

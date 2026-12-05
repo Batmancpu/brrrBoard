@@ -12,11 +12,11 @@
     },
     {
       "title": "Dictation",
-      "detail": "Allow one transient readback mismatch while still requiring two consecutive exact observations; ambiguous delivery is never retried."
+      "detail": "Allow one transient readback mismatch while still requiring two consecutive exact observations; ambiguous delivery is never retried. Revalidate an unknown cached caret using two live absolute host readings before starting dictation."
     },
     {
       "title": "Settings",
-      "detail": "Reuse unchanged toolbar typography during recomposition without changing the visual theme."
+      "detail": "Reuse unchanged toolbar typography during recomposition without changing the visual theme. Compose ordinary preference groups lazily rather than rendering every group as one large list item."
     }
   ]
 }

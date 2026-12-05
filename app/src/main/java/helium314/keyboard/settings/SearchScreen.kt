@@ -35,6 +35,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -190,6 +191,18 @@ fun SearchSettingsScreen(
     }
     val container = SettingsActivity.settingsContainer
     val searchFilter = remember(container, filteredItems) { filteredItems ?: container::filter }
+    val preferenceGroups = remember(settings) { groupSettingsRows(settings) }
+    val lazyGroups: (LazyListScope.() -> Unit)? = if (content == null) {
+        {
+            item(key = "settings_header") { Column(Modifier.fillMaxWidth()) { header() } }
+            preferenceGroups.forEachIndexed { index, group ->
+                item(key = "settings_group_$index", contentType = "settings_group") {
+                    GroupedSettingsGroup(group)
+                }
+            }
+            item(key = "settings_footer") { Column(Modifier.fillMaxWidth()) { footer() } }
+        }
+    } else null
     SearchScreen(
         onClickBack = onClickBack,
         hideTopSearchBar = hideTopSearchBar,
@@ -198,6 +211,7 @@ fun SearchSettingsScreen(
         onVaultUnlock = onTitleHold,
         onVaultRecovery = onTitleRecovery,
         title = { Text(title, modifier = holdModifier, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        lazyBody = lazyGroups,
         content = {
             header()
             if (content == null) {
@@ -245,6 +259,7 @@ fun <T: Any?> SearchScreen(
     // Only immutable built-in settings filters may run off the UI thread.
     backgroundFiltering: Boolean = false,
     searchRevision: Boolean = true,
+    lazyBody: (LazyListScope.() -> Unit)? = null,
     content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     var searchText by remember { mutableStateOf(TextFieldValue()) }
@@ -592,6 +607,8 @@ fun <T: Any?> SearchScreen(
                             } else {
                                 items(items, key = itemKey, contentType = { "search_result" }) { itemContent(it) }
                             }
+                        } else if (lazyBody != null) {
+                            lazyBody.invoke(this)
                         } else {
                             item(key = "screen_content_body") {
                                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -689,8 +706,14 @@ internal fun groupSettingsRows(settings: List<Any?>): List<SettingsRowGroup> {
 @Composable
 private fun GroupedSettingsRows(settings: List<Any?>) {
     for (group in groupSettingsRows(settings)) {
+        GroupedSettingsGroup(group)
+    }
+}
+
+@Composable
+private fun GroupedSettingsGroup(group: SettingsRowGroup) {
         val resolved = group.keys.mapNotNull { id -> SettingsActivity.settingsContainer[id]?.let { id to it } }
-        if (resolved.isEmpty()) continue
+        if (resolved.isEmpty()) return
         key(group.title ?: "untitled") {
             group.title?.let { PreferenceCategory(stringResource(it)) }
             Column(Modifier.fillMaxWidth().padding(horizontal = SettingsVisuals.pageInset, vertical = 3.dp)
@@ -706,5 +729,4 @@ private fun GroupedSettingsRows(settings: List<Any?>) {
                 }
             }
         }
-    }
 }

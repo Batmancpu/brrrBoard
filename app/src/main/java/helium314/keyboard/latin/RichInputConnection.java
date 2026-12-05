@@ -315,6 +315,44 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         reloadTextCache();
     }
 
+    /** Fresh read-only absolute caret evidence for an explicit microphone tap.
+     * Never guess from the length of a suffix or move the host's selection. */
+    public boolean refreshVoiceStartCaret(final InputConnection captured) {
+        if (Build.VERSION.SDK_INT < 31 || captured == null
+                || captured != mParent.getCurrentInputConnection()) return false;
+        try {
+            final var surrounding = captured.getSurroundingText(1, 1, 0);
+            if (surrounding == null || surrounding.getOffset() < 0
+                    || surrounding.getSelectionStart() != surrounding.getSelectionEnd()) return false;
+            final long caret = (long) surrounding.getOffset() + surrounding.getSelectionStart();
+            if (caret < 0 || caret > Integer.MAX_VALUE ||
+                    captured != mParent.getCurrentInputConnection()) return false;
+            refreshAfterExternalClipboardEdit((int) caret, (int) caret);
+            // A failed cache refresh invalidates the selection; do not bypass it or
+            // let an editor replacement turn the explicit tap into a stale target.
+            if (captured != mParent.getCurrentInputConnection()) {
+                mExpectedSelStart = INVALID_CURSOR_POSITION;
+                mExpectedSelEnd = INVALID_CURSOR_POSITION;
+                return false;
+            }
+            final var confirmed = captured.getSurroundingText(1, 1, 0);
+            final boolean stable = mExpectedSelStart == caret && mExpectedSelEnd == caret
+                    && confirmed != null && confirmed.getOffset() >= 0
+                    && confirmed.getSelectionStart() == confirmed.getSelectionEnd()
+                    && (long) confirmed.getOffset() + confirmed.getSelectionStart() == caret
+                    && captured == mParent.getCurrentInputConnection();
+            if (!stable) {
+                mExpectedSelStart = INVALID_CURSOR_POSITION;
+                mExpectedSelEnd = INVALID_CURSOR_POSITION;
+            }
+            return stable;
+        } catch (RuntimeException unavailable) {
+            mExpectedSelStart = INVALID_CURSOR_POSITION;
+            mExpectedSelEnd = INVALID_CURSOR_POSITION;
+            return false;
+        }
+    }
+
     private boolean mIsReloadingCursor = false;
 
     private void reloadCursorPosition() {
