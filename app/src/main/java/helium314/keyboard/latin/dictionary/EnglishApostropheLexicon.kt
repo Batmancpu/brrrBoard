@@ -35,8 +35,9 @@ internal object EnglishApostropheLexicon {
         "theyd", "youd", "hed", "itd"
     )
 
-    // Deliberate initial automatic set. All other omissions may remain manual alternatives.
-    private val safeAutomatic = setOf("dont", "doesnt", "didnt", "youre", "shouldnt")
+    // Owner-approved common contractions. The existing ambiguity veto remains
+    // active for similarly spelled ordinary words (were/well/its/etc.).
+    private val safeAutomatic = setOf("dont", "doesnt", "didnt", "youre", "shouldnt", "cant", "im")
 
     fun canonicalAlias(typed: String): String? {
         if (typed.length !in 2..24 || typed.any { it !in 'a'..'z' && it !in 'A'..'Z' }) return null
@@ -48,6 +49,10 @@ internal object EnglishApostropheLexicon {
     fun isReviewedSafeAutomatic(typed: String, candidate: String?): Boolean =
         typed.lowercase(Locale.ROOT) in safeAutomatic &&
             canonicalAlias(typed)?.equals(candidate?.replace('’', '\''), ignoreCase = true) == true
+
+    @JvmStatic
+    fun mayAutocorrectReviewedAlias(typed: String, candidate: String?): Boolean =
+        isReviewedSafeAutomatic(typed, candidate)
 
     @JvmStatic
     fun altersTypedApostropheSurface(typed: String, candidate: String?): Boolean =

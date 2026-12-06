@@ -760,7 +760,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     fun deleteFromItemMenu(id: Long): Boolean {
         if (!::clipboardHistoryManager.isInitialized || !clipboardHistoryManager.mayConfigureSmartSnippets()) return false
         val (position,removed) = clipboardHistoryManager.removeUnpinnedEntryById(id) ?: return false
-        if (clipboardAdapter.isFiltered) clipboardAdapter.refreshSearchResults() else clipboardAdapter.notifyDataSetChanged()
+        clipboardAdapter.refreshFromHistory()
         onClipDismissed(removed,position)
         return true
     }
@@ -815,7 +815,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         if (clip != null) {
             val restoredPos = clipboardHistoryManager.restoreEntry(clip, lastDismissedPosition)
             if (restoredPos >= 0) {
-                clipboardAdapter.notifyItemInserted(restoredPos)
+                // Restoring the first row can also create the clear-history
+                // footer row. A single-item insertion notification then leaves
+                // RecyclerView's adapter offsets short by one during layout.
+                clipboardAdapter.refreshFromHistory()
                 clipboardRecyclerView.smoothScrollToPosition(restoredPos)
             }
         }
@@ -953,7 +956,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 else ViewGroup.LayoutParams.WRAP_CONTENT
             placeholderView.layoutParams = params
         }
-        clipboardAdapter.notifyDataSetChanged()
+        clipboardAdapter.refreshFromHistory()
     }
 
     /** Dock the horizontal cards to the measured alphabet, including resize/rotation. */
@@ -1164,7 +1167,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
                 // Existing implementation preserves pinned clips and clears only
                 // proven same-origin, same-timestamp/digest OS clipboard content.
                 manager.clearHistory()
-                clipboardAdapter.notifyDataSetChanged()
+                clipboardAdapter.refreshFromHistory()
             }
         })
     }
@@ -1361,19 +1364,16 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onClipInserted(position: Int) {
-        if (clipboardAdapter.isFiltered) { clipboardAdapter.refreshSearchResults(); return }
-        clipboardAdapter.notifyDataSetChanged() // clear-footer count may have changed
+        clipboardAdapter.refreshFromHistory() // clear-footer count may have changed
         clipboardRecyclerView.smoothScrollToPosition(position)
     }
 
     override fun onClipsRemoved(position: Int, count: Int) {
-        if (clipboardAdapter.isFiltered) { clipboardAdapter.refreshSearchResults(); return }
-        clipboardAdapter.notifyDataSetChanged()
+        clipboardAdapter.refreshFromHistory()
     }
 
     override fun onClipMoved(oldPosition: Int, newPosition: Int) {
-        if (clipboardAdapter.isFiltered) { clipboardAdapter.refreshSearchResults(); return }
-        clipboardAdapter.notifyDataSetChanged()
+        clipboardAdapter.refreshFromHistory()
         if (newPosition < oldPosition) clipboardRecyclerView.smoothScrollToPosition(newPosition)
     }
 
@@ -1384,7 +1384,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             Settings.getInstance().onSharedPreferenceChanged(prefs, key)
             clipboardHistoryManager.sortHistoryEntries()
             if (isShown && windowVisibility == VISIBLE && ::clipboardRecyclerView.isInitialized &&
-                clipboardRecyclerView.adapter != null) clipboardAdapter.notifyDataSetChanged()
+                clipboardRecyclerView.adapter != null) clipboardAdapter.refreshFromHistory()
         }
     }
 }

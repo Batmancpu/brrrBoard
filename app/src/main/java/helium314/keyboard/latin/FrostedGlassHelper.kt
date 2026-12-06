@@ -975,22 +975,10 @@ object FrostedGlassHelper {
     private fun applySolidFallbackBackground(context: Context, window: Window, inputView: View?) {
         val color = solidFallbackColor(context)
         if (lastRenderer == "manufacturer_renderer_requested") lastRenderer = "manufacturer_fallback_solid"
-        val dark = ColorUtils.calculateLuminance(color) < 0.35
-        val baseAlpha = if (dark) 218 else 232
-        val lighting = intArrayOf(
-            ColorUtils.setAlphaComponent(
-                ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.20f else 0.13f), baseAlpha + 8),
-            ColorUtils.setAlphaComponent(
-                ColorUtils.blendARGB(color, Color.WHITE, if (dark) 0.08f else 0.05f), baseAlpha),
-            ColorUtils.setAlphaComponent(color, baseAlpha - 4),
-            ColorUtils.setAlphaComponent(
-                ColorUtils.blendARGB(color, Color.BLACK, if (dark) 0.18f else 0.09f), baseAlpha + 4)
-        )
-        window.setBackgroundDrawable(roundedWindowBackground(context, color).apply {
-            orientation = GradientDrawable.Orientation.TOP_BOTTOM
-            colors = lighting
-            setStroke(1, ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 45 else 120))
-        })
+        // A predictable neutral fallback: 90% opaque black (10% transparent),
+        // independent of the light/dark keyboard palette. Keep a single alpha
+        // layer; do not stack a tinted gradient or child-view scrim on top.
+        window.setBackgroundDrawable(roundedWindowBackground(context, color))
         inputView?.setBackgroundColor(Color.TRANSPARENT)
         samsungBlurTarget(inputView)?.takeIf { it !== inputView }?.setBackgroundColor(Color.TRANSPARENT)
     }
@@ -1024,6 +1012,7 @@ object FrostedGlassHelper {
         appendLine("android_api=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} manufacturer=${Build.MANUFACTURER} model=${Build.MODEL}")
         appendLine("cross_window_blur_supported=$crossWindowBlurSupported cross_window_blur_enabled=$crossWindowBlur optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
         appendLine("theme_is_frosted=${runCatching { isFrostedTheme(service ?: context) }.getOrDefault(false)} override=$overrideMode renderer=$lastRenderer")
+        appendLine("solid_fallback_argb=0x${solidFallbackColor(service ?: context).toUInt().toString(16)} solid_fallback_transparency_percent=10 compositor_blur_confirmed=unknown")
         appendLine("ime_instance_available=${service != null} input_view_shown=${service?.isInputViewShown ?: false} window_available=${window != null}")
         appendLine("window_translucent_theme=$translucentTheme background_alpha=${decor?.background?.alpha ?: -1}")
         appendLine("window_width=${layout?.width ?: -1} window_height=${layout?.height ?: -1} gravity=${layout?.gravity ?: -1} soft_input_mode=${layout?.softInputMode ?: -1} flags=0x${layout?.flags?.toUInt()?.toString(16) ?: "unknown"}")
@@ -1040,16 +1029,7 @@ object FrostedGlassHelper {
     }
 
     private fun solidFallbackColor(context: Context): Int {
-        val baseColor = runCatching { KeyboardTheme.getColorsForCurrentTheme(context).get(ColorType.MAIN_BACKGROUND) }
-            .getOrNull()
-            ?: Settings.getValues()?.mColors?.get(ColorType.MAIN_BACKGROUND)
-            ?: if (isNight(context)) Color.BLACK else Color.WHITE
-        val opaqueColor = ColorUtils.setAlphaComponent(baseColor, 255)
-        return if (baseColor == Color.TRANSPARENT) {
-            if (isNight(context)) Color.BLACK else Color.WHITE
-        } else {
-            opaqueColor
-        }
+        return ColorUtils.setAlphaComponent(Color.BLACK, 230) // #E6000000, ~90.2% opaque
     }
 
     private val renderer = MutableStateFlow("not_requested")

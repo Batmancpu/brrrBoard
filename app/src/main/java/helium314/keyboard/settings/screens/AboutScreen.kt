@@ -114,6 +114,7 @@ private fun EngineOverview() {
                 val core = runCatching { helium314.keyboard.latin.utils.JniUtils.sLoadedNativeCore }.getOrDefault("not_loaded")
                 val voice = runCatching { helium314.keyboard.latin.voice.VoiceModelChoice.active(ctx) }.getOrNull()
                 val voiceName = when (voice?.id) {
+                    helium314.keyboard.latin.voice.FluidProVoiceModelManifest.ID -> "Fluid Speech Pro INT8"
                     helium314.keyboard.latin.voice.UltraVoiceModelManifest.ID -> "Parakeet Ultra 0.6B"
                     helium314.keyboard.latin.voice.VoiceModelManifest.ID -> "Parakeet 110M"
                     else -> "No verified offline model"

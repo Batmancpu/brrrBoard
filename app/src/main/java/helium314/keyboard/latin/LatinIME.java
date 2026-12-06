@@ -17,6 +17,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Rect;
 import android.graphics.Region;
 import android.inputmethodservice.InputMethodService;
@@ -34,8 +35,12 @@ import android.util.PrintWriterPrinter;
 import android.util.Printer;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.view.inputmethod.CompletionInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InlineSuggestion;
@@ -573,22 +578,65 @@ public class LatinIME extends InputMethodService implements
         });
     }
 
-    /** Confirmation uses the existing IME-owned dialog pattern. Never reveal audio/text in the dialog. */
+    /** Confirmation uses the keyboard palette and never reveals recovered content. */
     public boolean confirmAudioRecoveryInsert(final Runnable accepted, final Runnable rejected) {
         if (!mayShowVoiceAudioRecovery() || mInputView == null || mInputView.getWindowToken() == null
                 || isShowingOptionDialog()) return false;
         final boolean[] confirmed = {false};
-        final AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.board_voice_recovery_confirm_title)
-                .setMessage(R.string.board_voice_recovery_confirm_message)
-                .setPositiveButton(R.string.board_voice_audio_recovery_insert, (d, which) -> {
-                    confirmed[0] = true;
-                    d.dismiss();
-                    accepted.run();
-                })
-                .setNegativeButton(android.R.string.cancel, null).create();
+        final int density = Math.max(1, (int) getResources().getDisplayMetrics().density);
+        final int surface = mSettings.getCurrent().mColors.get(ColorType.MAIN_BACKGROUND);
+        final int textColor = mSettings.getCurrent().mColors.get(ColorType.FUNCTIONAL_KEY_TEXT);
+        final int accent = mSettings.getCurrent().mColors.get(ColorType.SUGGESTION_AUTO_CORRECT);
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(22 * density, 20 * density, 22 * density, 12 * density);
+        final GradientDrawable panelBackground = new GradientDrawable();
+        panelBackground.setColor(surface);
+        panelBackground.setCornerRadius(24 * density);
+        panelBackground.setStroke(Math.max(1, density), 0x557F8FA8);
+        panel.setBackground(panelBackground);
+        final TextView title = new TextView(this);
+        title.setText(R.string.board_voice_recovery_confirm_title);
+        title.setTextColor(textColor);
+        title.setTextSize(20);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        panel.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final TextView message = new TextView(this);
+        message.setText(R.string.board_voice_recovery_confirm_message);
+        message.setTextColor(textColor);
+        message.setAlpha(0.82f);
+        message.setTextSize(15);
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        messageParams.topMargin = 10 * density;
+        panel.addView(message, messageParams);
+        final LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 52 * density);
+        actionParams.topMargin = 12 * density;
+        panel.addView(actions, actionParams);
+        final TextView cancel = recoveryAction(android.R.string.cancel, textColor, density);
+        actions.addView(cancel, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        final TextView insert = recoveryAction(R.string.board_voice_audio_recovery_insert, accent, density);
+        actions.addView(insert, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        final AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).create();
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        insert.setOnClickListener(v -> {
+            confirmed[0] = true;
+            dialog.dismiss();
+            accepted.run();
+        });
+        // Require an explicit button or Back action; a stray outside tap must
+        // not dismiss the only visible recovery confirmation.
+        dialog.setCanceledOnTouchOutside(false);
         final android.view.Window window = dialog.getWindow();
         if (window == null) return false;
+        window.setBackgroundDrawableResource(android.R.color.transparent);
         final WindowManager.LayoutParams lp = window.getAttributes();
         lp.token = mInputView.getWindowToken();
         lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
@@ -603,12 +651,28 @@ public class LatinIME extends InputMethodService implements
             mOptionsDialog = dialog;
             mAudioRecoveryDialog = dialog;
             dialog.show();
+            final int maxWidth = Math.max(240 * density,
+                    Math.min(mInputView.getWidth() - 24 * density,
+                            (int) (getResources().getDisplayMetrics().widthPixels * 0.90f)));
+            window.setLayout(maxWidth, WindowManager.LayoutParams.WRAP_CONTENT);
             return true;
         } catch (RuntimeException unavailable) {
             mOptionsDialog = null;
             mAudioRecoveryDialog = null;
             return false;
         }
+    }
+
+    private TextView recoveryAction(final int label, final int color, final int density) {
+        final TextView action = new TextView(this);
+        action.setText(label);
+        action.setTextColor(color);
+        action.setTextSize(14);
+        action.setGravity(Gravity.CENTER);
+        action.setPadding(14 * density, 0, 14 * density, 0);
+        action.setFocusable(true);
+        action.setClickable(true);
+        return action;
     }
 
     public void dismissAudioRecoveryConfirmation() {
@@ -3378,12 +3442,26 @@ public class LatinIME extends InputMethodService implements
         final int start = mInputLogic.mConnection.getExpectedSelectionStart();
         final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
         if (connection == null || start < 0 || end < 0) return false;
+        // Live dictation can already have left a verified prefix in editors that
+        // reject composing updates. Never append the whole recovery transcript on
+        // top of that prefix. Only trim an exact transcript-prefix/editor-suffix
+        // match; ambiguous or short coincidences retain the full explicit recovery.
+        final int contextLength = Math.min(16_384, text.length());
+        final CharSequence before = start == end ? runCatchingTextBefore(connection, contextLength) : null;
+        final String payload = helium314.keyboard.latin.voice.VoiceRecoveryTextPolicy.missingTail(text,
+                before == null ? null : before.toString());
+        if (payload.isEmpty()) return true; // Transcript is already present at the cursor.
         mInputLogic.mConnection.resetVoiceCommitReceipt();
         noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.CLIPBOARD);
-        onPrivateVoiceTextInput(text);
+        onPrivateVoiceTextInput(payload);
         // Explicit recovery is not successful merely because dispatch returned.
         // Never retry an uncertain insertion, and leave the recovery item available.
-        return voiceCommitVerified(text, connection, epoch, Math.min(start, end));
+        return voiceCommitVerified(payload, connection, epoch, Math.min(start, end));
+    }
+
+    private static CharSequence runCatchingTextBefore(final InputConnection connection, final int length) {
+        try { return connection.getTextBeforeCursor(length, 0); }
+        catch (RuntimeException unavailable) { return null; }
     }
 
     /** Editing receipts exclude additional contextual credential/structured destinations. */

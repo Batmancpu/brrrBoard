@@ -960,6 +960,10 @@ class ClipboardHistoryManager(
         if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
             fetchPrimaryClip()
         }
+        // Some Android/OEM clipboard listeners do not deliver a fresh callback
+        // when the IME resumes from Settings or another foreground app. Re-read
+        // and publish the current eligible clipboard item when the editor opens.
+        refreshClipboardSuggestion()
     }
 
     /** Explicit mode changes revoke both visual state and the previous Chrome receipt. */

@@ -197,13 +197,16 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             firstCandidate?.mSourceDict?.mDictType != Dictionary.TYPE_USER_SHORTCUT) {
             val canonical = EnglishApostropheLexicon.canonicalAlias(capitalizedTypedWord)
             val normalizedCanonical = canonical?.lowercase(Locale.ROOT)
-            if (canonical != null && normalizedCanonical != null && !EnglishApostropheLexicon.isAmbiguousOmission(capitalizedTypedWord, canonical)
+            val reviewedAutoAlias = EnglishApostropheLexicon.mayAutocorrectReviewedAlias(
+                capitalizedTypedWord, canonical)
+            if (canonical != null && normalizedCanonical != null &&
+                (!EnglishApostropheLexicon.isAmbiguousOmission(capitalizedTypedWord, canonical) || reviewedAutoAlias)
                 && mDictionaryFacilitator.allowsContextPrediction(canonical) &&
                 (mDictionaryFacilitator.isValidSuggestionWord(canonical) ||
                     mDictionaryFacilitator.isValidSuggestionWord(normalizedCanonical)) &&
-                typedWordFirstOccurrenceWordInfo?.isExactMatch != true &&
-                !mDictionaryFacilitator.isValidSpellingWord(capitalizedTypedWord) &&
-                !mDictionaryFacilitator.isValidSpellingWord(capitalizedTypedWord.lowercase(Locale.ROOT))) {
+                (reviewedAutoAlias || typedWordFirstOccurrenceWordInfo?.isExactMatch != true) &&
+                (reviewedAutoAlias || (!mDictionaryFacilitator.isValidSpellingWord(capitalizedTypedWord) &&
+                    !mDictionaryFacilitator.isValidSpellingWord(capitalizedTypedWord.lowercase(Locale.ROOT))))) {
                 val existing = suggestionsContainer.firstOrNull {
                     BrOfflineContext.normalize(it.mWord) == BrOfflineContext.normalize(canonical)
                 }
@@ -627,7 +630,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
                 candidate.mSourceDict.mDictType == Dictionary.TYPE_USER &&
                     (candidate.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) ||
                         candidate.isKindOf(SuggestedWordInfo.KIND_WHITELIST))
-            return !explicit && EnglishApostropheLexicon.isAmbiguousOmission(typed, candidate.mWord)
+            return !explicit && EnglishApostropheLexicon.isAmbiguousOmission(typed, candidate.mWord) &&
+                !EnglishApostropheLexicon.mayAutocorrectReviewedAlias(typed, candidate.mWord)
         }
 
         // Session id for {@link #getSuggestedWords(WordComposer,String,ProximityInfo,boolean,int)}.

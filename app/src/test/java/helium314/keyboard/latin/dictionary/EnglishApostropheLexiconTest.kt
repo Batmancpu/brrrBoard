@@ -27,6 +27,15 @@ class EnglishApostropheLexiconTest {
         assertFalse(EnglishApostropheLexicon.isAmbiguousOmission("well", "welcome"))
     }
 
+    @Test fun commonRequestedContractionsAreTheReviewedAutomaticAliases() {
+        assertTrue(EnglishApostropheLexicon.mayAutocorrectReviewedAlias("dont", "don't"))
+        assertTrue(EnglishApostropheLexicon.mayAutocorrectReviewedAlias("cant", "can't"))
+        assertTrue(EnglishApostropheLexicon.mayAutocorrectReviewedAlias("im", "I'm"))
+        assertTrue(EnglishApostropheLexicon.isAmbiguousOmission("cant", "can't"))
+        assertTrue(EnglishApostropheLexicon.isAmbiguousOmission("im", "I'm"))
+        assertFalse(EnglishApostropheLexicon.mayAutocorrectReviewedAlias("well", "we'll"))
+    }
+
     @Test fun reviewedAssetIsBoundedAndContainsOnlyCanonicalContractions() {
         val file = listOf(File("src/main/assets/brrPersonal_english_contractions.tsv"),
             File("app/src/main/assets/brrPersonal_english_contractions.tsv")).first { it.isFile }

@@ -26,8 +26,10 @@ import helium314.keyboard.latin.NgramContext;
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo;
 import helium314.keyboard.latin.WordComposer;
 import helium314.keyboard.latin.common.Constants;
+import helium314.keyboard.latin.common.ComposedData;
 import helium314.keyboard.latin.common.LocaleUtils;
 import helium314.keyboard.latin.common.StringUtils;
+import helium314.keyboard.latin.dictionary.EnglishApostropheLexicon;
 import helium314.keyboard.latin.define.DebugFlags;
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils;
 
@@ -262,6 +264,7 @@ public abstract class AndroidWordLevelSpellCheckerSession extends Session {
                 mUserDictChangeSequence = currentSequence;
             }
             updateLocale();
+            SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.REQUEST, -1, mLocale, "");
             // It's good to keep this not local specific since the standard
             // ones may show up in other languages also.
             String text = textInfo.getText()
@@ -276,12 +279,28 @@ public abstract class AndroidWordLevelSpellCheckerSession extends Session {
             }
 
             if (!mService.hasMainDictionaryForLocale(mLocale)) {
+                SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.NO_MAIN_DICTIONARY, -1, mLocale, "");
                 return AndroidSpellCheckerService.getNotInDictEmptySuggestions(false /* reportAsTypo */);
+            }
+
+            // For a small reviewed set (notably "im" -> "I'm" and "cant" ->
+            // "can't"), offer the explicit correction even if the unpunctuated
+            // form is also a dictionary word. This feeds the host's Android
+            // spellchecker popup; the IME suggestion strip remains independent.
+            final String reviewedContraction = mLocale != null && "en".equals(mLocale.getLanguage())
+                    ? EnglishApostropheLexicon.INSTANCE.canonicalAlias(text) : null;
+            if (reviewedContraction != null &&
+                    EnglishApostropheLexicon.isReviewedSafeAutomatic(text, reviewedContraction)) {
+                SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.REVIEWED_CONTRACTION, 1, mLocale, "");
+                final int flags = SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO |
+                        SuggestionsInfo.RESULT_ATTR_HAS_RECOMMENDED_SUGGESTIONS;
+                return new SuggestionsInfo(flags, new String[]{reviewedContraction});
             }
 
             // Handle special patterns like email, URI, telephone number.
             final int checkability = getCheckabilityInScript(text, mScript);
             if (CHECKABILITY_CHECKABLE != checkability) {
+                SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.FILTERED_TOKEN, checkability, mLocale, "");
                 // CHECKABILITY_CONTAINS_PERIOD Typo should not be reported when text is a valid word followed by a single period (end of sentence).
                 boolean periodOnlyAtLastIndex = text.indexOf(Constants.CODE_PERIOD) == (text.length() - 1);
                 if (CHECKABILITY_CONTAINS_PERIOD == checkability) {
@@ -307,6 +326,7 @@ public abstract class AndroidWordLevelSpellCheckerSession extends Session {
             final int capitalizeType = StringUtils.getCapitalizationType(text);
 
             if (isInDictForAnyCapitalization(text, capitalizeType)) {
+                SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.VALID_WORD, -1, mLocale, "");
                 if (DebugFlags.DEBUG_ENABLED) {
                     Log.i(TAG, "onGetSuggestionsInternal() : checked word is valid");
                 }
@@ -316,16 +336,36 @@ public abstract class AndroidWordLevelSpellCheckerSession extends Session {
                 Log.i(TAG, "onGetSuggestionsInternal() : checked word is not in dictionary");
             }
 
-            // Handle word not in dictionary.
+            // Handle word not in dictionary. Return the same local dictionary
+            // candidates used by the keyboard instead of only setting LOOKS_LIKE_TYPO
+            // with an empty array. An empty candidate array produces the blank OEM
+            // popup seen on some hosts (Add to Dictionary/Delete, but no corrections).
             // This is called only once per unique word, so entering multiple
             // instances of the same word does not result in more than one call
             // to this method.
             // Also, upon changing the orientation of the device, this is called
             // again for every unique invalid word in the text box.
             StatsUtils.onInvalidWordIdentification(text);
-            return AndroidSpellCheckerService.getTypoNoUiSuggestions();
+            SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.INVALID_WORD, -1, mLocale, "");
+            final SuggestionResults candidates = mService.getSuggestionResults(mLocale,
+                    ComposedData.Companion.createForWord(text), ngramContext,
+                    mService.getKeyboardForLocale(mLocale));
+            final Result result = getResult(capitalizeType, mLocale, suggestionsLimit,
+                    mService.getRecommendedThreshold(), text, candidates);
+            if (result.mSuggestions == null || result.mSuggestions.length == 0) {
+                SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.NO_SUGGESTIONS, 0, mLocale, "");
+                return AndroidSpellCheckerService.getTypoNoUiSuggestions();
+            }
+            SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.SUGGESTIONS_FOUND,
+                    result.mSuggestions.length, mLocale, "");
+            int flags = SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO;
+            if (result.mHasRecommendedSuggestions)
+                flags |= SuggestionsInfo.RESULT_ATTR_HAS_RECOMMENDED_SUGGESTIONS;
+            return new SuggestionsInfo(flags, result.mSuggestions);
         } catch (RuntimeException e) {
             // Don't kill the keyboard if there is a bug in the spell checker
+            SpellCheckerDiagnostics.record(SpellCheckerDiagnostics.Event.FAILURE, -1, mLocale,
+                    e.getClass().getSimpleName());
             Log.e(TAG, "Exception while spellchecking", e);
             return AndroidSpellCheckerService.getNotInDictEmptySuggestions(
                     false /* reportAsTypo */);

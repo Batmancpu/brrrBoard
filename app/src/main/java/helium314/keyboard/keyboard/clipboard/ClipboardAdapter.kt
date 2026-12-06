@@ -56,6 +56,13 @@ class ClipboardAdapter(
     var clipboardHistoryManager: ClipboardHistoryManager? = null
     private var filterQuery: String = ""
     private var filteredIds: List<Long> = emptyList()
+    // RecyclerView may ask count/type/bind several times during one layout.
+    // Read mutable DAO state only here, before dispatching one full refresh, so
+    // item offsets (including the optional clear row) stay coherent throughout
+    // that layout pass.
+    private var historyIds: List<Long> = emptyList()
+    private var pinnedHistoryIds: Set<Long> = emptySet()
+    private var showClearAction = false
     var horizontalSearchRow: Boolean = false
     var compactBrowse: Boolean = false
 
@@ -64,11 +71,25 @@ class ClipboardAdapter(
     /** Ephemeral in-memory IDs only; no extra clipboard text copies, no upload. */
     fun setSearchQuery(query: String) {
         filterQuery = query.trim().lowercase(java.util.Locale.ROOT)
-        refreshSearchResults()
+        refreshFromHistory()
     }
 
     fun refreshSearchResults() {
+        refreshFromHistory()
+    }
+
+    fun refreshFromHistory() {
         val manager = clipboardHistoryManager
+        if (manager == null) {
+            historyIds = emptyList()
+            pinnedHistoryIds = emptySet()
+            showClearAction = false
+        } else {
+            val entries = (0 until manager.getHistorySize()).mapNotNull(manager::getHistoryEntry)
+            historyIds = entries.map { it.id }
+            pinnedHistoryIds = entries.asSequence().filter { it.isPinned }.map { it.id }.toSet()
+            showClearAction = filterQuery.isEmpty() && manager.hasUnpinnedHistory()
+        }
         filteredIds = if (filterQuery.isEmpty() || manager == null) emptyList() else
             manager.searchHistoryIds(filterQuery)
         notifyDataSetChanged()
@@ -157,7 +178,7 @@ class ClipboardAdapter(
     }
 
     override fun getItemViewType(position: Int): Int {
-        if (hasClearAction() && position == (clipboardHistoryManager?.getHistorySize() ?: 0))
+        if (hasClearAction() && position == historyIds.size)
             return VIEW_TYPE_CLEAR
         val entry = getItem(position)
         val imageClip = entry?.text?.let { ClipboardHistoryManager.decodeImageHistoryClip(it) }
@@ -228,28 +249,27 @@ class ClipboardAdapter(
 
     private fun getItem(position: Int): ClipboardHistoryEntry? {
         val manager = clipboardHistoryManager ?: return null
-        return if (isFiltered) filteredIds.getOrNull(position)?.let(manager::getHistoryEntryContent)
-               else manager.getHistoryEntry(position)
+        val id = if (isFiltered) filteredIds.getOrNull(position) else historyIds.getOrNull(position)
+        return id?.let(manager::getHistoryEntryContent)
     }
 
     /** Section headers do not add adapter rows or change swipe/delete positions. */
     internal fun compactSectionHeading(position: Int): Int? {
         if (!compactBrowse || horizontalSearchRow || isFiltered || position < 0) return null
         val manager = clipboardHistoryManager ?: return null
-        val pinned = manager.historyPinnedAt(position) ?: return null
+        val id = historyIds.getOrNull(position) ?: return null
+        val pinned = id in pinnedHistoryIds
         if (!Settings.getValues().mClipboardHistoryPinnedFirst)
             return if (position == 0) R.string.clipboard_section_recent else null
-        val previous = if (position == 0) null else manager.historyPinnedAt(position - 1)
+        val previous = historyIds.getOrNull(position - 1)?.let { it in pinnedHistoryIds }
         if (previous == pinned) return null
         return if (pinned) R.string.clipboard_section_pinned else R.string.clipboard_section_recent
     }
 
-    private fun hasClearAction(): Boolean = !isFiltered && clipboardHistoryManager?.let { manager ->
-        manager.hasUnpinnedHistory()
-    } == true
+    private fun hasClearAction(): Boolean = !isFiltered && showClearAction
 
     override fun getItemCount() = if (isFiltered) filteredIds.size else
-        (clipboardHistoryManager?.getHistorySize() ?: 0) + if (hasClearAction()) 1 else 0
+        historyIds.size + if (hasClearAction()) 1 else 0
 
     class ClearHolder(view: View) : RecyclerView.ViewHolder(view)
 

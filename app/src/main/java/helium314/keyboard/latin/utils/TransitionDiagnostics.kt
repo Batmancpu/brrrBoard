@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
-import android.os.PersistableBundle
 import android.os.SystemClock
 import android.view.View
 import helium314.keyboard.keyboard.EmojiPanelKeyMorph
@@ -25,6 +24,7 @@ object TransitionDiagnostics {
         MORPH_INTERRUPTED, MORPH_GEOMETRY_RETARGET, MORPH_LAYOUT_FALLBACK, MORPH_BUDGET_FALLBACK,
         MORPH_SOURCE_UNAVAILABLE, MORPH_POLICY_DISABLED, MORPH_START_REJECTED, MORPH_NO_TRACKS }
     private const val CAPACITY = 96
+    private const val MAX_REPORT_CHARS = 128 * 1024
     private const val WINDOW_MS = 650L
     private const val MAX_FRAMES = 48
     private val trace = ArrayDeque<String>(CAPACITY)
@@ -102,7 +102,7 @@ object TransitionDiagnostics {
         else trace.joinToString("\n")
 
     fun reportText(context: Context): String = buildString {
-        appendLine(if (BuildConfig.COMPATIBILITY_EDITION) "brrBoard diagnostic report v2" else "brrBoard diagnostic report v1")
+        appendLine("brrBoard diagnostic report v3")
         appendLine("app=${BuildConfig.VERSION_NAME} android_api=${Build.VERSION.SDK_INT}")
         appendLine("device=${Build.MANUFACTURER.take(64)} ${Build.MODEL.take(64)}")
         appendLine("motion_enabled=${KeyboardMotionSpec.enabled()} ios_profile=${KeyboardMotionSpec.isIos27(context)}")
@@ -114,6 +114,14 @@ object TransitionDiagnostics {
         val asrInstall = helium314.keyboard.latin.voice.VoiceModelInstaller.progress(
             helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
         appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${asrInstall.state} percent=${asrInstall.percent}")
+        appendLine("voice_fluid_pro_verified=${helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)}")
+        appendLine("--- blur capability and renderer (compositor confirmation is unavailable to public APIs) ---")
+        appendLine(runCatching { helium314.keyboard.latin.FrostedGlassHelper.blurDiagnostics(context) }
+            .getOrElse { "blur_diagnostics_unavailable=${it.javaClass.simpleName}" })
+        appendLine("--- spellchecker (content-free counters) ---")
+        appendLine(helium314.keyboard.latin.spellcheck.SpellCheckerDiagnostics.report())
+        appendLine("--- clipboard events (only when an explicit troubleshooting session is active) ---")
+        appendLine(helium314.keyboard.latin.ClipboardIssueDiagnostics.report())
         appendLine("--- latest voice timing (RAM only; -1 = unavailable) ---")
         val stop = helium314.keyboard.latin.voice.VoiceStopMetrics.snapshot()
         val voice = helium314.keyboard.latin.voice.VoiceDenoiseMetrics.snapshot()
@@ -128,16 +136,14 @@ object TransitionDiagnostics {
         appendLine(traceText())
         appendLine("--- safe crash and configuration ---")
         appendLine(SafeCrashReport.copyText(context))
-    }
+    }.take(MAX_REPORT_CHARS)
 
     internal fun reportClip(text: String): ClipData =
-        ClipData.newPlainText("brrBoard diagnostic report", text).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                description.extras = PersistableBundle().apply {
-                    putBoolean("android.content.extra.IS_SENSITIVE", true)
-                }
-            }
-        }
+        // This report is deliberately content-free and bounded. Marking it as
+        // sensitive suppresses Android's system paste affordance on Android 13+,
+        // which made a safe diagnostic copy require a long-press in the next app.
+        // Do not use this helper for user text or clipboard payloads.
+        ClipData.newPlainText("brrBoard diagnostic report", text)
 
     fun copyReport(context: Context): Boolean {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false

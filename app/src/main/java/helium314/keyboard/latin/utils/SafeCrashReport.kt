@@ -12,6 +12,7 @@ import helium314.keyboard.latin.voice.UltraVoiceModelManifest
 import helium314.keyboard.latin.voice.VoiceModelChoice
 import helium314.keyboard.latin.voice.VoiceModelInstaller
 import helium314.keyboard.latin.voice.VoiceModelManifest
+import helium314.keyboard.latin.voice.FluidProVoiceModelManifest
 
 /** Stores only crash type and stack frames. Exception messages and user content are never recorded. */
 object SafeCrashReport {
@@ -41,6 +42,7 @@ object SafeCrashReport {
             val biometricPermission = if (context.checkSelfPermission(Manifest.permission.USE_BIOMETRIC) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED) "granted" else "missing"
             "voice_active=$active\n" +
+                "voice_fluid_pro_verified=${VoiceModelInstaller.isInstalled(context, FluidProVoiceModelManifest.pack)}\n" +
                 "voice_110m_verified=${VoiceModelInstaller.isInstalled(context, VoiceModelManifest.pack)}\n" +
                 "voice_ultra_verified=${VoiceModelInstaller.isInstalled(context, UltraVoiceModelManifest.pack)}\n" +
                 "toolbar_visible_keys=$toolbar\n" +

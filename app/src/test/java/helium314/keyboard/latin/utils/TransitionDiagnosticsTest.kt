@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class TransitionDiagnosticsTest {
-    @Test fun copyProducesOneSensitivePlainTextClipAndDoesNotReadViewText() {
+    @Test fun copyProducesOneSafePlainTextClipAndDoesNotReadViewText() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val root = android.widget.FrameLayout(ctx)
         val text = android.widget.EditText(ctx).apply {
@@ -34,10 +34,12 @@ class TransitionDiagnosticsTest {
         val clip = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!
         assertEquals(1, clip.itemCount)
         assertTrue(clip.description.hasMimeType("text/plain"))
-        assertTrue(clip.description.extras!!.getBoolean("android.content.extra.IS_SENSITIVE"))
+        assertFalse(clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true)
         val report = clip.getItemAt(0).text.toString()
-        assertTrue(report.contains(if (helium314.keyboard.latin.BuildConfig.COMPATIBILITY_EDITION) "brrBoard diagnostic report v2" else "brrBoard diagnostic report v1"))
+        assertTrue(report.contains("brrBoard diagnostic report v3"))
         assertTrue(report.contains("recent transitions"))
+        assertTrue(report.contains("blur capability and renderer"))
+        assertTrue(report.contains("spellchecker (content-free counters)"))
         assertTrue(report.contains("safe crash and configuration"))
         assertFalse(report.contains("DO_NOT_EXPORT"))
     }

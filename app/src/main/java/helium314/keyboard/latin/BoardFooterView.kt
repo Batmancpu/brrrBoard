@@ -1073,7 +1073,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             }
             // Direct recording -> cyan transition; no intervening idle frame.
             reconcileMicPulse()
-        } else if(dictationProcessing) showDictationActive(false)
+        } else if(dictationProcessing) {
+            showDictationActive(false)
+            // The processing label is owned by this state. Recovery decoding can
+            // finish outside OfflineBoardDictation's ordinary completion path.
+            clearDictationError()
+        }
         else reconcileMicPulse()
         refreshPrivateGestureAvailability()
     }

@@ -308,6 +308,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             if (id != generation) return
             if (!verified || !sameEditor(connection)) {
                 finish(OfflineDictationExit.OTHER, completeText = phrase)
+                if (phrase.isNotBlank() && validEditor) ime.showVoiceRetryAccessory(phrase)
                 if (validEditor) statusFooter?.showDictationError(if (partialResult)
                     R.string.board_voice_partial_transcript else R.string.board_voice_recovery_uncertain)
                 return
@@ -340,6 +341,8 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                     val send = settled && shouldSend && checks == 2 && sameEditor(connection)
                     if (settled && !partialResult) engine.onVerifiedDelivery()
                     finish(OfflineDictationExit.OTHER, successful = settled && !partialResult, completeText = phrase)
+                    if ((!settled || partialResult) && phrase.isNotBlank() && validEditor)
+                        ime.showVoiceRetryAccessory(phrase)
                     if (partialResult) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
                     else if (!settled) statusFooter?.showDictationError(R.string.board_voice_recovery_uncertain)
                     if (send && ime.currentInputConnection === connection && ime.isInputViewShown &&

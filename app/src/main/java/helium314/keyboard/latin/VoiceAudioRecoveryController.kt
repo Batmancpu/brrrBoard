@@ -323,7 +323,13 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
                     if (incomplete || text.isBlank() || text.length > 262144 ||
                         text.any { it in '\u0900'..'\u097F' || it in '\uA8E0'..'\uA8FF' }) {
                         failed(job)
-                    } else deliver(item, d, text, job)
+                    } else {
+                        // Keep a bounded, process-local decode result before asking
+                        // for confirmation. A tap outside the dialog must not force
+                        // the user to decode the encrypted audio again.
+                        cachedResult = item.id to text
+                        deliver(item, d, text, job)
+                    }
                 }
             }, onIncomplete = { incomplete = true }) }
         pipeline = decoder
@@ -375,9 +381,8 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME) {
             finishJob()
             if (verified) {
                 VoiceAudioRecoveryDiagnostics.outcome = "INSERTED"
-                // Recovery insertion can also be reconciled away by the host later.
-                // Keep audio for its existing fixed lifetime or explicit dismissal.
-                cachedResult = null
+                // Keep the verified transcript alongside retained audio so a
+                // dismissed/reopened recovery can be retried without re-decoding.
             } else {
                 origin?.takeIf { it.id == item.id }?.partial = true
                 VoiceAudioRecoveryDiagnostics.outcome = "INSERT_UNCERTAIN"

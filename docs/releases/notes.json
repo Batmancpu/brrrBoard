@@ -1,14 +1,22 @@
 {
   "schema": 1,
-  "summary": "Friday microphone handover reliability",
+  "summary": "Voice recovery, spelling suggestions and diagnostics",
   "changes": [
     {
-      "title": "Prevent competing capture",
-      "detail": "If a compatible Friday microphone handover times out, is denied or cannot be confirmed, stop cleanly rather than opening a competing microphone. Missing or inactive Friday still permits ordinary recording."
+      "title": "Recover dictation without losing the transcript",
+      "detail": "Keeps an already-decoded recovery available after the confirmation is cancelled, uses a keyboard-styled secure prompt that requires an explicit choice, clears stale processing status, offers the existing recovery action after uncertain delivery, and avoids reinserting a verified transcript prefix."
     },
     {
-      "title": "Preserve existing dictation",
-      "detail": "No change to voice model, transcript handling, installed data or permissions."
+      "title": "Show offline spelling candidates",
+      "detail": "Returns local dictionary candidates to Android's spellchecker popup instead of flagging misspellings with an empty list. Common reviewed omissions including im and cant offer I'm and can't as the first suggestion and autocorrect only in eligible English text fields. Personalized learning remains local to each installation and respects existing privacy controls."
+    },
+    {
+      "title": "Reliable clipboard and blur fallback",
+      "detail": "Does not mark the sanitized diagnostic report as sensitive clipboard data, so Android can offer its normal paste affordance. Keeps clipboard adapter rows and the optional clear action in a stable snapshot during RecyclerView layout. Blur fallback is a neutral black surface with about 90% opacity (10% transparency)."
+    },
+    {
+      "title": "More useful private diagnostics",
+      "detail": "Adds bounded, content-free spellchecker counters and current blur capability, renderer and fallback state to Copy Full Logs. Reports Fluid Speech Pro as the active verified engine in troubleshooting. The report remains local and does not include typed text, clipboard contents, transcripts or audio. No speech model weights are bundled in this update."
     }
   ]
 }
