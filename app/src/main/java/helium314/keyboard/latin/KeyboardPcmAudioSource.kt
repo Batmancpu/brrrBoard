@@ -60,6 +60,7 @@ internal class KeyboardPcmAudioSource(
             var microphone: AudioRecord? = null
             var suppression: NoiseSuppressor? = null
             var audioFocus: VoiceCaptureAudioFocus? = null
+            var fridayLease: FridayMicLease? = null
             try {
                 if (!wanted.get() || closed.get()) return@Thread
                 // Capture must outrank background model initialization and inference.
@@ -70,6 +71,9 @@ internal class KeyboardPcmAudioSource(
                     throw IOException("Microphone unavailable during a call")
                 }
                 if (!toBrrSpeak) VoiceSessionCrashTrail.note(context, "MIC_INITIALIZING")
+                // Optional cross-app handover occurs before AudioRecord is opened, off the IME thread.
+                fridayLease = FridayMicLease.acquire(context)
+                if (!wanted.get() || closed.get()) return@Thread
                 val minBytes = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE_HZ, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 )
@@ -110,6 +114,7 @@ internal class KeyboardPcmAudioSource(
                 }
                 audioFocus = VoiceCaptureAudioFocus.acquire(context)
                 if (!wanted.get() || closed.get()) return@Thread
+                fridayLease?.renew()
                 microphone.startRecording()
                 if (microphone.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                     throw IOException("Microphone could not start")
@@ -139,11 +144,16 @@ internal class KeyboardPcmAudioSource(
                 val samples = ByteArray(if (toBrrSpeak) bufferSize else SAMPLE_RATE_HZ * 2 * 40 / 1000)
                 try {
                     var nextCallCheck = startedAt + 2_000L
+                    var nextFridayRenewal = startedAt + FridayMicLease.HEARTBEAT_MS
                     var offlineBytesRemaining = (SAMPLE_RATE_HZ.toLong() * 2 * MAX_CAPTURE_MS / 1000L)
                     while (wanted.get() && !closed.get() &&
                         android.os.SystemClock.elapsedRealtime() < captureDeadlineElapsedMs &&
                         (toBrrSpeak || offlineBytesRemaining > 0L)) {
                         val now = android.os.SystemClock.elapsedRealtime()
+                        if (now >= nextFridayRenewal) {
+                            fridayLease?.renew()
+                            nextFridayRenewal = now + FridayMicLease.HEARTBEAT_MS
+                        }
                         if (!toBrrSpeak && now >= nextCallCheck) {
                             nextCallCheck = now + 2_000L
                             if (VoiceCaptureNoiseReduction.callIsActive(context))
@@ -185,6 +195,8 @@ internal class KeyboardPcmAudioSource(
                 }
                 runCatching { suppression?.release() }
                 runCatching { microphone?.release() }
+                // Resume Friday only after actual microphone cleanup, not Stop/UI/decode initiation.
+                fridayLease?.close()
                 audioFocus?.close()
                 if (!toBrrSpeak) VoiceDenoiseMetrics.blueCaptureStopped()
                 if (recorder === microphone) recorder = null

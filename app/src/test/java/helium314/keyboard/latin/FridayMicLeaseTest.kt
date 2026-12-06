@@ -1,0 +1,23 @@
+package helium314.keyboard.latin
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class FridayMicLeaseTest {
+    @Test fun onlyExplicitBusyBlocksRecording() {
+        assertTrue(FridayMicLease.rejectsCapture(FridayMicLease.BUSY))
+        assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.NO_PEER))
+        assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.DENIED))
+        assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.TIMED_OUT))
+        assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.ACK))
+    }
+    @Test fun wireContractMatchesFriday() {
+        assertEquals("com.mangoloads.siri.MIC_BEGIN", FridayMicLease.BEGIN)
+        assertEquals("com.mangoloads.siri.MIC_RENEW", FridayMicLease.RENEW)
+        assertEquals("com.mangoloads.siri.MIC_END", FridayMicLease.END)
+        assertEquals(210, FridayMicLease.ACK)
+        assertEquals(211, FridayMicLease.BUSY)
+        assertEquals(212, FridayMicLease.DENIED)
+        assertTrue(FridayMicLease.HEARTBEAT_MS < 8_000L)
+    }
+}

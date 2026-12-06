@@ -169,6 +169,8 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <package android:name="proton.android.pass.fdroid" />
         <!-- Explicit visibility of the independently installed brrSpeak Binder receiver. -->
         <package android:name="com.mangoloads.speak" />
+        <!-- Optional explicit mic handover to an already-running Friday assistant. -->
+        <package android:name="com.mangoloads.siri" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
