@@ -4,11 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FridayMicLeaseTest {
-    @Test fun onlyExplicitBusyBlocksRecording() {
+    @Test fun unresolvedHandoverBlocksRecording() {
         assertTrue(FridayMicLease.rejectsCapture(FridayMicLease.BUSY))
         assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.NO_PEER))
-        assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.DENIED))
-        assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.TIMED_OUT))
+        assertTrue(FridayMicLease.rejectsCapture(FridayMicLease.DENIED))
+        assertTrue(FridayMicLease.rejectsCapture(FridayMicLease.TIMED_OUT))
+        assertTrue(FridayMicLease.rejectsCapture(999))
         assertFalse(FridayMicLease.rejectsCapture(FridayMicLease.ACK))
     }
     @Test fun wireContractMatchesFriday() {

@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Cooperative Friday microphone handover",
+  "summary": "Friday microphone handover reliability",
   "changes": [
     {
-      "title": "Microphone priority",
-      "detail": "On Android 14+, asks an already-running compatible Friday assistant to release wake capture before opening the keyboard microphone. An explicit busy reply prevents competing capture."
+      "title": "Prevent competing capture",
+      "detail": "If a compatible Friday microphone handover times out, is denied or cannot be confirmed, stop cleanly rather than opening a competing microphone. Missing or inactive Friday still permits ordinary recording."
     },
     {
-      "title": "Automatic microphone restoration",
-      "detail": "Renews a bounded session lease only while recording and releases it after AudioRecord cleanup. Friday can resume after recording or lease expiry; absent or older Friday retains ordinary Android arbitration."
-    },
-    {
-      "title": "Offline, model-free update",
-      "detail": "No microphone audio, editor text or user data crosses the handover; no additional permission, ASR model change or Fluid Pro re-bundle."
+      "title": "Preserve existing dictation",
+      "detail": "No change to voice model, transcript handling, installed data or permissions."
     }
   ]
 }

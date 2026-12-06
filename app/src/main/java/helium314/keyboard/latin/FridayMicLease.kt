@@ -75,8 +75,8 @@ internal class FridayMicLease private constructor(
         internal const val DENIED = 212
         internal const val TIMED_OUT = -1
 
-        /** Only an explicit busy reply blocks capture. Absent/unsupported peers do not. */
-        internal fun rejectsCapture(reply: Int) = reply == BUSY
+        /** An unresolved request must not open a competing recorder. A confirmed absent peer remains compatible. */
+        internal fun rejectsCapture(reply: Int) = reply != NO_PEER && reply != ACK
 
         /** Called exclusively on the recording worker, not the input/UI thread. */
         fun acquire(context: Context): FridayMicLease? {
@@ -94,12 +94,12 @@ internal class FridayMicLease private constructor(
                 Thread.currentThread().interrupt()
                 throw IOException("Microphone handover interrupted", interrupted)
             } catch (_: Exception) {
-                NO_PEER
+                TIMED_OUT
             }
             if (reply == ACK) return lease
             // Clean up any request delivered after a local timeout or cancellation.
             lease.close()
-            if (rejectsCapture(reply)) throw IOException("Previous microphone owner is still releasing")
+            if (rejectsCapture(reply)) throw IOException("Friday microphone handover not confirmed — retry dictation")
             return null
         }
     }
