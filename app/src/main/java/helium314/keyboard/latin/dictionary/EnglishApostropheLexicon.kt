@@ -38,10 +38,17 @@ internal object EnglishApostropheLexicon {
     // Owner-approved common contractions. The existing ambiguity veto remains
     // active for similarly spelled ordinary words (were/well/its/etc.).
     private val safeAutomatic = setOf("dont", "doesnt", "didnt", "youre", "shouldnt", "cant", "im")
+    // Keep this small user-approved set deterministic while the larger reviewed
+    // asset is warming on its background worker during IME startup.
+    private val safeAutomaticCanonical = mapOf(
+        "dont" to "don't", "doesnt" to "doesn't", "didnt" to "didn't",
+        "youre" to "you're", "shouldnt" to "shouldn't", "cant" to "can't", "im" to "I'm"
+    )
 
     fun canonicalAlias(typed: String): String? {
         if (typed.length !in 2..24 || typed.any { it !in 'a'..'z' && it !in 'A'..'Z' }) return null
-        val target = reviewedAliases[typed.lowercase(Locale.ROOT)] ?: return null
+        val lower = typed.lowercase(Locale.ROOT)
+        val target = reviewedAliases[lower] ?: safeAutomaticCanonical[lower] ?: return null
         return if (typed[0].isUpperCase()) target.replaceFirstChar { it.uppercaseChar() } else target
     }
 
