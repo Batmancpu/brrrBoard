@@ -1,6 +1,6 @@
 # Engineering handoff — navigation index
 
-- 2026-12-07: approved keyboard reference icons; [canonical candidate and verification](../PROJECT_CONTEXT.md#2026-12-07--approved-reference-inspired-keyboard-icons-source-candidate).
+- 2026-12-07: approved keyboard reference icons, v1.0.471 published; [canonical verification](../PROJECT_CONTEXT.md#2026-12-07--approved-reference-inspired-keyboard-icons-v10471-published-physical-acceptance-pending).
 
 - 2026-11-26: Scale/Scale Improved and responsive Settings search, [implementation and verification](SCALE_IMPROVED_SETTINGS_SEARCH_2026_11_26.md). Shipped in v1.0.365; exact-source verification in scoped document. Physical acceptance pending.
 
