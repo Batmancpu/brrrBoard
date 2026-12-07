@@ -1,34 +1,10 @@
 {
   "schema": 1,
-  "summary": "Full diagnostics, hidden-header swipe reliability and incognito action key",
+  "summary": "Reference-inspired keyboard icons",
   "changes": [
     {
-      "title": "Recover dictation without losing the transcript",
-      "detail": "Keeps an already-decoded recovery available after the confirmation is cancelled, uses a keyboard-styled secure prompt that requires an explicit choice, clears stale processing status, offers the existing recovery action after uncertain delivery, and avoids reinserting a verified transcript prefix."
-    },
-    {
-      "title": "Show offline spelling candidates",
-      "detail": "Returns local dictionary candidates to Android's spellchecker popup instead of flagging misspellings with an empty list. Common reviewed omissions including im and cant offer I'm and can't as the first suggestion and autocorrect only in eligible English text fields. Personalized learning remains local to each installation and respects existing privacy controls."
-    },
-    {
-      "title": "Reliable clipboard and blur fallback",
-      "detail": "Does not mark the sanitized diagnostic report as sensitive clipboard data, so Android can offer its normal paste affordance. Keeps clipboard adapter rows and the optional clear action in a stable snapshot during RecyclerView layout. Blur fallback is a neutral black surface with about 90% opacity (10% transparency)."
-    },
-    {
-      "title": "More useful private diagnostics",
-      "detail": "Adds bounded, content-free spellchecker counters and current blur capability, renderer and fallback state to Copy Full Logs. Reports Fluid Speech Pro as the active verified engine in troubleshooting. The report remains local and does not include typed text, clipboard contents, transcripts or audio. No speech model weights are bundled in this update."
-    },
-    {
-      "title": "Copy a fuller private diagnostics report",
-      "detail": "Includes the blur renderer decision path, Android capability and window state, hardware acceleration, fallback alpha, app-declared permission grant states, swipe decoder/import state, and local component health in every release build. It explicitly says Android exposes no blur permission and the OEM compositor result cannot be confirmed through the public API. It remains bounded and local and excludes typed text, clipboard payloads, transcripts, audio, screenshots, logcat, and arbitrary host-app data."
-    },
-    {
-      "title": "Keep swipe typing independent of the suggestion header",
-      "detail": "Tracks whether the suggestion header is visible separately from swipe eligibility. A collapsed header is not used to gate gesture decoding; diagnostics record the header state and content-free swipe runtime gate. Password and accessibility restrictions remain in force."
-    },
-    {
-      "title": "Put incognito on the action-key hold menu",
-      "detail": "Long-pressing ordinary Enter/Search/Send/Go action keys offers incognito instead of Emoji or Clipboard, preserving adjacent previous/next navigation actions where the editor provides them. The popup uses existing protected-editor and confirmation safeguards. Holding the bottom-left Emoji key no longer toggles incognito; its shortcut arc remains."
+      "title": "More expressive keyboard glyphs",
+      "detail": "Replaces the emoji face with a filled circular face, rounded eyes and toothy grin; updates the microphone to a filled capsule with a slender cradle and stand, and refines Return, Backspace, inactive Shift, active Shift and Caps Lock. Light and dark resources and the live animated emoji face share the approved geometry. Existing key sizing, actions, custom icon choices, dictation pulse, privacy accent and sunglasses transition are unchanged."
     }
   ]
 }

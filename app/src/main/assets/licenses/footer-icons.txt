@@ -1,7 +1,7 @@
 # Footer icon provenance
 - Material Symbols Rounded, sentiment_satisfied, FILL=1, 24px, Apache-2.0. Original pinned SVG: https://raw.githubusercontent.com/google/material-design-icons/6d7ca43bd6e6668531a00fcaca06d921b63dd716/symbols/web/sentiment_satisfied/materialsymbolsrounded/sentiment_satisfied_fill1_24px.svg
 - Phosphor Icons, microphone-fill and sunglasses-fill, MIT (Copyright (c) 2023 Phosphor Icons). Original pinned SVGs: https://raw.githubusercontent.com/phosphor-icons/core/e4152e9be4243dc8266134069f06a5587d641bc7/assets/fill/microphone-fill.svg and https://raw.githubusercontent.com/phosphor-icons/core/e4152e9be4243dc8266134069f06a5587d641bc7/assets/fill/sunglasses-fill.svg. License: https://raw.githubusercontent.com/phosphor-icons/core/e4152e9be4243dc8266134069f06a5587d641bc7/LICENSE.
-- brrBoard converts the microphone path to Android vector and Canvas paths, normalizes Material coordinates to 24 units, and reuses the original eye subpaths in a reversible overlay. The sunglasses path is proportioned to fit the face and uses a contrast-aware red fill. The mic's inset privacy accent and retained optical halo are local modifications, not upstream glyphs.
+- Historical footer artwork used the pinned Material and Phosphor microphone paths. The owner-approved 2026-12-07 reference-inspired face and microphone are original brrBoard geometry; the retained Phosphor sunglasses path is proportioned to the new face and uses a contrast-aware red fill. The mic's inset privacy accent and optical halo are local modifications. Prior attribution and pinned source files are retained.
 - Apache-2.0 license: ../../../LICENSE-Apache-2.0; MIT license is reproduced here. Both are also distributed in the APK license asset.
 
 

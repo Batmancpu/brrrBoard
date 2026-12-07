@@ -18,18 +18,17 @@ import androidx.core.graphics.ColorUtils
 import android.view.animation.LinearInterpolator
 import kotlin.math.roundToInt
 
-/** Filled Material smile with a continuous Phosphor sunglasses transformation. */
+/** Reference-inspired filled smile with a continuous Phosphor sunglasses transformation. */
 internal class FooterIncognitoEmojiDrawable(private val context: Context) : Drawable() {
     private val iconPx = (34f * context.resources.displayMetrics.density).roundToInt()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Original Material Symbols Rounded fill (Apache-2.0); normalize once.
-    private fun materialPath(data: String): Path = requireNotNull(PathParser.createPathFromPathData(data)).apply {
-        fillType=Path.FillType.EVEN_ODD
-        transform(Matrix().apply { setScale(1f/40f,1f/40f); postTranslate(0f,24f) })
+    // Original approved reference-inspired geometry, identical to ic_board_emoji.
+    private fun referencePath(data: String): Path = requireNotNull(PathParser.createPathFromPathData(data)).apply {
+        fillType = Path.FillType.EVEN_ODD
     }
-    private val smile=materialPath("M480-260q53 0 100.5-23t76.5-67q11-17 3-33.5T634-400q-8 0-14.5 3.5T609-386q-23 31-57 48.5T480-320q-38 0-72-17.5T351-386q-5-7-11.5-10.5T325-400q-18 0-26 16t3 32q29 45 76.5 68.5T480-260Zm140-260q25 0 42.5-17.5T680-580q0-25-17.5-42.5T620-640q-25 0-42.5 17.5T560-580q0 25 17.5 42.5T620-520Zm-280 0q25 0 42.5-17.5T400-580q0-25-17.5-42.5T340-640q-25 0-42.5 17.5T280-580q0 25 17.5 42.5T340-520ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z")
-    private val eyes=materialPath("M620-520q25 0 42.5-17.5T680-580q0-25-17.5-42.5T620-640q-25 0-42.5 17.5T560-580q0 25 17.5 42.5T620-520ZM340-520q25 0 42.5-17.5T400-580q0-25-17.5-42.5T340-640q-25 0-42.5 17.5T280-580q0 25 17.5 42.5T340-520Z")
-    // Phosphor sunglasses fill (MIT), proportioned to the Material face's eyes.
+    private val smile = referencePath("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M5.4 12.5Q12 15 18.6 12.5 17.4 19 12 19 6.6 19 5.4 12.5Z M6.8 13.9Q12 15.7 17.2 13.9L16.5 15.1Q12 16.6 7.5 15.1Z")
+    private val eyes = referencePath("M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z")
+    // Phosphor sunglasses fill (MIT), proportioned to the reference face's eyes.
     private val glasses=requireNotNull(PathParser.createPathFromPathData("M200,40a8,8,0,0,0,0,16,16,16,0,0,1,16,16v56H40V72A16,16,0,0,1,56,56a8,8,0,0,0,0-16A32,32,0,0,0,24,72v92a44,44,0,0,0,88,0V144h32v20a44,44,0,0,0,88,0V72A32,32,0,0,0,200,40ZM91.22,179.22a8,8,0,0,1-11.31,0L58.34,157.66a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,91.22,179.22Zm120,0a8,8,0,0,1-11.31,0l-21.57-21.56a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,211.22,179.22Z")).apply {
         fillType=Path.FillType.EVEN_ODD
         val sx=13.5f/208f

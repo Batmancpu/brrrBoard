@@ -49,6 +49,13 @@ class IconDefaultPreferenceTest {
             KeyboardIconsSet.needsReload = true
             KeyboardIconsSet.instance.loadIcons(context)
             val expected = mapOf(
+                KeyboardIconsSet.NAME_SHIFT_KEY to R.drawable.sym_keyboard_shift_outline,
+                KeyboardIconsSet.NAME_SHIFT_KEY_SHIFTED to R.drawable.sym_keyboard_shift_filled,
+                KeyboardIconsSet.NAME_SHIFT_KEY_LOCKED to R.drawable.sym_keyboard_shift_caps,
+                KeyboardIconsSet.NAME_DELETE_KEY to R.drawable.ic_brr_delete,
+                KeyboardIconsSet.NAME_ENTER_KEY to R.drawable.ic_brr_return,
+                ToolbarKey.VOICE.name.lowercase() to R.drawable.ic_board_mic,
+                ToolbarKey.EMOJI.name.lowercase() to R.drawable.ic_board_emoji,
                 KeyboardIconsSet.NAME_GO_KEY to R.drawable.sym_keyboard_go_rounded,
                 KeyboardIconsSet.NAME_SEND_KEY to R.drawable.sym_keyboard_send_rounded,
                 KeyboardIconsSet.NAME_DONE_KEY to R.drawable.sym_keyboard_done_rounded,

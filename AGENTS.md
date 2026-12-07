@@ -102,3 +102,6 @@ Keep the Obtainium workflow identity, exact-parent non-force main updates, monot
 
 ## Fluid Pro migration — owner GO 2026-12-05
 Use exactly the 727,877,572-byte Android INT8 compute Fluid Speech Pro pack. Next signed production release only carries these ASR weights, titled BRR board fluid pro engine; later automatic builds remain unbundled. Retire only known app-private obsolete ASR files after successful complete native recognition and settled editor delivery. No reset, user data deletion, removal of auxiliary current models or other app changes. Keep original signing, offline permission policy and all voice/BR Brain semantics. No claim of physical acceptance from CI.
+
+## Reference icon override — owner decision 2026-12-07
+The owner-approved reference-inspired vectors supersede the former pinned Material smile and Phosphor microphone artwork on the active footer. Preserve original attribution and pinned source archives, Phosphor sunglasses transformation, contrast-aware privacy accent, recording pulse, theme ink, native state/action mapping, existing intrinsic dimensions and explicit custom icons. Inactive Shift is outlined, active Shift filled without an underline, locked Caps Lock filled with a separate underline. No additional keyboard state or input behavior changes.
