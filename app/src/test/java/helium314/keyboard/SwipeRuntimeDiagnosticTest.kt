@@ -2,17 +2,16 @@
 package helium314.keyboard
 
 import helium314.keyboard.keyboard.internal.GestureEnabler
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SwipeRuntimeDiagnosticTest {
     @Test fun collapsedHeaderDoesNotDisableEligibleSwipeInput() {
         val gate = GestureEnabler()
-        gate.setMainDictionaryAvailability(true)
-        gate.setGestureHandlingEnabledByUser(true)
-        gate.setPasswordMode(false)
         gate.setSuggestionHeaderVisible(false)
-        assertTrue(gate.shouldHandleGesture())
+        assertTrue(GestureEnabler.isGestureAllowed(true, true, true, false))
+        assertFalse(GestureEnabler.isGestureAllowed(true, true, true, true))
         assertTrue(gate.diagnosticState().contains("suggestion_header_visible=false"))
     }
 

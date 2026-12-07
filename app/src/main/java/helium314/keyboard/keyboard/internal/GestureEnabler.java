@@ -22,10 +22,9 @@ public final class GestureEnabler {
     private void updateGestureHandlingMode() {
         mTouchExplorationEnabled = AccessibilityUtils.Companion.getInstance()
                 .isTouchExplorationEnabled();
-        mShouldHandleGesture = mMainDictionaryAvailable
-                && mGestureHandlingEnabledByInputField
-                && mGestureHandlingEnabledByUser
-                && !mTouchExplorationEnabled;
+        mShouldHandleGesture = isGestureAllowed(mMainDictionaryAvailable,
+                mGestureHandlingEnabledByInputField, mGestureHandlingEnabledByUser,
+                mTouchExplorationEnabled);
     }
 
     // Note that this method is called from a non-UI thread.
@@ -42,6 +41,13 @@ public final class GestureEnabler {
     public void setPasswordMode(final boolean passwordMode) {
         mGestureHandlingEnabledByInputField = !passwordMode;
         updateGestureHandlingMode();
+    }
+
+    public static boolean isGestureAllowed(final boolean mainDictionaryAvailable,
+            final boolean fieldAllowsGesture, final boolean userEnabled,
+            final boolean touchExplorationEnabled) {
+        return mainDictionaryAvailable && fieldAllowsGesture && userEnabled
+                && !touchExplorationEnabled;
     }
 
     /** Keeps the independent suggestion-header state observable without gating swipes. */
