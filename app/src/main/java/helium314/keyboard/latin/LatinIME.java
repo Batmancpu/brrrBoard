@@ -490,6 +490,12 @@ public class LatinIME extends InputMethodService implements
         return mInputView == null ? null : mInputView.findViewById(R.id.board_footer);
     }
 
+    /** Reuse the footer's privacy guards when invoked from a keyboard popup key. */
+    public void toggleIncognitoFromActionKey() {
+        final BoardFooterView footer = voiceRecoveryFooter();
+        if (footer != null) footer.toggleIncognitoFromActionKey();
+    }
+
     public boolean showAudioRecoveryAccessory(final String key, final boolean processing,
             final long deadline, final Runnable action, final Runnable discard) {
         return mayShowVoiceAudioRecovery() && mSuggestionStripView.showAudioRecoveryAccessory(

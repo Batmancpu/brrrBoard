@@ -1240,6 +1240,12 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         return settingsValues.mHasHardwareKeyboard && toggleState == KeyboardSwitchState.HIDDEN;
     }
 
+    private void setSuggestionStripVisibility(final int visibility) {
+        if (mStripContainer != null) mStripContainer.setVisibility(visibility);
+        if (mKeyboardView != null)
+            mKeyboardView.setSuggestionHeaderVisible(visibility == View.VISIBLE);
+    }
+
     /** Restore strip geometry without changing panels or replaying keyboard motion. */
     public boolean restoreSuggestionStripForTyping() {
         final SettingsValues settings = Settings.getValues();
@@ -1260,7 +1266,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mMainKeyboardFrame != null && mMainKeyboardFrame.getVisibility() == View.VISIBLE,
                 panelActive, reserved, contentEligible)
                 || mStripContainer == null || mSuggestionStripView == null) return false;
-        if (mStripContainer.getVisibility() != View.VISIBLE) mStripContainer.setVisibility(View.VISIBLE);
+        if (mStripContainer.getVisibility() != View.VISIBLE) setSuggestionStripVisibility(View.VISIBLE);
         if (mSuggestionStripView.getVisibility() != View.VISIBLE) mSuggestionStripView.setVisibility(View.VISIBLE);
         // A compact child can be VISIBLE with zero height. Its parent owns geometry.
         if (mSuggestionStripView.getLayoutParams() != null && mSuggestionStripView.getLayoutParams().height == 0)
@@ -1281,7 +1287,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         final boolean clipboardSearchActive = mClipboardHistoryView != null && mClipboardHistoryView.isSearchMode();
         final int stripVisibility = (klipySearchActive || emojiSearchActive || clipboardSearchActive) ? View.GONE
                 : (mLatinIME.hasSuggestionStripView() ? View.VISIBLE : View.GONE);
-        mStripContainer.setVisibility(stripVisibility);
+        setSuggestionStripVisibility(stripVisibility);
         PointerTracker.switchTo(mKeyboardView);
         mKeyboardView.setVisibility(visibility);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link
@@ -1388,7 +1394,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 // scrolling shell. Never reserve the separate suggestions
                 // strip above it: that was the compact-mode blank band.
                 mEmojiTabStripView.setVisibility(View.VISIBLE);
-                mStripContainer.setVisibility(View.GONE);
+                setSuggestionStripVisibility(View.GONE);
                 setKeyboardPanelOffsets(true);
 
                 mClipboardStripScrollView.setVisibility(View.GONE);
@@ -1449,7 +1455,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                         mKeyboardView.getKeyVisualAttribute(),
                         mLatinIME.getCurrentInputEditorInfo(), mLatinIME.mKeyboardActionListener);
                 mClipboardHistoryView.setVisibility(View.VISIBLE);
-                mStripContainer.setVisibility(View.GONE);
+                setSuggestionStripVisibility(View.GONE);
                 setKeyboardPanelOffsets(true);
                 mClipboardStripScrollView.setVisibility(View.GONE);
 
@@ -1498,7 +1504,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                     mAiWritingToolsView.onOpen(mLatinIME.getCurrentInputConnection());
                     mAiWritingToolsView.setVisibility(View.VISIBLE);
                 }
-                mStripContainer.setVisibility(View.GONE);
+                setSuggestionStripVisibility(View.GONE);
                 setKeyboardPanelOffsets(true);
 
                 mEmojiTabStripView.setVisibility(View.GONE);
@@ -1541,7 +1547,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                             mLatinIME.mKeyboardActionListener);
                     mKlipyPalettesView.setVisibility(View.VISIBLE);
                 }
-                mStripContainer.setVisibility(View.GONE);
+                setSuggestionStripVisibility(View.GONE);
                 setKeyboardPanelOffsets(true);
 
                 mEmojiTabStripView.setVisibility(View.GONE);
@@ -1597,7 +1603,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 }
                 // Toolbar owns the same full-height panel as Clipboard. Do
                 // not leave the normal suggestion strip above its fixed title.
-                mStripContainer.setVisibility(View.GONE);
+                setSuggestionStripVisibility(View.GONE);
                 if (mSuggestionStripView != null) {
                     mSuggestionStripView.setVisibility(View.GONE);
                     mSuggestionStripView.setAccessPointMenuOpen(false);

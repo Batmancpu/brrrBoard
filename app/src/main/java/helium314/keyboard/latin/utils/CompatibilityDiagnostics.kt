@@ -3,6 +3,7 @@ package helium314.keyboard.latin.utils
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Debug
 import android.view.WindowManager
@@ -19,6 +20,23 @@ internal object CompatibilityDiagnostics {
     fun report(context: Context): String = buildString {
         appendLine("--- detailed component health ---")
         appendLine("source_revision=${BuildConfig.SOURCE_REVISION} abi=${Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"}")
+        appendLine("blur_permission_required=false explanation=Android blur is exposed as a system capability; no app-grantable blur permission exists")
+        val requestedPermissions = runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions
+        }.getOrNull()
+        if (requestedPermissions == null) {
+            appendLine("declared_permission_status=unavailable")
+        } else {
+            appendLine("declared_permission_count=${requestedPermissions.size}")
+            requestedPermissions.sorted().forEach { permission ->
+                val name = permission.substringAfterLast('.').lowercase()
+                val granted = runCatching {
+                    context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+                appendLine("permission_$name=$granted")
+            }
+        }
         val battery = VisualPowerPolicy.battery(context)
         appendLine("battery_percent=${battery?.percent ?: -1} charging=${battery?.charging} system_saver=${VisualPowerPolicy.systemSaver(context)} app_battery_restricted=${VisualPowerPolicy.isBatteryRestricted(context)} optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
         val blur = if (Build.VERSION.SDK_INT >= 31) runCatching {

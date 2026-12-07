@@ -1012,9 +1012,10 @@ object FrostedGlassHelper {
         appendLine("android_api=${Build.VERSION.SDK_INT} release=${Build.VERSION.RELEASE} manufacturer=${Build.MANUFACTURER} model=${Build.MODEL}")
         appendLine("cross_window_blur_supported=$crossWindowBlurSupported cross_window_blur_enabled=$crossWindowBlur optional_effects_suppressed=${VisualPowerPolicy.suppressOptional(context)}")
         appendLine("theme_is_frosted=${runCatching { isFrostedTheme(service ?: context) }.getOrDefault(false)} override=$overrideMode renderer=$lastRenderer")
+        appendLine("blur_permission_required=false source=Android_system_capability compositor_application_observable=false")
         appendLine("solid_fallback_argb=0x${solidFallbackColor(service ?: context).toUInt().toString(16)} solid_fallback_transparency_percent=10 compositor_blur_confirmed=unknown")
         appendLine("ime_instance_available=${service != null} input_view_shown=${service?.isInputViewShown ?: false} window_available=${window != null}")
-        appendLine("window_translucent_theme=$translucentTheme background_alpha=${decor?.background?.alpha ?: -1}")
+        appendLine("window_translucent_theme=$translucentTheme background_alpha=${decor?.background?.alpha ?: -1} decor_hardware_accelerated=${decor?.isHardwareAccelerated ?: false} decor_layer_type=${decor?.layerType ?: -1}")
         appendLine("window_width=${layout?.width ?: -1} window_height=${layout?.height ?: -1} gravity=${layout?.gravity ?: -1} soft_input_mode=${layout?.softInputMode ?: -1} flags=0x${layout?.flags?.toUInt()?.toString(16) ?: "unknown"}")
         val blurBehindFlag = if (layout == null) false else
             (layout.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0
@@ -1023,7 +1024,7 @@ object FrostedGlassHelper {
         appendLine("blur_behind_flag=$blurBehindFlag blur_behind_radius_px=$blurBehindRadius background_blur_requested_radius_px=${if (service != null) blurRadius(service) else -1}")
         appendLine("default_blur_enabled=${defaultState?.enabled ?: false} default_blur_radius_px=${defaultState?.radius ?: -1} default_blur_only=${defaultState?.backgroundBlurOnly ?: false} default_corner_radius_px=${defaultState?.cornerRadiusPx ?: -1f}")
         appendLine("native_blur_ready=${nativeState?.ready ?: false} native_blur_requested_radius_px=${nativeState?.blurRadius ?: -1} native_corner_radius_px=${nativeState?.cornerRadiusPx ?: -1f} native_cleanup_pending=${nativeState?.pendingCleanup != null}")
-        appendLine("input_frame_visible=${inputFrame?.isShown ?: false} input_frame_bounds_in_window=${if (inputFrame == null) "unavailable" else "${location[0]},${location[1]},${inputFrame.width},${inputFrame.height}"} input_frame_clip_to_outline=${inputFrame?.clipToOutline ?: false} input_frame_background_alpha=${inputFrame?.background?.alpha ?: -1}")
+        appendLine("input_frame_visible=${inputFrame?.isShown ?: false} input_frame_hardware_accelerated=${inputFrame?.isHardwareAccelerated ?: false} input_frame_alpha=${inputFrame?.alpha ?: -1f} input_frame_layer_type=${inputFrame?.layerType ?: -1} input_frame_bounds_in_window=${if (inputFrame == null) "unavailable" else "${location[0]},${location[1]},${inputFrame.width},${inputFrame.height}"} input_frame_clip_to_outline=${inputFrame?.clipToOutline ?: false} input_frame_background_alpha=${inputFrame?.background?.alpha ?: -1}")
         appendLine("samsung_sem_blur_reflection_initialized=${SemBlurInfoReflect.initialized}")
         appendLine("Report contains no host-app text, clipboard contents, file paths, or logcat.")
     }

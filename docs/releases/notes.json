@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Voice recovery, spelling suggestions and diagnostics",
+  "summary": "Full diagnostics, hidden-header swipe reliability and incognito action key",
   "changes": [
     {
       "title": "Recover dictation without losing the transcript",
@@ -17,6 +17,18 @@
     {
       "title": "More useful private diagnostics",
       "detail": "Adds bounded, content-free spellchecker counters and current blur capability, renderer and fallback state to Copy Full Logs. Reports Fluid Speech Pro as the active verified engine in troubleshooting. The report remains local and does not include typed text, clipboard contents, transcripts or audio. No speech model weights are bundled in this update."
+    },
+    {
+      "title": "Copy a fuller private diagnostics report",
+      "detail": "Includes the blur renderer decision path, Android capability and window state, hardware acceleration, fallback alpha, app-declared permission grant states, swipe decoder/import state, and local component health in every release build. It explicitly says Android exposes no blur permission and the OEM compositor result cannot be confirmed through the public API. It remains bounded and local and excludes typed text, clipboard payloads, transcripts, audio, screenshots, logcat, and arbitrary host-app data."
+    },
+    {
+      "title": "Keep swipe typing independent of the suggestion header",
+      "detail": "Tracks whether the suggestion header is visible separately from swipe eligibility. A collapsed header is not used to gate gesture decoding; diagnostics record the header state and content-free swipe runtime gate. Password and accessibility restrictions remain in force."
+    },
+    {
+      "title": "Put incognito on the action-key hold menu",
+      "detail": "Long-pressing ordinary Enter/Search/Send/Go action keys offers incognito instead of Emoji or Clipboard, preserving adjacent previous/next navigation actions where the editor provides them. The popup uses existing protected-editor and confirmation safeguards. Holding the bottom-left Emoji key no longer toggles incognito; its shortcut arc remains."
     }
   ]
 }

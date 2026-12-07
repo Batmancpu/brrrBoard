@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SwipeRuntimeDiagnosticTest {
+    @Test fun collapsedHeaderDoesNotDisableEligibleSwipeInput() {
+        val gate = GestureEnabler()
+        gate.setMainDictionaryAvailability(true)
+        gate.setGestureHandlingEnabledByUser(true)
+        gate.setPasswordMode(false)
+        gate.setSuggestionHeaderVisible(false)
+        assertTrue(gate.shouldHandleGesture())
+        assertTrue(gate.diagnosticState().contains("suggestion_header_visible=false"))
+    }
+
     @Test fun runtimeGateSnapshotContainsOnlyBooleanState() {
         val report = GestureEnabler().diagnosticState()
         assertTrue(report.contains("main_dictionary_available="))

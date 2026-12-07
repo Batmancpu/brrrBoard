@@ -107,7 +107,10 @@ object TransitionDiagnostics {
         appendLine("device=${Build.MANUFACTURER.take(64)} ${Build.MODEL.take(64)}")
         appendLine("motion_enabled=${KeyboardMotionSpec.enabled()} ios_profile=${KeyboardMotionSpec.isIos27(context)}")
         appendLine("density=${context.resources.displayMetrics.density} orientation=${context.resources.configuration.orientation}")
-        if (BuildConfig.COMPATIBILITY_EDITION) appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health_unavailable=${it.javaClass.simpleName}" })
+        appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health_unavailable=${it.javaClass.simpleName}" })
+        appendLine("--- swipe decoder, gesture gates, and import diagnostics ---")
+        appendLine(runCatching { helium314.keyboard.latin.utils.SwipeDiagnostics.report(context) }
+            .getOrElse { "swipe_diagnostics_unavailable=${it.javaClass.simpleName}" })
         appendLine("Draw gaps are app traversal intervals, NOT physical display FPS.")
         appendLine("Fields: shown/alpha_percent@left,top,width,height; hideS/hideD=native key suppression.")
         val activeAsr = helium314.keyboard.latin.voice.VoiceModelChoice.active(context)

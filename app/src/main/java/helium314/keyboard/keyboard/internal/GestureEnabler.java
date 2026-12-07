@@ -15,6 +15,9 @@ public final class GestureEnabler {
     private volatile boolean mGestureHandlingEnabledByInputField;
     private volatile boolean mGestureHandlingEnabledByUser;
     private volatile boolean mTouchExplorationEnabled;
+    // Presentation state is diagnostic only; a collapsed suggestion strip must
+    // never disable gesture decoding or commit delivery.
+    private volatile String mSuggestionHeaderVisibility = "unknown";
 
     private void updateGestureHandlingMode() {
         mTouchExplorationEnabled = AccessibilityUtils.Companion.getInstance()
@@ -41,6 +44,11 @@ public final class GestureEnabler {
         updateGestureHandlingMode();
     }
 
+    /** Keeps the independent suggestion-header state observable without gating swipes. */
+    public void setSuggestionHeaderVisible(final boolean visible) {
+        mSuggestionHeaderVisibility = visible ? "true" : "false";
+    }
+
     public boolean shouldHandleGesture() {
         return mShouldHandleGesture;
     }
@@ -51,6 +59,7 @@ public final class GestureEnabler {
                 + " user_enabled=" + mGestureHandlingEnabledByUser
                 + " field_allows_gesture=" + mGestureHandlingEnabledByInputField
                 + " touch_exploration=" + mTouchExplorationEnabled
+                + " suggestion_header_visible=" + mSuggestionHeaderVisibility
                 + " effective=" + mShouldHandleGesture;
     }
 }

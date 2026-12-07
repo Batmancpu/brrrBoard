@@ -163,23 +163,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     private var tracking = false
     private var downX = 0f
     private var downY = 0f
-    private var emojiDownTime = 0L
-    private var emojiIncognitoHoldArmed = false
-    private var emojiIncognitoHoldConsumed = false
     private val screenLocation = IntArray(2)
     private val openShortcuts = Runnable { if (tracking && isShown) showShortcutArc() }
-    private val toggleIncognitoOnLongHold = Runnable {
-        val heldFor = android.os.SystemClock.uptimeMillis() - emojiDownTime
-        if (FooterEmojiHoldPolicy.shouldToggleIncognito(
-                tracking, emojiIncognitoHoldArmed, heldFor)) {
-            emojiIncognitoHoldConsumed = true
-            tracking = false
-            removeCallbacks(openShortcuts)
-            dismissShortcutArc()
-            emojiButton.isPressed = false
-            toggleFooterIncognito()
-        }
-    }
     private val privacyListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE || key == Settings.PREF_SECURE_APPS) {
             post {
@@ -266,12 +251,12 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
 
     private fun cancelEmojiGesture() {
         removeCallbacks(openShortcuts)
-        removeCallbacks(toggleIncognitoOnLongHold)
         tracking = false
-        emojiIncognitoHoldArmed = false
-        emojiIncognitoHoldConsumed = false
         emojiButton.isPressed = false
     }
+
+    /** Action-key incognito popup uses the same protected-editor and confirmation policy. */
+    fun toggleIncognitoFromActionKey() = toggleFooterIncognito()
 
     private fun toggleFooterIncognito() {
         // Protected/password fields force private behavior regardless of the
@@ -819,43 +804,23 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
                 MotionEvent.ACTION_DOWN -> {
                     cancelEmojiGesture()
                     tracking = true
-                    emojiDownTime = android.os.SystemClock.uptimeMillis()
-                    emojiIncognitoHoldArmed = true
                     downX = event.rawX
                     downY = event.rawY
                     view.isPressed = true
                     postDelayed(openShortcuts, ViewConfiguration.getLongPressTimeout().toLong())
-                    postDelayed(toggleIncognitoOnLongHold,
-                        FooterEmojiHoldPolicy.INCOGNITO_HOLD_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val stillOnEmojiKey = event.x >= 0f && event.x < view.width &&
                         event.y >= 0f && event.y < view.height
-                    if (!stillOnEmojiKey) {
-                        emojiIncognitoHoldArmed = false
-                        removeCallbacks(toggleIncognitoOnLongHold)
-                    }
                     if (popup != null) updateSelection(event.rawX, event.rawY)
                     else if (abs(event.rawX - downX) > ViewConfiguration.get(context).scaledTouchSlop ||
                         abs(event.rawY - downY) > ViewConfiguration.get(context).scaledTouchSlop) {
                         tracking = false
-                        emojiIncognitoHoldArmed = false
                         removeCallbacks(openShortcuts)
-                        removeCallbacks(toggleIncognitoOnLongHold)
                         view.isPressed = false
                     }
                 }
                 MotionEvent.ACTION_UP -> {
-                    val heldFor = android.os.SystemClock.uptimeMillis() - emojiDownTime
-                    val toggleOnRelease = !emojiIncognitoHoldConsumed &&
-                        FooterEmojiHoldPolicy.shouldToggleIncognito(
-                            tracking, emojiIncognitoHoldArmed, heldFor)
-                    if (emojiIncognitoHoldConsumed || toggleOnRelease) {
-                        cancelEmojiGesture()
-                        dismissShortcutArc()
-                        if (toggleOnRelease) toggleFooterIncognito()
-                        return@setOnTouchListener true
-                    }
                     val hadPopup = popup != null
                     if (hadPopup) updateSelection(event.rawX, event.rawY)
                     val actionToPerform = shortcuts.getOrNull(selected)?.action

@@ -52,6 +52,7 @@ public final class KeyboardCodesSet {
         "key_emoji",
         "key_unspecified",
         "key_clipboard",
+        "key_toggle_incognito",
         "key_toggle_onehanded",
         "key_start_onehanded", // keep name to avoid breaking custom layouts
         "key_stop_onehanded", // keep name to avoid breaking custom layouts
@@ -79,6 +80,7 @@ public final class KeyboardCodesSet {
         KeyCode.EMOJI,
         KeyCode.NOT_SPECIFIED,
         KeyCode.CLIPBOARD,
+        KeyCode.TOGGLE_INCOGNITO_MODE,
         KeyCode.TOGGLE_ONE_HANDED_MODE,
         KeyCode.TOGGLE_ONE_HANDED_MODE,
         KeyCode.TOGGLE_ONE_HANDED_MODE,

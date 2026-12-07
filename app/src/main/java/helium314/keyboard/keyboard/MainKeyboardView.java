@@ -841,6 +841,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         PointerTracker.setMainDictionaryAvailability(mainDictionaryAvailable);
     }
 
+    /** Report header state separately; swipe eligibility intentionally ignores presentation. */
+    public void setSuggestionHeaderVisible(final boolean visible) {
+        PointerTracker.setSuggestionHeaderVisible(visible);
+    }
+
     public void setGestureHandlingEnabledByUser(final boolean isGestureHandlingEnabledByUser,
             final boolean isGestureTrailEnabled,
             final boolean isGestureFloatingPreviewTextEnabled) {
