@@ -104,10 +104,9 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         val currentFooter = root?.findViewById<BoardFooterView>(R.id.board_footer) ?: return
         if (!ime.isInputViewShown || !Settings.getValues().mShowsVoiceInputKey || !isAllowed(info)) return
         val rich = ime.mInputLogic.mConnection
-        // An explicit mic tap may establish a fresh anchor in the live editor.
-        // Paste-to-attachment conversion can invalidate the cached selection.
-        if ((rich.expectedSelectionStart < 0 || rich.expectedSelectionStart != rich.expectedSelectionEnd) &&
-            !rich.refreshVoiceStartCaret(connection)) {
+        // Paste-to-attachment conversion can invalidate or move even a previously
+        // collapsed cached caret. Check live evidence on the explicit mic tap.
+        if (!rich.refreshVoiceStartCaret(connection)) {
             currentFooter.showDictationError(R.string.board_voice_destination_changed)
             return
         }

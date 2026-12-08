@@ -315,42 +315,64 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         reloadTextCache();
     }
 
-    /** Fresh read-only absolute caret evidence for an explicit microphone tap.
-     * Never guess from the length of a suffix or move the host's selection. */
-    public boolean refreshVoiceStartCaret(final InputConnection captured) {
-        if (Build.VERSION.SDK_INT < 31 || captured == null
-                || captured != mParent.getCurrentInputConnection()) return false;
-        try {
-            final var surrounding = captured.getSurroundingText(1, 1, 0);
-            if (surrounding == null || surrounding.getOffset() < 0
-                    || surrounding.getSelectionStart() != surrounding.getSelectionEnd()) return false;
-            final long caret = (long) surrounding.getOffset() + surrounding.getSelectionStart();
-            if (caret < 0 || caret > Integer.MAX_VALUE ||
-                    captured != mParent.getCurrentInputConnection()) return false;
-            refreshAfterExternalClipboardEdit((int) caret, (int) caret);
-            // A failed cache refresh invalidates the selection; do not bypass it or
-            // let an editor replacement turn the explicit tap into a stale target.
-            if (captured != mParent.getCurrentInputConnection()) {
-                mExpectedSelStart = INVALID_CURSOR_POSITION;
-                mExpectedSelEnd = INVALID_CURSOR_POSITION;
-                return false;
+    /** Read-only evidence, including hosts that do not implement surrounding text
+     * consistently after a paste or attachment conversion. Never infer the
+     * absolute offset from the length of a text suffix. */
+    private int readVoiceStartCaret(final InputConnection captured) {
+        if (captured != mParent.getCurrentInputConnection()) return VoiceCaretEvidence.UNAVAILABLE;
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                final var surrounding = captured.getSurroundingText(1, 1, 0);
+                if (surrounding != null && surrounding.getText() != null) {
+                    final int caret = VoiceCaretEvidence.absolute(surrounding.getOffset(),
+                            surrounding.getSelectionStart(), surrounding.getSelectionEnd(),
+                            surrounding.getText().length());
+                    if (caret != VoiceCaretEvidence.UNAVAILABLE) return caret;
+                }
+            } catch (RuntimeException unavailable) {
+                // Some editors implement only the older extracted-text contract.
             }
-            final var confirmed = captured.getSurroundingText(1, 1, 0);
-            final boolean stable = mExpectedSelStart == caret && mExpectedSelEnd == caret
-                    && confirmed != null && confirmed.getOffset() >= 0
-                    && confirmed.getSelectionStart() == confirmed.getSelectionEnd()
-                    && (long) confirmed.getOffset() + confirmed.getSelectionStart() == caret
-                    && captured == mParent.getCurrentInputConnection();
-            if (!stable) {
-                mExpectedSelStart = INVALID_CURSOR_POSITION;
-                mExpectedSelEnd = INVALID_CURSOR_POSITION;
-            }
-            return stable;
-        } catch (RuntimeException unavailable) {
-            mExpectedSelStart = INVALID_CURSOR_POSITION;
-            mExpectedSelEnd = INVALID_CURSOR_POSITION;
-            return false;
         }
+        if (captured != mParent.getCurrentInputConnection()) return VoiceCaretEvidence.UNAVAILABLE;
+        try {
+            final ExtractedTextRequest request = new ExtractedTextRequest();
+            request.hintMaxChars = 64;
+            request.hintMaxLines = 2;
+            final ExtractedText extracted = captured.getExtractedText(request, 0);
+            if (extracted != null && extracted.text != null && extracted.partialStartOffset < 0) {
+                return VoiceCaretEvidence.absolute(extracted.startOffset,
+                        extracted.selectionStart, extracted.selectionEnd, extracted.text.length());
+            }
+        } catch (RuntimeException unavailable) {
+            // Do not log editor content or guess a position.
+        }
+        return VoiceCaretEvidence.UNAVAILABLE;
+    }
+
+    /** Confirm an explicit microphone tap against the live editor. A missing
+     * optional API alone must not regress hosts with a valid framework caret;
+     * contradictory evidence, a selected range or a changed target must fail closed. */
+    public boolean refreshVoiceStartCaret(final InputConnection captured) {
+        if (captured == null || captured != mParent.getCurrentInputConnection()) return false;
+        final int caret = readVoiceStartCaret(captured);
+        if (captured != mParent.getCurrentInputConnection()) return false;
+        if (caret == VoiceCaretEvidence.UNAVAILABLE) {
+            return mExpectedSelStart >= 0 && mExpectedSelStart == mExpectedSelEnd;
+        }
+        if (caret < 0) return false;
+        if (mExpectedSelStart == caret && mExpectedSelEnd == caret) return true;
+        try {
+            refreshAfterExternalClipboardEdit(caret, caret);
+            final int confirmed = readVoiceStartCaret(captured);
+            final boolean stable = VoiceCaretEvidence.isStable(caret, confirmed,
+                    mExpectedSelStart, mExpectedSelEnd, captured == mParent.getCurrentInputConnection());
+            if (stable) return true;
+        } catch (RuntimeException unavailable) {
+            // Cache refresh or the host changed; do not start in an uncertain editor.
+        }
+        mExpectedSelStart = INVALID_CURSOR_POSITION;
+        mExpectedSelEnd = INVALID_CURSOR_POSITION;
+        return false;
     }
 
     private boolean mIsReloadingCursor = false;

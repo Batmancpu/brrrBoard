@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Reference-inspired keyboard icons",
+  "summary": "Dictation after pasting",
   "changes": [
     {
-      "title": "More expressive keyboard glyphs",
-      "detail": "Replaces the emoji face with a filled circular face, rounded eyes and toothy grin; updates the microphone to a filled capsule with a slender cradle and stand, and refines Return, Backspace, inactive Shift, active Shift and Caps Lock. Light and dark resources and the live animated emoji face share the approved geometry. Existing key sizing, actions, custom icon choices, dictation pulse, privacy accent and sunglasses transition are unchanged."
+      "title": "More reliable dictation startup after clipboard edits",
+      "detail": "Rechecks the live cursor when the microphone is tapped and supports editors that provide absolute cursor coordinates through extracted text instead of surrounding text. Changed cursor positions must remain stable after refreshing the input cache; selected text and uncertain editor changes remain protected. Existing model, voice recovery and clipboard behavior are preserved. App-specific behavior still requires device verification."
     }
   ]
 }
