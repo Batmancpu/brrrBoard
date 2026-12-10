@@ -48,10 +48,13 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     private var liveDraftRejected = false
     private var latestRecognized = ""
     private var recoveryEligible = false
+    private var persistentRecovery = false
+    private var privateRecoveryEpoch: Long? = null
+    private var detachedForRecovery = false
     private var observedSelection = -1
     private var observedCompositionStart = -1
     private var observedCompositionEnd = -1
-    private var generation = 0L
+    private var generation = android.os.SystemClock.elapsedRealtimeNanos().coerceAtLeast(0L)
     private var settlement: Runnable? = null
     private var countdown: Runnable? = null
 
@@ -102,7 +105,8 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         val info = ime.currentInputEditorInfo ?: return
         val connection = ime.currentInputConnection ?: return
         val currentFooter = root?.findViewById<BoardFooterView>(R.id.board_footer) ?: return
-        if (!ime.isInputViewShown || !Settings.getValues().mShowsVoiceInputKey || !isAllowed(info)) return
+        if (!ime.isInputViewShown || !Settings.getValues().mShowsVoiceInputKey || !isAllowed(info) ||
+            !ime.mayStartVoiceDictation()) return
         val rich = ime.mInputLogic.mConnection
         // Paste-to-attachment conversion can invalidate or move even a previously
         // collapsed cached caret. Check live evidence on the explicit mic tap.
@@ -156,7 +160,10 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         latestRecognized = ""
         recognizedIncomplete = true
         rejectedPcmBytes = 0L
-        recoveryEligible = ime.mayRecoverVoiceAudio()
+        detachedForRecovery = false
+        recoveryEligible = ime.mayRecoverVoiceText()
+        persistentRecovery = ime.mayRecoverVoiceAudio()
+        privateRecoveryEpoch = if (recoveryEligible && !persistentRecovery) ime.voiceRecoveryEditorEpoch() else null
         observedSelection = -1
         observedCompositionStart = -1
         observedCompositionEnd = -1
@@ -168,9 +175,13 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                 else if (result.isFailure) fail(R.string.board_voice_offline_failed)
             }
         }, onPartialText = { partial ->
-            if (generation == id && phase != Phase.IDLE && !Settings.getValues().mIncognitoModeEnabled) {
-                if (partial.isNotBlank() && !containsDevanagari(partial)) latestRecognized = partial
-                updateComposingDraft(connection, partial)
+            if (generation == id && phase != Phase.IDLE) {
+                if (partial.isNotBlank() && !containsDevanagari(partial)) {
+                    latestRecognized = partial
+                    if (recoveryEligible) recovery.stageTranscript(id, partial, true)
+                }
+                // No interim host mutation in restricted privacy modes.
+                if (persistentRecovery) updateComposingDraft(connection, partial)
             }
         }, onIncomplete = {
             if (generation == id) incompleteBatch = true
@@ -264,6 +275,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                                          connection: InputConnection, incomplete: Boolean, engine: OfflineVoiceEngine) {
             if (id != generation || phase != Phase.DECODING) return
             VoiceStopMetrics.resultReady()
+            if (ime.isVoiceRecoveryDeviceLocked()) { invalidatePrivateRecovery(); return }
             val validEditor = sameEditor(connection)
             val finalPhrase = answer.getOrNull().orEmpty().trim()
             val finalValid = finalPhrase.isNotBlank() && !containsDevanagari(finalPhrase)
@@ -271,7 +283,9 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             val partialResult = incomplete || !finalValid || answer.isFailure
             recognizedIncomplete = partialResult
             latestRecognized = phrase
-            if (recoveryEligible && validEditor && !ime.mayRecoverVoiceAudio()) {
+            if ((privateRecoveryEpoch != null && privateRecoveryEpoch != ime.voiceRecoveryEditorEpoch()) ||
+                (validEditor && (!ime.mayStartVoiceDictation() || (recoveryEligible &&
+                    (!ime.mayRecoverVoiceText() || persistentRecovery != ime.mayRecoverVoiceAudio()))))) {
                 invalidatePrivateRecovery()
                 return
             }
@@ -281,7 +295,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             val validDestination = validEditor &&
                 (destinationUnchanged() || composingDraftStillAtOriginalCursor())
             val outcome = VoiceTranscriptDeliveryPolicy.choose(
-                detached = false,
+                detached = detachedForRecovery,
                 sameEditor = validEditor,
                 sameSelection = validDestination,
                 validTranscript = phrase.isNotEmpty() && !containsDevanagari(phrase),
@@ -307,7 +321,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
             if (id != generation) return
             if (!verified || !sameEditor(connection)) {
                 finish(OfflineDictationExit.OTHER, completeText = phrase)
-                if (phrase.isNotBlank() && validEditor) ime.showVoiceRetryAccessory(phrase)
+                if (phrase.isNotBlank() && validEditor) recovery.refresh()
                 if (validEditor) statusFooter?.showDictationError(if (partialResult)
                     R.string.board_voice_partial_transcript else R.string.board_voice_recovery_uncertain)
                 return
@@ -341,7 +355,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                     if (settled && !partialResult) engine.onVerifiedDelivery()
                     finish(OfflineDictationExit.OTHER, successful = settled && !partialResult, completeText = phrase)
                     if ((!settled || partialResult) && phrase.isNotBlank() && validEditor)
-                        ime.showVoiceRetryAccessory(phrase)
+                        recovery.refresh()
                     if (partialResult) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
                     else if (!settled) statusFooter?.showDictationError(R.string.board_voice_recovery_uncertain)
                     if (send && ime.currentInputConnection === connection && ime.isInputViewShown &&
@@ -359,11 +373,41 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     /** Editor loss, IME dismissal, failures and successful commits never imply Cancel. */
     fun cancel() = finish(OfflineDictationExit.OTHER)
 
-    /** Interrupt capture immediately; retain eligible checkpointed original PCM. */
+    /** Stop requesting microphone frames at an editor boundary, but drain
+     * already captured normal-mode audio without ever writing to a detached editor. */
     fun onEditorLost() {
-        if (ime.isVoiceRecoveryDeviceLocked()) invalidatePrivateRecovery() else cancel()
+        if (ime.isVoiceRecoveryDeviceLocked() ||
+            (privateRecoveryEpoch != null && privateRecoveryEpoch != ime.voiceRecoveryEditorEpoch())) {
+            invalidatePrivateRecovery()
+        } else if (recoveryEligible && (phase == Phase.STARTING || phase == Phase.CAPTURING || phase == Phase.DECODING)) {
+            if (!detachedForRecovery) {
+                detachedForRecovery = true
+                autoSendOnComplete = false
+                footer?.showDictationActive(false)
+                footer?.showDictationProcessing(false)
+                footer?.setDictationCancelAvailable(false)
+                footer?.clearDictationError()
+                footer = null
+                ime.onBoardDictationLifecycle(false)
+                stop()
+            }
+        } else cancel()
         recovery.onEditorLost()
     }
+
+    fun onActualEditorBoundary() {
+        if (privateRecoveryEpoch != null) invalidatePrivateRecovery() else {
+            recovery.clearPrivateText()
+            onEditorLost()
+        }
+    }
+
+    fun onServiceDestroyed() {
+        if (ime.isVoiceRecoveryDeviceLocked() || privateRecoveryEpoch != null) invalidatePrivateRecovery() else cancel()
+        recovery.privacyBoundary()
+    }
+
+    fun isForegroundActive(): Boolean = phase != Phase.IDLE && !detachedForRecovery
 
     fun invalidatePrivateRecovery() {
         finish(OfflineDictationExit.OTHER, privacy = true)
@@ -425,6 +469,9 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         composingVoiceDraft = ""
         latestRecognized = ""
         recoveryEligible = false
+        persistentRecovery = false
+        privateRecoveryEpoch = null
+        detachedForRecovery = false
         observedSelection = -1
         observedCompositionStart = -1
         observedCompositionEnd = -1
@@ -464,7 +511,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     }
 
     private fun sameEditor(connection: InputConnection): Boolean =
-        ime.isInputViewShown && ime.currentInputConnection === connection &&
+        !detachedForRecovery && ime.isInputViewShown && ime.currentInputConnection === connection &&
             originalConnection === connection &&
             ime.currentInputEditorInfo === originalEditorInfo &&
             ime.editorGeneration() == originalEditorGeneration

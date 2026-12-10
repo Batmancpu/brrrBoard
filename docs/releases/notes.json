@@ -1,10 +1,14 @@
 {
   "schema": 1,
-  "summary": "Dictation after pasting",
+  "summary": "Interrupted dictation recovery and contextual editing",
   "changes": [
     {
-      "title": "More reliable dictation startup after clipboard edits",
-      "detail": "Rechecks the live cursor when the microphone is tapped and supports editors that provide absolute cursor coordinates through extracted text instead of surrounding text. Changed cursor positions must remain stable after refreshing the input cache; selected text and uncertain editor changes remain protected. Existing model, voice recovery and clipboard behavior are preserved. App-specific behavior still requires device verification."
+      "title": "Recover interrupted dictation",
+      "detail": "Stop capture and drain eligible normal-mode recognition without writing to the detached editor. Offer same-app recoverable text in the existing suggestion accessory with a private preview, retain unresolved audio through its finite authenticated retention window, and verify recovered insertion again before cleanup. Previews the proposed missing tail when a sufficiently long exact prefix already appears at the cursor. Adds purpose-separated encrypted normal-mode transcript checkpoints and editor-epoch-bound RAM-only restricted-mode recovery, with screen-off clearing and no automatic recovery insertion. Offers explicit full/missing text choice and isolated edit-before-insert using the native local keyboard."
+    },
+    {
+      "title": "Contextual Select All",
+      "detail": "Adds a native, non-destructive Select All shortcut for substantial text using bounded offset evidence and an idle probe. Reuses existing accessory ownership and toolbar fallback. Also recognizes short multiline text and leaves existing native editing controls available."
     }
   ]
 }

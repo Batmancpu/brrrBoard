@@ -558,6 +558,8 @@
     <string name="board_context_undo">Undo verified keyboard edit</string>
     <string name="board_context_redo">Redo verified keyboard edit</string>
     <string name="board_context_edit_selection">Edit selected text</string>
+    <string name="board_context_select_all_unavailable">This field does not support Select All.</string>
+    <string name="board_voice_recovery_already_present">The transcript already appears at the cursor. Discard the recovery item if you no longer need it.</string>
     <string name="board_context_cleanup_paste">Edit pasted text</string>
     <string name="board_context_repaste">Repaste</string>
     <string name="board_context_dismiss_repaste">Dismiss repaste</string>

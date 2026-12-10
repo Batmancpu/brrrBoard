@@ -16,4 +16,10 @@
     <string name="board_voice_recover_partial_text">Recover partial transcription · %1$d s ago</string>
     <string name="board_voice_recover_audio_entry">Recover recording · %1$d s · %2$d s ago</string>
     <string name="board_voice_text_recovery_capacity">Transcript recovery is full. Saved audio may still be available.</string>
+    <string name="board_voice_recovery_edit">Edit before inserting</string>
+    <string name="board_voice_recovery_full">Full text</string>
+    <string name="board_voice_recovery_missing">Missing text</string>
+    <string name="board_voice_recovery_missing_preview">A matching prefix is already at the cursor. Review the proposed missing text before inserting.</string>
+    <string name="board_voice_recovery_full_warning">Full transcript selected. Inserting it may duplicate text already in the editor.</string>
+    <string name="board_voice_recovery_edit_unavailable">Local editing is unavailable. The recovery draft is still saved.</string>
 </resources>

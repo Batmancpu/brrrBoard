@@ -44,7 +44,8 @@ internal fun snippetTextField(p: SnippetScenePalette,value: String,hint: String,
  */
 internal class SnippetInputDock(context: Context, private val ime: LatinIME,
     private val field: EditText, private val allowed: () -> Boolean,
-    private val done: () -> Unit) : FrameLayout(context) {
+    private val done: () -> Unit,
+    private val recoveryEditor: Boolean = false) : FrameLayout(context) {
     private var borrowed: MainKeyboardView? = null
     private var originalParent: ViewGroup? = null
     private var originalParams: ViewGroup.LayoutParams? = null
@@ -74,7 +75,8 @@ internal class SnippetInputDock(context: Context, private val ime: LatinIME,
         val text = field.text ?: return
         val a = field.selectionStart.coerceIn(0,text.length)
         val b = field.selectionEnd.coerceIn(0,text.length)
-        text.replace(minOf(a,b),maxOf(a,b),value.replace('\n',' ').replace('\r',' '))
+        text.replace(minOf(a,b),maxOf(a,b),
+            if (recoveryEditor) value else value.replace('\n',' ').replace('\r',' '))
     }
     private fun delete(forward: Boolean = false) {
         if (!live()) return
@@ -113,7 +115,8 @@ internal class SnippetInputDock(context: Context, private val ime: LatinIME,
                 KeyCode.NUMPAD -> setLayer(KeyboardId.ELEMENT_NUMPAD)
                 KeyCode.ARROW_LEFT -> moveCursor(-1)
                 KeyCode.ARROW_RIGHT -> moveCursor(1)
-                Constants.CODE_ENTER, KeyCode.ACTION_NEXT, KeyCode.ACTION_PREVIOUS -> done()
+                Constants.CODE_ENTER -> if (recoveryEditor) insert("\n") else done()
+                KeyCode.ACTION_NEXT, KeyCode.ACTION_PREVIOUS -> done()
                 else -> if(primaryCode >= Constants.CODE_SPACE && Character.isValidCodePoint(primaryCode)) {
                     insert(String(Character.toChars(primaryCode)))
                     if(layer==KeyboardId.ELEMENT_ALPHABET_MANUAL_SHIFTED) setLayer(KeyboardId.ELEMENT_ALPHABET)
@@ -135,7 +138,7 @@ internal class SnippetInputDock(context: Context, private val ime: LatinIME,
         override fun onStartBatchInput() { generation++ }
         override fun onCancelBatchInput() { generation++ }
         override fun onEndBatchInput(batchPointers: InputPointers) {
-            if(!live()) return
+            if(!live() || recoveryEditor) return
             val keyboard = borrowed?.keyboard ?: return
             val receipt = ++generation
             // Same read-only external-input gesture path used by Clipboard Search.
@@ -154,7 +157,7 @@ internal class SnippetInputDock(context: Context, private val ime: LatinIME,
             KeyEvent.KEYCODE_FORWARD_DEL -> delete(true)
             KeyEvent.KEYCODE_DPAD_LEFT -> moveCursor(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> moveCursor(1)
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> done()
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (recoveryEditor) insert("\n") else done()
             else -> {
                 val code=event.unicodeChar
                 if(!event.isCtrlPressed && !event.isMetaPressed && code>=Constants.CODE_SPACE &&
@@ -166,7 +169,7 @@ internal class SnippetInputDock(context: Context, private val ime: LatinIME,
         if(isOpen) { field.requestFocus(); return true }
         if(!allowed() || !isAttachedToWindow) return false
         val switcher = KeyboardSwitcher.getInstance()
-        if(!switcher.isShowingClipboardHistory) return false
+        if(!switcher.isShowingClipboardHistory && !recoveryEditor) return false
         val keyboard = switcher.mainKeyboardView ?: return false
         val parent = keyboard.parent as? ViewGroup ?: return false
         if(parent !== switcher.wrapperView) return false
@@ -207,7 +210,8 @@ internal class SnippetInputDock(context: Context, private val ime: LatinIME,
             keyboard.cancelLayerPresentation()
             keyboard.visibility=originalVisibility
             keyboard.endSnippetInput(listener,ime.mKeyboardActionListener)
-            (switcher.clipboardHistoryView as? ClipboardHistoryView)?.restoreSnippetPointerTarget()
+            if (!recoveryEditor)
+                (switcher.clipboardHistoryView as? ClipboardHistoryView)?.restoreSnippetPointerTarget()
         } else {
             keyboard.abandonSnippetInput(listener)
             if(keyboard.parent===this) removeView(keyboard)

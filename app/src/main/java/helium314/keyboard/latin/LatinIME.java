@@ -303,6 +303,7 @@ public class LatinIME extends InputMethodService implements
 
     private AlertDialog mOptionsDialog;
     private AlertDialog mAudioRecoveryDialog;
+    private helium314.keyboard.latin.snippets.SnippetInputDock mVoiceRecoveryEditDock;
 
     private final boolean mIsHardwareAcceleratedDrawingEnabled;
 
@@ -474,9 +475,35 @@ public class LatinIME extends InputMethodService implements
                 && !AppProfileStore.get(this, editor.packageName).getPrivateMode();
     }
 
+    /** Restricted-mode transcripts may exist only in RAM in the live editor epoch.
+     * Protected credential/vault/OTP contexts never permit recovery. */
+    public boolean mayStartVoiceDictation() {
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        final SettingsValues values = mSettings.getCurrent();
+        final android.os.PowerManager power = getSystemService(android.os.PowerManager.class);
+        if (mIsDestroyed || !isInputViewShown() || editor == null || values == null
+                || getCurrentInputConnection() == null || power == null || !power.isInteractive()
+                || isVoiceRecoveryDeviceLocked() || values.mInputAttributes.mIsPasswordField
+                || values.mInputAttributes.mVaultPrivateEditor
+                || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editor)
+                || BrContextPolicy.classify(editor).isSensitive()
+                || helium314.keyboard.latin.brain.SmartPastePolicy.isOtpEditor(editor)
+                || isCredentialShortcutEditor(editor)) return false;
+        return editor.inputType != 0;
+    }
+
+    public boolean mayRecoverVoiceText() {
+        final SettingsValues values = mSettings.getCurrent();
+        return mayStartVoiceDictation() && values != null && values.mInputAttributes.mIsGeneralTextInput;
+    }
+
     public boolean mayShowVoiceAudioRecovery() {
+        return mayRecoverVoiceAudio() && mayShowVoiceRecovery();
+    }
+
+    public boolean mayShowVoiceRecovery() {
         final MainKeyboardView keyboard = mKeyboardSwitcher.getMainKeyboardView();
-        return mayRecoverVoiceAudio() && !mInlineProviderViewActive && mPendingInlineSuggestions == null
+        return mayRecoverVoiceText() && !mInlineProviderViewActive && mPendingInlineSuggestions == null
                 && mSuggestionStripView != null && keyboard != null && keyboard.isShown()
                 && !mKeyboardSwitcher.isShowingEmojiPalettes() && !mKeyboardSwitcher.isShowingClipboardHistory()
                 && !mKeyboardSwitcher.isShowingAiWritingTools() && !mKeyboardSwitcher.isShowingAccessPointMenu()
@@ -498,7 +525,8 @@ public class LatinIME extends InputMethodService implements
 
     public boolean showAudioRecoveryAccessory(final String key, final boolean processing,
             final long deadline, final Runnable action, final Runnable discard) {
-        return mayShowVoiceAudioRecovery() && mSuggestionStripView.showAudioRecoveryAccessory(
+        return (key.startsWith("text:") ? mayShowVoiceRecovery() : mayShowVoiceAudioRecovery())
+                && mSuggestionStripView.showAudioRecoveryAccessory(
                 key, processing, deadline, action, discard);
     }
 
@@ -515,7 +543,7 @@ public class LatinIME extends InputMethodService implements
     public void discardSavedVoiceAudio() { mOfflineDictation.discardSavedAudio(); }
     public boolean hasVoiceRecoveryChoices() { return !mOfflineDictation.recoveryChoices().isEmpty(); }
     public void openVoiceRecoveryChoices(final boolean discard) {
-        if (!mayRecoverVoiceAudio() || !mKeyboardSwitcher.isShowingClipboardHistory()) return;
+        if (!mayRecoverVoiceText() || (!mKeyboardSwitcher.isShowingClipboardHistory() && !mayShowVoiceRecovery())) return;
         final var choices = mOfflineDictation.recoveryChoices();
         if (choices.isEmpty()) return;
         final long epoch = editorGeneration();
@@ -528,7 +556,7 @@ public class LatinIME extends InputMethodService implements
             if (s == null) return;
             suffix = s.toString();
         } catch (RuntimeException e) { return; }
-        mKeyboardSwitcher.setAlphabetKeyboard();
+        if (mKeyboardSwitcher.isShowingClipboardHistory()) mKeyboardSwitcher.setAlphabetKeyboard();
         mHandler.post(() -> {
             if (!validVoiceRecoveryPickerDestination(ic, epoch, start, suffix) || mInputView == null
                     || mInputView.getWindowToken() == null || isShowingOptionDialog()) {
@@ -564,7 +592,7 @@ public class LatinIME extends InputMethodService implements
     }
     private boolean validVoiceRecoveryPickerDestination(final InputConnection ic, final long epoch,
             final int start, final String suffix) {
-        if (ic != getCurrentInputConnection() || epoch != editorGeneration() || !mayShowVoiceAudioRecovery()
+        if (ic != getCurrentInputConnection() || epoch != editorGeneration() || !mayShowVoiceRecovery()
                 || mInputLogic.mConnection.getExpectedSelectionStart() != start
                 || mInputLogic.mConnection.getExpectedSelectionEnd() != start) return false;
         try {
@@ -584,9 +612,19 @@ public class LatinIME extends InputMethodService implements
         });
     }
 
-    /** Confirmation uses the keyboard palette and never reveals recovered content. */
+    /** Explicit recovery preview, with an isolated local edit mode. No host edit
+     * or clipboard operation occurs until the accepted callback revalidates it. */
     public boolean confirmAudioRecoveryInsert(final Runnable accepted, final Runnable rejected) {
-        if (!mayShowVoiceAudioRecovery() || mInputView == null || mInputView.getWindowToken() == null
+        return confirmAudioRecoveryInsert(null, accepted, rejected);
+    }
+
+    public boolean confirmAudioRecoveryInsert(final String preview, final Runnable accepted, final Runnable rejected) {
+        return confirmAudioRecoveryInsertEditable(preview, preview, ignored -> accepted.run(), rejected);
+    }
+
+    public boolean confirmAudioRecoveryInsertEditable(final String preview, final String fullTranscript,
+            final java.util.function.Consumer<String> accepted, final Runnable rejected) {
+        if (!mayShowVoiceRecovery() || mInputView == null || mInputView.getWindowToken() == null
                 || isShowingOptionDialog()) return false;
         final boolean[] confirmed = {false};
         final int density = Math.max(1, (int) getResources().getDisplayMetrics().density);
@@ -617,6 +655,115 @@ public class LatinIME extends InputMethodService implements
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         messageParams.topMargin = 10 * density;
         panel.addView(message, messageParams);
+        final String[] selectedPreview = {preview};
+        final android.widget.EditText[] localField = {null};
+        final long previewEpoch = editorGeneration();
+        final InputConnection previewConnection = getCurrentInputConnection();
+        final long previewSelection = voiceRecoverySelectionGeneration();
+        final java.util.function.BooleanSupplier editAllowed = () -> mayShowVoiceRecovery()
+                && previewEpoch == editorGeneration() && previewConnection == getCurrentInputConnection()
+                && previewSelection == voiceRecoverySelectionGeneration()
+                && mAudioRecoveryDialog != null && mAudioRecoveryDialog.isShowing();
+        if (preview != null && !preview.isEmpty()) {
+            final android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            final TextView transcript = new TextView(this);
+            transcript.setTextColor(textColor);
+            transcript.setTextSize(15);
+            transcript.setText(preview);
+            transcript.setTextIsSelectable(false);
+            scroll.addView(transcript);
+            final LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 152 * density);
+            previewParams.topMargin = 12 * density;
+            panel.addView(scroll, previewParams);
+            final LinearLayout editActions = new LinearLayout(this);
+            editActions.setOrientation(LinearLayout.HORIZONTAL);
+            final TextView edit = recoveryAction(R.string.board_voice_recovery_edit, accent, density);
+            editActions.addView(edit, new LinearLayout.LayoutParams(0, 44 * density, 1f));
+            final TextView full = recoveryAction(R.string.board_voice_recovery_full, textColor, density);
+            if (fullTranscript != null && !fullTranscript.equals(preview)) {
+                message.setText(R.string.board_voice_recovery_missing_preview);
+                editActions.addView(full, new LinearLayout.LayoutParams(0, 44 * density, 1f));
+                full.setOnClickListener(v -> {
+                    if (!editAllowed.getAsBoolean()) return;
+                    final boolean useFull = !fullTranscript.equals(selectedPreview[0]);
+                    selectedPreview[0] = useFull ? fullTranscript : preview;
+                    transcript.setText(selectedPreview[0]);
+                    if (localField[0] != null) {
+                        localField[0].setText(selectedPreview[0]);
+                        localField[0].setSelection(localField[0].length());
+                    }
+                    message.setText(useFull ? R.string.board_voice_recovery_full_warning
+                            : R.string.board_voice_recovery_missing_preview);
+                    full.setText(useFull ? R.string.board_voice_recovery_missing : R.string.board_voice_recovery_full);
+                });
+            }
+            panel.addView(editActions, new LinearLayout.LayoutParams(-1, -2));
+            edit.setOnClickListener(v -> {
+                if (!editAllowed.getAsBoolean() || localField[0] != null || mVoiceRecoveryEditDock != null) return;
+                // The borrowed native keyboard has an exclusive local listener.
+                // Never allow Android's context menu or drag to export this draft.
+                final android.widget.EditText field = new android.widget.EditText(this) {
+                    @Override public boolean onTextContextMenuItem(int id) {
+                        return id == android.R.id.selectAll && super.onTextContextMenuItem(id);
+                    }
+                    @Override public boolean onDragEvent(android.view.DragEvent event) { return false; }
+                };
+                field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                field.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+                field.setShowSoftInputOnFocus(false);
+                field.setSaveEnabled(false);
+                field.setFreezesText(false);
+                if (android.os.Build.VERSION.SDK_INT >= 26)
+                    field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+                field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(262144)});
+                field.setTextColor(textColor);
+                field.setTextSize(15);
+                field.setGravity(Gravity.TOP | Gravity.START);
+                final android.view.ActionMode.Callback selectionOnly = new android.view.ActionMode.Callback() {
+                    @Override public boolean onCreateActionMode(android.view.ActionMode mode, android.view.Menu menu) { return true; }
+                    @Override public boolean onPrepareActionMode(android.view.ActionMode mode, android.view.Menu menu) {
+                        for (int i = menu.size() - 1; i >= 0; i--)
+                            if (menu.getItem(i).getItemId() != android.R.id.selectAll) menu.removeItem(menu.getItem(i).getItemId());
+                        return true;
+                    }
+                    @Override public boolean onActionItemClicked(android.view.ActionMode mode, android.view.MenuItem item) {
+                        if (item.getItemId() == android.R.id.selectAll) field.selectAll();
+                        return true;
+                    }
+                    @Override public void onDestroyActionMode(android.view.ActionMode mode) {}
+                };
+                field.setCustomSelectionActionModeCallback(selectionOnly);
+                if (android.os.Build.VERSION.SDK_INT >= 23) field.setCustomInsertionActionModeCallback(selectionOnly);
+                field.setText(selectedPreview[0]);
+                field.setSelection(field.length());
+                final int index = panel.indexOfChild(scroll);
+                panel.removeView(scroll);
+                panel.addView(field, index, new LinearLayout.LayoutParams(-1, 100 * density));
+                final var dock = new helium314.keyboard.latin.snippets.SnippetInputDock(this, this, field,
+                        () -> editAllowed.getAsBoolean(), () -> kotlin.Unit.INSTANCE, true);
+                panel.addView(dock, panel.indexOfChild(editActions) + 1, new LinearLayout.LayoutParams(-1, -2));
+                mVoiceRecoveryEditDock = dock;
+                localField[0] = field;
+                dock.post(() -> {
+                    if (mVoiceRecoveryEditDock != dock) return;
+                    if (!editAllowed.getAsBoolean() || !dock.open()) {
+                        closeVoiceRecoveryEditDock();
+                        localField[0] = null;
+                        panel.removeView(dock);
+                        panel.removeView(field);
+                        panel.addView(scroll, index, previewParams);
+                        android.widget.Toast.makeText(this, R.string.board_voice_recovery_edit_unavailable,
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    } else {
+                        edit.setVisibility(View.GONE);
+                        full.setVisibility(View.GONE);
+                    }
+                });
+            });
+        }
         final LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
@@ -633,9 +780,13 @@ public class LatinIME extends InputMethodService implements
         final AlertDialog dialog = new AlertDialog.Builder(this).setView(panel).create();
         cancel.setOnClickListener(v -> dialog.dismiss());
         insert.setOnClickListener(v -> {
+            final String choice = localField[0] == null ? selectedPreview[0] : localField[0].getText().toString();
+            if (preview != null && (choice == null || choice.trim().isEmpty() || choice.length() > 262144)) return;
             confirmed[0] = true;
+            closeVoiceRecoveryEditDock();
+            if (localField[0] != null) localField[0].setText("");
             dialog.dismiss();
-            accepted.run();
+            accepted.accept(choice);
         });
         // Require an explicit button or Back action; a stray outside tap must
         // not dismiss the only visible recovery confirmation.
@@ -650,7 +801,11 @@ public class LatinIME extends InputMethodService implements
         window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM | WindowManager.LayoutParams.FLAG_SECURE);
         dialog.setOnDismissListener(d -> {
             if (mOptionsDialog == dialog) mOptionsDialog = null;
-            if (mAudioRecoveryDialog == dialog) mAudioRecoveryDialog = null;
+            if (mAudioRecoveryDialog == dialog) {
+                closeVoiceRecoveryEditDock();
+                mAudioRecoveryDialog = null;
+            }
+            if (localField[0] != null) localField[0].setText("");
             if (!confirmed[0]) rejected.run();
         });
         try {
@@ -681,7 +836,14 @@ public class LatinIME extends InputMethodService implements
         return action;
     }
 
+    private void closeVoiceRecoveryEditDock() {
+        final var dock = mVoiceRecoveryEditDock;
+        mVoiceRecoveryEditDock = null;
+        if (dock != null) dock.close();
+    }
+
     public void dismissAudioRecoveryConfirmation() {
+        closeVoiceRecoveryEditDock();
         final AlertDialog dialog = mAudioRecoveryDialog;
         mAudioRecoveryDialog = null;
         if (dialog != null) dialog.dismiss();
@@ -1428,6 +1590,8 @@ public class LatinIME extends InputMethodService implements
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             restartAfterUnlockFilter.addAction(Intent.ACTION_USER_UNLOCKED);
         registerReceiver(mRestartAfterDeviceUnlockReceiver, restartAfterUnlockFilter);
+        ContextCompat.registerReceiver(this, mVoiceScreenOffReceiver,
+                new IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED);
 
         StatsUtils.onCreate(mSettings.getCurrent(), mRichImm);
 
@@ -1707,7 +1871,7 @@ public class LatinIME extends InputMethodService implements
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
         mInlineDictation.cancel();
-        mOfflineDictation.onEditorLost();
+        mOfflineDictation.onServiceDestroyed();
         SwipeTestSession.leaveTestEditor();
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
@@ -1722,6 +1886,7 @@ public class LatinIME extends InputMethodService implements
         unregisterReceiver(mDictionaryPackInstallReceiver);
         unregisterReceiver(mDictionaryDumpBroadcastReceiver);
         unregisterReceiver(mRestartAfterDeviceUnlockReceiver);
+        unregisterReceiver(mVoiceScreenOffReceiver);
         mStatsUtilsManager.onDestroy(this /* context */);
         KtxKt.prefs(this).unregisterOnSharedPreferenceChangeListener(mPrefsListener);
         mFrostedPrefsHandler.removeCallbacksAndMessages(null);
@@ -1899,8 +2064,8 @@ public class LatinIME extends InputMethodService implements
             if (editorInfo != null) {
                 mClipboardHistoryManager.clearRecoveredTranscripts();
                 mOfflineDictation.invalidatePrivateRecovery();
-            } else mOfflineDictation.onEditorLost();
-        } else mOfflineDictation.onEditorLost();
+            } else mOfflineDictation.onActualEditorBoundary();
+        } else mOfflineDictation.onActualEditorBoundary();
         mHandler.onStartInput(editorInfo, restarting);
     }
 
@@ -1935,7 +2100,8 @@ public class LatinIME extends InputMethodService implements
         if (finishingInput) mInlineEditorViewReadyEpoch = -1;
         mLastPredictionReason = "";
         mInlineDictation.cancel();
-        mOfflineDictation.onEditorLost();
+        if (finishingInput) mOfflineDictation.onActualEditorBoundary();
+        else mOfflineDictation.onEditorLost();
         if (mInputView instanceof InputView) ((InputView) mInputView).resetBoardGesture();
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
@@ -1962,7 +2128,7 @@ public class LatinIME extends InputMethodService implements
         mInlineEditorViewReadyEpoch = -1;
         mLastPredictionReason = "";
         mInlineDictation.cancel();
-        mOfflineDictation.onEditorLost();
+        mOfflineDictation.onActualEditorBoundary();
         mHandler.onFinishInput();
     }
 
@@ -2315,6 +2481,7 @@ public class LatinIME extends InputMethodService implements
         // one-minute RAM-only recovery item remains bound to this editor and is
         // offered again as soon as its keyboard is shown.
         showRecoveredVoiceAccessory();
+        scheduleContextualSelectAllProbe();
         scheduleNativeInlineRender();
         requestVisiblePredictionRefresh();
 
@@ -2331,6 +2498,7 @@ public class LatinIME extends InputMethodService implements
             mKeyboardSwitcher.updateKeyboardTheme(KtxKt.getDisplayContext(this));
         }
         showRecoveredVoiceAccessory();
+        scheduleContextualSelectAllProbe();
         mClipboardHistoryManager.resumeSmartSnippetEditor(getCurrentInputEditorInfo());
         FrostedGlassHelper.onVisibleWindow(this);
         startCrossWindowBlurListener();
@@ -2504,6 +2672,8 @@ public class LatinIME extends InputMethodService implements
         if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) {
             mClipboardHistoryManager.onSmartSnippetSelectionChanged(newSelStart,newSelEnd);
             updateSelectionToolsAccessory(newSelStart, newSelEnd);
+            scheduleContextualSelectAllProbe();
+            if (mSuggestionStripView != null) updateBrContextActionAccessory();
             if(newSelStart!=newSelEnd) mInputLogic.observeContextSelection(newSelStart,newSelEnd);
             else if(userSelectionChanged) mInputLogic.observeNativeSelectionDeletion(oldSelStart,oldSelEnd,newSelStart,newSelEnd);
             else mInputLogic.clearNativeSelectionReceipt();
@@ -2996,7 +3166,7 @@ public class LatinIME extends InputMethodService implements
     public void onEvent(@NonNull final Event event) {
         // Configuration never sends text or actions to the host, even if a
         // stale host listener is called by an obsolete pointer callback.
-        if (mClipboardHistoryManager.hasSmartSnippetScene()) return;
+        if (mVoiceRecoveryEditDock != null || mClipboardHistoryManager.hasSmartSnippetScene()) return;
         if (LockedKeyboardActionPolicy.isRestricted(event.getKeyCode())
                 && helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) return;
         // Keep only the time value: never retain the entered character, editor,
@@ -3036,6 +3206,8 @@ public class LatinIME extends InputMethodService implements
                 || event.getKeyCode() == KeyCode.GIFS || event.getKeyCode() == KeyCode.STICKERS) {
             return;
         }
+        if (event.getKeyCode() == KeyCode.DELETE && mOfflineDictation.isForegroundActive())
+            mOfflineDictation.cancel();
         if (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE
                 || event.getCodePoint() == Constants.CODE_ENTER) {
             noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.MANUAL);
@@ -3082,7 +3254,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void onTextInputWithOrigin(final String rawText, final ChatGptVoiceSuggestionStability.Origin origin) {
-        if (rawText == null || mClipboardHistoryManager.hasSmartSnippetScene()) return;
+        if (rawText == null || mVoiceRecoveryEditDock != null || mClipboardHistoryManager.hasSmartSnippetScene()) return;
         noteLocalSuggestionInput(origin);
         mClipboardHistoryManager.onSmartSnippetTyping();
         cancelBackspaceSuggestionHold();
@@ -3148,7 +3320,7 @@ public class LatinIME extends InputMethodService implements
 
     public boolean commitAudioRecoveryText(final String text, final InputConnection connection,
             final long epoch, final int start) {
-        if (!mayShowVoiceAudioRecovery() || connection == null || connection != getCurrentInputConnection()
+        if (!mayShowVoiceRecovery() || connection == null || connection != getCurrentInputConnection()
                 || epoch != editorGeneration() || start < 0
                 || mInputLogic.mConnection.getExpectedSelectionStart() != start
                 || mInputLogic.mConnection.getExpectedSelectionEnd() != start) return false;
@@ -3157,6 +3329,11 @@ public class LatinIME extends InputMethodService implements
         discardPredictionStateForDictation();
         onPrivateVoiceTextInput(text, false);
         return voiceCommitVerified(text, connection, epoch, start);
+    }
+
+    public boolean verifyRecoveredVoiceDelivery(final String text, final InputConnection connection,
+            final long epoch, final int start) {
+        return mayShowVoiceRecovery() && voiceCommitVerified(text, connection, epoch, start);
     }
 
     private boolean voiceCommitVerified(final String text, final InputConnection connection, final long epoch, final int start) {
@@ -3968,6 +4145,101 @@ public class LatinIME extends InputMethodService implements
         mInputLogic.commitContextualAction(entry.getValue(), 1);
     }
 
+    /** A native, non-destructive action. Eligibility uses absolute offsets or
+     * a bounded idle observation; no editor contents are retained. */
+    private long mSelectAllProbeEpoch = -1;
+    private int mSelectAllProbeStart = -1, mSelectAllProbeEnd = -1, mSelectAllAfter = -1;
+    private boolean mSelectAllMultiline;
+    private final Runnable mSelectAllProbe = this::probeContextualSelectAll;
+
+    private boolean mayOfferContextualSelectAll() {
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        final SettingsValues values = mSettings.getCurrent();
+        if (editor == null || values == null || !isInputViewShown() || mIsDestroyed
+                || getCurrentInputConnection() == null || mInlineProviderViewActive
+                || mPendingInlineSuggestions != null || mOfflineDictation.isForegroundActive()
+                || values.mInputAttributes.mIsPasswordField || values.mInputAttributes.mVaultPrivateEditor
+                || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editor)
+                || isCredentialShortcutEditor(editor)
+                || helium314.keyboard.latin.brain.SmartPastePolicy.isOtpEditor(editor)
+                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) return false;
+        final BrContextPolicy.Snapshot context = BrContextPolicy.classify(editor);
+        return !context.isSensitive() && (context.getField() == BrContextPolicy.Field.GENERAL
+                || context.getField() == BrContextPolicy.Field.SEARCH);
+    }
+
+    private void scheduleContextualSelectAllProbe() {
+        mHandler.removeCallbacks(mSelectAllProbe);
+        if (!mayOfferContextualSelectAll() || !mayUseContextualEditing()) return;
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        if (ContextualSelectAllPolicy.probeLength(start, end) > 0)
+            mHandler.postDelayed(mSelectAllProbe, 250L);
+    }
+
+    private void probeContextualSelectAll() {
+        if (!mayOfferContextualSelectAll() || !mayUseContextualEditing()) return;
+        final InputConnection connection = getCurrentInputConnection();
+        final long epoch = editorGeneration();
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        final int limit = ContextualSelectAllPolicy.probeLength(start, end);
+        if (limit <= 0) return;
+        int after = -1;
+        boolean multiline = false;
+        try {
+            final CharSequence result = connection.getTextAfterCursor(limit, 0);
+            if (result != null && result.length() <= limit) {
+                after = result.length();
+                if (start == end) {
+                    final CharSequence before = connection.getTextBeforeCursor(Math.min(start, 120), 0);
+                    multiline = ContextualSelectAllPolicy.hasThreeLines(before, result);
+                }
+            }
+        } catch (RuntimeException unavailable) { /* No text logging or guessed range. */ }
+        if (epoch != editorGeneration() || connection != getCurrentInputConnection()
+                || !mayOfferContextualSelectAll() || !mayUseContextualEditing()
+                || start != mInputLogic.mConnection.getExpectedSelectionStart()
+                || end != mInputLogic.mConnection.getExpectedSelectionEnd()) return;
+        mSelectAllProbeEpoch = epoch;
+        mSelectAllProbeStart = start;
+        mSelectAllProbeEnd = end;
+        mSelectAllAfter = after;
+        mSelectAllMultiline = multiline;
+        updateBrContextActionAccessory();
+    }
+
+    private boolean contextualSelectAllEligible() {
+        if (!mayOfferContextualSelectAll()) return false;
+        final int start = mInputLogic.mConnection.getExpectedSelectionStart();
+        final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
+        final int after = mayUseContextualEditing() && mSelectAllProbeEpoch == editorGeneration()
+                && mSelectAllProbeStart == start && mSelectAllProbeEnd == end ? mSelectAllAfter : -1;
+        return ContextualSelectAllPolicy.shouldOffer(start, end, after,
+                after >= 0 && mSelectAllMultiline);
+    }
+
+    private boolean showContextualSelectAll() {
+        if (!contextualSelectAllEligible()) return false;
+        final InputConnection connection = getCurrentInputConnection();
+        final long epoch = editorGeneration();
+        mSuggestionStripView.showSelectAllAccessory("select-all:" + epoch, () -> {
+            if (epoch != editorGeneration() || connection != getCurrentInputConnection()
+                    || !contextualSelectAllEligible()) return;
+            try {
+                // Never toggle off an existing selection or derive an entire
+                // editor range from a truncated surrounding-text response.
+                if (!connection.performContextMenuAction(android.R.id.selectAll))
+                    android.widget.Toast.makeText(this, R.string.board_context_select_all_unavailable,
+                            android.widget.Toast.LENGTH_SHORT).show();
+            } catch (RuntimeException unavailable) {
+                android.widget.Toast.makeText(this, R.string.board_context_select_all_unavailable,
+                        android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+        return true;
+    }
+
     /** Bounded cached suffix evaluation; action writes are revalidated against the live host on tap. */
     private void updateBrContextActionAccessory() {
         if (mSuggestionStripView == null) return;
@@ -3997,19 +4269,21 @@ public class LatinIME extends InputMethodService implements
                 || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editor)
                 || SecureAppsPolicy.isSecure(KtxKt.prefs(this), editor.packageName)
                 || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) {
-            mSuggestionStripView.clearContextualEditorAccessory();
+            // No-learning and explicit incognito may use a selection action
+            // based only on offsets, never a surrounding-text probe.
+            if (!showContextualSelectAll()) mSuggestionStripView.clearContextualEditorAccessory();
             return;
         }
         final String suffix = cachedSmartPasteSuffix();
         if (suffix.isEmpty() || suffix.length() > 96) {
-            mSuggestionStripView.clearContextualEditorAccessory();
+            if (!showContextualSelectAll()) mSuggestionStripView.clearContextualEditorAccessory();
             return;
         }
         final int start = mInputLogic.mConnection.getExpectedSelectionStart();
         final int end = mInputLogic.mConnection.getExpectedSelectionEnd();
         final android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
         if (connection == null || start < 0 || start != end) {
-            mSuggestionStripView.clearContextualEditorAccessory();
+            if (!showContextualSelectAll()) mSuggestionStripView.clearContextualEditorAccessory();
             return;
         }
         final String rawLine = suffix.substring(suffix.lastIndexOf('\n') + 1);
@@ -4088,7 +4362,7 @@ public class LatinIME extends InputMethodService implements
             }
         }
         if (display == null || insertion == null) {
-            mSuggestionStripView.clearContextualEditorAccessory();
+            if (!showContextualSelectAll()) mSuggestionStripView.clearContextualEditorAccessory();
             return;
         }
         final String actionText = insertion;
@@ -4236,7 +4510,7 @@ public class LatinIME extends InputMethodService implements
     public boolean canRefreshVisiblePredictions() {
         if (mIsDestroyed || !mFrostedWindowVisible || !isInputViewShown()
                 || mSuggestionStripView == null || mInlineProviderViewActive
-                || mClipboardHistoryManager.hasSmartSnippetScene()
+                || mVoiceRecoveryEditDock != null || mClipboardHistoryManager.hasSmartSnippetScene()
                 || mSuggestionStripView.hasExclusivePredictionAccessory()
                 || suppressWordSuggestions() || isBackspaceSuggestionHoldActive()
                 || mInputLogic.isSwipePredictionActive() || getCurrentInputConnection() == null) return false;
@@ -4660,6 +4934,13 @@ public class LatinIME extends InputMethodService implements
     private final android.util.SparseBooleanArray mSnippetHardwareKeys = new android.util.SparseBooleanArray();
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        if (mVoiceRecoveryEditDock != null) {
+            if (keyCode == KeyEvent.KEYCODE_BACK) return true;
+            if (keyEvent.isSystem()) return super.onKeyDown(keyCode, keyEvent);
+            mSnippetHardwareKeys.put(keyCode, true);
+            mVoiceRecoveryEditDock.hardwareKey(keyEvent);
+            return true;
+        }
         if (mClipboardHistoryManager.hasSmartSnippetScene()) {
             if (keyCode == KeyEvent.KEYCODE_BACK) return true;
             if (keyEvent.isSystem()) return super.onKeyDown(keyCode,keyEvent);
@@ -4685,6 +4966,11 @@ public class LatinIME extends InputMethodService implements
             mSnippetHardwareKeys.delete(keyCode);
             return true;
         }
+        if (keyCode == KeyEvent.KEYCODE_BACK && mVoiceRecoveryEditDock != null) {
+            dismissAudioRecoveryConfirmation();
+            return true;
+        }
+        if (mVoiceRecoveryEditDock != null && !keyEvent.isSystem()) return true;
         if (keyCode == KeyEvent.KEYCODE_BACK && mClipboardHistoryManager.handleSmartSnippetBack()) return true;
         if (mClipboardHistoryManager.hasSmartSnippetScene() && !keyEvent.isSystem()) return true;
         if (keyCode == KeyEvent.KEYCODE_BACK && mKeyboardSwitcher.handleResizeOverlayBack()) {
@@ -4721,6 +5007,12 @@ public class LatinIME extends InputMethodService implements
     // event);
 
     // receive ringer mode change.
+    private final BroadcastReceiver mVoiceScreenOffReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) mOfflineDictation.invalidatePrivateRecovery();
+        }
+    };
+
     private final BroadcastReceiver mRingerModeChangeReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(final Context context, final Intent intent) {

@@ -404,7 +404,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             clipboardAccessory?.isVerificationCode == true || isShowingMoreSuggestionPanel ||
             contextualAccessoryKey?.let { it.startsWith("personal:") || it.startsWith("proton:") } == true) return false
         return showEditorAccessoryInternal(R.drawable.ic_board_context_recover_audio,
-            if (processing) R.string.board_voice_recovery_processing else R.string.board_voice_recover_audio,
+            if (processing) R.string.board_voice_recovery_processing
+            else if (key.startsWith("text:")) R.string.board_voice_recovery_title
+            else R.string.board_voice_recover_audio,
             callback, key, processing, discard,deadline,false)
     }
 
@@ -491,7 +493,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     @JvmOverloads
     fun showContextualEditorAccessory(iconId: Int, displayText: String, actionKey: String,
                                       callback: Runnable, showLabel: Boolean = false,
-                                      secondaryAction: Runnable? = null) {
+                                      secondaryAction: Runnable? = null, lifecycleOwned: Boolean = false) {
         if ((audioRecoveryKey != null || verifiedEditAccessory) && !actionKey.startsWith("personal:") && !actionKey.startsWith("proton:")) return
         if (displayText.isBlank() || displayText.length > (if (showLabel) 96 else 48) ||
             actionKey.length > 96) {
@@ -544,14 +546,21 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         editorAccessory = accessory
         editorAccessoryLabel = 0
         contextualAccessoryKey = actionKey
-        editorAccessoryDeadline = android.os.SystemClock.elapsedRealtime() + 10_000L
+        editorAccessoryDeadline = if (lifecycleOwned) Long.MAX_VALUE else android.os.SystemClock.elapsedRealtime() + 10_000L
         suggestionsMiddleContainer.addView(accessory, FrameLayout.LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         updateSuggestionContainersVisibility(true)
         if (accessory.isVisible) accessory.reveal()
-        val expiry = Runnable { if (editorAccessory === accessory) clearEditorAccessory() }
-        editorAccessoryExpiry = expiry
-        postDelayed(expiry, 10_000L)
+        if (!lifecycleOwned) {
+            val expiry = Runnable { if (editorAccessory === accessory) clearEditorAccessory() }
+            editorAccessoryExpiry = expiry
+            postDelayed(expiry, 10_000L)
+        }
+    }
+
+    fun showSelectAllAccessory(key: String, callback: Runnable) {
+        showContextualEditorAccessory(R.drawable.ic_select_all, resources.getString(R.string.select_all),
+            key, callback, lifecycleOwned = true)
     }
 
     fun clearEditorAccessoryIfLabel(labelId: Int) {
