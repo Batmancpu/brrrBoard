@@ -4,10 +4,10 @@ package helium314.keyboard.latin.voice
 /** No audio or text retained. Capture and analysis each publish an immutable
  * progress receipt; the UI never waits for the capture or inference worker.
  * Count only contiguous analyzed PCM, not time spent waiting for inference. */
-internal class VoiceSilenceTracker {
+internal class VoiceSilenceTracker(private val replayBytes: Long = 0L) {
     private data class Capture(val bytes: Long = 0, val lastAudible: Long = 0, val atMs: Long = -1)
     private data class Analysis(val bytes: Long = 0, val quietBytes: Long = 0)
-    @Volatile private var capture = Capture()
+    @Volatile private var capture = Capture(replayBytes, replayBytes)
     @Volatile private var analysis = Analysis()
 
     // AudioRecord thread only; raw audibility is a conservative veto on
@@ -23,7 +23,9 @@ internal class VoiceSilenceTracker {
     fun analyzed(count: Int, speech: Boolean?) {
         if (count <= 0) return
         val old = analysis
-        analysis = Analysis(old.bytes + count, if (speech == false) old.quietBytes + count else 0)
+        val end = old.bytes + count
+        val fresh = (end - maxOf(old.bytes, replayBytes)).coerceAtLeast(0)
+        analysis = Analysis(end, if (speech == false) old.quietBytes + fresh else 0)
     }
 
     /** Null = no trustworthy quiet countdown; zero = normal Stop is safe.

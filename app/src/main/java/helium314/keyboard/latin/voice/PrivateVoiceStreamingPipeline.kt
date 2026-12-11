@@ -27,6 +27,7 @@ internal class PrivateVoiceStreamingPipeline(
     private val onPartialText: (String) -> Unit = {},
     private val onIncomplete: () -> Unit = {},
     detectSilence: Boolean = false,
+    replayBytes: Long = 0L,
 ) {
     private data class Pending(val pcm: ByteArray, val enhanced: BrrCleanResult?, val enqueuedAtMs: Long)
 
@@ -45,7 +46,7 @@ internal class PrivateVoiceStreamingPipeline(
     private val framePool = VoiceFramePool()
     private val endpoint = PrivateVoiceEndpointDetector(context)
     private val adaptive = VoiceEndpointPreference.enabled(context)
-    private val silence = if (detectSilence) VoiceSilenceTracker() else null
+    private val silence = if (detectSilence) VoiceSilenceTracker(replayBytes) else null
 
     fun noteCapturedAudio(count: Int, audible: Boolean) {
         silence?.captured(count, audible, SystemClock.elapsedRealtime())

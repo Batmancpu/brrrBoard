@@ -1,5 +1,7 @@
 # Engineering handoff — navigation index
 
+- 2026-12-11: [universal dictation recovery and continuation](../PROJECT_CONTEXT.md#2026-12-11--brr-voice-universal-recovery-20261211-source-candidate); source candidate, CI and physical acceptance pending.
+
 - 2026-12-08: [dictation startup after paste candidate](../PROJECT_CONTEXT.md#2026-12-08--dictation-startup-after-paste-source-candidate); system-wide recognition deferred; CI and physical acceptance pending.
 
 - 2026-12-07: approved keyboard reference icons, v1.0.471 published; [canonical verification](../PROJECT_CONTEXT.md#2026-12-07--approved-reference-inspired-keyboard-icons-v10471-published-physical-acceptance-pending).

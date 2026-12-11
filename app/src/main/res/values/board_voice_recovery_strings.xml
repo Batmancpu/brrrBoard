@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="board_voice_resume_audio">Resume unfinished dictation</string>
+    <string name="board_voice_resume_entry">Resume dictation · %1$d s saved</string>
     <string name="board_voice_recover_audio">Recover saved voice recording</string>
     <string name="board_voice_recovery_processing">Transcribing saved recording</string>
     <string name="board_voice_recovery_discard">Discard saved recording</string>

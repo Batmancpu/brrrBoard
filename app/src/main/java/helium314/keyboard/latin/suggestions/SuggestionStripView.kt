@@ -403,8 +403,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             !ClipboardAccessoryPolicy.compactFits(suggestionsMiddleContainer.width, resources.displayMetrics.density) ||
             clipboardAccessory?.isVerificationCode == true || isShowingMoreSuggestionPanel ||
             contextualAccessoryKey?.let { it.startsWith("personal:") || it.startsWith("proton:") } == true) return false
-        return showEditorAccessoryInternal(R.drawable.ic_board_context_recover_audio,
+        return showEditorAccessoryInternal(if (key.startsWith("resume:")) R.drawable.ic_board_context_resume_audio
+            else R.drawable.ic_board_context_recover_audio,
             if (processing) R.string.board_voice_recovery_processing
+            else if (key.startsWith("resume:")) R.string.board_voice_resume_audio
             else if (key.startsWith("text:")) R.string.board_voice_recovery_title
             else R.string.board_voice_recover_audio,
             callback, key, processing, discard,deadline,false)
@@ -462,7 +464,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 }
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(this,
                     androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
-                    resources.getString(if (recoveryKey != null) R.string.board_voice_recovery_discard
+                    resources.getString(if (recoveryKey != null) R.string.board_voice_recovery_choices
                         else if (verified) R.string.board_context_cleanup_paste
                         else R.string.board_context_dismiss_repaste)) { _, _ ->
                     if (editorAccessory === accessory && accessory.isShown && accessory.hasLiveChrome &&

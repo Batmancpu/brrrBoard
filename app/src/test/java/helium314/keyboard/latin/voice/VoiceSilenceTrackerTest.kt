@@ -29,6 +29,16 @@ class VoiceSilenceTrackerTest {
         assertEquals(0L,t.remainingMs(40_000L))
     }
 
+    @Test fun replayedSilenceDoesNotCountAsFreshSilence() {
+        val t = VoiceSilenceTracker(25L * second)
+        repeat(25) { t.analyzed(second, false) }
+        assertNull(t.remainingMs(0L))
+        feed(t, 1, 19, false)
+        assertEquals(1000L, t.remainingMs(19_000L))
+        feed(t, 20, 20, false)
+        assertEquals(0L, t.remainingMs(20_000L))
+    }
+
     @Test fun unavailableOrLaggingAnalysisCannotStopRecording() {
         val t=VoiceSilenceTracker()
         assertNull(t.remainingMs(0))

@@ -23,7 +23,7 @@ internal class VoiceRecoveryCheckpointStore(
         return File(root, "slot-" + index)
     }
     private fun file(dir: File, index: Int): File {
-        require(index in 0 until codec.MAX_SEGMENTS)
+        require(index in 0 until codec.MAX_CHECKPOINTS)
         return File(dir, index.toString().padStart(3, '0') + ".brv")
     }
     @Synchronized fun allocate(): Int? {
@@ -80,7 +80,7 @@ internal class VoiceRecoveryCheckpointStore(
         if (!dir.isDirectory || File(dir, "discarded").exists() || File(dir, "discarded.tmp").exists()) return null
         val seq = VoiceRecoveryCheckpointCodec.Sequence(now())
         var gap = false
-        for (i in 0 until codec.MAX_SEGMENTS) {
+        for (i in 0 until codec.MAX_CHECKPOINTS) {
             val f = file(dir, i)
             if (!f.exists()) { gap = true; continue }
             require(!gap)
@@ -166,7 +166,7 @@ internal class VoiceRecoveryCheckpointStore(
             }
             // Even the temporary marker revokes recovery, including interruption before rename.
             if (!marker.exists() && !temporaryMarker.renameTo(marker)) throw IOException("Recovery revocation failed")
-            for (i in 0 until VoiceRecoveryCheckpointCodec.MAX_SEGMENTS) {
+            for (i in 0 until VoiceRecoveryCheckpointCodec.MAX_CHECKPOINTS) {
                 val target = segment(dir, i)
                 val temp = File(dir, target.name + ".tmp")
                 if (target.exists() && !target.delete()) throw IOException("Checkpoint deletion failed")

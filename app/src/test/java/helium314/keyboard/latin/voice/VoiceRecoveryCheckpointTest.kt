@@ -127,6 +127,58 @@ class VoiceRecoveryCheckpointTest {
         assertTrue(store(root).scan().isEmpty())
     }
 
+    @Test fun continuationRetainsShortCheckpointAndExactAudioAcrossRestarts() {
+        val root = tmp.newFolder()
+        val s = store(root)
+        val slot = s.allocate()!!
+        val first = byteArrayOf(1, 2, 3, 4)
+        s.write(slot, header(0, first.size), first)
+        val original = s.scan().single()
+        var task: Runnable? = null
+        var outcome: VoiceRecoveryCheckpointWriter.Outcome? = null
+        val next = byteArrayOf(5, 6, 7, 8, 9, 10)
+        val writer = VoiceRecoveryCheckpointWriter({ store(root) }, { created },
+            Executor { task = it }, resume = original) { outcome = it }
+        assertTrue(writer.start())
+        assertTrue(writer.append(next, next.size))
+        writer.finish()
+        task!!.run()
+        assertEquals(VoiceRecoveryCheckpointWriter.Status.SAVED, outcome!!.status)
+        val combined = store(root).scan().single()
+        assertEquals(original.id, combined.id)
+        assertEquals(original.created, combined.created)
+        assertEquals(original.slot, combined.slot)
+        assertEquals(5, combined.sampleCount)
+        assertEquals(2, combined.checkpointCount)
+        val frames = store(root).read(combined)
+        assertArrayEquals(first, frames[0])
+        assertArrayEquals(next, frames[1])
+        assertEquals(0L, codec.remainingCaptureMs(codec.MAX_AUDIO_BYTES / 2, 170))
+        assertEquals(0L, codec.remainingCaptureMs(1, codec.MAX_CHECKPOINTS))
+    }
+
+    @Test fun continuationCannotOverwriteOrExtendStaleRecord() {
+        val root = tmp.newFolder()
+        val s = store(root)
+        val slot = s.allocate()!!
+        val pcm = byteArrayOf(1, 2)
+        s.write(slot, header(0, pcm.size), pcm)
+        val old = s.scan().single()
+        s.write(slot, VoiceRecoveryCheckpointCodec.Header(id, created, 1, 2, 2,
+            codec.CONTINUATION_FORMAT), pcm)
+        val updated = s.scan().single()
+        var task: Runnable? = null
+        var outcome: VoiceRecoveryCheckpointWriter.Outcome? = null
+        val writer = VoiceRecoveryCheckpointWriter({ store(root) }, { created },
+            Executor { task = it }, resume = old) { outcome = it }
+        writer.start()
+        writer.append(pcm, pcm.size)
+        writer.finish()
+        task!!.run()
+        assertEquals(VoiceRecoveryCheckpointWriter.Status.CONFLICT, outcome!!.status)
+        assertEquals(updated, store(root).scan().single())
+    }
+
     @Test fun VR_T17_T37_writerFinishAndDiscardAreIndependent() {
         val root = tmp.newFolder()
         var task: Runnable? = null

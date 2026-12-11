@@ -544,7 +544,7 @@ public class LatinIME extends InputMethodService implements
     public boolean hasVoiceRecoveryChoices() { return !mOfflineDictation.recoveryChoices().isEmpty(); }
     public void openVoiceRecoveryChoices(final boolean discard) {
         if (!mayRecoverVoiceText() || (!mKeyboardSwitcher.isShowingClipboardHistory() && !mayShowVoiceRecovery())) return;
-        final var choices = mOfflineDictation.recoveryChoices();
+        final var choices = discard ? mOfflineDictation.recoveryChoices() : mOfflineDictation.recoveryOptions();
         if (choices.isEmpty()) return;
         final long epoch = editorGeneration();
         final InputConnection ic = getCurrentInputConnection();
@@ -5009,7 +5009,7 @@ public class LatinIME extends InputMethodService implements
     // receive ringer mode change.
     private final BroadcastReceiver mVoiceScreenOffReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) mOfflineDictation.invalidatePrivateRecovery();
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) mOfflineDictation.onScreenOff();
         }
     };
 

@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
@@ -33,6 +34,7 @@ internal class KeyboardPcmAudioSource(
     private val onPcmFrame: ((ByteArray, Int) -> Unit)? = null,
     private val onCaptureFinished: (() -> Unit)? = null,
     private val toBrrSpeak: Boolean = true,
+    private val maxCaptureMs: Long = MAX_CAPTURE_MS,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val wanted = AtomicBoolean(false)
@@ -61,6 +63,10 @@ internal class KeyboardPcmAudioSource(
             var suppression: NoiseSuppressor? = null
             var audioFocus: VoiceCaptureAudioFocus? = null
             var fridayLease: FridayMicLease? = null
+            var recordingCallback: AudioManager.AudioRecordingCallback? = null
+            val interrupted = AtomicBoolean(false)
+            var captureFailed = false
+            val captureLimit = maxCaptureMs.coerceIn(1L, MAX_CAPTURE_MS)
             try {
                 if (!wanted.get() || closed.get()) return@Thread
                 // Capture must outrank background model initialization and inference.
@@ -115,28 +121,45 @@ internal class KeyboardPcmAudioSource(
                 audioFocus = VoiceCaptureAudioFocus.acquire(context)
                 if (!wanted.get() || closed.get()) return@Thread
                 fridayLease?.renew()
+                // Android can keep AudioRecord running while supplying only silence.
+                // Observe this recorder's actual configuration, not other apps' identities.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val sessionId = microphone.audioSessionId
+                    val callback = object : AudioManager.AudioRecordingCallback() {
+                        override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+                            if (!wanted.get() || closed.get()) return
+                            val own = configs.firstOrNull { it.clientAudioSessionId == sessionId }
+                            if (own?.isClientSilenced == true ||
+                                (!toBrrSpeak && own?.audioDevice?.type?.let { it != AudioDeviceInfo.TYPE_BUILTIN_MIC } == true)) {
+                                // Unblock a potentially stalled read; stop() never blocks the callback.
+                                if (interrupted.compareAndSet(false, true)) stop()
+                            }
+                        }
+                    }
+                    // The capture-loop query remains active if callback registration fails.
+                    runCatching {
+                        microphone.registerAudioRecordingCallback(java.util.concurrent.Executor { it.run() }, callback)
+                        recordingCallback = callback
+                    }
+                }
                 microphone.startRecording()
                 if (microphone.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                     throw IOException("Microphone could not start")
                 }
-                if (!toBrrSpeak && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                    val actual = runCatching {
-                        audio.activeRecordingConfigurations.firstOrNull {
-                            it.clientAudioSessionId == microphone.audioSessionId
-                        }
-                    }.getOrNull()
-                    if (actual?.isClientSilenced == true) throw IOException("Android silenced microphone")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val actual = runCatching { microphone.activeRecordingConfiguration }.getOrNull()
+                    if (actual?.isClientSilenced == true || interrupted.get())
+                        throw IOException("Android silenced microphone")
                     val type = actual?.audioDevice?.type
-                    if (type != null && type != AudioDeviceInfo.TYPE_BUILTIN_MIC)
+                    if (!toBrrSpeak && type != null && type != AudioDeviceInfo.TYPE_BUILTIN_MIC)
                         throw IOException("Android routed offline dictation away from phone mic")
-                    if (type == AudioDeviceInfo.TYPE_BUILTIN_MIC)
+                    if (!toBrrSpeak && type == AudioDeviceInfo.TYPE_BUILTIN_MIC)
                         VoiceDenoiseMetrics.inputRoute("Phone microphone (Android confirmed)")
                 }
                 if (!toBrrSpeak) VoiceDenoiseMetrics.blueCaptureStarted()
                 startPipeWriter()
                 val startedAt = android.os.SystemClock.elapsedRealtime()
-                captureDeadlineElapsedMs = startedAt + MAX_CAPTURE_MS
+                captureDeadlineElapsedMs = startedAt + captureLimit
                 mainHandler.post {
                     if (wanted.get() && !closed.get()) onRecordingStarted()
                 }
@@ -145,11 +168,29 @@ internal class KeyboardPcmAudioSource(
                 try {
                     var nextCallCheck = startedAt + 2_000L
                     var nextFridayRenewal = startedAt + FridayMicLease.HEARTBEAT_MS
-                    var offlineBytesRemaining = (SAMPLE_RATE_HZ.toLong() * 2 * MAX_CAPTURE_MS / 1000L)
+                    var nextConfigCheck = startedAt
+                    var offlineBytesRemaining = (SAMPLE_RATE_HZ.toLong() * 2 * captureLimit / 1000L)
                     while (wanted.get() && !closed.get() &&
                         android.os.SystemClock.elapsedRealtime() < captureDeadlineElapsedMs &&
                         (toBrrSpeak || offlineBytesRemaining > 0L)) {
                         val now = android.os.SystemClock.elapsedRealtime()
+                        if (interrupted.get()) throw IOException("Microphone access interrupted")
+                        if (now >= nextConfigCheck) {
+                            nextConfigCheck = now + 200L
+                            if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                interrupted.set(true)
+                                throw IOException("Microphone permission revoked")
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                val actual = runCatching { microphone.activeRecordingConfiguration }.getOrNull()
+                                if (actual?.isClientSilenced == true ||
+                                    (!toBrrSpeak && actual?.audioDevice?.type?.let { it != AudioDeviceInfo.TYPE_BUILTIN_MIC } == true)) {
+                                    interrupted.set(true)
+                                    throw IOException("Microphone access interrupted")
+                                }
+                            }
+                        }
                         if (now >= nextFridayRenewal) {
                             fridayLease?.renew()
                             nextFridayRenewal = now + FridayMicLease.HEARTBEAT_MS
@@ -160,6 +201,8 @@ internal class KeyboardPcmAudioSource(
                                 throw IOException("Call claimed the microphone during dictation")
                         }
                         val count = microphone.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
+                        // Never checkpoint a frame returned after confirmed access loss.
+                        if (interrupted.get()) throw IOException("Microphone access interrupted")
                         if (count < 0) {
                             if (!wanted.get() || closed.get()) break
                             throw IOException("AudioRecord read failed: $count")
@@ -184,11 +227,14 @@ internal class KeyboardPcmAudioSource(
                     finishPipeWriter()
                 }
             } catch (_: Exception) {
-                if (wanted.getAndSet(false) && !closed.get()) {
-                    mainHandler.post { if (!closed.get()) onCaptureFailure() }
-                }
+                captureFailed = wanted.getAndSet(false) || interrupted.get()
             } finally {
+                wanted.set(false)
                 finishPipeWriter()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                    recordingCallback?.let { callback ->
+                        runCatching { microphone?.unregisterAudioRecordingCallback(callback) }
+                    }
                 runCatching {
                     if (microphone?.recordingState == AudioRecord.RECORDSTATE_RECORDING)
                         microphone.stop()
@@ -201,7 +247,11 @@ internal class KeyboardPcmAudioSource(
                 if (!toBrrSpeak) VoiceDenoiseMetrics.blueCaptureStopped()
                 if (recorder === microphone) recorder = null
                 if (!closed.get()) mainHandler.post {
-                    if (!closed.get()) onCaptureFinished?.invoke()
+                    if (!closed.get()) {
+                        // Physical release and cooperative lease cleanup precede UI failure handling.
+                        if (captureFailed || interrupted.get()) onCaptureFailure()
+                        if (!closed.get()) onCaptureFinished?.invoke()
+                    }
                 }
             }
         }, "brrBoard-pcm-microphone").apply { isDaemon = true }.start()

@@ -11,19 +11,22 @@ internal class VoiceRecoveryCheckpointWriter(
     private val openStore: () -> VoiceRecoveryCheckpointStore,
     private val clock: () -> VoiceRecoveryCheckpointCodec.Clock,
     private val executor: Executor,
+    private val resume: VoiceRecoveryCheckpointStore.Recording? = null,
     private val onFinished: (Outcome) -> Unit,
 ) {
     enum class Status { SAVED, PREFIX_ONLY, EMPTY, CONFLICT, UNAVAILABLE, DISCARDED, DISCARD_FAILED }
     data class Outcome(val status: Status, val recording: VoiceRecoveryCheckpointStore.Recording?)
-    private data class Pending(val index: Int, val pcm: ByteArray)
+    private data class Pending(val index: Int, val offset: Int, val pcm: ByteArray)
     private enum class Terminal { RECORDING, KEEP, DISCARD }
     private val codec = VoiceRecoveryCheckpointCodec
-    val id: UUID = UUID.randomUUID()
+    val id: UUID = resume?.id ?: UUID.randomUUID()
     private val lock = Any()
     private val queue = ArrayBlockingQueue<Pending>(8)
     private val buffer = ByteArray(codec.SEGMENT_BYTES)
     private var used = 0
-    private var nextIndex = 0
+    private var nextIndex = resume?.checkpointCount ?: 0
+    private var nextOffset = (resume?.sampleCount ?: 0) * codec.SAMPLE_BYTES
+    private val maxCheckpoints = if (resume == null) codec.MAX_SEGMENTS else codec.MAX_CHECKPOINTS
     @Volatile private var terminal = Terminal.RECORDING
     @Volatile private var exhausted = false
     @Volatile private var workerDone = false
@@ -42,9 +45,10 @@ internal class VoiceRecoveryCheckpointWriter(
         if (count < 0 || count > pcm.size || count % 2 != 0) {
             markExhausted(); return@synchronized false
         }
+        if (count > codec.MAX_AUDIO_BYTES - nextOffset - used) { markExhausted(); return@synchronized false }
         var cursor = 0
         while (cursor < count) {
-            if (nextIndex >= codec.MAX_SEGMENTS) { markExhausted(); return@synchronized false }
+            if (nextIndex >= maxCheckpoints) { markExhausted(); return@synchronized false }
             val n = minOf(count - cursor, buffer.size - used)
             System.arraycopy(pcm, cursor, buffer, used, n)
             cursor += n; used += n
@@ -57,10 +61,11 @@ internal class VoiceRecoveryCheckpointWriter(
         if (used == 0) return true
         val copy = buffer.copyOf(used)
         buffer.fill(0); used = 0
-        if (!queue.offer(Pending(nextIndex, copy))) {
+        if (!queue.offer(Pending(nextIndex, nextOffset, copy))) {
             copy.fill(0); markExhausted(); return false
         }
         nextIndex++
+        nextOffset += copy.size
         return true
     }
     private fun markExhausted() { exhausted = true; buffer.fill(0); used = 0 }
@@ -80,14 +85,19 @@ internal class VoiceRecoveryCheckpointWriter(
     private fun run() {
         var store: VoiceRecoveryCheckpointStore? = null
         var slot: Int? = null
-        var written = 0
+        var written = resume?.checkpointCount ?: 0
         var status = Status.UNAVAILABLE
         var record: VoiceRecoveryCheckpointStore.Recording? = null
         try {
-            val created = clock()
+            val created = resume?.created ?: clock()
             store = openStore()
-            store.scan()
-            if (terminal != Terminal.DISCARD) slot = store.allocate()
+            val existing = store.scan()
+            if (terminal != Terminal.DISCARD) {
+                // Explicit continuation extends an exact authenticated recording.
+                // Never allocate over it or rewrite an existing checkpoint.
+                slot = if (resume == null) store.allocate()
+                    else resume.takeIf { it in existing }?.slot
+            }
             if (slot == null) status = if (terminal == Terminal.DISCARD) Status.DISCARDED else Status.CONFLICT
             else {
                 val ownedSlot = slot
@@ -101,7 +111,8 @@ internal class VoiceRecoveryCheckpointWriter(
                         if (terminal == Terminal.DISCARD) break
                         check(item.index == written)
                         store.write(ownedSlot, VoiceRecoveryCheckpointCodec.Header(id, created, item.index,
-                            item.index * codec.SEGMENT_BYTES, item.pcm.size), item.pcm)
+                            item.offset, item.pcm.size,
+                            if (resume == null) 2 else codec.CONTINUATION_FORMAT), item.pcm)
                         written++
                     } catch (_: Exception) {
                         synchronized(lock) { markExhausted() }; break
