@@ -17,7 +17,9 @@ def digest(path):
             h.update(block)
     return {"sha256": h.hexdigest(), "bytes": path.stat().st_size}
 
-def check(directory, operation, run, attempt, source, version, mode):
+def check(directory, operation, run, attempt, source, version, mode, variant="universal"):
+    if variant not in ("universal", "arm64-v8a"):
+        raise ValueError("Invalid distribution ABI")
     directory = Path(directory)
     if not all(re.fullmatch(r"[1-9][0-9]*", n) for n in (run, attempt, version)):
         raise ValueError("Invalid run, attempt or version")
@@ -30,7 +32,7 @@ def check(directory, operation, run, attempt, source, version, mode):
         raise ValueError("Invalid operation")
     if {p.name for p in directory.iterdir()} != expected:
         raise ValueError("Unexpected or missing artifact file")
-    payload = {"schema": 1, "run": run, "attempt": attempt, "source": source,
+    payload = {"schema": 2, "variant": variant, "run": run, "attempt": attempt, "source": source,
                "version": "1.0." + version, "model": mode, "special": False,
                "files": {n: digest(directory / n) for n in PAYLOADS}}
     manifest = directory / MANIFEST

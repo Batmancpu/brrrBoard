@@ -26,3 +26,14 @@ class FluidProReleasePolicyTest(unittest.TestCase):
         second["tag_name"] = "v1.0.465"
         with self.assertRaises(ValueError):
             bootstrap_tag([first, second])
+
+    def test_new_single_variant_then_both(self):
+        row = self.release()
+        row["assets"][0]["name"] = "brrBoard_arm64-v8a_1.0.464.apk"
+        self.assertEqual("v1.0.464", bootstrap_tag([row]))
+        other = dict(row["assets"][0], name="brrBoard_universal_1.0.464.apk", digest="sha256:" + "c" * 64)
+        row["assets"].append(other)
+        with self.assertRaises(ValueError):
+            bootstrap_tag([row])
+        row["body"] += "\nAPK SHA-256: " + "c" * 64 + "."
+        self.assertEqual("v1.0.464", bootstrap_tag([row]))

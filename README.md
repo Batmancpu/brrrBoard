@@ -115,3 +115,7 @@ The current package is `com.mangoloads.board`. If your old install is `com.orion
 brrBoard is maintained by [MangoLoads](https://batmancpu.github.io/mangoloads/). Its keyboard builds on [FrostKeys](https://github.com/AshwinSoni-01/FrostKeys), [HeliBoard](https://github.com/Helium314/HeliBoard), [OpenBoard](https://github.com/openboard-team/openboard), and AOSP LatinIME.
 
 [Contribute](CONTRIBUTING.md) · [Engineering docs](docs/README.md) · [Build troubleshooting](docs/LOCAL_BUILD_NETWORK_FALLBACK.md) · [GPL license](LICENSE) · [Apache license](LICENSE-Apache-2.0) · [Asset license](LICENSE-CC-BY-SA-4.0) · [Notices](NOTICE)
+
+### Architecture-specific releases
+
+New releases offer standalone ARM64 (`brrBoard_arm64-v8a_<version>.apk`) and universal (`brrBoard_universal_<version>.apk`) editions, independently published after verification. Existing installations can update in place with the original signer. See [distribution and migration guidance](docs/ARM64_DISTRIBUTION.md).

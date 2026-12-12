@@ -105,3 +105,6 @@ Use exactly the 727,877,572-byte Android INT8 compute Fluid Speech Pro pack. Nex
 
 ## Reference icon override — owner decision 2026-12-07
 The owner-approved reference-inspired vectors supersede the former pinned Material smile and Phosphor microphone artwork on the active footer. Preserve original attribution and pinned source archives, Phosphor sunglasses transformation, contrast-aware privacy accent, recording pulse, theme ink, native state/action mapping, existing intrinsic dimensions and explicit custom icons. Inactive Shift is outlined, active Shift filled without an underline, locked Caps Lock filled with a separate underline. No additional keyboard state or input behavior changes.
+
+## ARM64-first distribution (owner GO 2026-12-12)
+Maintain two independently built standalone APKs per version: ARM64 primary and universal compatibility. Each verified variant may publish independently under the same exact-source stable release, with serialized append-only asset creation; shared integrity/test failures still block both. Keep original signer, package, version, offline model policy and user data; never purge imported libraries, private models or encrypted recovery. See [distribution contract](docs/ARM64_DISTRIBUTION.md). Do not claim measured device performance or migration from CI alone.

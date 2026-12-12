@@ -11,14 +11,14 @@ class ArtifactContractTest(unittest.TestCase):
         self.d = Path(self.temp.name)
         (self.d / "unsigned.apk").write_bytes(b"synthetic apk")
         (self.d / "release-notes.md").write_text("synthetic notes")
-        self.identity = ["123", "1", "a" * 40, "457", "unbundled"]
+        self.identity = ["123", "1", "a" * 40, "457", "unbundled", "arm64-v8a"]
         check(self.d, "create", *self.identity)
 
     def test_valid(self):
         check(self.d, "verify", *self.identity)
 
     def test_identity_mismatches(self):
-        for i, value in enumerate(["124", "2", "b" * 40, "458", "fluid_pro"]):
+        for i, value in enumerate(["124", "2", "b" * 40, "458", "fluid_pro", "universal"]):
             wrong = self.identity.copy()
             wrong[i] = value
             with self.subTest(i=i), self.assertRaises(ValueError):

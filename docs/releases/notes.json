@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Interruptible dictation and saved recording continuation",
+  "summary": "ARM64-first production APK distribution",
   "changes": [
     {
-      "title": "Stop on microphone access loss",
-      "detail": "Monitor Android's own recording configuration throughout capture, distinguish system silencing from quiet speech, release the recorder before reporting interruption, and drain previously received PCM without writing into the interrupted editor."
+      "title": "Smaller ARM64 downloads",
+      "detail": "Generate standalone ARM64 and universal APKs from the same source and original signing identity. The ARM64 edition omits all non-ARM64 native binaries; settings, user libraries and installed speech models are retained."
     },
     {
-      "title": "Resume unfinished dictation",
-      "detail": "Tap the contextual microphone/play recovery shortcut to authenticate and replay saved audio, then continue recording into the same encrypted session. The original 170-second total audio budget and retention deadline remain unchanged. Long press opens recovery options; resumed text requires a guarded preview before insertion to avoid duplicate words."
-    },
-    {
-      "title": "Preserve recovery through screen off",
-      "detail": "Keep already-encrypted ordinary audio and transcript checkpoints when the display switches off; restricted-mode recovery remains editor-scoped and RAM-only. No new permissions, model or network access."
+      "title": "Independent release delivery",
+      "detail": "Verify and publish each successful edition independently, with source-bound artifacts, strict ABI checks, matching versions and immutable published APKs. Universal remains a compatibility fallback."
     }
   ]
 }

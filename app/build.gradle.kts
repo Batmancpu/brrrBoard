@@ -53,6 +53,11 @@ android {
         noCompress += "pte"
     }
 
+    // Isolated production editions; ordinary development defaults to universal.
+    val distributionAbi = providers.gradleProperty("distributionAbi").orElse("universal").get()
+    require(distributionAbi in setOf("arm64-v8a", "universal")) { "Unsupported distribution ABI: $distributionAbi" }
+    val distributionAbis = if (distributionAbi == "arm64-v8a") listOf("arm64-v8a")
+        else listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     val obtainiumBuild = providers.gradleProperty("obtainiumBuild").map(String::toInt)
     val persistentDebugKeystore = rootProject.file(".github/debug.keystore")
 
@@ -80,7 +85,7 @@ android {
         manifestPlaceholders["stickerProviderAuthority"] = "${applicationId}.stickercontentprovider"
         ndk {
             abiFilters.clear()
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
+            abiFilters.addAll(distributionAbis)
         }
         externalNativeBuild {
             ndkBuild {

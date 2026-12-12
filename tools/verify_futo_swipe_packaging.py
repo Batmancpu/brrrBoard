@@ -20,7 +20,10 @@ def pinned_files():
     return names
 
 
-def verify(apk):
+def verify(apk, variant="universal"):
+    if variant not in ("universal", "arm64-v8a"):
+        raise ValueError("Unknown distribution ABI")
+    abis = ("arm64-v8a",) if variant == "arm64-v8a" else ABIS
     with ZipFile(apk) as archive:
         for name in pinned_files():
             pinned = subprocess.check_output(
@@ -34,7 +37,7 @@ def verify(apk):
                     raise SystemExit(f"FUTO model does not match pinned LFS bytes: {entry}")
             elif actual != pinned:
                 raise SystemExit(f"FUTO metadata does not match pinned bytes: {entry}")
-        for abi in ABIS:
+        for abi in abis:
             with archive.open(f"lib/{abi}/libswipe_jni.so") as library:
                 if library.read(4) != b"\x7fELF":
                     raise SystemExit(f"FUTO JNI payload for {abi} is not an ELF library")
@@ -42,4 +45,4 @@ def verify(apk):
 
 
 if __name__ == "__main__":
-    verify(sys.argv[1])
+    verify(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "universal")

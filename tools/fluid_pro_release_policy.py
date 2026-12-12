@@ -23,15 +23,20 @@ def bootstrap_tag(releases):
         tag = release.get("tag_name") or ""
         sha = release.get("target_commitish") or ""
         assets = release.get("assets") or []
-        apk = [a for a in assets if a.get("name") == "brrBoard.apk"]
-        digest = apk[0].get("digest") if len(apk) == 1 else ""
+        names = {"brrBoard.apk", f"brrBoard_arm64-v8a_{tag[1:]}.apk", f"brrBoard_universal_{tag[1:]}.apk"}
+        apk = [a for a in assets if a.get("name") in names]
+        def valid_asset(a):
+            digest = a.get("digest")
+            return (isinstance(digest, str) and re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
+                    and a.get("size", 0) > MODEL_BYTES
+                    and f"APK SHA-256: {digest[7:]}." in body)
         if (release.get("name") != TITLE or MARKER not in body
                 or release.get("draft") is not False or release.get("prerelease") is not False
                 or not re.fullmatch(r"v1\.0\.[0-9]+", tag)
                 or not re.fullmatch(r"[0-9a-f]{40}", sha)
-                or not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
-                or len(apk) != 1 or apk[0].get("size", 0) <= MODEL_BYTES
-                or f"APK SHA-256: {digest[7:]}." not in body):
+                or not apk or len({a.get("name") for a in apk}) != len(apk)
+                or not all(valid_asset(a) for a in apk)
+                or (any(a.get("name") == "brrBoard.apk" for a in apk) and len(apk) != 1)):
             raise ValueError("Incomplete or inconsistent Fluid Pro bootstrap publication; refusing to consume authorization")
         found.append(tag)
     if len(found) > 1:
