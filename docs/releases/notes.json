@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Typing dispatch priority, adaptive voice residency and 24-hour performance diagnostics",
+  "summary": "Simpler settings and architecture-specific release naming",
   "changes": [
     {
-      "title": "Prioritize host text dispatch",
-      "detail": "Keep ownership, composing and snippet safety before the edit, move ordinary letter-key strip presentation after the transaction and coalesce ordinary contextual accessory refreshes with live-editor guards."
+      "title": "Intelligence without everyday clutter",
+      "detail": "Move detailed prediction, emoji, swipe, BR Brain, dictionary, interaction and toolbar controls to Manage brrBoard > Advanced. Keep preference keys, search routing and privacy deletion controls; move suggestion highlight tint to Appearance."
     },
     {
-      "title": "Learn voice model reuse",
-      "detail": "Use bounded private per-app reuse evidence to choose 20, 90 or 150 seconds of idle native model retention; call, screen-off, memory, editor and privacy boundaries request safe release after active capture/decoding/replay ends."
+      "title": "Intelligent defaults",
+      "detail": "Enable five-word chips and inline emoji search for unset preferences; retain existing explicit choices and optional personal-dictionary persistence consent."
     },
     {
-      "title": "Copy daily performance diagnostics",
-      "detail": "Copy a local encrypted rolling 24-hour main-process CPU, eligible key timing, ASR load/reuse/decode and retention decision report from Troubleshooting. No app names, editor content or new permissions; the report states measurement coverage and limitations."
+      "title": "Clean release titles",
+      "detail": "Use brrBoard vVERSION for normal releases while retaining ARM64 and universal architecture-specific APK filenames and backwards-compatible release detection."
     }
   ]
 }

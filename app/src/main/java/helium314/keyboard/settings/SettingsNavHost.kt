@@ -49,6 +49,7 @@ import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
 import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.AdvancedVoiceSettingsScreen
+import helium314.keyboard.settings.screens.AdvancedIntelligenceScreen
 import helium314.keyboard.settings.screens.BrainDashboardScreen
 import helium314.keyboard.settings.screens.LanguageScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
@@ -248,6 +249,9 @@ fun SettingsNavHost(
         composable(SettingsDestination.GestureTyping) {
             GestureTypingScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.AdvancedIntelligence) { AdvancedIntelligenceScreen(onClickBack = ::goBack) }
+        composable(SettingsDestination.AdvancedSwipe) { GestureTypingScreen(onClickBack = ::goBack, advanced = true) }
+        composable(SettingsDestination.AdvancedToolbar) { ToolbarScreen(onClickBack = ::goBack, advanced = true) }
         composable(SettingsDestination.AdvancedVoice) {
             AdvancedVoiceSettingsScreen(onClickBack = ::goBack)
         }
@@ -345,6 +349,9 @@ object SettingsDestination {
     const val Emoji = "emoji_settings"
     const val KeySymbols = "keys_symbols"
     const val GestureAssignments = "gesture_assignments"
+    const val AdvancedIntelligence = "advanced_intelligence"
+    const val AdvancedSwipe = "advanced_swipe"
+    const val AdvancedToolbar = "advanced_toolbar"
     const val AdvancedCorrection = "precise_correction"
     const val AdvancedGestures = "gesture_sensitivity"
     const val Motion = "motion_settings"

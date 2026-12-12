@@ -34,9 +34,7 @@ internal fun TypingSettingsHub(onClickBack: () -> Unit, navigate: (String) -> Un
     WorkspaceEntry("spellcheck", "Autocorrection", "Correction strength and writing assistance", D.Correction),
     WorkspaceEntry("auto_awesome", "Predictions & suggestions", "Suggestion visibility and behaviour", D.Suggestions),
     WorkspaceEntry("text_fields", "Writing conventions", "Capitalization and automatic spacing", D.Writing),
-    WorkspaceEntry("gesture", "Swipe typing", "Gesture input and trails", D.GestureTyping),
-    WorkspaceEntry("psychology", "BR Brain", "Local intelligence and adaptive touch", D.BrainDashboard),
-    WorkspaceEntry("dictionary", "Personal dictionary", "Manage your words", D.PersonalDictionaries),
+    WorkspaceEntry("gesture", "Swipe typing", "Gesture input and decoder", D.GestureTyping),
 )
 
 @Composable
@@ -77,8 +75,14 @@ internal fun SpecializedSettingsHub(onClickBack: () -> Unit, navigate: (String) 
             "Typography & appearance" to listOf(
                 WorkspaceEntry("text_fields", "Lettering & fonts", "Keyboard typography", D.Lettering)),
             "Typing & gesture behaviour" to listOf(
+                WorkspaceEntry("auto_awesome", "Intelligence", "Prediction, emoji and language behaviour", D.AdvancedIntelligence),
+                WorkspaceEntry("gesture", "Swipe typing", "Trails, previews, phrase gestures and learning", D.AdvancedSwipe),
+                WorkspaceEntry("psychology", "BR Brain", "Local intelligence and adaptive touch", D.BrainDashboard),
+                WorkspaceEntry("dictionary", "Personal dictionary", "Manage your words", D.PersonalDictionaries),
                 WorkspaceEntry("spellcheck", "Precise correction", "Detailed correction thresholds", D.AdvancedCorrection),
-                WorkspaceEntry("gesture", "Gesture sensitivity", "Timing and touch sensitivity", D.AdvancedGestures)),
+                WorkspaceEntry("gesture", "Gesture sensitivity", "Timing and touch sensitivity", D.AdvancedGestures),
+                WorkspaceEntry("gesture", "Interactions", "Gestures, sound and haptics", D.InteractionsHub),
+                WorkspaceEntry("dashboard", "Toolbar behaviour", "Swipe dismissal, direction and persistent button", D.AdvancedToolbar)),
             "Language resources" to listOf(
                 WorkspaceEntry("dictionary", "Installed dictionaries", "Manage language resources", D.Dictionaries)),
             "Voice maintenance" to listOf(

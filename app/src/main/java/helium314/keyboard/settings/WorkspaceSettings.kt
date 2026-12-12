@@ -27,6 +27,15 @@ internal object WorkspaceSettings {
     private val privacy = setOf(S.PREF_ALWAYS_INCOGNITO_MODE, S.PREF_SECURE_APPS, S.PREF_USE_CONTACTS,
         S.PREF_USE_APPS, S.PREF_KEY_USE_PERSONALIZED_DICTS, S.PREF_SAVE_SUBTYPE_PER_APP,
         S.PREF_ADD_TO_PERSONAL_DICTIONARY, SettingsWithoutKey.CLEAR_LEARNED_TYPING_HISTORY)
+    // Secondary controls remain stored and searchable; ordinary pages never render them.
+    val advancedIntelligence = setOf(S.PREF_USE_5_WORD_SUGGESTION_CHIPS, S.PREF_SUGGEST_EMOJIS,
+        S.PREF_INLINE_EMOJI_SEARCH, S.PREF_BIGRAM_PREDICTIONS, S.PREF_OFFLINE_CONTEXT,
+        S.PREF_SAVE_SUBTYPE_PER_APP, S.PREF_ADD_TO_PERSONAL_DICTIONARY)
+    val advancedSwipe = setOf(S.PREF_GESTURE_PREVIEW_TRAIL, S.PREF_GESTURE_FLOATING_PREVIEW_TEXT,
+        S.PREF_GESTURE_FLOATING_PREVIEW_DYNAMIC, S.PREF_GESTURE_SPACE_AWARE, S.PREF_LEARN_SWIPE_CORRECTIONS,
+        "brr_forget_swipe_corrections", S.PREF_GESTURE_FAST_TYPING_COOLDOWN, S.PREF_GESTURE_TRAIL_FADEOUT_DURATION)
+    val advancedToolbar = setOf(S.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE, S.PREF_VARIABLE_TOOLBAR_DIRECTION,
+        S.PREF_PERSISTENT_TOOLBAR_KEY)
     val diagnosticKeys = setOf(SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT, SettingsWithoutKey.SAVE_LOG,
         SettingsWithoutKey.REPORT_ISSUE, SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS)
     fun appearanceSection(key: String) = when (key) {
@@ -43,6 +52,7 @@ internal object WorkspaceSettings {
         else -> "keys"
     }
     fun correctionSection(key: String) = when (key) {
+        in advancedIntelligence, S.PREF_CONFIDENT_SUGGESTION_MATCH_TINT -> "other"
         in preciseCorrection -> "correction_advanced"
         in correction -> "correction"
         in writing -> "writing"
@@ -50,6 +60,10 @@ internal object WorkspaceSettings {
         else -> "suggestions"
     }
     fun destination(key: String, registered: String): String = when {
+        key == S.PREF_CONFIDENT_SUGGESTION_MATCH_TINT -> SettingsDestination.Glass
+        key in advancedIntelligence -> SettingsDestination.AdvancedIntelligence
+        key in advancedSwipe -> SettingsDestination.AdvancedSwipe
+        key in advancedToolbar -> SettingsDestination.AdvancedToolbar
         key == "adjust_frosted_glass_dialog" -> SettingsDestination.GlassEditor
         key == SettingsWithoutKey.INLINE_VOICE || key == SettingsWithoutKey.VOICE_SERVICE -> SettingsDestination.Voice
         helium314.keyboard.latin.BuildConfig.COMPATIBILITY_EDITION && (key == SettingsWithoutKey.CUSTOM_EMOJI_FONT || key == SettingsWithoutKey.LOAD_GESTURE_LIB) -> SettingsDestination.Custom

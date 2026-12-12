@@ -84,6 +84,7 @@ import java.io.File
 @Composable
 fun GestureTypingScreen(
     onClickBack: () -> Unit,
+    advanced: Boolean = false,
 ) {
     var showGoogleLibrarySetup by rememberSaveable { mutableStateOf(false) }
 
@@ -118,9 +119,10 @@ fun GestureTypingScreen(
         )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_gesture),
-        settings = items
+        title = if (advanced) "Advanced swipe typing" else stringResource(R.string.settings_screen_gesture),
+        settings = items.filter { it != null && (it in helium314.keyboard.settings.WorkspaceSettings.advancedSwipe) == advanced }
     ) {
+        if (!advanced) {
         Text(
             text = stringResource(R.string.brr_futo_swipe_attribution),
             style = MaterialTheme.typography.bodySmall,
@@ -137,6 +139,7 @@ fun GestureTypingScreen(
             ))
         }
         if (showGoogleLibrarySetup) GestureLibrarySetupGuide(showDiagnostics = false)
+        }
     }
 }
 

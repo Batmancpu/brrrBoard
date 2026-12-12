@@ -61,7 +61,7 @@ jobs:
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/preflight-releases.json"
           bootstrap_tag="$(python3 tools/fluid_pro_release_policy.py "$RUNNER_TEMP/preflight-releases.json")"
           last_signed_tag="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$"))) and (.digest // "" | startswith("sha256:"))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))' \
+            --jq '.[] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$"))) and (.digest // "" | startswith("sha256:"))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium ") or startswith("brrBoard v1.0."))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))' \
             | grep -Fvx "v1.0.$GITHUB_RUN_NUMBER" | sort -V | tail -n 1)"
           test -n "$last_signed_tag"
           release_base="$(git rev-parse --verify "refs/tags/$last_signed_tag^{commit}")"
@@ -434,7 +434,7 @@ jobs:
           name="brrBoard_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           prior="$(jq -c --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | first // empty' "$RUNNER_TEMP/releases.json")"
-          last_run="$(jq -r '.[][] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$")))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium "))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$")) | split(".") | last' "$RUNNER_TEMP/releases.json" | sort -n | tail -n 1)"
+          last_run="$(jq -r '.[][] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$")))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium ") or startswith("brrBoard v1.0."))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$")) | split(".") | last' "$RUNNER_TEMP/releases.json" | sort -n | tail -n 1)"
           test -n "$last_run"
           if (( last_run > GITHUB_RUN_NUMBER )); then
             echo "::error::Stale version: dispatch a new run, preserving any explicit model request."
@@ -550,7 +550,7 @@ jobs:
           set -euo pipefail
           version="1.0.$GITHUB_RUN_NUMBER"
           model_note='No ASR model weights in this update; retains the previously installed verified private Fluid Pro model.'
-          release_title="brrBoard Obtainium $version"
+          release_title="brrBoard v$version"
           if [[ "$BUNDLE_MODE" == fluid_pro ]]; then
             model_note='Includes SHA-256-verified Fluid Speech Pro by FluidVoice, optimized INT8 compute, for offline dictation. No legacy Parakeet ASR weights.'
           fi

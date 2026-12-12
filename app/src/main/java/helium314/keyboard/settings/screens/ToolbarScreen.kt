@@ -48,6 +48,7 @@ import helium314.keyboard.latin.utils.previewDark
 @Composable
 fun ToolbarScreen(
     onClickBack: () -> Unit,
+    advanced: Boolean = false,
 ) {
     val prefs = LocalContext.current.prefs()
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
@@ -71,10 +72,10 @@ fun ToolbarScreen(
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_toolbar),
-        settings = items,
+        title = if (advanced) "Advanced toolbar" else stringResource(R.string.settings_screen_toolbar),
+        settings = items.filter { it != null && (it in helium314.keyboard.settings.WorkspaceSettings.advancedToolbar) == advanced },
         header = {
-            if (toolbarMode != ToolbarMode.HIDDEN) {
+            if (!advanced && toolbarMode != ToolbarMode.HIDDEN) {
                 val persistent = prefs.getString(Settings.PREF_PERSISTENT_TOOLBAR_KEY, Defaults.PREF_PERSISTENT_TOOLBAR_KEY)
                 fun enabled(key: String, fallback: String) = prefs.getString(key, fallback).orEmpty().split(Separators.ENTRY).mapNotNull { entry ->
                     val pair = entry.split(Separators.KV)

@@ -175,19 +175,32 @@ private fun hasScreenshotFolderAccess(context: Context): Boolean {
 
 @Composable
 fun PrivacySettingsScreen(onClickBack: () -> Unit) {
-    val prefs = LocalContext.current.prefs()
-    val change by (LocalContext.current.getActivity() as SettingsActivity).prefChanged.collectAsState()
-    val learning = remember(change) { prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS) }
     SearchSettingsScreen(onClickBack, "Privacy & app profiles", listOf(
         Settings.PREF_ALWAYS_INCOGNITO_MODE,
         Settings.PREF_SECURE_APPS,
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
         Settings.PREF_USE_CONTACTS,
         Settings.PREF_USE_APPS,
-        Settings.PREF_SAVE_SUBTYPE_PER_APP,
-        if (learning) Settings.PREF_ADD_TO_PERSONAL_DICTIONARY else null,
         SettingsWithoutKey.CLEAR_LEARNED_TYPING_HISTORY,
     ), header = { Text("Typing and voice processing stay on this device. Contact suggestions are optional, and you can control personal learning and secure-app protections below.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) })
+}
+
+@Composable
+internal fun AdvancedIntelligenceScreen(onClickBack: () -> Unit) {
+    val prefs = LocalContext.current.prefs()
+    val change by (LocalContext.current.getActivity() as SettingsActivity).prefChanged.collectAsState()
+    val learning = remember(change) { prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS) }
+    SearchSettingsScreen(onClickBack, "Advanced intelligence", listOf(
+        R.string.settings_category_suggestions,
+        Settings.PREF_USE_5_WORD_SUGGESTION_CHIPS,
+        Settings.PREF_SUGGEST_EMOJIS,
+        Settings.PREF_INLINE_EMOJI_SEARCH,
+        Settings.PREF_BIGRAM_PREDICTIONS,
+        Settings.PREF_OFFLINE_CONTEXT,
+        R.string.brr_category_personal_learning,
+        Settings.PREF_SAVE_SUBTYPE_PER_APP,
+        if (learning) Settings.PREF_ADD_TO_PERSONAL_DICTIONARY else null,
+    ))
 }
 
 @Composable

@@ -60,7 +60,7 @@ object Defaults {
     const val PREF_SOUND_ON = false
     const val PREF_SUGGEST_EMOJIS = true
     const val PREF_LEARN_SWIPE_CORRECTIONS = true
-    const val PREF_INLINE_EMOJI_SEARCH = false
+    const val PREF_INLINE_EMOJI_SEARCH = true
     const val PREF_SHOW_EMOJI_DESCRIPTIONS = true
     const val PREF_PERSISTENT_EMOJI_ROW = false
     const val PREF_POPUP_ON = false
@@ -184,7 +184,7 @@ object Defaults {
     const val PREF_SPACE_BAR_TEXT = SPACE_BAR_BRANDING
     const val PREF_TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss"
     const val PREF_SEND_GIFS_AS_STICKERS = false
-    const val PREF_USE_5_WORD_SUGGESTION_CHIPS = false
+    const val PREF_USE_5_WORD_SUGGESTION_CHIPS = true
     const val PREF_EMOJI_RECENT_KEYS = ""
     const val PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID = 0
     const val PREF_SHOW_DEBUG_SETTINGS = false

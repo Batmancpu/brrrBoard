@@ -215,8 +215,7 @@ fun MainSettingsScreen(
         }
         Md3ePreferenceGroup("Your keyboard") {
             Md3ePreference("keyboard", "Keyboard", "Glass Studio, appearance and size", onClickKeyboardHub, isFirst = true)
-            Md3ePreference("psychology", "Typing & intelligence", "Correction, predictions, swipe and BR Brain", onClickTypingHub)
-            Md3ePreference("graphic_eq", "Interactions", "Gestures, haptics and sound", onClickInteractionsHub, isLast = true)
+            Md3ePreference("psychology", "Typing & intelligence", "Correction, predictions and swipe", onClickTypingHub, isLast = true)
         }
         Md3ePreferenceGroup("Tools & management") {
             Md3ePreference("content_paste", "Tools", "Toolbar, clipboard, emoji and text tools", onClickToolsHub, isFirst = true)

@@ -56,6 +56,7 @@ fun AppearanceScreen(
         R.string.brr_category_visual_material,
         if (isFrostedActive) "adjust_frosted_glass_dialog" else null,
         Settings.PREF_THEME_ACTION_TINT,
+        Settings.PREF_CONFIDENT_SUGGESTION_MATCH_TINT,
         FrostAccentRoles.PREF_APPLE_PALETTE,
         FrostAccentRoles.PREF_ROUNDED_KEYCAPS,
         Settings.PREF_THEME_KEY_BORDERS,
