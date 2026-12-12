@@ -111,3 +111,6 @@ Maintain two independently built standalone APKs per version: ARM64 primary and 
 
 ## Typing dispatch and adaptive voice retention (owner GO 2026-12-12)
 Prioritize actual host input over optional presentation; do not defer required composing ownership, correction, privacy, receipt or transaction semantics. Any deferred presentation must be current-editor scoped and cancellable. Keep adaptive recognizer release serialized with native work and active/replay session leases. Per-app learning only from eligible explicit ordinary mic use, bounded encrypted CE/no-backup aggregates, no app identities in exported diagnostics. Calls, screen-off, app switch, memory and privacy override idle retention without aborting active recovery. Daily process CPU aggregates are not per-core measurements; no hidden periodic wake, new permissions, model or accuracy change. See [performance contract](docs/BRR_ARM64_RUNTIME_PERFORMANCE_2026_12_12.md).
+
+## Three-slot prediction presentation — owner decision 2026-12-12
+Always use the original three-slot ordinary prediction strip; five-word scrolling chip mode is retired, not an Advanced option. Ignore any legacy/imported five-chip preference. Preserve normal extended suggestion access, ranking, provider and contextual accessory ownership, motion and privacy.

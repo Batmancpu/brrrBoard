@@ -192,7 +192,6 @@ internal fun AdvancedIntelligenceScreen(onClickBack: () -> Unit) {
     val learning = remember(change) { prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS) }
     SearchSettingsScreen(onClickBack, "Advanced intelligence", listOf(
         R.string.settings_category_suggestions,
-        Settings.PREF_USE_5_WORD_SUGGESTION_CHIPS,
         Settings.PREF_SUGGEST_EMOJIS,
         Settings.PREF_INLINE_EMOJI_SEARCH,
         Settings.PREF_BIGRAM_PREDICTIONS,

@@ -28,7 +28,7 @@ internal object WorkspaceSettings {
         S.PREF_USE_APPS, S.PREF_KEY_USE_PERSONALIZED_DICTS, S.PREF_SAVE_SUBTYPE_PER_APP,
         S.PREF_ADD_TO_PERSONAL_DICTIONARY, SettingsWithoutKey.CLEAR_LEARNED_TYPING_HISTORY)
     // Secondary controls remain stored and searchable; ordinary pages never render them.
-    val advancedIntelligence = setOf(S.PREF_USE_5_WORD_SUGGESTION_CHIPS, S.PREF_SUGGEST_EMOJIS,
+    val advancedIntelligence = setOf(S.PREF_SUGGEST_EMOJIS,
         S.PREF_INLINE_EMOJI_SEARCH, S.PREF_BIGRAM_PREDICTIONS, S.PREF_OFFLINE_CONTEXT,
         S.PREF_SAVE_SUBTYPE_PER_APP, S.PREF_ADD_TO_PERSONAL_DICTIONARY)
     val advancedSwipe = setOf(S.PREF_GESTURE_PREVIEW_TRAIL, S.PREF_GESTURE_FLOATING_PREVIEW_TEXT,

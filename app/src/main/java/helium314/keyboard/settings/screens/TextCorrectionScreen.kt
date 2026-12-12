@@ -277,11 +277,6 @@ fun createCorrectionSettings(context: Context) = listOf(
             KeyboardSwitcher.getInstance().setThemeNeedsReload()
         }
     },
-    Setting(context, Settings.PREF_USE_5_WORD_SUGGESTION_CHIPS,
-        R.string.use_5_word_suggestion_chips, R.string.use_5_word_suggestion_chips_summary
-    ) {
-        SwitchPreference(it, Defaults.PREF_USE_5_WORD_SUGGESTION_CHIPS)
-    },
     Setting(context, Settings.PREF_SUGGEST_CLIPBOARD_CONTENT,
         R.string.suggest_clipboard_content, R.string.suggest_clipboard_content_summary
     ) {

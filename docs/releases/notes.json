@@ -1,18 +1,10 @@
 {
   "schema": 1,
-  "summary": "Simpler settings and architecture-specific release naming",
+  "summary": "Restore the classic three-word suggestion strip",
   "changes": [
     {
-      "title": "Intelligence without everyday clutter",
-      "detail": "Move detailed prediction, emoji, swipe, BR Brain, dictionary, interaction and toolbar controls to Manage brrBoard > Advanced. Keep preference keys, search routing and privacy deletion controls; move suggestion highlight tint to Appearance."
-    },
-    {
-      "title": "Intelligent defaults",
-      "detail": "Enable five-word chips and inline emoji search for unset preferences; retain existing explicit choices and optional personal-dictionary persistence consent."
-    },
-    {
-      "title": "Clean release titles",
-      "detail": "Use brrBoard vVERSION for normal releases while retaining ARM64 and universal architecture-specific APK filenames and backwards-compatible release detection."
+      "title": "Three suggestions only",
+      "detail": "Disable the five-word scrolling chip mode for new and existing installations, ignore legacy or restored five-chip preferences, and remove the option from Advanced and Settings search. Retain the original three-slot layout, prediction engine and other intelligence features."
     }
   ]
 }
