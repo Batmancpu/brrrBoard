@@ -10,6 +10,7 @@ import android.widget.Toast
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.voice.OfflineVoiceEngine
+import helium314.keyboard.latin.voice.AdaptiveVoiceRetention
 import helium314.keyboard.latin.voice.PrivateVoiceStreamingPipeline
 import helium314.keyboard.latin.voice.VoiceModelChoice
 import helium314.keyboard.latin.voice.VoiceTranscriptDeliveryPolicy
@@ -93,6 +94,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
     }
     private var recognizedIncomplete = true
     private var rejectedPcmBytes = 0L
+    private var retentionLearningPackage: String? = null
 
     fun toggle(root: View?) {
         when (phase) {
@@ -145,6 +147,7 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         // has reported an ongoing voice/video call. OEM microphone isolation is
         // not a reliable contract on every device.
         if (VoiceCaptureNoiseReduction.callIsActive(ime)) {
+            OfflineVoiceEngine.purgeIdle("call")
             currentFooter.showDictationError(R.string.board_voice_offline_failed)
             return
         }
@@ -228,6 +231,12 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                     if (!sameEditor(connection)) cancel() else {
                         VoiceSessionCrashTrail.note(ime, "MIC_READY")
                         phase = Phase.CAPTURING
+                        if (resume == null) {
+                            retentionLearningPackage = info.packageName.takeIf {
+                                ime.mayRecoverVoiceAudio() && Settings.getValues().mUsePersonalizedDicts
+                            }
+                            AdaptiveVoiceRetention.noteUse(ime, retentionLearningPackage)
+                        } else AdaptiveVoiceRetention.noteUse(ime, null)
                         footer?.showDictationActive(true, offline = true)
                         footer?.showDictationStatus(R.string.board_voice_offline_listening)
                         startCountdown(id)
@@ -528,6 +537,9 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
         if (wasActive) ime.onBoardDictationLifecycle(false)
         streaming?.cancel()
         streaming = null
+        val learnedPackage = retentionLearningPackage
+        retentionLearningPackage = null
+        if (learnedPackage != null && !privacy) AdaptiveVoiceRetention.noteEnd(ime, learnedPackage)
         if (wasActive) recovery.endCapture(explicitDiscard, recoverable, privacy, successful,
             session, recognizedIncomplete, rejectedPcmBytes, reviewResumed)
         originalConnection = null

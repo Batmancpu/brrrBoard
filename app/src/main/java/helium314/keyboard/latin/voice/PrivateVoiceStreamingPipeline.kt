@@ -126,6 +126,8 @@ internal class PrivateVoiceStreamingPipeline(
     private var activeDecode: VoiceDecodeRequest? = null
     private var activeStarted = 0L
 
+    private val engineLease = engine.acquireSession()
+
     /** Never wait for inference on AudioRecord's capture thread. */
     fun append(source: ByteArray, count: Int) {
         if (cancelled.get()) return
@@ -345,21 +347,23 @@ internal class PrivateVoiceStreamingPipeline(
 
     /** Main looper. Never wipe PCM while its active native decoder is reading. */
     private fun dispose() {
-        activeBridge?.cancel()
-        activeBridge = null
-        activeRaw?.fill(0)
-        activeRaw = null
-        activeRecovery?.fill(0)
-        activeRecovery = null
-        activeDecode?.cancel()
-        activeDecode = null
-        while (pending.isNotEmpty()) {
-            val item = pending.removeFirst()
-            item.pcm.fill(0); item.enhanced?.pcm?.fill(0)
-        }
-        recognized.clear()
-        discontinuities.clear()
-        queuedBatches = 0
-        VoiceDenoiseMetrics.streamingBacklog(0)
+        try {
+            activeBridge?.cancel()
+            activeBridge = null
+            activeRaw?.fill(0)
+            activeRaw = null
+            activeRecovery?.fill(0)
+            activeRecovery = null
+            activeDecode?.cancel()
+            activeDecode = null
+            while (pending.isNotEmpty()) {
+                val item = pending.removeFirst()
+                item.pcm.fill(0); item.enhanced?.pcm?.fill(0)
+            }
+            recognized.clear()
+            discontinuities.clear()
+            queuedBatches = 0
+            VoiceDenoiseMetrics.streamingBacklog(0)
+        } finally { engineLease.close() }
     }
 }

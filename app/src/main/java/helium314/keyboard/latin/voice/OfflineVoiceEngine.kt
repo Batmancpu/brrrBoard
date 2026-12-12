@@ -14,6 +14,8 @@ import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
+import helium314.keyboard.latin.utils.PerformanceDay
 
 /**
  * Dedicated background-thread English speech decoder, directly inside brrBoard.
@@ -34,16 +36,30 @@ internal class OfflineVoiceEngine(
     private var recognizer: OfflineRecognizer? = null // worker thread only
     private var lastUsedAt = 0L // worker thread only
     private var legacyRetired = false // worker thread only
-    private val idleUnload = Runnable {
+    // All native ownership and lease transitions are serialized on the decoder worker.
+    private var activeSessions = 0
+    private var purgeReason: String? = null
+    private val idleUnload = Runnable { worker.execute { scheduleIdleUnload() } }
+
+    /** Acquire before any capture/warm/decode work is submitted; close exactly once on disposal. */
+    fun acquireSession(): AutoCloseable {
+        val closed = AtomicBoolean(false)
         worker.execute {
-            if (SystemClock.elapsedRealtime() - lastUsedAt >= IDLE_UNLOAD_MS) {
-                recognizer?.release()
-                recognizer = null
+            activeSessions++
+            handler.removeCallbacks(idleUnload)
+        }
+        return AutoCloseable {
+            if (closed.compareAndSet(false, true)) worker.execute {
+                activeSessions = (activeSessions - 1).coerceAtLeast(0)
+                lastUsedAt = SystemClock.elapsedRealtime()
+                scheduleIdleUnload(recordLease = true)
             }
         }
     }
 
     fun warm(): Future<*> = worker.submit {
+        // A cancelled pipeline may race its already-queued warm request. No orphan warm.
+        if (activeSessions == 0) return@submit
         if (VoiceModelInstaller.isInstalled(context, modelPack)) {
             runCatching { requireRecognizer() }.onSuccess {
                 // An already-loaded model must renew its idle lease as well.
@@ -65,6 +81,7 @@ internal class OfflineVoiceEngine(
         val request = VoiceDecodeRequest(pcm16)
         worker.execute {
             if (!request.begin()) return@execute
+            val decodeStarted = SystemClock.elapsedRealtime()
             val result = try {
                 runCatching {
                     require(pcm16.size % 2 == 0 && pcm16.isNotEmpty()) { "No speech was recorded" }
@@ -117,6 +134,7 @@ internal class OfflineVoiceEngine(
                 }
             } finally {
                 request.finish()
+                PerformanceDay.voiceDecode(SystemClock.elapsedRealtime() - decodeStarted)
             }
             if (!request.isCancelled) {
                 handler.post { if (!request.isCancelled) callback(result) }
@@ -139,20 +157,41 @@ internal class OfflineVoiceEngine(
     }
 
     /** Defer unloading while a native decode is active; release runs on the same worker. */
-    fun release() {
+    fun release(reason: String = "other") {
         worker.execute {
-            recognizer?.release()
-            recognizer = null
+            purgeReason = reason
+            scheduleIdleUnload()
         }
     }
 
-    private fun scheduleIdleUnload() {
+    // Called on the decoder worker, never while native decoding is executing.
+    private fun scheduleIdleUnload(recordLease: Boolean = false) {
         handler.removeCallbacks(idleUnload)
-        handler.postDelayed(idleUnload, IDLE_UNLOAD_MS)
+        if (activeSessions != 0) return
+        val current = recognizer
+        if (current == null) {
+            purgeReason = null
+            return
+        }
+        val timeout = AdaptiveVoiceRetention.idleTimeout(context)
+        val idle = (SystemClock.elapsedRealtime() - lastUsedAt).coerceAtLeast(0)
+        val reason = purgeReason
+        if (recordLease) PerformanceDay.voiceIdleLease(if (reason != null) 0L else timeout)
+        if (VoiceRetentionPolicy.shouldRelease(activeSessions, reason != null, idle, timeout)) {
+            recognizer = null
+            purgeReason = null
+            if (runCatching { current.release() }.isSuccess) {
+                PerformanceDay.voicePurge(reason ?: if (timeout == 0L) "call" else "idle")
+                if (reason == null && timeout >= VoiceRetentionPolicy.DEFAULT_MS)
+                    AdaptiveVoiceRetention.noteIdleExpiry(context)
+            } else PerformanceDay.voiceReleaseFailure()
+        } else {
+            handler.postDelayed(idleUnload, (timeout - idle).coerceAtLeast(1L))
+        }
     }
 
     private fun requireRecognizer(): OfflineRecognizer {
-        recognizer?.let { return it }
+        recognizer?.let { PerformanceDay.voiceReuse(); return it }
         val model = VoiceModelInstaller.modelDir(context, modelPack)
         check(VoiceModelInstaller.isInstalled(context, modelPack)) { "Private voice model unavailable" }
         val config = OfflineRecognizerConfig(
@@ -169,6 +208,7 @@ internal class OfflineVoiceEngine(
             ),
         )
         VoiceSessionCrashTrail.note(context, "ASR_LOADING")
+        val loadStarted = SystemClock.elapsedRealtime()
         val created = try { OfflineRecognizer(config = config) } catch (failure: Throwable) {
             VoiceModelChoice.noteInitializationFailure(modelPack)
             throw failure
@@ -176,13 +216,23 @@ internal class OfflineVoiceEngine(
         return created.also {
             recognizer = it
             lastUsedAt = SystemClock.elapsedRealtime()
+            PerformanceDay.voiceLoad(lastUsedAt - loadStarted)
             VoiceSessionCrashTrail.note(context, "ASR_READY")
         }
     }
 
     companion object {
-        private const val IDLE_UNLOAD_MS = 90_000L
         private val instances = HashMap<String, OfflineVoiceEngine>()
+
+        @Synchronized
+        fun reconsiderIdle() {
+            instances.values.forEach { engine -> engine.worker.execute { engine.scheduleIdleUnload() } }
+        }
+
+        @Synchronized
+        fun purgeIdle(reason: String) {
+            instances.values.forEach { it.release(reason) }
+        }
 
         /** Keyboard dictation prefers Fluid Pro and unloads stale model workers. */
         fun shared(context: Context): OfflineVoiceEngine = forKeyboard(

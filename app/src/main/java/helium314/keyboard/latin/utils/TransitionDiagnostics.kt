@@ -102,9 +102,11 @@ object TransitionDiagnostics {
         else trace.joinToString("\n")
 
     fun reportText(context: Context): String = buildString {
-        appendLine("brrBoard diagnostic report v3")
+        appendLine("brrBoard diagnostic report v4")
         appendLine("app=${BuildConfig.VERSION_NAME} android_api=${Build.VERSION.SDK_INT}")
         appendLine("device=${Build.MANUFACTURER.take(64)} ${Build.MODEL.take(64)}")
+        appendLine("--- rolling performance day (main-process aggregates) ---")
+        appendLine(PerformanceDay.report(context))
         appendLine("motion_enabled=${KeyboardMotionSpec.enabled()} ios_profile=${KeyboardMotionSpec.isIos27(context)}")
         appendLine("density=${context.resources.displayMetrics.density} orientation=${context.resources.configuration.orientation}")
         appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health_unavailable=${it.javaClass.simpleName}" })

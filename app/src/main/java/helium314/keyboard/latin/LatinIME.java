@@ -104,6 +104,8 @@ import helium314.keyboard.latin.utils.InputMethodPickerKt;
 import helium314.keyboard.latin.utils.JniUtils;
 import helium314.keyboard.latin.utils.SwipeDiagnostics;
 import helium314.keyboard.latin.utils.PredictionDiagnostics;
+import helium314.keyboard.latin.utils.PerformanceDay;
+import helium314.keyboard.latin.voice.AdaptiveVoiceRetention;
 import helium314.keyboard.latin.utils.SwipeTestSession;
 import helium314.keyboard.keyboard.PointerTracker;
 import helium314.keyboard.latin.utils.KtxKt;
@@ -1526,6 +1528,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onCreate() {
         sInstance = this;
+        PerformanceDay.start(this);
         mSettings.startListener();
         EmojiPalettesView.AdaptiveEmojiEngine.warmUsageCache(this);
         BrSuggestionBrain.warmEmojiIndex(this);
@@ -1538,6 +1541,7 @@ public class LatinIME extends InputMethodService implements
         mDisplayContext = KtxKt.getDisplayContext(this);
         KeyboardSwitcher.init(this);
         super.onCreate();
+        AdaptiveVoiceRetention.start(this);
         mSavedStateRegistryController.performRestore(null);
         mLifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE);
         mLifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START);
@@ -1697,6 +1701,9 @@ public class LatinIME extends InputMethodService implements
                 WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editorInfo));
         mSettings.loadSettings(this, locale, inputAttributes);
         final SettingsValues currentSettingsValues = mSettings.getCurrent();
+        if (!mayUseTransientCorrectionMemory(currentSettingsValues)
+                || !currentSettingsValues.mUsePersonalizedDicts)
+            AdaptiveVoiceRetention.privacyBoundary();
         if (!mayUseTransientCorrectionMemory(currentSettingsValues)
                 || !currentSettingsValues.mUsePersonalizedDicts
                 || !currentSettingsValues.mAutoCorrectEnabled)
@@ -1861,6 +1868,8 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        cancelTypingAccessoryRefresh();
+        PerformanceDay.stop();
         mFrostedWindowVisible = false;
         mIsDestroyed = true;
         cancelFrostedRefresh();
@@ -1872,6 +1881,7 @@ public class LatinIME extends InputMethodService implements
         BrContextLmExperiment.clearContextCache();
         mInlineDictation.cancel();
         mOfflineDictation.onServiceDestroyed();
+        AdaptiveVoiceRetention.stop();
         SwipeTestSession.leaveTestEditor();
         sInstance = null;
         mHandler.removeCallbacksAndMessages(null);
@@ -2027,6 +2037,8 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        cancelTypingAccessoryRefresh();
+        AdaptiveVoiceRetention.editorChanged(editorInfo == null ? null : editorInfo.packageName);
         mInputLogic.clearNativeSelectionReceipt();
         clearContextualRepaste();
         BrContextLmExperiment.clearContextCache();
@@ -2064,6 +2076,7 @@ public class LatinIME extends InputMethodService implements
             if (editorInfo != null) {
                 mClipboardHistoryManager.clearRecoveredTranscripts();
                 mOfflineDictation.invalidatePrivateRecovery();
+                AdaptiveVoiceRetention.privacyBoundary();
             } else mOfflineDictation.onActualEditorBoundary();
         } else mOfflineDictation.onActualEditorBoundary();
         mHandler.onStartInput(editorInfo, restarting);
@@ -2080,6 +2093,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        cancelTypingAccessoryRefresh();
         clearContextualRepaste();
         mInputLogic.clearNativeSelectionReceipt();
         mInputLogic.cancelContextDeleteBurst();
@@ -2111,6 +2125,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        cancelTypingAccessoryRefresh();
         mClipboardHistoryManager.hideSmartSnippet();
         BrContextLmExperiment.clearContextCache();
         mTextTools.dismiss();
@@ -2492,6 +2507,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowShown() {
         super.onWindowShown();
+        PerformanceDay.visibility(true);
         mFrostedWindowVisible = true;
         if (mFrostedRefreshDeferred) {
             mFrostedRefreshDeferred = false;
@@ -2514,6 +2530,8 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onWindowHidden() {
+        cancelTypingAccessoryRefresh();
+        PerformanceDay.visibility(false);
         mFrostedWindowVisible = false;
         cancelFrostedRefresh();
         mHandler.cancelUpdateSuggestionStrip();
@@ -2673,7 +2691,20 @@ public class LatinIME extends InputMethodService implements
             mClipboardHistoryManager.onSmartSnippetSelectionChanged(newSelStart,newSelEnd);
             updateSelectionToolsAccessory(newSelStart, newSelEnd);
             scheduleContextualSelectAllProbe();
-            if (mSuggestionStripView != null) updateBrContextActionAccessory();
+            if (mSuggestionStripView != null) {
+                // Ordinary expected collapsed-caret updates are presentation only.
+                // Never delay explicit selections, host edits, credential/personal
+                // accessories or a live recovery/provider-owned strip.
+                if (!userSelectionChanged && !hostTextUpdate && newSelStart == newSelEnd
+                        && newSelStart >= 0 && isInputViewShown()
+                        && mPersonalEntries.isEmpty() && !mInlineProviderViewActive
+                        && !mOfflineDictation.isForegroundActive() && !mSuggestionOrigin.isBoardActive()
+                        && !mSuggestionStripView.hasHigherPriorityEditorAccessory()
+                        && settingsValues != null && settingsValues.mInputAttributes.mIsGeneralTextInput
+                        && !settingsValues.mInputAttributes.mNoLearning
+                        && !settingsValues.mIncognitoModeEnabled) scheduleTypingAccessoryRefresh();
+                else updateBrContextActionAccessory();
+            }
             if(newSelStart!=newSelEnd) mInputLogic.observeContextSelection(newSelStart,newSelEnd);
             else if(userSelectionChanged) mInputLogic.observeNativeSelectionDeletion(oldSelStart,oldSelEnd,newSelStart,newSelEnd);
             else mInputLogic.clearNativeSelectionReceipt();
@@ -3179,6 +3210,8 @@ public class LatinIME extends InputMethodService implements
                 && !SecureAppsPolicy.isSecure(KtxKt.prefs(this),
                         getCurrentInputEditorInfo() == null ? null
                                 : getCurrentInputEditorInfo().packageName);
+        final long keyDispatchStarted = measureKeyLatency
+                ? helium314.keyboard.latin.brain.BrainPerformanceMetrics.begin() : 0L;
         if (measureKeyLatency) {
             helium314.keyboard.latin.brain.BrainPerformanceMetrics
                     .beginKeyToSuggestionPreDraw();
@@ -3208,9 +3241,14 @@ public class LatinIME extends InputMethodService implements
         }
         if (event.getKeyCode() == KeyCode.DELETE && mOfflineDictation.isForegroundActive())
             mOfflineDictation.cancel();
-        if (!event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE
-                || event.getCodePoint() == Constants.CODE_ENTER) {
-            noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.MANUAL);
+        final boolean manualMutation = !event.isFunctionalKeyEvent() || event.getKeyCode() == KeyCode.DELETE
+                || event.getCodePoint() == Constants.CODE_ENTER;
+        // Host composing ownership and snippet dismissal stay before the edit.
+        // Ordinary letter keys defer only strip presentation until after host dispatch.
+        final boolean deferTypingPresentation = manualMutation && !event.isFunctionalKeyEvent()
+                && !event.isDead() && Character.isLetter(event.getCodePoint());
+        if (manualMutation) {
+            noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.MANUAL, deferTypingPresentation);
             mClipboardHistoryManager.onSmartSnippetTyping();
         } else if (event.getKeyCode() == KeyCode.WORD_LEFT || event.getKeyCode() == KeyCode.WORD_RIGHT
                 || event.getKeyCode() == KeyCode.MOVE_START_OF_PAGE || event.getKeyCode() == KeyCode.MOVE_END_OF_PAGE) {
@@ -3232,6 +3270,12 @@ public class LatinIME extends InputMethodService implements
                     helium314.keyboard.latin.brain.BrainPerformanceMetrics.Stage.KEY_TO_INPUT_TRANSACTION,
                     transactionStarted);
         }
+        if (keyDispatchStarted > 0 && mSettings.getCurrent().mUsePersonalizedDicts
+                && !mSettings.getCurrent().mInputAttributes.mNoLearning
+                && !mSettings.getCurrent().mInputAttributes.mVaultPrivateEditor
+                && !mSettings.getCurrent().mInputAttributes.mBrContext.isSensitive())
+            PerformanceDay.keyTransaction(System.nanoTime() - keyDispatchStarted);
+        if (deferTypingPresentation) restoreTypingPredictionFrame();
         updateStateAfterInputTransaction(completeInputTransaction);
         if (event.getCodePoint() >= Constants.CODE_SPACE && !event.isFunctionalKeyEvent() &&
                 isPersonalFieldType(mSettings.getCurrent()) && personalFieldKind() != null) mPersonalFieldEdited = true;
@@ -3672,6 +3716,8 @@ public class LatinIME extends InputMethodService implements
 
     /** Manual incognito switch: forget any unfinished cross-mode swipe receipts. */
     void clearPendingPrivateLearning() {
+        cancelTypingAccessoryRefresh();
+        AdaptiveVoiceRetention.privacyBoundary();
         mInputLogic.clearNativeSelectionReceipt();
         mInputLogic.cancelContextDeleteBurst();
         clearContextualRepaste();
@@ -4241,7 +4287,37 @@ public class LatinIME extends InputMethodService implements
     }
 
     /** Bounded cached suffix evaluation; action writes are revalidated against the live host on tap. */
+    private long mTypingAccessoryEpoch = -1;
+    private long mTypingAccessoryFocus = -1;
+    private InputConnection mTypingAccessoryConnection;
+    private final Runnable mTypingAccessoryRefresh = () -> {
+        final boolean valid = !mIsDestroyed && isInputViewShown()
+                && mTypingAccessoryEpoch == editorGeneration()
+                && mTypingAccessoryFocus == mEditorFocusEpoch
+                && mTypingAccessoryConnection != null
+                && mTypingAccessoryConnection == getCurrentInputConnection();
+        cancelTypingAccessoryRefresh();
+        if (valid) updateBrContextActionAccessory();
+    };
+
+    private void scheduleTypingAccessoryRefresh() {
+        mHandler.removeCallbacks(mTypingAccessoryRefresh);
+        mTypingAccessoryEpoch = editorGeneration();
+        mTypingAccessoryFocus = mEditorFocusEpoch;
+        mTypingAccessoryConnection = getCurrentInputConnection();
+        mHandler.postDelayed(mTypingAccessoryRefresh, 60L);
+    }
+
+    private void cancelTypingAccessoryRefresh() {
+        mHandler.removeCallbacks(mTypingAccessoryRefresh);
+        mTypingAccessoryEpoch = -1;
+        mTypingAccessoryFocus = -1;
+        mTypingAccessoryConnection = null;
+    }
+
     private void updateBrContextActionAccessory() {
+        // A fresh prediction or explicit action supersedes the coalesced refresh.
+        cancelTypingAccessoryRefresh();
         if (mSuggestionStripView == null) return;
         if (mInlineProviderViewActive) {
             mSuggestionStripView.clearAudioRecoveryAccessory();
@@ -4565,6 +4641,11 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void noteLocalSuggestionInput(final ChatGptVoiceSuggestionStability.Origin origin) {
+        noteLocalSuggestionInput(origin, false);
+    }
+
+    private void noteLocalSuggestionInput(final ChatGptVoiceSuggestionStability.Origin origin,
+            final boolean deferTypingPresentation) {
         final boolean wasSuppressed = suppressWordSuggestions();
         // A local mutation must not replace a host-owned composing transcript.
         if (mSuggestionOrigin.hasHostComposition()
@@ -4584,15 +4665,19 @@ public class LatinIME extends InputMethodService implements
                 if(mSuggestionStripView!=null)
                     mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_repaste);
             }
-            final SettingsValues values = mSettings.getCurrent();
-            if (values != null && values.isSuggestionsEnabledPerUserSettings()
-                    && !values.isApplicationSpecifiedCompletionsOn()
-                    && !values.mInputAttributes.mIsPasswordField
-                    && !values.mInputAttributes.mVaultPrivateEditor
-                    && mKeyboardSwitcher.restoreSuggestionStripForTyping()
-                    && !mInlineProviderViewActive && mSuggestionStripView != null)
-                mSuggestionStripView.beginTypingPredictionFrame();
+            if (!deferTypingPresentation) restoreTypingPredictionFrame();
         }
+    }
+
+    private void restoreTypingPredictionFrame() {
+        final SettingsValues values = mSettings.getCurrent();
+        if (values != null && values.isSuggestionsEnabledPerUserSettings()
+                && !values.isApplicationSpecifiedCompletionsOn()
+                && !values.mInputAttributes.mIsPasswordField
+                && !values.mInputAttributes.mVaultPrivateEditor
+                && mKeyboardSwitcher.restoreSuggestionStripForTyping()
+                && !mInlineProviderViewActive && mSuggestionStripView != null)
+            mSuggestionStripView.beginTypingPredictionFrame();
     }
 
     private void discardPredictionStateForDictation() {
@@ -5009,7 +5094,12 @@ public class LatinIME extends InputMethodService implements
     // receive ringer mode change.
     private final BroadcastReceiver mVoiceScreenOffReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) mOfflineDictation.onScreenOff();
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                mOfflineDictation.onScreenOff();
+                AdaptiveVoiceRetention.screenOff();
+                PerformanceDay.visibility(false);
+                cancelTypingAccessoryRefresh();
+            }
         }
     };
 
@@ -5209,6 +5299,8 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL
+                || level >= TRIM_MEMORY_BACKGROUND) AdaptiveVoiceRetention.memoryPressure();
         if (level >= TRIM_MEMORY_UI_HIDDEN && !isInputViewShown()) {
             deallocateMemory();
             mClipboardHistoryManager.clearDecryptedHistory();

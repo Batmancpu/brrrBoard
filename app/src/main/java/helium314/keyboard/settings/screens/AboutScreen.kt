@@ -93,6 +93,24 @@ fun AboutScreen(
         footer = {
             if (section == "diagnostics") {
                 val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                Preference(name = "Copy 24-hour performance report",
+                    description = "Local CPU, key dispatch, model loads, reuse and memory-release decisions; no app names or text",
+                    onClick = {
+                        scope.launch {
+                            val copied = runCatching {
+                                val report = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                    helium314.keyboard.latin.utils.PerformanceDay.report(context)
+                                }
+                                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                    ?: error("Clipboard unavailable")
+                                clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard 24-hour performance", report))
+                                true
+                            }.getOrDefault(false)
+                            Toast.makeText(context, if (copied) R.string.diagnostic_report_copied
+                                else R.string.diagnostic_report_copy_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }, icon = R.drawable.ic_settings_about_log)
                 Preference(name = "Copy safe crash report", description = "Code frames and crash type only", onClick = {
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
                         ClipData.newPlainText("brrBoard safe crash report", SafeCrashReport.copyText(context)))

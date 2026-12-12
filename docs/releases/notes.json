@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "ARM64-first production APK distribution",
+  "summary": "Typing dispatch priority, adaptive voice residency and 24-hour performance diagnostics",
   "changes": [
     {
-      "title": "Smaller ARM64 downloads",
-      "detail": "Generate standalone ARM64 and universal APKs from the same source and original signing identity. The ARM64 edition omits all non-ARM64 native binaries; settings, user libraries and installed speech models are retained."
+      "title": "Prioritize host text dispatch",
+      "detail": "Keep ownership, composing and snippet safety before the edit, move ordinary letter-key strip presentation after the transaction and coalesce ordinary contextual accessory refreshes with live-editor guards."
     },
     {
-      "title": "Independent release delivery",
-      "detail": "Verify and publish each successful edition independently, with source-bound artifacts, strict ABI checks, matching versions and immutable published APKs. Universal remains a compatibility fallback."
+      "title": "Learn voice model reuse",
+      "detail": "Use bounded private per-app reuse evidence to choose 20, 90 or 150 seconds of idle native model retention; call, screen-off, memory, editor and privacy boundaries request safe release after active capture/decoding/replay ends."
+    },
+    {
+      "title": "Copy daily performance diagnostics",
+      "detail": "Copy a local encrypted rolling 24-hour main-process CPU, eligible key timing, ASR load/reuse/decode and retention decision report from Troubleshooting. No app names, editor content or new permissions; the report states measurement coverage and limitations."
     }
   ]
 }

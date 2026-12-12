@@ -177,6 +177,43 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertNotIn("VoiceNoiseLab", self.settings)
         self.assertNotIn("Compare voice models", self.settings)
 
+    def test_adaptive_retention_never_releases_active_pipeline(self):
+        engine = (SOURCE / "latin/voice/OfflineVoiceEngine.kt").read_text()
+        policy = (SOURCE / "latin/voice/AdaptiveVoiceRetention.kt").read_text()
+        self.assertIn("private var activeSessions = 0", engine)
+        self.assertIn("if (activeSessions != 0) return", engine)
+        self.assertIn("if (activeSessions == 0) return@submit", engine)
+        self.assertIn("worker.execute { scheduleIdleUnload() }", engine)
+        self.assertLess(self.pipeline.index("engine.acquireSession()"), self.pipeline.index("fun append("))
+        self.assertIn("finally { engineLease.close() }", self.pipeline)
+        self.assertIn("VoiceCaptureNoiseReduction.callIsActive(context)", policy)
+        self.assertIn("addOnModeChangedListener", policy)
+        self.assertIn("removeOnModeChangedListener", policy)
+        self.assertIn("OfflineVoiceEngine.purgeIdle", policy)
+        self.assertIn("ime.mayRecoverVoiceAudio() && Settings.getValues().mUsePersonalizedDicts", self.dictation)
+
+    def test_key_dispatch_precedes_optional_presentation_and_day_copy_is_aggregate_only(self):
+        ime = (SOURCE / "latin/LatinIME.java").read_text()
+        event = ime.split("public void onEvent(@NonNull final Event event)", 1)[1].split("public void onTextInput", 1)[0]
+        self.assertLess(event.index("mInputLogic.onCodeInput("), event.index("if (deferTypingPresentation) restoreTypingPredictionFrame()"))
+        self.assertIn("PerformanceDay.keyTransaction", event)
+        self.assertIn("mTypingAccessoryConnection == getCurrentInputConnection()", ime)
+        self.assertIn("mTypingAccessoryEpoch == editorGeneration()", ime)
+        self.assertIn("mTypingAccessoryFocus == mEditorFocusEpoch", ime)
+        day = (SOURCE / "latin/utils/PerformanceDay.kt").read_text()
+        vault = (SOURCE / "latin/utils/PerformanceVault.kt").read_text()
+        self.assertIn("Process.getElapsedCpuTime()", day)
+        self.assertIn("if (!visible) return", day)
+        self.assertIn("main.removeCallbacks(tick)", day)
+        self.assertIn("AtomicLongArray", day)
+        self.assertNotIn("packageName", day)
+        self.assertNotIn("EditorInfo", day)
+        self.assertNotIn("InputConnection", day)
+        self.assertIn("noBackupFilesDir", vault)
+        self.assertIn("AndroidKeyStore", vault)
+        self.assertIn("AES/GCM/NoPadding", vault)
+        self.assertIn("Copy 24-hour performance report", (SOURCE / "settings/screens/AboutScreen.kt").read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

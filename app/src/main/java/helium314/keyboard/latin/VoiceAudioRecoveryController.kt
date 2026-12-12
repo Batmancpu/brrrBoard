@@ -580,6 +580,8 @@ internal class VoiceAudioRecoveryController(private val ime: LatinIME,
         VoiceAudioRecoveryDiagnostics.outcome = "DECODING"
         refresh()
         var incomplete = false
+        // Explicit saved-audio replay does not train per-app mic reuse.
+        helium314.keyboard.latin.voice.AdaptiveVoiceRetention.noteUse(ime, null)
         val decoder = model?.let { pack -> PrivateVoiceStreamingPipeline(ime, OfflineVoiceEngine.forKeyboard(ime, pack),
             VoiceNoiseChoice.selected(ime), onDone = { answer ->
                 if (generation == job && recovering == item.id) {
