@@ -530,7 +530,9 @@
     <string name="board_dismiss_keyboard">Hide keyboard. Hold two seconds to toggle Incognito.</string>
     <string name="board_footer_open_settings">Open Settings</string>
     <string name="board_system_keyboard_picker">Switch Android keyboard</string>
-    <string name="board_inline_dictation">Tap to record offline English, tap again to transcribe. Hold to record until release. Double-tap while idle to switch keyboards.</string>
+    <string name="board_switch_to_dictate">Switch directly to Dictate voice input</string>
+    <string name="board_dictate_unavailable">Enable Dictate voice input in Android keyboard settings.</string>
+    <string name="board_inline_dictation">Tap to record offline English, tap again to transcribe. Hold to record until release. Double-tap while idle to switch to Dictate.</string>
     <string name="board_voice_offline_accessibility">Start or stop private offline English dictation</string>
     <string name="board_dictation_stop">Stop dictation</string>
     <string name="board_dictation_processing">Dictation is processing</string>

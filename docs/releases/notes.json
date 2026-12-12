@@ -1,10 +1,14 @@
 {
   "schema": 1,
-  "summary": "Restore the classic three-word suggestion strip",
+  "summary": "One Android keyboard entry and direct Dictate switching",
   "changes": [
     {
-      "title": "Three suggestions only",
-      "detail": "Disable the five-word scrolling chip mode for new and existing installations, ignore legacy or restored five-chip preferences, and remove the option from Advanced and Settings search. Retain the original three-slot layout, prediction engine and other intelligence features."
+      "title": "One brrBoard input method",
+      "detail": "Keep languages and dictionaries internal, stop publishing separate English and Hinglish input-method subtypes, and clear legacy dynamic registrations without resetting language preferences."
+    },
+    {
+      "title": "Direct microphone double tap",
+      "detail": "Select the enabled Dictate voice input service directly, not the Dictate typing keyboard or the Android picker. Preserve offline single tap and protected-editor restrictions; show a short setup message if unavailable."
     }
   ]
 }

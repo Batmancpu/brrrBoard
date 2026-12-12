@@ -2149,6 +2149,11 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onCurrentInputMethodSubtypeChanged(final InputMethodSubtype subtype) {
+        // Android owns only the single service entry. Language selection is internal;
+        // stale platform callbacks from pre-upgrade subtypes must not change it.
+    }
+
+    private void applyInternalSubtype(final InputMethodSubtype subtype) {
         // Note that the calling sequence of onCreate() and
         // onCurrentInputMethodSubtypeChanged()
         // is not guaranteed. It may even be called at the same time on a different
@@ -2179,29 +2184,13 @@ public class LatinIME extends InputMethodService implements
     }
 
     /**
-     * alias to onCurrentInputMethodSubtypeChanged with a better name, as it's also
-     * used for internal switching
+     * Switch the internal language without registering it as an Android IME subtype.
      */
     public void switchToSubtype(final InputMethodSubtype subtype) {
         if (subtype.hashCode() == 0x7000000f) {
             return;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            try {
-                final String imiId = mRichImm.getInputMethodInfoOfThisIme().getId();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    switchInputMethod(imiId, subtype);
-                } else {
-                    final android.os.IBinder token = getWindow().getWindow().getAttributes().token;
-                    if (token != null) {
-                        mRichImm.getInputMethodManager().setInputMethodAndSubtype(token, imiId, subtype);
-                    }
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to switch subtype on system", e);
-            }
-        }
-        onCurrentInputMethodSubtypeChanged(subtype);
+        applyInternalSubtype(subtype);
     }
 
     private void onStartInputInternal(final EditorInfo editorInfo, final boolean restarting) {
@@ -3140,6 +3129,32 @@ public class LatinIME extends InputMethodService implements
         mInlineDictation.cancel();
         mOfflineDictation.cancel();
         if (!ImeCompat.INSTANCE.switchInputMethod(this)) showInputPickerDialog();
+    }
+
+    /** Explicit microphone shortcut: only the enabled Dictate voice IME, never a picker. */
+    public void switchBoardToDictate() {
+        if (mSettings.getCurrent().mIncognitoModeEnabled) return;
+        try {
+            final android.view.inputmethod.InputMethodManager imm = mRichImm.getInputMethodManager();
+            for (android.view.inputmethod.InputMethodInfo info : imm.getEnabledInputMethodList()) {
+                if (!DictateImeTarget.matches(info.getPackageName(), info.getServiceName())) continue;
+                for (InputMethodSubtype subtype : imm.getEnabledInputMethodSubtypeList(info, true)) {
+                    if (!DictateImeTarget.isVoiceMode(subtype.getMode())) continue;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        switchInputMethod(info.getId(), subtype);
+                    } else {
+                        final android.os.IBinder token = getWindow().getWindow().getAttributes().token;
+                        if (token == null) break;
+                        imm.setInputMethodAndSubtype(token, info.getId(), subtype);
+                    }
+                    return;
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Direct Dictate voice IME switch unavailable");
+        }
+        android.widget.Toast.makeText(this, R.string.board_dictate_unavailable,
+                android.widget.Toast.LENGTH_SHORT).show();
     }
 
     public void cycleBoardLanguage() {

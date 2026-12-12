@@ -220,7 +220,7 @@ object SubtypeSettings {
         updateSystemSubtypes(context)
     }
 
-    /** Keep the IME picker and Android's subtype switcher limited to the owner's three languages. */
+    /** Keep the owner's three language choices internal to brrBoard. */
     private fun enforceOwnerKeyboardLanguages(context: Context) {
         val prefs = context.prefs()
         val supported = resourceSubtypesByLocale.values.flatten()
@@ -349,8 +349,9 @@ object SubtypeSettings {
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager ?: return
             val imePackageName = context.packageName
             val imi = imm.inputMethodList.firstOrNull { it.packageName == imePackageName } ?: return
-            val subtypes = getEnabledSubtypes(fallback = true)
-            imm.setAdditionalInputMethodSubtypes(imi.id, subtypes.toTypedArray())
+            // Revoke any dynamic registrations left by older versions. The internal
+            // catalogue, enabled-language preferences and selected language stay intact.
+            imm.setAdditionalInputMethodSubtypes(imi.id, emptyArray<InputMethodSubtype>())
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update system subtypes", e)
         }

@@ -209,10 +209,11 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
 
             override fun onDoubleTapEvent(e: MotionEvent): Boolean {
                 // Wait for the second UP; a dragged/cancelled second touch must not switch IMEs.
-                if (e.actionMasked == MotionEvent.ACTION_UP && micActionAvailable()) {
+                if (e.actionMasked == MotionEvent.ACTION_UP && micActionAvailable() &&
+                    !dictationActive && !dictationProcessing && !isMicProtected()) {
                     microphone.isPressed = false
                     feedback(microphone)
-                    ime.switchBoardInputMethod()
+                    ime.switchBoardToDictate()
                 }
                 return true
             }
@@ -1457,9 +1458,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             }
         } else {
             footerPrimaryActionId = ViewCompat.addAccessibilityAction(microphone,
-                resources.getString(R.string.board_system_keyboard_picker)) { _, _ ->
+                resources.getString(R.string.board_switch_to_dictate)) { _, _ ->
                 if (isMicProtected()) showProtectedMicDenial()
-                else ime.switchBoardInputMethod()
+                else if (!dictationActive && !dictationProcessing) ime.switchBoardToDictate()
                 true
             }
             footerVoiceActionId = ViewCompat.addAccessibilityAction(microphone,

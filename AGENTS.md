@@ -114,3 +114,6 @@ Prioritize actual host input over optional presentation; do not defer required c
 
 ## Three-slot prediction presentation — owner decision 2026-12-12
 Always use the original three-slot ordinary prediction strip; five-word scrolling chip mode is retired, not an Advanced option. Ignore any legacy/imported five-chip preference. Preserve normal extended suggestion access, ranking, provider and contextual accessory ownership, motion and privacy.
+
+## Single Android IME entry and Dictate shortcut — owner GO 2026-12-12
+Expose one brrBoard input-method entry to Android, keep the internal language catalogue and existing enabled/selected/per-app language data, dictionaries, learning and swipe. Do not re-register internal language subtypes or let obsolete platform subtype callbacks override internal selection. Idle mic double tap targets the enabled upstream Dictate voice IME directly, not the full Dictate keyboard, another provider or system picker; unavailable target shows a brief message. Preserve offline single tap, recording and protected-editor restrictions, explicit Android picker elsewhere, signer and release checks.
