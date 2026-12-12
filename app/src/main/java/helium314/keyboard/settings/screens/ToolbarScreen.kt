@@ -159,7 +159,7 @@ private fun Preview() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            ToolbarScreen { }
+            ToolbarScreen(onClickBack = {})
         }
     }
 }
