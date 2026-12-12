@@ -159,7 +159,11 @@ object PerformanceDay {
         }
     }
     /** Called off main by the explicit copy action. No package keys or timestamps exported. */
-    fun report(context: Context): String = try {
+    fun report(context: Context): String {
+        // Legacy synchronous copy callers must not wait for encrypted IO on the UI looper.
+        if (Looper.myLooper() == Looper.getMainLooper())
+            return "Use Troubleshooting > Copy 24-hour performance report for the asynchronous history."
+        return try {
         worker.submit<String> {
             val c = context.applicationContext
             if (!vault.available(c)) return@submit "Performance history unavailable while locked."
@@ -186,5 +190,6 @@ object PerformanceDay {
                     appendLine((current-key).toString()+" | "+row[0]+" | "+row[1]+" | "+row[3]+" | "+row[9]+" | "+row[11]+" | "+row[12])
             }
         }.get(10, TimeUnit.SECONDS)
-    } catch (_: Exception) { "Performance history unavailable." }
+        } catch (_: Exception) { "Performance history unavailable." }
+    }
 }
