@@ -42,6 +42,7 @@ public final class BrrSmartEmojiEngine {
     private static final BrrEmojiPatternModel MODEL = new BrrEmojiPatternModel();
     private static final AtomicBoolean WARMED = new AtomicBoolean();
     private static volatile boolean loaded;
+    private static volatile boolean storageWritable;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         final Thread thread = new Thread(() -> {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -103,10 +104,15 @@ public final class BrrSmartEmojiEngine {
                 if (file.getBaseFile().isFile()) {
                     final byte[] encrypted = file.readFully();
                     final byte[] data = BrainLearningVault.open(encrypted);
-                    MODEL.deserialize(new String(data, StandardCharsets.UTF_8), System.currentTimeMillis());
+                    final String serialized = new String(data, StandardCharsets.UTF_8);
+                    if (!(serialized.startsWith("v1\n") || serialized.startsWith("v2\n"))
+                            || serialized.length() > 24000) throw new IllegalStateException("Invalid Emoji store");
+                    MODEL.deserialize(serialized, System.currentTimeMillis());
                 }
+                storageWritable = true;
             } catch (Exception ignored) {
-                // Fail closed to a fresh empty model, not an unencrypted backup.
+                // Do not overwrite unreadable authenticated storage.
+                storageWritable = false;
             }
             loaded = true;
         }
@@ -121,6 +127,10 @@ public final class BrrSmartEmojiEngine {
                 editor.inputType & InputType.TYPE_MASK_VARIATION);
     }
 
+    private static String appScope(final EditorInfo editor) {
+        return editor == null ? "" : BrrEmojiPatternModel.appScope(editor.packageName, 0);
+    }
+
     private static boolean personalizationAllowed(final Context context) {
         return KtxKt.prefs(context).getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true);
     }
@@ -130,29 +140,54 @@ public final class BrrSmartEmojiEngine {
             final CharSequence previousContext, final String emoji) {
         if (!EmojiContextEligibility.isEligible(editor, Settings.getValues().mIncognitoModeEnabled)
                 || !personalizationAllowed(context)
-                || previousContext == null || emoji == null || emoji.isEmpty()
-                || !userUnlocked(context)) return;
-        final String appScope = scope(editor);
+                || emoji == null || emoji.isEmpty() || !userUnlocked(context)) return;
+        final String fieldScope = scope(editor);
+        final String appScope = appScope(editor);
         // Only the bounded ephemeral suffix reaches the worker. It is hashed before persistence.
-        final String suffix = previousContext.subSequence(
+        final String suffix = previousContext == null ? "" : previousContext.subSequence(
                 Math.max(0, previousContext.length() - 160), previousContext.length()).toString();
         final Context app = context.getApplicationContext();
         IO.execute(() -> {
             if (!NoBackupStorageMigration.migrateEncryptedRecord(app, FILE_NAME)) return;
             loadOnce(app);
+            if (!storageWritable || !personalizationAllowed(app) || !userUnlocked(app)) return;
+            final String serialized;
             synchronized (LOCK) {
-                MODEL.learn(appScope, suffix, emoji, System.currentTimeMillis());
-                persist(app);
+                final long now = System.currentTimeMillis();
+                MODEL.learn(fieldScope, appScope, suffix, emoji, now);
+                MODEL.noteAppChoice(appScope, true, now);
+                serialized = MODEL.serialize(now);
             }
+            persist(app, serialized);
         });
     }
 
-    private static void persist(final Context app) {
+    /** One eligible, visibly passed opportunity, not a decoder refresh. */
+    public static void noteDeclinedOpportunity(@NonNull final Context context, final EditorInfo editor) {
+        if (!EmojiContextEligibility.isEligible(editor, Settings.getValues().mIncognitoModeEnabled)
+                || !personalizationAllowed(context) || !userUnlocked(context)) return;
+        final String scope = appScope(editor);
+        if (scope.isEmpty()) return;
+        final Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            if (!NoBackupStorageMigration.migrateEncryptedRecord(app, FILE_NAME)) return;
+            loadOnce(app);
+            if (!storageWritable || !personalizationAllowed(app) || !userUnlocked(app)) return;
+            final String serialized;
+            synchronized (LOCK) {
+                final long now = System.currentTimeMillis();
+                MODEL.noteAppChoice(scope, false, now);
+                serialized = MODEL.serialize(now);
+            }
+            persist(app, serialized);
+        });
+    }
+
+    private static void persist(final Context app, final String serialized) {
         final AtomicFile file = new AtomicFile(new File(app.getNoBackupFilesDir(), FILE_NAME));
         FileOutputStream out = null;
         try {
-            final byte[] plain = MODEL.serialize(System.currentTimeMillis())
-                    .getBytes(StandardCharsets.UTF_8);
+            final byte[] plain = serialized.getBytes(StandardCharsets.UTF_8);
             final byte[] sealed = BrainLearningVault.seal(plain);
             out = file.startWrite();
             out.write(sealed);
@@ -187,7 +222,7 @@ public final class BrrSmartEmojiEngine {
         if (personal && loaded) {
             final List<BrrEmojiPatternModel.Prediction> learned;
             synchronized (LOCK) {
-                learned = MODEL.predict(scope(editor), text, System.currentTimeMillis());
+                learned = MODEL.predict(scope(editor), appScope(editor), text, System.currentTimeMillis());
             }
             for (final BrrEmojiPatternModel.Prediction candidate : learned) {
                 if (stripOnly && candidate.confidence < 500) continue;
@@ -215,6 +250,41 @@ public final class BrrSmartEmojiEngine {
         }
     }
 
+    /** Strict typing strip ranking, independent of the broader Smart panel snapshot. */
+    public static List<String> stripPicks(@NonNull final Context context, final EditorInfo editor,
+            final CharSequence previousContext, final List<Pick> ranked) {
+        if (!EmojiContextEligibility.isEligible(editor, Settings.getValues().mIncognitoModeEnabled)
+                || !userUnlocked(context)) return List.of();
+        final long started = BrainPerformanceMetrics.begin();
+        try {
+            final String normalized = EmojiStripPolicy.normalize(previousContext);
+            if (!EmojiStripPolicy.isAllowed(normalized)) return List.of();
+            final Map<String, EmojiStripPolicy.Choice> choices = EmojiStripPolicy.reviewed(normalized);
+            final boolean personal = personalizationAllowed(context);
+            int threshold = EmojiStripPolicy.DEFAULT_THRESHOLD;
+            if (personal && loaded) {
+                synchronized (LOCK) {
+                    threshold = MODEL.stripThreshold(appScope(editor), System.currentTimeMillis());
+                }
+            }
+            for (Pick pick : ranked) {
+                final boolean learned = personal && "your recent phrasing".equals(pick.explanation);
+                final EmojiStripPolicy.Choice modern = choices.get(pick.emoji);
+                if (!EmojiStripPolicy.allowLegacy(normalized, pick.explanation, pick.emoji,
+                        learned, modern != null)) continue;
+                if (learned && modern != null) {
+                    EmojiStripPolicy.offer(choices, pick.emoji, modern.score
+                            + Math.min(150, Math.max(0, pick.confidence - 320) * 3 / 5));
+                } else if (pick.confidence >= (learned ? 500 : 520)) {
+                    EmojiStripPolicy.offer(choices, pick.emoji, pick.confidence + (learned ? 35 : 0));
+                }
+            }
+            return EmojiStripPolicy.select(choices, threshold);
+        } finally {
+            BrainPerformanceMetrics.end(BrainPerformanceMetrics.Stage.EMOJI_STRIP, started);
+        }
+    }
+
     /** Local erase for a future BR Brain dashboard control; no text data ever returns. */
     public static int learnedPatternCount() {
         if (!loaded) return 0;
@@ -237,10 +307,12 @@ public final class BrrSmartEmojiEngine {
             synchronized (LOCK) {
                 MODEL.deserialize("v1\n", System.currentTimeMillis());
                 loaded = true;
-                new AtomicFile(new File(app.getNoBackupFilesDir(), FILE_NAME)).delete();
-                new AtomicFile(new File(app.createDeviceProtectedStorageContext()
-                        .getNoBackupFilesDir(), FILE_NAME)).delete();
+                storageWritable = false;
             }
+            new AtomicFile(new File(app.getNoBackupFilesDir(), FILE_NAME)).delete();
+            new AtomicFile(new File(app.createDeviceProtectedStorageContext()
+                    .getNoBackupFilesDir(), FILE_NAME)).delete();
+            storageWritable = userUnlocked(app);
             if (onCompleted != null) new Handler(Looper.getMainLooper()).post(onCompleted);
         });
     }

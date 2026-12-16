@@ -25,6 +25,52 @@ final class BrrEmojiPatternModel {
     private static final Pattern WORDS = Pattern.compile("[\\p{L}][\\p{L}\\p{M}'’]*");
     private static final int MAX_INPUT_CHARS = 160;
     private final LinkedHashMap<String, Record> records = new LinkedHashMap<>();
+    private static final int MAX_APP_PROFILES = 48;
+    private static final long DECAY_PERIOD_MS = 14L * 86400000L;
+    private final LinkedHashMap<String, AppProfile> appProfiles = new LinkedHashMap<>();
+
+    private static final class AppProfile {
+        final int selected, declined;
+        final long lastUsed;
+        AppProfile(int selected, int declined, long lastUsed) {
+            this.selected = selected;
+            this.declined = declined;
+            this.lastUsed = lastUsed;
+        }
+    }
+
+    /** Local aggregated preferences, not a history of typed content or events. */
+    void noteAppChoice(String app, boolean selected, long now) {
+        if (app == null || !app.matches("a[0-9a-f]{20}f0") || now <= 0) return;
+        prune(now);
+        final AppProfile old = appProfiles.remove(app);
+        final int age = old == null ? 0 : (int) ((now - old.lastUsed) / DECAY_PERIOD_MS);
+        int yes = old == null ? 0 : Math.max(0, old.selected - age);
+        int no = old == null ? 0 : Math.max(0, old.declined - age);
+        if (selected) {
+            yes = Math.min(24, yes + 2);
+            no = Math.max(0, no - 2);
+        } else {
+            no = Math.min(24, no + 1);
+            if (no % 4 == 0) yes = Math.max(0, yes - 1);
+        }
+        appProfiles.put(app, new AppProfile(yes, no, now));
+        while (appProfiles.size() > MAX_APP_PROFILES)
+            appProfiles.remove(appProfiles.keySet().iterator().next());
+    }
+
+    int stripThreshold(String app, long now) {
+        final AppProfile p = appProfiles.get(app);
+        if (p == null || now < p.lastUsed || now - p.lastUsed > MAX_AGE_MS)
+            return EmojiStripPolicy.DEFAULT_THRESHOLD;
+        final int age = (int) ((now - p.lastUsed) / DECAY_PERIOD_MS);
+        final int yes = Math.max(0, p.selected - age);
+        final int no = Math.max(0, p.declined - age);
+        return EmojiStripPolicy.DEFAULT_THRESHOLD
+                + Math.min(250, Math.max(0, no - yes - 3) * 16);
+    }
+
+    int appProfileCount() { return appProfiles.size(); }
 
     static final class Prediction {
         final String emoji;
@@ -91,6 +137,11 @@ final class BrrEmojiPatternModel {
 
     void learn(final String appScope, final CharSequence context, final String emoji,
             final long now) {
+        learn(appScope, "", context, emoji, now);
+    }
+
+    void learn(final String fieldScope, final String appScope, final CharSequence context,
+            final String emoji, final long now) {
         if (emoji == null || emoji.isEmpty() || emoji.length() > 32 || now <= 0
                 || emoji.indexOf('\t') >= 0 || emoji.indexOf('\n') >= 0) return;
         final List<String> suffixes = suffixes(context);
@@ -99,7 +150,9 @@ final class BrrEmojiPatternModel {
         for (int n = 0; n < suffixes.size(); ++n) {
             final String digest = fingerprint(suffixes.get(n));
             increment("g", digest, emoji, now);
-            if (appScope != null && !appScope.isEmpty()) increment(appScope, digest, emoji, now);
+            if (fieldScope != null && !fieldScope.isEmpty()) increment(fieldScope, digest, emoji, now);
+            if (appScope != null && !appScope.isEmpty() && !appScope.equals(fieldScope))
+                increment(appScope, digest, emoji, now);
         }
         trim();
     }
@@ -112,6 +165,11 @@ final class BrrEmojiPatternModel {
     }
 
     List<Prediction> predict(final String appScope, final CharSequence context, final long now) {
+        return predict(appScope, "", context, now);
+    }
+
+    List<Prediction> predict(final String fieldScope, final String appScope,
+            final CharSequence context, final long now) {
         final List<String> suffixes = suffixes(context);
         if (suffixes.isEmpty()) return List.of();
         final HashMap<String, Integer> scores = new HashMap<>();
@@ -119,9 +177,10 @@ final class BrrEmojiPatternModel {
             final int wordCount = n + 1;
             final String digest = fingerprint(suffixes.get(n));
             addScores(scores, "g." + digest + ".", wordCount, false, now);
-            if (appScope != null && !appScope.isEmpty()) {
+            if (fieldScope != null && !fieldScope.isEmpty())
+                addScores(scores, fieldScope + "." + digest + ".", wordCount, true, now);
+            if (appScope != null && !appScope.isEmpty() && !appScope.equals(fieldScope))
                 addScores(scores, appScope + "." + digest + ".", wordCount, true, now);
-            }
         }
         final ArrayList<Prediction> ranked = new ArrayList<>();
         for (final Map.Entry<String, Integer> entry : scores.entrySet()) {
@@ -149,22 +208,40 @@ final class BrrEmojiPatternModel {
 
     String serialize(final long now) {
         prune(now);
-        final StringBuilder result = new StringBuilder("v1\n");
+        final StringBuilder result = new StringBuilder("v2\n");
         for (final Map.Entry<String, Record> entry : records.entrySet()) {
             final Record record = entry.getValue();
             result.append(entry.getKey()).append('\t').append(record.count)
                     .append('\t').append(record.lastUsed).append('\n');
+        }
+        for (final Map.Entry<String, AppProfile> entry : appProfiles.entrySet()) {
+            final AppProfile profile = entry.getValue();
+            result.append("p.").append(entry.getKey()).append('\t').append(profile.selected)
+                    .append('\t').append(profile.declined).append('\t').append(profile.lastUsed).append('\n');
         }
         return result.toString();
     }
 
     void deserialize(final String serialized, final long now) {
         records.clear();
-        if (serialized == null || !serialized.startsWith("v1\n") || serialized.length() > 15200) return;
+        appProfiles.clear();
+        if (serialized == null || !(serialized.startsWith("v1\n") || serialized.startsWith("v2\n"))
+                || serialized.length() > 24000) return;
         final String[] lines = serialized.split("\n");
-        for (int i = 1; i < lines.length && i <= MAX_RECORDS; ++i) {
+        for (int i = 1; i < lines.length && i <= MAX_RECORDS + MAX_APP_PROFILES; ++i) {
             final String[] pieces = lines[i].split("\\t", -1);
-            if (pieces.length != 3) continue;
+            if (pieces.length == 4 && pieces[0].matches("p\\.a[0-9a-f]{20}f0")) {
+                try {
+                    final int yes = Integer.parseInt(pieces[1]);
+                    final int no = Integer.parseInt(pieces[2]);
+                    final long last = Long.parseLong(pieces[3]);
+                    if (yes >= 0 && yes <= 24 && no >= 0 && no <= 24 && last > 0
+                            && last <= now && now - last <= MAX_AGE_MS && appProfiles.size() < MAX_APP_PROFILES)
+                        appProfiles.put(pieces[0].substring(2), new AppProfile(yes, no, last));
+                } catch (IllegalArgumentException ignored) { }
+                continue;
+            }
+            if (pieces.length != 3 || records.size() >= MAX_RECORDS) continue;
             final String key = pieces[0];
             final String[] split = key.split("\\.", 3);
             if (split.length != 3 || !split[1].matches("[0-9a-f]{20}")
@@ -185,6 +262,8 @@ final class BrrEmojiPatternModel {
     int size() { return records.size(); }
 
     private void prune(final long now) {
+        appProfiles.entrySet().removeIf(entry -> entry.getValue().lastUsed > now
+                || now - entry.getValue().lastUsed > MAX_AGE_MS);
         final Iterator<Map.Entry<String, Record>> iterator = records.entrySet().iterator();
         while (iterator.hasNext()) {
             final Record record = iterator.next().getValue();

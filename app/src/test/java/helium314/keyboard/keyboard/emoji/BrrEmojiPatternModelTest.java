@@ -60,6 +60,37 @@ public class BrrEmojiPatternModelTest {
         assertEquals(0, model.size());
     }
 
+    @Test public void appPreferenceIsIndependentAndRecoverable() {
+        final BrrEmojiPatternModel model = new BrrEmojiPatternModel();
+        final String chat = BrrEmojiPatternModel.appScope("com.example.chat", 0);
+        final String work = BrrEmojiPatternModel.appScope("com.example.work", 0);
+        for (int i = 0; i < 20; ++i) model.noteAppChoice(work, false, NOW + i);
+        assertEquals(540, model.stripThreshold(chat, NOW + 21));
+        assertEquals(790, model.stripThreshold(work, NOW + 21));
+        final String serialized = model.serialize(NOW + 21);
+        assertFalse(serialized.contains("com.example"));
+        final BrrEmojiPatternModel restored = new BrrEmojiPatternModel();
+        restored.deserialize(serialized, NOW + 22);
+        assertEquals(790, restored.stripThreshold(work, NOW + 22));
+        for (int i = 0; i < 12; ++i) restored.noteAppChoice(work, true, NOW + 23 + i);
+        assertEquals(540, restored.stripThreshold(work, NOW + 40));
+        assertEquals(540, model.stripThreshold(work, NOW + BrrEmojiPatternModel.MAX_AGE_MS + 100));
+        for (int i = 0; i < 80; ++i)
+            model.noteAppChoice(BrrEmojiPatternModel.appScope("com.example.app" + i, 0), false, NOW + 50 + i);
+        assertTrue(model.appProfileCount() <= 48);
+    }
+
+    @Test public void versionOneRecordsRemainReadable() {
+        final BrrEmojiPatternModel model = new BrrEmojiPatternModel();
+        final String scope = BrrEmojiPatternModel.appScope("com.example.chat", 64);
+        model.learn(scope, "happy birthday", "🎂", NOW);
+        final String legacy = model.serialize(NOW).replaceFirst("v2", "v1");
+        final BrrEmojiPatternModel restored = new BrrEmojiPatternModel();
+        restored.deserialize(legacy, NOW + 100);
+        assertEquals("🎂", restored.predict(scope, "happy birthday", NOW + 100).get(0).emoji);
+        assertTrue(restored.serialize(NOW + 100).startsWith("v2"));
+    }
+
     @Test public void boundedAndMalformedPersistedEntriesIgnored() {
         final BrrEmojiPatternModel model = new BrrEmojiPatternModel();
         for (int i = 0; i < 200; ++i) {

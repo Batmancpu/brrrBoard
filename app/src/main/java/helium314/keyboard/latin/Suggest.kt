@@ -306,21 +306,19 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             && emojiService?.currentInputEditorInfo === emojiSuggestionEditor
             && Settings.getValues() === currentSettings) rankedEmojiPicks else emptyList()
         val rankedEmojiCandidates = currentEmojiPicks.map { it.emoji }
-        if (resultsArePredictions && mayUseEmojiContext
-            && !isBeginningOfSentence && emojiContext.isNotBlank()
-            && suggestionsList.none { it.isEmoji }) {
-            // Learned suggestions are manual actions only and never take either
-            // text-prediction slot.
-            val emoji = currentEmojiPicks.firstOrNull { it.confidence >= 520 }?.emoji
-            if (emoji != null) {
-                // Preserve the two strongest text predictions in visible slots;
-                // an Emoji is a distinct insertion action, never a word candidate.
-                suggestionsList.add(min(2, suggestionsList.size),
-                    SuggestedWordInfo(emoji, "", 0, SuggestedWordInfo.KIND_PREDICTION,
-                        Dictionary.DICTIONARY_HARDCODED, SuggestedWordInfo.NOT_AN_INDEX,
-                        SuggestedWordInfo.NOT_A_CONFIDENCE))
-            }
-        }
+        // Presentation-only group; no Emoji candidates injected into native commit indices.
+        val evaluatedEmojiStrip = !forCommit && !noSuggestionTypedWord && mayUseEmojiContext &&
+            emojiService != null && emojiSuggestionEditor != null &&
+            emojiService.editorGeneration() == requestedEditorGeneration &&
+            emojiService.currentInputEditorInfo === emojiSuggestionEditor &&
+            Settings.getValues() === currentSettings &&
+            BrSuggestionBrain.isEligible(emojiService, emojiSuggestionEditor, currentSettings) &&
+            (inputStyle == SuggestedWords.INPUT_STYLE_TYPING || inputStyle == SuggestedWords.INPUT_STYLE_PREDICTION)
+        val stripEmojiCandidates = if (evaluatedEmojiStrip && emojiContext.isNotBlank() &&
+            !isBeginningOfSentence && emojiService != null) {
+            BrSuggestionBrain.stripEmojiPicks(emojiService, emojiService, emojiSuggestionEditor,
+                currentSettings, emojiContext, currentEmojiPicks)
+        } else emptyList()
         val contextLmSuggestions = if (!forCommit && !hasAutoCorrection
             && mayUseEmojiContext && !currentSettings.mInputAttributes.mNoLearning
             && emojiService != null) {
@@ -332,7 +330,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         return SuggestedWords(ArrayList(contextLmSuggestions),
             suggestionsRaw(predictions, suggestionResults),
             typedWordInfo, isTypedWordValid, hasAutoCorrection, false, inputStyle, sequenceNumber,
-            rankedEmojiCandidates, emojiSuggestionEditor.takeIf { rankedEmojiCandidates.isNotEmpty() })
+            rankedEmojiCandidates, emojiSuggestionEditor.takeIf {
+                evaluatedEmojiStrip || rankedEmojiCandidates.isNotEmpty()
+            }, stripEmojiCandidates, evaluatedEmojiStrip)
     }
 
     // returns [allowsToBeAutoCorrected, hasAutoCorrection]

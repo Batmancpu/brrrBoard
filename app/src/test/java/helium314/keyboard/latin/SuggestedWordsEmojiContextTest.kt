@@ -28,6 +28,21 @@ class SuggestedWordsEmojiContextTest {
         assertTrue(neutral.mRankedEmojiCandidates.isEmpty())
     }
 
+    @Test fun strictStripCandidatesAreSeparateDistinctAndBounded() {
+        val cells = mutableListOf("😂", "😂", "😭", "💀", "🔥")
+        val words = SuggestedWords(
+            arrayListOf<SuggestedWords.SuggestedWordInfo>(), null, null, false, false, false,
+            SuggestedWords.INPUT_STYLE_TYPING, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
+            listOf("🔥"), null, cells, true
+        )
+        cells.clear()
+        assertEquals(listOf("😂", "😭", "💀"), words.mStripEmojiCandidates)
+        assertEquals(listOf("🔥"), words.mRankedEmojiCandidates)
+        assertTrue(words.mEmojiStripEvaluated)
+        assertTrue(words.isEmpty())
+        assertFalse(words.mWillAutoCorrect)
+    }
+
     @Test fun rankedEmojiCandidatesAreCopiedCappedAndImmutable() {
         val mutable = (0 until 60).map { "emoji-$it" }.toMutableList()
         val words = SuggestedWords(

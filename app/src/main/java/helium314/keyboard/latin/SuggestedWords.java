@@ -71,6 +71,9 @@ public class SuggestedWords {
     /** Identity token prevents a delayed ranking from crossing editor sessions. */
     @Nullable
     public final EditorInfo mEmojiSuggestionEditor;
+    /** Strict manual-insertion candidates, separate from native correction indices. */
+    @NonNull public final List<String> mStripEmojiCandidates;
+    public final boolean mEmojiStripEvaluated;
     @NonNull
     protected final ArrayList<SuggestedWordInfo> mSuggestedWordInfoList;
     @Nullable
@@ -112,6 +115,19 @@ public class SuggestedWords {
             final int sequenceNumber,
             @NonNull final List<String> rankedEmojiCandidates,
             @Nullable final EditorInfo emojiSuggestionEditor) {
+        this(suggestedWordInfoList, rawSuggestions, typedWordInfo, typedWordValid,
+                willAutoCorrect, isObsoleteSuggestions, inputStyle, sequenceNumber,
+                rankedEmojiCandidates, emojiSuggestionEditor, List.of(), false);
+    }
+
+    public SuggestedWords(@NonNull final ArrayList<SuggestedWordInfo> suggestedWordInfoList,
+            @Nullable final ArrayList<SuggestedWordInfo> rawSuggestions,
+            @Nullable final SuggestedWordInfo typedWordInfo,
+            final boolean typedWordValid, final boolean willAutoCorrect,
+            final boolean isObsoleteSuggestions, final int inputStyle, final int sequenceNumber,
+            @NonNull final List<String> rankedEmojiCandidates,
+            @Nullable final EditorInfo emojiSuggestionEditor,
+            @NonNull final List<String> stripEmojiCandidates, final boolean emojiStripEvaluated) {
         mSuggestedWordInfoList = suggestedWordInfoList;
         mRawSuggestions = rawSuggestions;
         mTypedWordValid = typedWordValid;
@@ -124,6 +140,32 @@ public class SuggestedWords {
                 new ArrayList<>(rankedEmojiCandidates.subList(0,
                         Math.min(48, rankedEmojiCandidates.size()))));
         mEmojiSuggestionEditor = emojiSuggestionEditor;
+        mEmojiStripEvaluated = emojiStripEvaluated;
+        final ArrayList<String> bounded = new ArrayList<>(3);
+        if (emojiStripEvaluated) for (String emoji : stripEmojiCandidates) {
+            if (emoji != null && !emoji.isEmpty() && !bounded.contains(emoji)) bounded.add(emoji);
+            if (bounded.size() == 3) break;
+        }
+        mStripEmojiCandidates = Collections.unmodifiableList(bounded);
+    }
+
+    /** UI-only filter: typed literals, explicit shortcuts and correction
+     * ownership remain intact. Never mutate the native/commit list. */
+    public SuggestedWords forContextEmojiStrip() {
+        if (!mEmojiStripEvaluated || isPunctuationSuggestions() || mInputStyle == INPUT_STYLE_APPLICATION_SPECIFIED)
+            return this;
+        final ArrayList<SuggestedWordInfo> display = new ArrayList<>(size());
+        for (int i = 0; i < size(); i++) {
+            final SuggestedWordInfo info = getInfo(i);
+            if (!info.isEmoji() || info.isKindOf(SuggestedWordInfo.KIND_TYPED)
+                    || info.isKindOf(SuggestedWordInfo.KIND_SHORTCUT)
+                    || (mWillAutoCorrect && i <= INDEX_OF_AUTO_CORRECTION)) display.add(info);
+        }
+        if (display.size() == size()) return this;
+        return new SuggestedWords(display, mRawSuggestions, mTypedWordInfo,
+                mTypedWordValid, mWillAutoCorrect, mIsObsoleteSuggestions, mInputStyle,
+                mSequenceNumber, mRankedEmojiCandidates, mEmojiSuggestionEditor,
+                mStripEmojiCandidates, true);
     }
 
     public boolean isEmpty() {

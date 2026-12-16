@@ -3290,6 +3290,8 @@ public class LatinIME extends InputMethodService implements
                 && !mSettings.getCurrent().mInputAttributes.mVaultPrivateEditor
                 && !mSettings.getCurrent().mInputAttributes.mBrContext.isSensitive())
             PerformanceDay.keyTransaction(System.nanoTime() - keyDispatchStarted);
+        if (deferTypingPresentation && mSuggestionStripView != null)
+            mSuggestionStripView.noteEmojiOpportunityContinued();
         if (deferTypingPresentation) restoreTypingPredictionFrame();
         updateStateAfterInputTransaction(completeInputTransaction);
         if (event.getCodePoint() >= Constants.CODE_SPACE && !event.isFunctionalKeyEvent() &&

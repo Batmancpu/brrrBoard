@@ -58,9 +58,18 @@ public final class PredictionDiagnostics {
         record("geometry", "strip=" + width + "x" + height + " container_h=" + containerHeight
                 + " row=" + rowWidth + "x" + rowHeight + " owner=" + owner.name() + " compact=" + compact);
     }
+    private static long emojiTaps, emojiPasses;
+    public static void emojiStrip(int count, int width, int leadingMargin) {
+        record("emoji_strip", "cells=" + Math.max(0, Math.min(3, count))
+                + " width_px=" + Math.max(0, width) + " leading_margin_px=" + Math.max(0, leadingMargin));
+    }
+    public static synchronized void emojiOpportunity(boolean selected) {
+        if (selected) emojiTaps++; else emojiPasses++;
+    }
     public static synchronized String report() {
         final StringBuilder out = new StringBuilder("--- prediction / native autofill (content-free, last ")
                 .append(LIMIT).append(" transitions) ---\n");
+        out.append("emoji_opportunities taps=").append(emojiTaps).append(" passes=").append(emojiPasses).append('\n');
         for (String event : events) out.append(event).append('\n');
         return out.toString();
     }

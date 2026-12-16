@@ -6,6 +6,12 @@
 package helium314.keyboard.latin.suggestions
 
 import android.annotation.SuppressLint
+import android.os.SystemClock
+import android.view.inputmethod.EditorInfo
+import android.view.accessibility.AccessibilityManager
+import helium314.keyboard.keyboard.emoji.EmojiStripPolicy
+import helium314.keyboard.latin.Suggest
+import helium314.keyboard.latin.brain.BrSuggestionBrain
 import android.content.ClipData
 import android.content.Context
 import android.content.SharedPreferences
@@ -167,6 +173,17 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private val moreSuggestionsContainer: View
     private val wordViews = ArrayList<TextView>()
+    private var contextEmojiRegion: LinearLayout? = null
+    private val contextEmojiCells = ArrayList<TextView>(3)
+    private val contextEmojiDividers = ArrayList<View>(2)
+    private var boundEmojiSnapshot: SuggestedWords? = null
+    private var nativeMoreStart = 0
+    private var emojiBindingEpoch = 0L
+    private var opportunityEditor: EditorInfo? = null
+    private var opportunityChoices = emptyList<String>()
+    private var opportunitySince = 0L
+    private var opportunityContinued = false
+    private val refreshEmojiWidth = Runnable { refreshContextEmojiRegion(false) }
     private val wordDeleteActions = HashMap<TextView, Int>()
     private fun clearWordDeleteActions() {
         wordDeleteActions.forEach { (word, action) -> ViewCompat.removeAccessibilityAction(word, action) }
@@ -305,19 +322,24 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var verifiedEditAccessory = false
     private var verifiedEditReceiptId = 0L
 
-    private fun setAccessoryMargin(target: View, inset: Int, symmetric: Boolean = false) {
+    private fun setAccessoryMargin(target: View, inset: Int) {
         val params = target.layoutParams as FrameLayout.LayoutParams
         // Only the live right-edge action needs space. No phantom left paste slot.
-        val start = if (symmetric) inset else 0
+        val start = 0
         if (params.marginStart == start && params.marginEnd == inset) return
         params.marginStart = start
         params.marginEnd = inset
         target.layoutParams = params
     }
 
-    private fun setPredictionAccessoryMargins(inset: Int, symmetric: Boolean = false) {
-        setAccessoryMargin(suggestionsStrip, inset, symmetric)
-        setAccessoryMargin(suggestionsChipScroll, inset, symmetric)
+    private fun setPredictionAccessoryMargins(inset: Int) {
+        val changed = (suggestionsStrip.layoutParams as FrameLayout.LayoutParams).marginEnd != inset
+        setAccessoryMargin(suggestionsStrip, inset)
+        setAccessoryMargin(suggestionsChipScroll, inset)
+        if (changed && boundEmojiSnapshot != null) {
+            removeCallbacks(refreshEmojiWidth)
+            post(refreshEmojiWidth)
+        }
     }
 
     /** Full-row chrome is exclusive; a compact side accessory is not. */
@@ -617,8 +639,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         edit?.isVisible = editVisible
         if (editVisible) edit?.reveal()
         setPredictionAccessoryMargins(if (clipVisible) clip?.sideWidth ?: 0
-            else if (editVisible) edit?.sideWidth ?: 0 else 0,
-            symmetric = editVisible)
+            else if (editVisible) edit?.sideWidth ?: 0 else 0)
     }
     private var isPinnedToolbarDragActive = false
     private var isAccessPointMenuOpen = false
@@ -660,6 +681,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         suggestionsMiddleContainer.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft)
                 updateSuggestionContainersVisibility(!toolbarContainer.isVisible)
+        }
+        suggestionsStrip.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft && boundEmojiSnapshot != null) {
+                removeCallbacks(refreshEmojiWidth)
+                post(refreshEmojiWidth)
+            }
         }
         val pinnedDropListener = View.OnDragListener { target, event -> onPinnedToolbarDrag(target, event) }
         suggestionsMiddleContainer.setOnDragListener(pinnedDropListener)
@@ -963,10 +990,205 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun hasSessionRecall(words: SuggestedWords): Boolean =
         (0 until words.size()).any { words.getInfo(it).isKindOf(SuggestedWordInfo.KIND_SESSION_RECALL) }
 
-    private fun hasAttachedMotionSlots(): Boolean =
+    private fun hasAttachedPredictionSlots(): Boolean =
         !isExternalSuggestionVisible && suggestionsStrip.isVisible &&
-            !shouldUseChipSuggestions() &&
-            (0..2).all { index -> suggestionsStrip.getChildAt(index * 2) === wordViews[index] }
+            !shouldUseChipSuggestions() && suggestionsStrip.childCount == 5 &&
+            (0..2).all { index ->
+                val child = suggestionsStrip.getChildAt(index * 2)
+                child === wordViews[index] || (index == 2 && child === contextEmojiRegion)
+            }
+
+    private fun hasAttachedMotionSlots(): Boolean = hasAttachedPredictionSlots() &&
+        suggestionsStrip.getChildAt(4) === wordViews[2]
+
+    private fun liveEmojiEditor(snapshot: SuggestedWords): EditorInfo? {
+        val ime = LatinIME.getInstance() ?: return null
+        val editor = ime.currentInputEditorInfo ?: return null
+        if (!snapshot.mEmojiStripEvaluated || snapshot.mEmojiSuggestionEditor !== editor ||
+            snapshot.mIsObsoleteSuggestions || !BrSuggestionBrain.isEligible(ime, editor, Settings.getValues()))
+            return null
+        return editor
+    }
+
+    private fun resetEmojiOpportunity() {
+        opportunityEditor = null
+        opportunityChoices = emptyList()
+        opportunitySince = 0L
+        opportunityContinued = false
+    }
+
+    private fun declineEmojiOpportunity() {
+        val snapshot = boundEmojiSnapshot
+        val editor = opportunityEditor
+        val ime = LatinIME.getInstance()
+        if (snapshot != null && editor != null && ime != null &&
+            liveEmojiEditor(snapshot) === editor && isShown && suggestionsStrip.isVisible &&
+            !ime.isVoiceRecoveryDeviceLocked() && SystemClock.elapsedRealtime() - opportunitySince >= 650L) {
+            BrSuggestionBrain.noteEmojiOpportunityDeclined(context, ime, editor, Settings.getValues())
+            PredictionDiagnostics.emojiOpportunity(false)
+        }
+        resetEmojiOpportunity()
+    }
+
+    /** Only a real ordinary letter edit can turn a visible opportunity into a pass. */
+    fun noteEmojiOpportunityContinued() {
+        if (opportunityEditor != null && isShown && suggestionsStrip.isVisible)
+            opportunityContinued = true
+    }
+
+    private fun revokeEmojiTargets(clearText: Boolean = false) {
+        emojiBindingEpoch++
+        contextEmojiCells.forEach {
+            it.cancelPendingInputEvents()
+            it.isEnabled = false
+            it.tag = null
+            if (clearText) {
+                it.text = ""
+                it.contentDescription = null
+            }
+        }
+        resetEmojiOpportunity()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun obtainEmojiRegion(): LinearLayout {
+        contextEmojiRegion?.let { return it }
+        val group = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false
+            clipChildren = true
+        }
+        repeat(3) { index ->
+            if (index > 0) {
+                val divider = View(context).apply {
+                    setBackgroundColor(if (KeyboardTheme.isDarkThemeActive(context))
+                        0x6AFFFFFF else 0x56000000)
+                }
+                group.addView(divider, LinearLayout.LayoutParams(1.dpToPx(resources),
+                    20.dpToPx(resources)))
+                contextEmojiDividers.add(divider)
+            }
+            val cell = TextView(context, null, R.attr.suggestionWordStyle).apply {
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setSingleLine(true)
+                setPadding(0, 0, 0, 0)
+                minimumWidth = 0
+                minWidth = 0
+                isEnabled = false
+                Settings.getValues().mColors.setBackground(this, ColorType.STRIP_BACKGROUND)
+            }
+            var downEpoch = -1L
+            cell.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { downEpoch = emojiBindingEpoch; false }
+                    MotionEvent.ACTION_UP -> downEpoch != emojiBindingEpoch
+                    MotionEvent.ACTION_CANCEL -> { downEpoch = -1L; false }
+                    else -> false
+                }
+            }
+            cell.setOnClickListener {
+                val snapshot = boundEmojiSnapshot ?: return@setOnClickListener
+                val info = cell.tag as? SuggestedWordInfo ?: return@setOnClickListener
+                val ime = LatinIME.getInstance() ?: return@setOnClickListener
+                if (!cell.isEnabled || !cell.isShown || snapshot !== suggestedWords ||
+                    liveEmojiEditor(snapshot) == null || ime.isVoiceRecoveryDeviceLocked() ||
+                    heldBackspaceFrame || hasExclusivePredictionAccessory() ||
+                    layoutHelper.isLiveGesturePresentation()) return@setOnClickListener
+                PredictionDiagnostics.emojiOpportunity(true)
+                revokeEmojiTargets()
+                AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(
+                    KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
+                listener.pickSuggestionManually(info)
+            }
+            group.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            contextEmojiCells.add(cell)
+        }
+        contextEmojiRegion = group
+        return group
+    }
+
+    private fun refreshContextEmojiRegion(newSnapshot: Boolean) {
+        val snapshot = boundEmojiSnapshot ?: return
+        if (snapshot !== suggestedWords || !hasAttachedPredictionSlots()) return
+        val mounted = contextEmojiRegion?.parent === suggestionsStrip
+        if (!mounted && snapshot.mStripEmojiCandidates.isEmpty()) return
+        val editor = liveEmojiEditor(snapshot)
+        val right = wordViews[2]
+        val rightIndex = right.tag as? Int
+        val rightInfo = rightIndex?.takeIf { it in 0 until snapshot.size() }?.let { snapshot.getInfo(it) }
+        val protectedRight = rightInfo?.let {
+            it.isKindOf(SuggestedWordInfo.KIND_TYPED) ||
+                it.isKindOf(SuggestedWordInfo.KIND_SESSION_RECALL) ||
+                it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) ||
+                it.isKindOf(SuggestedWordInfo.KIND_OFFLINE_ALIAS) ||
+                it.isKindOf(SuggestedWordInfo.KIND_WHITELIST)
+        } == true
+        val hasTextWord = (0..1).any { i ->
+            val index = wordViews[i].tag as? Int
+            index != null && index in 0 until snapshot.size() && !snapshot.getInfo(index).isEmoji()
+        }
+        val width = layoutHelper.emojiRegionWidth(suggestionsStrip)
+        val touch = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
+            ?.isTouchExplorationEnabled == true
+        val limit = if (editor != null && !protectedRight && hasTextWord && !DEBUG_SUGGESTIONS &&
+            !heldBackspaceFrame && !hasExclusivePredictionAccessory() && !layoutHelper.isLiveGesturePresentation())
+            EmojiStripPolicy.visibleCount(snapshot.mStripEmojiCandidates.size, width,
+                resources.displayMetrics.density, resources.configuration.fontScale, touch)
+        else 0
+        val picks = snapshot.mStripEmojiCandidates.asSequence().take(limit).map { emoji ->
+            Suggest.useDefaultEmojiSkinTone(SuggestedWordInfo(emoji, "", 0,
+                SuggestedWordInfo.KIND_PREDICTION, Dictionary.DICTIONARY_HARDCODED,
+                SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+        }.filter { it.isEmoji() && right.paint.hasGlyph(it.mWord) }.distinctBy { it.mWord }.toList()
+        val choices = picks.map { it.mWord }
+        if (newSnapshot && opportunityEditor === editor && opportunityContinued &&
+            choices != opportunityChoices && snapshot.mStripEmojiCandidates.none { it in opportunityChoices }) {
+            declineEmojiOpportunity()
+        }
+        val retainOpportunity = opportunityEditor === editor && choices == opportunityChoices &&
+            choices.isNotEmpty()
+        if (!retainOpportunity) resetEmojiOpportunity()
+        emojiBindingEpoch++
+        if (picks.isEmpty()) {
+            revokeEmojiTargets(true)
+            if (mounted) {
+                val group = contextEmojiRegion!!
+                val params = group.layoutParams
+                suggestionsStrip.removeView(group)
+                suggestionsStrip.addView(right, 4, params)
+                startIndexOfMoreSuggestions = nativeMoreStart
+                layoutHelper.setContextEmojiMoreAvailable(nativeMoreStart < snapshot.size())
+            }
+        } else {
+            val group = obtainEmojiRegion()
+            if (!mounted) {
+                val params = right.layoutParams
+                suggestionsStrip.removeView(right)
+                suggestionsStrip.addView(group, 4, params)
+            }
+            contextEmojiCells.forEachIndexed { i, cell ->
+                val info = picks.getOrNull(i)
+                cell.cancelPendingInputEvents()
+                cell.isVisible = info != null
+                cell.isEnabled = info != null
+                cell.text = info?.mWord.orEmpty()
+                cell.contentDescription = info?.mWord
+                cell.tag = info
+            }
+            contextEmojiDividers.forEachIndexed { i, divider -> divider.isVisible = i < picks.size - 1 }
+            startIndexOfMoreSuggestions = rightIndex?.let { min(nativeMoreStart, it) } ?: nativeMoreStart
+            layoutHelper.setContextEmojiMoreAvailable(startIndexOfMoreSuggestions < snapshot.size())
+            if (!retainOpportunity && isShown) {
+                opportunityEditor = editor
+                opportunityChoices = choices
+                opportunitySince = SystemClock.elapsedRealtime()
+            }
+        }
+        PredictionDiagnostics.emojiStrip(picks.size, width,
+            (suggestionsStrip.layoutParams as FrameLayout.LayoutParams).marginStart)
+    }
 
     /**
      * Live swipe chrome is a presentation state, not a decoder confidence signal.
@@ -981,6 +1203,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val before = if (attached) wordMorph.capture(wordViews,
             layoutHelper.isCenterChromeActive(suggestedWords, wordViews[1].tag as? Int)) else null
         layoutHelper.setLiveGesturePresentation(next)
+        if (next && contextEmojiRegion?.parent === suggestionsStrip) {
+            revokeEmojiTargets()
+            refreshContextEmojiRegion(false)
+        }
         if (!attached) return
         val target = layoutHelper.isCenterChromeActive(suggestedWords, wordViews[1].tag as? Int)
         layoutHelper.applyCenterChrome(context, suggestionsStrip, target)
@@ -1007,7 +1233,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Expiring recall text must never survive in an outgoing overlay or
         // delayed visual hold, even when native tap targets have been revoked.
         val recallBoundary = hasSessionRecall(suggestedWords) || hasSessionRecall(suggestions)
-        val previousWords = if (recallBoundary || !wordMotionHasEditorFrame) {
+        val previousWords = if (recallBoundary || !wordMotionHasEditorFrame || !hasAttachedMotionSlots()) {
             wordMorph.cancel(wordViews)
             null
         } else wordMorph.capture(wordViews,
@@ -1024,7 +1250,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val eligibleEditor = EmojiContextEligibility.isEligible(
             service?.currentInputEditorInfo, Settings.getValues().mIncognitoModeEnabled)
         val stripUpdateStarted = if (eligibleEditor) BrainPerformanceMetrics.begin() else 0L
-        val suggestionsForStrip = if (
+        val suggestionsForStrip = if (suggestions.mEmojiStripEvaluated) {
+            suggestions.forContextEmojiStrip()
+        } else if (
             eligibleEditor
                 && !suggestions.isEmpty
                 && !suggestions.isPunctuationSuggestions
@@ -1041,7 +1269,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         } else {
             suggestions
         }
-        val wasAttachedStrip = hasAttachedMotionSlots()
+        val wasAttachedStrip = hasAttachedPredictionSlots()
         val wasAttachedChips = !isExternalSuggestionVisible && suggestionsChipScroll.isVisible &&
             shouldUseChipSuggestions() && suggestionsChipStrip.childCount > 0
         val previousLayoutDirection = suggestionsStrip.layoutDirection
@@ -1055,7 +1283,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val reusedIndex = if (wasAttachedStrip && suggestionsStrip.isVisible &&
             previousLayoutDirection == suggestionsStrip.layoutDirection &&
             !shouldUseChipSuggestions(suggestedWords)) {
-            layoutHelper.updateAttachedWordSlots(context, suggestedWords, suggestionsStrip)
+            layoutHelper.updateAttachedWordSlots(context, suggestedWords, suggestionsStrip, contextEmojiRegion)
         } else if (wasAttachedChips && suggestionsChipScroll.isVisible &&
             previousLayoutDirection == suggestionsStrip.layoutDirection &&
             shouldUseChipSuggestions(suggestedWords)) {
@@ -1083,9 +1311,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                     )
                 }
         }
+        nativeMoreStart = startIndexOfMoreSuggestions
+        boundEmojiSnapshot = suggestedWords
+        refreshContextEmojiRegion(true)
         updateKeys()
         val chips = shouldUseChipSuggestions(suggestedWords)
-        if (previousWords != null && wasAttachedStrip && reusedIndex >= 0 && !chips &&
+        if (previousWords != null && wasAttachedStrip && hasAttachedMotionSlots() && reusedIndex >= 0 && !chips &&
             hasTypedInCurrentSession && previousDirection == direction &&
             (suggestionsStrip.isVisible || suggestionsChipScroll.isVisible) &&
             !suggestedWords.isPunctuationSuggestions && !isExternalSuggestionVisible) {
@@ -1126,7 +1357,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
      */
     /** Standard word slots only: leave the last readable row visible, but make it inert. */
     fun holdBackspaceFrame(): Boolean {
-        if (!hasAttachedMotionSlots() || !suggestionsStrip.isVisible ||
+        if (!hasAttachedPredictionSlots() || !suggestionsStrip.isVisible ||
             shouldUseChipSuggestions() || suggestedWords.isPunctuationSuggestions) return false
         if (heldBackspaceFrame) return true
         heldBackspaceFrame = holdUnselectablePredictions()
@@ -1159,6 +1390,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             layoutHelper.isCenterChromeActive(suggestedWords, wordViews[1].tag as? Int)) else null
         wordMorph.cancel(wordViews)
         layoutHelper.setLiveGesturePresentation(false)
+        revokeEmojiTargets(true)
+        boundEmojiSnapshot = null
         for (word in wordViews) {
             word.tag = null
             word.isEnabled = false
@@ -1331,6 +1564,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         if (!isVisible) {
+            revokeEmojiTargets(true)
+            boundEmojiSnapshot = null
+            removeCallbacks(refreshEmojiWidth)
             removeCallbacks(refreshToolbarKeys)
             finishTypingPredictionFrame()
             wordMorph.cancel(wordViews)
@@ -1342,6 +1578,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onDetachedFromWindow() {
         context.prefs().unregisterOnSharedPreferenceChangeListener(this)
+        revokeEmojiTargets(true)
+        boundEmojiSnapshot = null
+        removeCallbacks(refreshEmojiWidth)
         removeCallbacks(refreshToolbarKeys)
         finishTypingPredictionFrame()
         discardHeldBackspaceFrame()
@@ -1419,6 +1658,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 return
             }
             val wordInfo = suggestedWords.getInfo(tag)
+            if (!wordInfo.isEmoji()) declineEmojiOpportunity() else resetEmojiOpportunity()
             listener.pickSuggestionManually(wordInfo)
         }
     }
@@ -1569,6 +1809,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
+        revokeEmojiTargets(true)
+        boundEmojiSnapshot = null
+        removeCallbacks(refreshEmojiWidth)
         heldBackspaceFrame = false
         wordMotionHasEditorFrame = false
         wordMorph.cancel(wordViews)
@@ -1654,6 +1897,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             requestLayout()
         }
         if (isPinnedToolbarDragActive) {
+            revokeEmojiTargets(true)
             updateCompactAccessory(false)
             suggestionsStrip.isVisible = false
             suggestionsChipScroll.isVisible = false
@@ -1662,6 +1906,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         val hasPinnedKeys = slotsState.value.isNotEmpty()
         if (isAccessPointMenuShowing()) {
+            revokeEmojiTargets(true)
             updateCompactAccessory(false)
             suggestionsStrip.isVisible = false
             suggestionsChipScroll.isVisible = false
@@ -1697,6 +1942,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestionsChipScroll.isVisible = false
         }
         pinnedKeys.isVisible = showSuggestions && allowPinnedKeys && !showSuggestionContent && hasPinnedKeys
+        if (!suggestionsStrip.isVisible) revokeEmojiTargets(true)
         recordPredictionGeometry()
     }
 

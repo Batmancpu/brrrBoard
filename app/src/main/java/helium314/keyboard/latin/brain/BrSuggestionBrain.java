@@ -88,6 +88,23 @@ public final class BrSuggestionBrain {
         BrrSmartEmojiEngine.learn(context, editor, precedingText, emoji);
     }
 
+    /** Strict strip ranking, distinct from broader Smart panel recommendations. */
+    @NonNull public static List<String> stripEmojiPicks(@NonNull final Context context,
+            @Nullable final LatinIME ime, @Nullable final EditorInfo editor,
+            @Nullable final SettingsValues values, @NonNull final String transientContext,
+            @NonNull final List<BrrSmartEmojiEngine.Pick> ranked) {
+        if (!isEligible(ime, editor, values) || ime.isVoiceRecoveryDeviceLocked()) return List.of();
+        return BrrSmartEmojiEngine.stripPicks(context, editor, transientContext, ranked);
+    }
+
+    public static void noteEmojiOpportunityDeclined(@NonNull final Context context,
+            @Nullable final LatinIME ime, @Nullable final EditorInfo editor,
+            @Nullable final SettingsValues values) {
+        if (!isEligible(ime, editor, values) || ime.isVoiceRecoveryDeviceLocked()
+                || ime.getCurrentInputEditorInfo() != editor) return;
+        BrrSmartEmojiEngine.noteDeclinedOpportunity(context, editor);
+    }
+
     /** Reuse the exact-editor snapshot produced during typing without editor IPC. */
     @NonNull public static List<BrrSmartEmojiEngine.Pick> picksFromSnapshot(
             @Nullable final LatinIME ime, @Nullable final EditorInfo editor,

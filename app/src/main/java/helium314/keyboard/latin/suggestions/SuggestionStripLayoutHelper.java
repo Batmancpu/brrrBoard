@@ -437,7 +437,8 @@ final class SuggestionStripLayoutHelper {
         return new SuggestedWords(infos, original.mRawSuggestions, original.mTypedWordInfo,
                 original.mTypedWordValid, original.mWillAutoCorrect,
                 original.mIsObsoleteSuggestions, original.mInputStyle, original.mSequenceNumber,
-                original.mRankedEmojiCandidates, original.mEmojiSuggestionEditor);
+                original.mRankedEmojiCandidates, original.mEmojiSuggestionEditor,
+                original.mStripEmojiCandidates, original.mEmojiStripEvaluated);
     }
 
     /**
@@ -522,8 +523,23 @@ final class SuggestionStripLayoutHelper {
         return stripView.getWidth();
     }
 
+    int emojiRegionWidth(final ViewGroup stripView) {
+        return Math.max(0, (int) ((measuredPredictionWidth(stripView)
+                - mDividerWidth * (mSuggestionsCountInStrip - 1))
+                * getSuggestionWeight(mSuggestionsCountInStrip - 1)));
+    }
+
+    void setContextEmojiMoreAvailable(final boolean available) {
+        mMoreSuggestionsAvailable = available;
+    }
+
     public int updateAttachedWordSlots(final Context context, final SuggestedWords words,
             final ViewGroup stripView) {
+        return updateAttachedWordSlots(context, words, stripView, null);
+    }
+
+    public int updateAttachedWordSlots(final Context context, final SuggestedWords words,
+            final ViewGroup stripView, @Nullable final View emojiRegion) {
         if (SuggestionStripView.DEBUG_SUGGESTIONS || words.isEmpty()
                 || words.isPunctuationSuggestions()
                 || words.getWordCountToShow()
@@ -531,7 +547,9 @@ final class SuggestionStripLayoutHelper {
                 || stripView.getWidth() <= 0
                 || stripView.getChildCount() != mSuggestionsCountInStrip * 2 - 1) return -1;
         for (int i = 0; i < mSuggestionsCountInStrip; ++i) {
-            if (stripView.getChildAt(i * 2) != mWordViews.get(i)) return -1;
+            if (stripView.getChildAt(i * 2) != mWordViews.get(i)
+                    && !(i == mSuggestionsCountInStrip - 1 && emojiRegion != null
+                    && stripView.getChildAt(i * 2) == emojiRegion)) return -1;
             if (i > 0 && stripView.getChildAt(i * 2 - 1) != mDividerViews.get(i)) return -1;
         }
 
