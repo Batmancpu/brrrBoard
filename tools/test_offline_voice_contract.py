@@ -135,12 +135,20 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertIn("isDeviceLocked", factory)
         self.assertIn("mOfflineDictation.invalidatePrivateRecovery()", ime)
         self.assertIn("mOfflineDictation.onEditorLost()", ime)
-        # The owner now requires distinct replay and interrupted-audio glyphs,
-        # finite presentation deadlines, and centered words for every editor accessory.
+        # Retain distinct replay and interrupted-audio glyphs and finite deadlines.
+        # The 2026-12-16 owner decision supersedes the mirrored-margin rule:
+        # compact actions reserve only their actual trailing width.
         self.assertIn("ic_board_context_recover_audio", strip)
         self.assertIn("ic_board_context_repaste", ime)
         self.assertIn("ic_board_context_undo_dictation", ime)
-        self.assertIn("symmetric = editVisible)", strip)
+        margins = strip.split("private fun setAccessoryMargin(", 1)[1].split("private fun setPredictionAccessoryMargins(", 1)[0]
+        self.assertIn("val start = 0", margins)
+        self.assertIn("params.marginStart = start", margins)
+        self.assertIn("params.marginEnd = inset", margins)
+        self.assertNotIn("symmetric", margins)
+        self.assertIn("else if (editVisible) edit?.sideWidth ?: 0 else 0)", strip)
+        self.assertIn("setAccessoryMargin(suggestionsStrip, inset)", strip)
+        self.assertIn("setAccessoryMargin(suggestionsChipScroll, inset)", strip)
         self.assertIn("editorAccessoryDeadline = deadline", strip)
         self.assertIn("postDelayed(expiry, (deadline-android.os.SystemClock.elapsedRealtime())", strip)
         self.assertNotIn("if (recoveryKey != null) Long.MAX_VALUE", strip)
