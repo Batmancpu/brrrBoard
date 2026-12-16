@@ -68,8 +68,8 @@ public final class PredictionDiagnostics {
     }
     public static synchronized String report() {
         final StringBuilder out = new StringBuilder("--- prediction / native autofill (content-free, last ")
-                .append(LIMIT).append(" transitions) ---\n");
-        out.append("emoji_opportunities taps=").append(emojiTaps).append(" passes=").append(emojiPasses).append('\n');
+                .append(LIMIT).append(" transitions) --- emoji_opportunities taps=")
+                .append(emojiTaps).append(" passes=").append(emojiPasses).append('\n');
         for (String event : events) out.append(event).append('\n');
         return out.toString();
     }
