@@ -20,6 +20,25 @@ import android.widget.EditText;
 
 /** Test-APK-only host. All seed strings used by tests are synthetic. */
 public final class GestureFixtureActivity extends Activity {
+    private EditText nativeEditor;
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && nativeEditor != null) {
+            nativeEditor.post(() -> showEditorKeyboard(nativeEditor));
+        }
+    }
+
+    private void showEditorKeyboard(EditText editor) {
+        if (editor == null || !editor.hasWindowFocus()) return;
+        editor.requestFocus();
+        android.view.WindowInsetsController insets = editor.getWindowInsetsController();
+        if (insets != null) insets.show(android.view.WindowInsets.Type.ime());
+        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE))
+                .showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+        Log.i("GestureFixture", "native editor focused=" + editor.isFocused());
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         String mode = getIntent().getStringExtra("fixtureMode");
@@ -28,6 +47,7 @@ public final class GestureFixtureActivity extends Activity {
             return;
         }
         EditText editor = diagnosticEditor(this, mode);
+        nativeEditor = editor;
         editor.setInputType(getIntent().getIntExtra("type", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE));
         editor.setImeHintLocales(new LocaleList(Locale.US));
         editor.setContentDescription("Synthetic gesture editor");
@@ -54,7 +74,7 @@ public final class GestureFixtureActivity extends Activity {
         });
         setContentView(editor);
         editor.requestFocus();
-        editor.postDelayed(() -> ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT), 250);
+        editor.postDelayed(() -> showEditorKeyboard(editor), 250);
     }
     private android.webkit.WebView browser;
     private android.widget.TextView browserMirror;
@@ -123,6 +143,7 @@ public final class GestureFixtureActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        nativeEditor = null;
         final android.webkit.WebView live = browser;
         browser = null;
         browserMirror = null;

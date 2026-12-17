@@ -46,6 +46,7 @@ adb pull /sdcard/gesture-motion.mp4 "$out/gesture-motion.mp4"
 
 # A real app crash in the glide probe must still fail the mandatory suite, but it must
 # not prevent the other assertions from running or hide the Android crash receipt.
+adb shell am force-stop com.mangoloads.board.debug.test
 adb logcat -b main -b crash -c
 adb shell screenrecord --time-limit 60 /sdcard/gesture-glide-motion.mp4 >/dev/null 2>&1 &
 glide_rec=$!

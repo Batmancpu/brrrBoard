@@ -79,7 +79,7 @@ public final class GestureDeviceTest {
         assertTrue("Synthetic host did not launch: " + launch, launch.contains("Status: ok") &&
                 !launch.contains("Error"));
         boolean hostReady = false;
-        boolean focusedBrowser = false;
+        boolean tappedForKeyboard = false;
         for (int i = 0; i < 60; i++) {
             instrumentation.runOnMainSync(() -> {
                 MainKeyboardView v = KeyboardSwitcher.getInstance().getMainKeyboardView();
@@ -88,38 +88,52 @@ public final class GestureDeviceTest {
             });
             hostReady = isPassword ? "Synthetic edits: 0".equals(hostState()) : synthetic.equals(hostText());
             if (keyboard.get() != null && hostReady) return;
-            if ("browser".equals(fixtureMode) && hostReady && !focusedBrowser && i > 2) {
-                Point hit = browserEditorTap();
+            if (hostReady && !tappedForKeyboard && i > 3) {
+                boolean browser = "browser".equals(fixtureMode);
+                Point hit = fixtureEditorTap(browser);
                 if (hit != null) {
+                    Log.i("GestureFixture", "editor visible but IME not yet shown; focusing editor");
                     tap(hit);
-                    focusedBrowser = true;
+                    tappedForKeyboard = true;
                 }
             }
             SystemClock.sleep(250);
         }
         screenshot("fixture-readiness-failure");
+        String state = shell("dumpsys input_method");
+        for (String line : state.split("\\R")) {
+            if (line.matches("\\s*(mCurMethodId|mShowRequested|mInputShown|mIsInputViewShown|"
+                    + "mWindowVisible|mShowExplicitlyRequested|mCurFocusedWindow|mHasSurface)=.*")) {
+                Log.i("GestureFixture", "IME readiness: " + line.trim());
+            }
+        }
         fail("Fixture after successful launch: editorReady=" + hostReady + ", keyboardReady="
                 + (keyboard.get() != null));
     }
 
-    private Point browserEditorTap() {
+    private Point fixtureEditorTap(boolean browser) {
         for (AccessibilityWindowInfo w : ui.getWindows()) {
-            Point hit = browserEditorTap(w.getRoot());
+            Point hit = fixtureEditorTap(w.getRoot(), browser);
             if (hit != null) return hit;
         }
         return null;
     }
 
-    private Point browserEditorTap(AccessibilityNodeInfo node) {
+    private Point fixtureEditorTap(AccessibilityNodeInfo node, boolean browser) {
         if (node == null) return null;
-        if ("Synthetic browser surface".contentEquals(
+        String label = browser ? "Synthetic browser surface" : "Synthetic gesture editor";
+        if (label.contentEquals(
                 node.getContentDescription() == null ? "" : node.getContentDescription())) {
             android.graphics.Rect r = new android.graphics.Rect();
             node.getBoundsInScreen(r);
-            if (!r.isEmpty()) return new Point(r.centerX(), r.top + r.height() / 4);
+            if (!r.isEmpty()) {
+                // Native synthetic strings fit well before this inset; place the caret at end.
+                return browser ? new Point(r.centerX(), r.top + r.height() / 4)
+                        : new Point(r.right - Math.max(4, r.width() / 12), r.centerY());
+            }
         }
         for (int i = 0; i < node.getChildCount(); i++) {
-            Point hit = browserEditorTap(node.getChild(i));
+            Point hit = fixtureEditorTap(node.getChild(i), browser);
             if (hit != null) return hit;
         }
         return null;
