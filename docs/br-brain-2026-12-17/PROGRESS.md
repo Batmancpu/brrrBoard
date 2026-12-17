@@ -1,0 +1,29 @@
+# BR Brain execution ledger
+
+[Start here](README.md) · [Release procedure](RELEASE.md)
+
+**Initial state** · Plan supplied. Implementation requires a separate owner GO. No batch has been implemented or authorized by this documentation commit.
+
+Source and signed baseline at planning · [e891ddd](https://github.com/Batmancpu/brrrBoard/commit/e891dddcc74e375f05e1e0f7e9a18f5942f62303) · [run 50045757376](https://github.com/Batmancpu/brrrBoard/actions/runs/50045757376) · [v1.0.511](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.511). Both distribution assets were present. Recheck live evidence on resume.
+
+| Batch | State | Product SHA, run and attempt | Stable tag and variant evidence | Next action |
+|---|---|---|---|---|
+| [B1](B1.md) | Pending | — | — | Reproduce rejection and history effects |
+| [B2](B2.md) | Pending | — | — | Trace language routing and visible positions |
+| [B3](B3.md) | Pending | — | — | Verify bundled first swipe and actual contribution |
+| [B4](B4.md) | Pending | — | — | Test intent, left layout and sequence actions |
+| [B5](B5.md) | Pending | — | — | Establish transcript equality and lifecycle evidence |
+| [B6](B6.md) | Pending | — | — | Verify bounded Fix, settings and complete regression |
+
+## Recording a batch
+
+Replace each row as evidence arrives. Use Pending, Candidate, Repairing, Published partial, Verified release or Blocked. Link a concise entry below with the following information. Never enter placeholders as passes.
+
+- Parent and production SHA, reason for change and tested paths.
+- Exact run, attempt, job outcomes, tests and measured comparisons against named baseline.
+- Release URL and direct assets, size and SHA-256 per variant. Original signer, provenance and downloaded verification step outcomes.
+- Important decisions, regression and repair history, preserved behavior and limitations. Record cutoff of any unqualified risky alternative.
+- Physical, accessibility, acoustic and optional proprietary evaluations marked passed, failed or unmeasured separately. No sensitive records.
+- Exact next action, outstanding failure, next source to inspect and whether a run is active.
+
+Reconcile the ledger against actual GitHub source and release evidence after interruption. Carry forward only unfinished work. Keep the corresponding project context record concise and link here instead of duplicating long logs.

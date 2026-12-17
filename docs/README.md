@@ -4,6 +4,7 @@
 
 Start with the [main README](../README.md) for the app, install link and privacy overview. The documents below go deeper without turning the project's first GitHub screen into an engineering log.
 
+- [BR Brain implementation directive and release order](br-brain-2026-12-17/README.md) · [Progress](br-brain-2026-12-17/PROGRESS.md) · planning only until implementation GO
 - [Current Emoji, Toolbar, performance and model work plan](EMOJI_TOOLBAR_PERFORMANCE_AND_MODEL_PLAN_2026_11_21.md)
 - [22 Nov ContextLM / Parakeet Ultra quality-gate re-evaluation and one-tap Emoji geometry report](QUALITY_GATE_REEVALUATION_2026_11_22.md)
 
