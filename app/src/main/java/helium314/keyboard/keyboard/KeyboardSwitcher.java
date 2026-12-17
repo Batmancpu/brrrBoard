@@ -643,6 +643,25 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mState.onReleaseKey(code, withSliding, currentAutoCapsState, currentRecapitalizeState);
     }
 
+    public boolean beginModifierGesture(final int origin) {
+        return getVisibleKeyboardView() == mKeyboardView && mState.beginModifierGesture(origin);
+    }
+
+    public boolean hasModifierGesture() {
+        return getVisibleKeyboardView() == mKeyboardView && mState.hasModifierGesture();
+    }
+
+    public boolean startModifierDrag(final int origin, final int autoCaps,
+            @Nullable final RecapitalizeMode recapitalize) {
+        return hasModifierGesture() && mState.startModifierDrag(origin, autoCaps, recapitalize);
+    }
+
+    public void finishModifierGesture(final FunctionalModifierGesture.Outcome outcome,
+            final int autoCaps, @Nullable final RecapitalizeMode recapitalize) {
+        mState.finishModifierGesture(hasModifierGesture() ? outcome : FunctionalModifierGesture.Outcome.DISCARD,
+                autoCaps, recapitalize);
+    }
+
     public void onFinishSlidingInput(final int currentAutoCapsState,
             @Nullable final RecapitalizeMode currentRecapitalizeState) {
         if (isShowingKlipyPalettes() || isShowingEmojiPalettes() || isShowingClipboardHistory()

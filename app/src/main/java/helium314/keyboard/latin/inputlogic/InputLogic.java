@@ -678,6 +678,141 @@ public final class InputLogic {
             return verified;
         } catch (RuntimeException ignored) { clearVerifiedEdits(); return false; }
     }
+    /** A short-lived, editor-local receipt for progressive deletion. Never persisted. */
+    public final class ProgressiveDelete {
+        private final android.view.inputmethod.InputConnection connection;
+        private final long epoch, deadline;
+        private final java.util.ArrayDeque<String> removed = new java.util.ArrayDeque<>();
+        private int caret, units;
+        private String leftProof, rightProof;
+        private boolean revoked;
+        private ProgressiveDelete(android.view.inputmethod.InputConnection connection, long epoch,
+                int caret, String left, String right) {
+            this.connection=connection; this.epoch=epoch; this.caret=caret;
+            deadline=SystemClock.elapsedRealtime()+30_000L;
+            leftProof=left; rightProof=right;
+        }
+        private String tail(String text,int limit) {
+            return text.substring(Math.max(0,text.length()-limit));
+        }
+        private boolean current() {
+            return !revoked && SystemClock.elapsedRealtime()<deadline && mLatinIME.isInputViewShown()
+                    && epoch==mLatinIME.editorGeneration() && connection==mLatinIME.getCurrentInputConnection()
+                    && mLatinIME.mayUseProgressiveDelete()
+                    && !mWordComposer.isComposingWord()
+                    && mConnection.getExpectedSelectionStart()==caret && mConnection.getExpectedSelectionEnd()==caret;
+        }
+        private String[] readWindow() {
+            if (!current() || android.os.Build.VERSION.SDK_INT<31) return null;
+            try {
+                final var surrounding=connection.getSurroundingText(2304,64,
+                        android.view.inputmethod.InputConnection.GET_TEXT_WITH_STYLES);
+                if (surrounding==null || surrounding.getOffset()<0) return null;
+                final CharSequence text=surrounding.getText();
+                final int a=surrounding.getSelectionStart(), b=surrounding.getSelectionEnd();
+                if (text==null || a!=b || a<0 || a>text.length() || a>2304 || text.length()-a>64
+                        || (long)surrounding.getOffset()+a!=caret || a!=Math.min(caret,2304)) return null;
+                if (text instanceof android.text.Spanned styled &&
+                        styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
+                String left=text.subSequence(0,a).toString(), right=text.subSequence(a,text.length()).toString();
+                if (!current()) return null;
+                return new String[]{left,right};
+            } catch (RuntimeException ignored) { return null; }
+        }
+        private String[] read() {
+            final String[] live=readWindow();
+            return live!=null && live[0].equals(leftProof) && live[1].equals(rightProof) ? live : null;
+        }
+        private boolean refreshAfterMutation(String expectedOverlap) {
+            final String[] live=readWindow();
+            if (live==null || !live[0].endsWith(expectedOverlap) || !live[1].equals(rightProof)) return false;
+            leftProof=live[0];
+            return true;
+        }
+        /** -1 revokes the session, 0 is a no-op, 1 is a verified mutation. */
+        public int step(boolean restore, java.util.Locale locale) {
+            if (!current()) { revoke(); return -1; }
+            if (restore && removed.isEmpty()) return 0;
+            final String[] before=read();
+            if (before==null) { revoke(); return -1; }
+            final String left=before[0];
+            if (!restore && caret == 0) return 0;
+            if (!DeleteWordBoundary.isCaretBoundary(left, before[1], locale)) { revoke(); return -1; }
+            final String piece;
+            if (restore) piece=removed.peekLast();
+            else {
+                if (removed.size()>=64 || units>=2048) { revoke(); return -1; }
+                final int start=DeleteWordBoundary.precedingStart(left,caret==left.length(),locale);
+                if (start<0 || start>=left.length() || left.length()-start>2048-units) {
+                    revoke(); return -1;
+                }
+                piece=left.substring(start);
+            }
+            final String expected=restore ? left+piece : left.substring(0,left.length()-piece.length());
+            final int next=caret+(restore?piece.length():-piece.length());
+            if (!current() || next<0 || next<caret && restore) { revoke(); return -1; }
+            try {
+                clearCorrectionRecall();
+                clearVerifiedEdits();
+                invalidateSuggestionRequests();
+                mLatinIME.mHandler.cancelResumeSuggestions();
+                mLatinIME.mHandler.cancelUpdateSuggestionStrip();
+                mConnection.beginBatchEdit();
+                try {
+                    if (restore) mConnection.commitText(piece,1);
+                    else mConnection.deleteTextBeforeCursor(piece.length());
+                    mSpaceState=SpaceState.NONE;
+                } finally { mConnection.endBatchEdit(); }
+                caret=next;
+                // A deletion exposes additional left context, which was outside the prior window.
+                // Read the next absolute window once and verify the complete overlapping proof.
+                leftProof=tail(expected,2304);
+                if (!refreshAfterMutation(leftProof)) { revoke(); clearVerifiedEdits(); return -1; }
+                if (restore) { removed.removeLast(); units-=piece.length(); }
+                else { removed.addLast(piece); units+=piece.length(); }
+                return 1;
+            } catch (RuntimeException ignored) { revoke(); clearVerifiedEdits(); return -1; }
+        }
+        public void finish() {
+            if (read()!=null) finishContextDeleteBurst();
+            else cancelContextDeleteBurst();
+            revoke();
+            mLatinIME.requestVisiblePredictionRefresh();
+        }
+        public void revoke() {
+            revoked=true; removed.clear(); leftProof=null; rightProof=null; units=0;
+        }
+    }
+    public ProgressiveDelete beginProgressiveDelete() {
+        if (android.os.Build.VERSION.SDK_INT<31 || !mLatinIME.mayUseProgressiveDelete()) return null;
+        final var ic=mLatinIME.getCurrentInputConnection();
+        final long epoch=mLatinIME.editorGeneration();
+        if (ic==null || mConnection.hasSelection()) return null;
+        cancelContextDeleteBurst();
+        finishInput();
+        if (ic!=mLatinIME.getCurrentInputConnection() || epoch!=mLatinIME.editorGeneration()
+                || !mLatinIME.mayUseProgressiveDelete()) return null;
+        final int caret=mConnection.getExpectedSelectionStart();
+        if (caret<0 || caret!=mConnection.getExpectedSelectionEnd()) return null;
+        try {
+            final var s=ic.getSurroundingText(2304,64,android.view.inputmethod.InputConnection.GET_TEXT_WITH_STYLES);
+            if (s==null || s.getOffset()<0 || s.getSelectionStart()!=s.getSelectionEnd()
+                    || (long)s.getOffset()+s.getSelectionStart()!=caret || s.getText()==null
+                    || s.getSelectionStart()<0 || s.getSelectionStart()>s.getText().length()
+                    || s.getSelectionStart()!=Math.min(2304,caret) || s.getText().length()-s.getSelectionEnd()>64)
+                return null;
+            final CharSequence text=s.getText();
+            if (text instanceof android.text.Spanned styled &&
+                    styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
+            final ProgressiveDelete session=new ProgressiveDelete(ic,epoch,caret,
+                    text.subSequence(0,s.getSelectionStart()).toString(),
+                    text.subSequence(s.getSelectionEnd(),text.length()).toString());
+            if (!session.current()) { session.revoke(); return null; }
+            beginContextDeleteBurst();
+            return session;
+        } catch (RuntimeException ignored) { return null; }
+    }
+
     /** Explicit template insertion at a verified collapsed cursor, never a typing/learning event. */
     public boolean commitVerifiedTemplate(String text, int offset, int start, long epoch,
             android.view.inputmethod.InputConnection ic, String prefix, String suffix) {
@@ -2162,7 +2297,17 @@ public final class InputLogic {
             }
             setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
         } else {
-            final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
+            final boolean prosePunctuationSpace = (settingsValues.mAutospaceAfterPunctuation
+                || SpaceState.PHANTOM == inputTransaction.getSpaceState())
+                && helium314.keyboard.latin.brain.BrContextPolicy.isUnambiguousProseSeparator(codePoint)
+                && settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && settingsValues.mInputAttributes.mBrContext.getField()
+                    == helium314.keyboard.latin.brain.BrContextPolicy.Field.GENERAL
+                && mLatinIME.mayUseTransientCorrectionMemory(settingsValues)
+                && helium314.keyboard.latin.brain.BrContextPolicy.mayArmPunctuationSpace(
+                        mConnection.getTextBeforeCursor(96,0), codePoint);
+        final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
 
             if (swapWeakSpace && trySwapSwapperAndSpace(event, inputTransaction)) {
                 mSpaceState = SpaceState.WEAK;
@@ -2281,7 +2426,8 @@ public final class InputLogic {
             }
         } else {
             if (SpaceState.PHANTOM == inputTransaction.getSpaceState()
-                    && (settingsValues.isUsuallyFollowedBySpace(codePoint) || isInsideDoubleQuoteOrAfterDigit)) {
+                    && ((prosePunctuationSpace && settingsValues.isUsuallyFollowedBySpace(codePoint))
+                        || isInsideDoubleQuoteOrAfterDigit)) {
                 // If we are in phantom space state, and the user presses a separator, we want
                 // to
                 // stay in phantom space state so that the next keypress has a chance to add the
@@ -2305,11 +2451,7 @@ public final class InputLogic {
                 // setting phantom space state after ending a sentence with a non-word.
                 // A double quote behaves like it's usually followed by space if we're inside
                 // a double quote.
-                if (wasComposingWord
-                        && settingsValues.mAutospaceAfterPunctuation
-                        && !helium314.keyboard.latin.brain.BrContextPolicy.isLiteralContextSuffix(
-                                mConnection.getTextBeforeCursor(96, 0))
-                        && (settingsValues.isUsuallyFollowedBySpace(codePoint) || isInsideDoubleQuoteOrAfterDigit)) {
+                if (prosePunctuationSpace && settingsValues.isUsuallyFollowedBySpace(codePoint)) {
                     mSpaceState = SpaceState.PHANTOM;
                 }
             }
@@ -2715,7 +2857,9 @@ public final class InputLogic {
         // Check the setting, the typed character and the countdown. If any of the
         // conditions is
         // not fulfilled, return false.
-        if (!inputTransaction.getSettingsValues().mUseDoubleSpacePeriod
+        if (Constants.CODE_SPACE != event.getCodePoint()
+                || !isDoubleSpacePeriodCountdownActive(inputTransaction)
+                || !inputTransaction.getSettingsValues().mUseDoubleSpacePeriod
                 || !inputTransaction.getSettingsValues().mInputAttributes.mShouldInsertSpacesAutomatically
                 || inputTransaction.getSettingsValues().mInputAttributes.mIsPasswordField
                 || inputTransaction.getSettingsValues().mInputAttributes.mBrContext.getField()
@@ -2725,9 +2869,7 @@ public final class InputLogic {
                 || inputTransaction.getSettingsValues().mInputAttributes.mBrContext.getField()
                     == helium314.keyboard.latin.brain.BrContextPolicy.Field.AMBIGUOUS_URI
                 || helium314.keyboard.latin.brain.BrContextPolicy.isLiteralContextSuffix(
-                        mConnection.getTextBeforeCursor(96, 0))
-                || Constants.CODE_SPACE != event.getCodePoint()
-                || !isDoubleSpacePeriodCountdownActive(inputTransaction)) {
+                        mConnection.getTextBeforeCursor(96, 0))) {
             return false;
         }
         // We only do this when we see one space and an accepted code point before the

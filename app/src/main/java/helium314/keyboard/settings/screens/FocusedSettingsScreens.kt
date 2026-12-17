@@ -93,6 +93,7 @@ fun KeysLayoutScreen(onClickBack: () -> Unit, section: String = "legacy") {
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
         Settings.PREF_SHOW_EMOJI_DESCRIPTIONS,
         Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+        Settings.PREF_ADAPTIVE_LONGPRESS,
         Settings.PREF_SPACE_HORIZONTAL_SWIPE,
         Settings.PREF_SPACE_VERTICAL_SWIPE,
         if (Settings.readHorizontalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE || Settings.readVerticalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE) Settings.PREF_LANGUAGE_SWIPE_DISTANCE else null,

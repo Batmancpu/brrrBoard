@@ -44,7 +44,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
     private int mOriginY;
     private Key mCurrentKey;
 
-    private int mActivePointerId;
+    private int mActivePointerId = -1;
 
     protected PopupKeysKeyboardAccessibilityDelegate mAccessibilityDelegate;
 
@@ -194,6 +194,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
 
     @Override
     public void onDownEvent(final int x, final int y, final int pointerId, final long eventTime) {
+        if (mActivePointerId != -1 && mActivePointerId != pointerId) return;
         mActivePointerId = pointerId;
         mCurrentKey = detectKey(x, y);
     }
@@ -206,9 +207,16 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
         final boolean hasOldKey = (mCurrentKey != null);
         mCurrentKey = detectKey(x, y);
         if (hasOldKey && mCurrentKey == null) {
-            // A popup keys keyboard is canceled when detecting no key.
+            // A canceled selection consumes this pointer even if it re-enters later.
+            mActivePointerId = -1;
             mController.onCancelPopupKeysPanel();
         }
+    }
+
+    @Override
+    public boolean hasReleaseTarget(final int x, final int y, final int pointerId) {
+        final Key key = mActivePointerId == pointerId ? mKeyDetector.detectHitKey(x, y) : null;
+        return key != null && key.isEnabled();
     }
 
     @Override
@@ -216,12 +224,11 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
         if (mActivePointerId != pointerId) {
             return;
         }
-        // Calling {@link #detectKey(int,int,int)} here is harmless because the last move event and
-        // the following up event share the same coordinates.
+        mActivePointerId = -1; // terminal before dispatch
         mCurrentKey = detectKey(x, y);
         if (mCurrentKey != null) {
             updateReleaseKeyGraphics(mCurrentKey);
-            onKeyInput(mCurrentKey, x, y);
+            if (mCurrentKey.isEnabled()) onKeyInput(mCurrentKey, x, y);
             mCurrentKey = null;
         }
     }
@@ -277,6 +284,11 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
 
     @Override
     public void dismissPopupKeysPanel() {
+        mActivePointerId = -1;
+        if (mCurrentKey != null) {
+            updateReleaseKeyGraphics(mCurrentKey);
+            mCurrentKey = null;
+        }
         cancelLayerPresentation();
         if (!isShowingInParent()) {
             return;
@@ -318,7 +330,16 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
             onUpEvent(x, y, pointerId, eventTime);
             break;
         case MotionEvent.ACTION_MOVE:
-            onMoveEvent(x, y, pointerId, eventTime);
+            final int activeIndex = me.findPointerIndex(mActivePointerId);
+            if (activeIndex >= 0) onMoveEvent((int)me.getX(activeIndex), (int)me.getY(activeIndex), mActivePointerId, eventTime);
+            break;
+        case MotionEvent.ACTION_CANCEL:
+            mActivePointerId = -1;
+            if (mCurrentKey != null) {
+                updateReleaseKeyGraphics(mCurrentKey);
+                mCurrentKey = null;
+            }
+            mController.onCancelPopupKeysPanel();
             break;
         }
         return true;

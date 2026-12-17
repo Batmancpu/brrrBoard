@@ -69,6 +69,15 @@ class BrContextPolicyTest {
         assertFalse(BrContextPolicy.isLiteralContextSuffix("ordinary words "))
     }
 
+    @Test fun punctuationOnlyArmsWithPositiveProseEvidence() {
+        for (word in listOf("Hello", "Don't", "What?", "नमस्ते"))
+            assertTrue(word, BrContextPolicy.mayArmPunctuationSpace(word, '!'.code))
+        for (word in listOf("3", "3.14", "name@example.com", "https://host", "v1.2", "@name", "#tag", "print(x)", "C++", "file_name"))
+            assertFalse(word, BrContextPolicy.mayArmPunctuationSpace(word, ','.code))
+        assertFalse(BrContextPolicy.mayArmPunctuationSpace("example", '.'.code))
+        assertFalse(BrContextPolicy.mayArmPunctuationSpace("https", ':'.code))
+    }
+
     @Test fun proseHintsDoNotTurnMessagesIntoCredentialFields() {
         for (hint in listOf("Write a comment mentioning a username", "Ask about a tracking number", "Enter a message about your PIN", "Write a caption about a verification code")) {
             val input = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, hint = hint)

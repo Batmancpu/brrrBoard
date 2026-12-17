@@ -103,6 +103,8 @@ public final class AdaptiveTouchGeometry {
         int i=index(literal);
         if (s==null || i<0 || !s.ready(groups[i])) return literal;
         double a=rx(i,x), b=ry(i,y);
+        // A clear intentional centre tap always remains literal, even with a learned bias.
+        if (Math.abs(a) <= .30 && Math.abs(b) <= .30) return literal;
         int best=i; double cost=s.cost(groups[i],i,a,b);
         for(int j=0;j<26;j++) if(j!=i && adjacent(i,j)) {
             double u=rx(j,x),v=ry(j,y);

@@ -192,7 +192,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // true if this pointer is sliding from a modifier key and in the sliding key input mode,
     // so that further modifier keys should be ignored.
     boolean mIsInSlidingKeyInput;
-    // Captured before SYMBOL_ALPHA switches the live layout to Symbols on down.
+    // Immutable functional origin survives synchronous layout replacement on key-down.
+    private FunctionalModifierGesture mModifierGesture;
+    private KeyboardActionListener mModifierOwner;
+    private Key mModifierOriginKey;
+    private int mRawTouchX, mRawTouchY;
+    private KeyboardActionListener mAdaptivePopupOwner;
     // if not a NOT_A_CODE, the key of this code is repeating
     private int mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
 
@@ -305,7 +310,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int trackersSize = sTrackers.size();
         for (int i = 0; i < trackersSize; ++i) {
             final PointerTracker tracker = sTrackers.get(i);
-            tracker.dismissPopupKeysPanel();
+            tracker.cancelPopupSelection();
         }
     }
 
@@ -451,6 +456,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return mIsInDraggingFinger;
     }
 
+    public boolean isFunctionalModifierSlide() { return mModifierGesture != null; }
+    public Key getLongPressKey() { return mModifierGesture != null && !mModifierGesture.isDragging() ? mModifierOriginKey : mCurrentKey; }
+
     @Nullable
     public Key getKey() {
         return mCurrentKey;
@@ -458,7 +466,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     @Override
     public boolean isModifier() {
-        return mCurrentKey != null && mCurrentKey.isModifier();
+        return mModifierGesture != null ? !mModifierGesture.isDragging() : mCurrentKey != null && mCurrentKey.isModifier();
     }
 
     public Key getKeyOn(final int x, final int y) {
@@ -682,6 +690,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 final int x = (int)me.getX(index);
                 final int y = (int)me.getY(index);
                 final PointerTracker tracker = getPointerTracker(id);
+                tracker.captureRawTouch(me, index);
                 tracker.onMoveEvent(x, y, eventTime, me);
             }
             return;
@@ -689,11 +698,20 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int index = me.getActionIndex();
         final int x = (int)me.getX(index);
         final int y = (int)me.getY(index);
+        captureRawTouch(me, index);
         switch (action) {
             case MotionEvent.ACTION_DOWN -> onDownEvent(x, y, eventTime, keyDetector);
             case MotionEvent.ACTION_POINTER_DOWN -> {
-                if (!TouchpadHandler.onSecondaryPointerDown(me.getPointerId(index)))
+                if (!TouchpadHandler.onSecondaryPointerDown(me.getPointerId(index))) {
+                    for (int i=0;i<me.getPointerCount();i++) if (i!=index) {
+                        final PointerTracker other=getPointerTracker(me.getPointerId(i));
+                        if (other.mModifierGesture != null && !other.mModifierGesture.isDragging()) {
+                            other.mModifierGesture.markChord();
+                            sTimerProxy.cancelLongPressTimersOf(other);
+                        }
+                    }
                     onDownEvent(x, y, eventTime, keyDetector);
+                }
             }
             case MotionEvent.ACTION_UP -> onUpEvent(x, y, eventTime);
             case MotionEvent.ACTION_POINTER_UP -> {
@@ -704,6 +722,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    // Raw window coordinates are independent of an IME relayout during this touch.
+    private void captureRawTouch(MotionEvent event, int index) {
+        mRawTouchX = (int)(event.getRawX() - event.getX() + event.getX(index));
+        mRawTouchY = (int)(event.getRawY() - event.getY() + event.getY(index));
+    }
+
     private void onDownEvent(final int x, final int y, final long eventTime,
             final KeyDetector keyDetector) {
         setKeyDetectorInner(keyDetector);
@@ -712,9 +736,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
         // Naive up-to-down noise filter.
         final long deltaT = eventTime - mUpTime;
-        if (deltaT < sParams.mTouchNoiseThresholdTime) {
+        if (deltaT >= 0 && deltaT < sParams.mTouchNoiseThresholdTime) {
             final int distance = getDistance(x, y, mLastX, mLastY);
-            if (distance < sParams.mTouchNoiseThresholdDistance) {
+            if (distance < sParams.mTouchNoiseThresholdDistance
+                    && eventTime == mUpTime) {
                 if (DEBUG_MODE)
                     Log.w(TAG, String.format(Locale.US, "[%d] onDownEvent:"
                             + " ignore potential noise: time=%d distance=%d",
@@ -750,7 +775,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // A gesture should start only from a non-modifier key. Note that the gesture detection is
         // disabled when the key is repeating.
         mIsDetectingGesture = (mKeyboard != null) && mKeyboard.mId.isAlphabetKeyboard()
-                && key != null && !key.isModifier() && !mKeySwipeAllowed && !sInKeySwipe;
+                && key != null && !key.isModifier() && !FunctionalModifierGesture.isOrigin(key.getCode())
+                && !mKeySwipeAllowed && !sInKeySwipe;
         if (mIsDetectingGesture) {
             sGestureTrackingArmed.incrementAndGet();
             SwipeTestSession.keyboardEvent("tracking_armed", "");
@@ -769,10 +795,24 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void dismissPopupKeysPanel() {
-        if (isShowingPopupKeysPanel()) {
-            mPopupKeysPanel.dismissPopupKeysPanel();
-            mPopupKeysPanel = null;
-        }
+        final PopupKeysPanel panel = mPopupKeysPanel;
+        mAdaptivePopupOwner = null;
+        mPopupKeysPanel = null; // consume before reentrant controller callbacks
+        if (panel != null) panel.dismissPopupKeysPanel();
+    }
+
+    private void cancelPopupSelection() {
+        if (!isShowingPopupKeysPanel()) return;
+        mIsTrackingForActionDisabled = true;
+        mIsDetectingGesture = false;
+        sTimerProxy.cancelKeyTimersOf(this);
+        setReleasedKeyGraphics(mCurrentKey, true);
+        mCurrentKey = null;
+        final boolean sliding = mIsInSlidingKeyInput;
+        resetKeySelectionByDraggingFinger();
+        dismissPopupKeysPanel();
+        if (mModifierGesture != null) finishModifier(FunctionalModifierGesture.Outcome.RESTORE_SOURCE);
+        else if (sliding) callListenerOnFinishSlidingInput();
     }
 
     private void onDownEventInternal(final int x, final int y, final long eventTime) {
@@ -794,7 +834,20 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             }
             mKeyboardLayoutHasBeenChanged = false;
             mIsTrackingForActionDisabled = false;
+            mAdaptivePopupOwner = null;
             resetKeySelectionByDraggingFinger();
+            if (mModifierGesture != null) finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
+            if (key != null && key.isEnabled() && FunctionalModifierGesture.isOrigin(key.getCode())) {
+                final long token = sListener.beginModifierGesture(key.getCode());
+                if (token >= 0) {
+                    mModifierOwner = sListener;
+                    mModifierOriginKey = key;
+                    mModifierGesture = new FunctionalModifierGesture(key.getCode(), token,
+                            mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard(),
+                            Math.max(1, Math.min(sPointerStep, key.getWidth() / 4)), mRawTouchX, mRawTouchY);
+                    mIsAllowedDraggingFinger = true;
+                }
+            }
             if (key != null) {
                 // This onPress call may have changed keyboard layout. Those cases are detected at
                 // {@link #setKeyboard}. In those cases, we should update key according to the new
@@ -805,10 +858,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     keyboardChangeOccupiedHeightDifference = 0;
                     CoordinateUtils.set(mDownCoordinates, x, y + yOffset);
                     key = onDownKey(x, y + yOffset, eventTime);
+                    // Physical movement is measured in raw coordinates, not this rebased geometry.
                 }
 
-                startRepeatKey(key);
-                startLongPressTimer(key);
+                if (mModifierGesture == null) startRepeatKey(key);
+                startLongPressTimer(mModifierGesture != null ? mModifierOriginKey : key);
                 setPressedKeyGraphics(key, eventTime);
                 mStartX = x;
                 mStartY = y;
@@ -891,7 +945,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
-        if (sGestureEnabler.shouldHandleGesture() && me != null) {
+        if (mModifierGesture == null && mIsDetectingGesture && sGestureEnabler.shouldHandleGesture() && me != null) {
             // Add historical points to gesture path.
             final int pointerIndex = me.findPointerIndex(mPointerId);
             final int historicalSize = me.getHistorySize();
@@ -906,11 +960,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (isShowingPopupKeysPanel()) {
             final int translatedX = mPopupKeysPanel.translateX(x);
             final int translatedY = mPopupKeysPanel.translateY(y);
+            final KeyboardActionListener popupOwner = mAdaptivePopupOwner;
             mPopupKeysPanel.onMoveEvent(translatedX, translatedY, mPointerId, eventTime);
+            if (!isShowingPopupKeysPanel() && popupOwner != null && popupOwner == sListener)
+                popupOwner.onAdaptivePopupOutcome(false);
             onMoveKey(x, y);
-            if (mIsInSlidingKeyInput) {
+            if (mModifierGesture == null && mIsInSlidingKeyInput)
                 sDrawingProxy.showSlidingKeyInputPreview(this);
-            }
+            return;
+        }
+        if (mModifierGesture != null) {
+            moveModifier(x, y, eventTime);
             return;
         }
         onMoveEventInternal(x, y, eventTime);
@@ -947,7 +1007,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     lastX, lastY, Constants.printableCode(oldKey.getCode()),
                     x, y, Constants.printableCode(key.getCode())));
         }
-        onUpEventInternal(x, y, eventTime, false);
+        onUpEventInternal(x, y, eventTime, false, false);
         onDownEventInternal(x, y, eventTime);
     }
 
@@ -1064,8 +1124,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     sTimerProxy.cancelKeyTimersOf(this);
                     mInHorizontalSwipe = true;
                 }
-                mStartX += steps * sPointerStep;
-                sListener.onMoveDeletePointer(steps);
+                // Retain only unprocessed distance, not a queue of editor operations.
+                final int bounded = Math.max(-2, Math.min(2, steps));
+                mStartX += bounded * sPointerStep;
+                sListener.onMoveDeletePointer(bounded);
             }
         }
     }
@@ -1106,9 +1168,139 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 dragFingerOutFromOldKey(oldKey, x, y);
             }
         }
-        if (mIsInSlidingKeyInput) {
-            sDrawingProxy.showSlidingKeyInputPreview(this);
+        if (mIsInSlidingKeyInput) sDrawingProxy.showSlidingKeyInputPreview(this);
+    }
+
+    private boolean modifierOwnerCurrent() {
+        return mModifierGesture != null && mModifierOwner == sListener
+                && sListener.isModifierGestureCurrent(mModifierGesture.token);
+    }
+
+    private void finishModifier(final FunctionalModifierGesture.Outcome outcome) {
+        final FunctionalModifierGesture gesture = mModifierGesture;
+        final KeyboardActionListener owner = mModifierOwner;
+        mModifierGesture = null;
+        mModifierOwner = null;
+        mModifierOriginKey = null;
+        if (gesture != null && owner != null) owner.finishModifierGesture(gesture.token,
+                owner == sListener ? outcome : FunctionalModifierGesture.Outcome.DISCARD);
+    }
+
+    /** Functional drags use live geometry, not the word-gesture arbiter or cached UP target. */
+    private void moveModifier(final int x, final int y, final long eventTime) {
+        final FunctionalModifierGesture gesture = mModifierGesture;
+        if (!modifierOwnerCurrent()) {
+            cancelTrackingForAction();
+            return;
         }
+        gesture.updateTravel(mRawTouchX, mRawTouchY);
+        Key hit = onMoveKey(x, y);
+        int hitY = y;
+        if (!gesture.isDragging()) {
+            if (gesture.isChorded() || getActivePointerTrackerCount() > 1) return;
+            if (!gesture.hasTravelled() || (hit == mCurrentKey &&
+                    (hit == null || hit.getCode() != Constants.CODE_SPACE))) return;
+            sTimerProxy.cancelKeyTimersOf(this);
+            setReleasedKeyGraphics(mCurrentKey, true);
+            mCurrentKey = null;
+            mKeyboardLayoutHasBeenChanged = false;
+            if (!sListener.startModifierDrag(gesture.token, gesture.origin)) {
+                cancelTrackingForAction();
+                return;
+            }
+            gesture.startDrag();
+            mIsInDraggingFinger = true;
+            mIsInSlidingKeyInput = true;
+            if (mKeyboardLayoutHasBeenChanged) {
+                hitY += keyboardChangeOccupiedHeightDifference;
+                keyboardChangeOccupiedHeightDifference = 0;
+                mKeyboardLayoutHasBeenChanged = false;
+            }
+            hit = onMoveKey(x, hitY);
+        }
+        if (hit == mCurrentKey) return;
+        sTimerProxy.cancelKeyTimersOf(this);
+        setReleasedKeyGraphics(mCurrentKey, true);
+        onMoveToNewKey(hit, x, hitY);
+        if (hit != null) {
+            // Space and other functional controls are visual targets only. No synthetic press,
+            // cursor/picker activation, repeat, prediction or text event is delivered for them.
+            if (hit.isEnabled() && FunctionalModifierGesture.isTextTarget(hit.getCode())) {
+                sListener.onPressKey(hit.getCode(), 0, true, HapticEvent.GESTURE_MOVE);
+                startLongPressTimer(hit);
+            }
+            setPressedKeyGraphics(hit, eventTime);
+        }
+    }
+
+    private boolean finishFunctionalPointer(final int x, final int y, final long eventTime,
+            final boolean realUp, final boolean physicalUp) {
+        final FunctionalModifierGesture gesture = mModifierGesture;
+        if (gesture == null) return false;
+        // A normal non-drag chord retains the established queue/phantom-up semantics.
+        if (!realUp && !gesture.isDragging() && !mIsTrackingForActionDisabled
+                && getActivePointerTrackerCount() > 1) {
+            final Key origin = mModifierOriginKey;
+            finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
+            sTimerProxy.cancelKeyTimersOf(this);
+            setReleasedKeyGraphics(mCurrentKey, true);
+            mCurrentKey = null;
+            if (origin != null) callListenerOnRelease(origin, origin.getCode(), false);
+            return true;
+        }
+        if (realUp && !mIsTrackingForActionDisabled && modifierOwnerCurrent()
+                && !isShowingPopupKeysPanel()) moveModifier(x, y, eventTime);
+        if (mModifierGesture != gesture) return true;
+        final boolean current = modifierOwnerCurrent() && !mIsTrackingForActionDisabled;
+        if (realUp && current && !gesture.isDragging() && !gesture.shouldOpenNumpad()
+                && !isShowingPopupKeysPanel()) {
+            // A mode press can replace the layout under this pointer. The key now at
+            // the same coordinates is not the key that was pressed.
+            final Key origin = mModifierOriginKey;
+            finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
+            if (origin != null) {
+                sTimerProxy.cancelKeyTimersOf(this);
+                setReleasedKeyGraphics(mCurrentKey, true);
+                mCurrentKey = null;
+                callListenerOnCodeInput(origin, origin.getCode(), x, y, eventTime, false, false);
+                callListenerOnRelease(origin, origin.getCode(), false);
+            }
+            return true;
+        }
+        sTimerProxy.cancelKeyTimersOf(this);
+        final Key previous = mCurrentKey;
+        mCurrentKey = null;
+        setReleasedKeyGraphics(previous, true);
+        mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
+        mIsDetectingGesture = false;
+        resetKeySelectionByDraggingFinger();
+        if (isShowingPopupKeysPanel()) {
+            final PopupKeysPanel panel = mPopupKeysPanel;
+            final int px = panel.translateX(x), py = panel.translateY(y);
+            final boolean commit = realUp && current && panel.hasReleaseTarget(px, py, mPointerId);
+            mPopupKeysPanel = null;
+            if (commit) panel.onUpEvent(px, py, mPointerId, eventTime);
+            panel.dismissPopupKeysPanel();
+            finishModifier(commit ? FunctionalModifierGesture.Outcome.COMMIT : FunctionalModifierGesture.Outcome.RESTORE_SOURCE);
+            return true;
+        }
+        if (realUp && current && gesture.shouldOpenNumpad()) {
+            finishModifier(FunctionalModifierGesture.Outcome.KEEP_DESTINATION);
+            sListener.toggleNumpad(false, true);
+            return true;
+        }
+        final Key hit = realUp && current ? previous : null;
+        final FunctionalModifierGesture.Outcome outcome = gesture.releaseOutcome(realUp,
+                current, hit != null && hit.isEnabled(), hit == null ? Constants.NOT_A_CODE : hit.getCode());
+        if (outcome == FunctionalModifierGesture.Outcome.COMMIT && gesture.isDragging()) {
+            // A functional drag chooses the visible enabled target, never its typing-state alt code.
+            if (hit.getCode() == KeyCode.MULTIPLE_CODE_POINTS) sListener.onTextInput(hit.getOutputText());
+            else sListener.onCodeInput(hit.getCode(), mKeyX, mKeyY, false);
+            callListenerOnRelease(hit, hit.getCode(), false);
+        }
+        finishModifier(outcome == FunctionalModifierGesture.Outcome.COMMIT && !gesture.isDragging()
+                ? FunctionalModifierGesture.Outcome.RESTORE_SOURCE : outcome);
+        return true;
     }
 
     private void onUpEvent(final int x, final int y, final long eventTime) {
@@ -1120,7 +1312,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
         sTimerProxy.cancelUpdateBatchInputTimer(this);
         if (!sInGesture) {
-            if (mCurrentKey != null && mCurrentKey.isModifier()) {
+            if (isModifier()) {
                 // Before processing an up event of modifier key, all pointers already being
                 // tracked should be released.
                 sPointerTrackerQueue.releaseAllPointersExcept(this, eventTime);
@@ -1128,8 +1320,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 sPointerTrackerQueue.releaseAllPointersOlderThan(this, eventTime);
             }
         }
-        onUpEventInternal(x, y, eventTime, getActivePointerTrackerCount() == 1);
+        onUpEventInternal(x, y, eventTime, getActivePointerTrackerCount() == 1, true);
         sPointerTrackerQueue.remove(this);
+        mUpTime = eventTime;
     }
 
     // Let this pointer tracker know that one of newer-than-this pointer trackers got an up event.
@@ -1140,11 +1333,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (DEBUG_EVENT) {
             printTouchEvent("onPhntEvent:", mLastX, mLastY, eventTime);
         }
-        onUpEventInternal(mLastX, mLastY, eventTime, false);
+        onUpEventInternal(mLastX, mLastY, eventTime, false, false);
         cancelTrackingForAction();
     }
 
-    private void onUpEventInternal(final int x, final int y, final long eventTime, final boolean physicalUp) {
+    private void onUpEventInternal(final int x, final int y, final long eventTime, final boolean physicalUp,
+            final boolean realUp) {
+        if (finishFunctionalPointer(x, y, eventTime, realUp, physicalUp)) return;
         sTimerProxy.cancelKeyTimersOf(this);
         final boolean isInDraggingFinger = mIsInDraggingFinger;
         final boolean isInSlidingKeyInput = mIsInSlidingKeyInput;
@@ -1158,7 +1353,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         setReleasedKeyGraphics(currentKey, true);
 
         if (mInHorizontalSwipe && currentKey != null && currentKey.getCode() == KeyCode.DELETE) {
-            if (physicalUp && !mIsTrackingForActionDisabled) sListener.onUpWithDeletePointerActive();
+            if (realUp && !mIsTrackingForActionDisabled) sListener.onUpWithDeletePointerActive();
             else sListener.onCancelDeletePointer();
             // A delete swipe consumes the release even if its preview was canceled.
             mInHorizontalSwipe = false;
@@ -1170,11 +1365,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
 
         if (isShowingPopupKeysPanel()) {
-            if (!mIsTrackingForActionDisabled) {
+            if (realUp && !mIsTrackingForActionDisabled) {
                 final int translatedX = mPopupKeysPanel.translateX(x);
                 final int translatedY = mPopupKeysPanel.translateY(y);
+                if (mAdaptivePopupOwner == sListener)
+                    sListener.onAdaptivePopupOutcome(mPopupKeysPanel.hasReleaseTarget(translatedX, translatedY, mPointerId));
                 mPopupKeysPanel.onUpEvent(translatedX, translatedY, mPointerId, eventTime);
             }
+            mAdaptivePopupOwner = null;
             dismissPopupKeysPanel();
             if (isInSlidingKeyInput)
                 callListenerOnFinishSlidingInput();
@@ -1223,10 +1421,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
     @Override
     public void cancelTrackingForAction() {
-        if (isShowingPopupKeysPanel()) {
-            return;
-        }
+        if (isShowingPopupKeysPanel()) cancelPopupSelection();
         mIsTrackingForActionDisabled = true;
+        if (mModifierGesture != null) {
+            sTimerProxy.cancelKeyTimersOf(this);
+            resetKeySelectionByDraggingFinger();
+            finishModifier(FunctionalModifierGesture.Outcome.RESTORE_SOURCE);
+        }
     }
 
     public boolean isInOperation() {
@@ -1238,7 +1439,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (isShowingPopupKeysPanel()) {
             return;
         }
-        final Key key = getKey();
+        if (mIsTrackingForActionDisabled) return;
+        final FunctionalModifierGesture gesture = mModifierGesture;
+        if (gesture != null && !gesture.isDragging() && FunctionalModifierGesture.isModeKey(gesture.origin)) {
+            // A stationary alphabet 123 hold arms the enlarged numpad. Motion, including
+            // motion after the timeout, permanently disarms it for this physical touch.
+            if (modifierOwnerCurrent() && gesture.armNumpad()) sListener.onLongPressKey(gesture.origin);
+            return;
+        }
+        final Key key = gesture != null && !gesture.isDragging() ? mModifierOriginKey : getKey();
         if (key == null) {
             return;
         }
@@ -1288,6 +1497,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int translatedY = popupKeysPanel.translateY(mLastY);
         popupKeysPanel.onDownEvent(translatedX, translatedY, mPointerId, SystemClock.uptimeMillis());
         mPopupKeysPanel = popupKeysPanel;
+        if (mModifierGesture == null && !mIsInDraggingFinger && getActivePointerTrackerCount() == 1
+                && mKeyboard.mId.isAlphabetKeyboard() && Character.isLetter(code) && Settings.getValues().mAdaptiveLongpress)
+            mAdaptivePopupOwner = sListener;
         if (mKeySwipeAllowed) {
             mKeySwipeAllowed = false;
             sInKeySwipe = false;
@@ -1295,6 +1507,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void cancelKeyTracking() {
+        // Immediate single-alternative shortcuts are already terminal actions, not cancelable panels.
+        if (mModifierGesture != null) finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
         resetKeySelectionByDraggingFinger();
         cancelTrackingForAction();
         setReleasedKeyGraphics(mCurrentKey, true);
@@ -1380,8 +1594,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // We always need to start the long press timer if the key has its popup keys regardless of
         // whether or not we are in the dragging finger mode.
         if (mIsInDraggingFinger && key.getPopupKeys() == null) return;
+        if (mModifierGesture != null && mModifierGesture.isDragging()
+                && !FunctionalModifierGesture.isTextTarget(key.getCode())) return;
 
-        final int delay = getLongPressTimeout(key.getCode());
+        int delay = getLongPressTimeout(key.getCode());
+        if (mModifierGesture == null && !mIsInDraggingFinger && getActivePointerTrackerCount() == 1
+                && mKeyboard.mId.isAlphabetKeyboard() && Character.isLetter(key.getCode())
+                && key.getPopupKeys() != null && Settings.getValues().mAdaptiveLongpress)
+            delay = sListener.adaptivePopupTimeout(delay);
         if (delay <= 0) return;
         sTimerProxy.startLongPressTimerOf(this, delay);
     }

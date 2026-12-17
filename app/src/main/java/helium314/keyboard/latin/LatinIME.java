@@ -2699,6 +2699,7 @@ public class LatinIME extends InputMethodService implements
             else mInputLogic.clearNativeSelectionReceipt();
         }
         if (userSelectionChanged) {
+            mKeyboardActionListener.onCancelDeletePointer();
             cancelBackspacePresentation();
             BrContextLmExperiment.clearContextCache();
             // we don't want to update a manually set shift state if selection changed
@@ -3716,6 +3717,13 @@ public class LatinIME extends InputMethodService implements
                 && !helium314.keyboard.latin.brain.SmartPastePolicy.isOtpEditor(editor)
                 && !isCredentialShortcutEditor(editor)
                 && !AppProfileStore.get(this,editor.packageName).getPrivateMode();
+    }
+
+    /** Progressive edit recovery is unavailable while another surface owns editor mutations. */
+    public boolean mayUseProgressiveDelete() {
+        return isInputViewShown() && mayUseContextualEditing() && !mInlineProviderViewActive
+                && mPendingInlineSuggestions == null && !mOfflineDictation.isForegroundActive()
+                && !mSuggestionOrigin.isBoardActive();
     }
 
     /** Additional learning/recall must never bypass the protected editor policy. */

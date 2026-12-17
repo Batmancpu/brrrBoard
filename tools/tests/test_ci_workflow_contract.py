@@ -11,31 +11,37 @@ RELEASE = WORKFLOWS / "obtainium-release.yml"
 class CiWorkflowContractTest(unittest.TestCase):
     def setUp(self):
         self.text = RELEASE.read_text()
-        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|build|publish|build_universal|publish_universal):\n(.*?)(?=^  (?:preflight|verify|build|publish|build_universal|publish_universal):\n|\Z)", self.text))
+        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|build|publish|build_universal|publish_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|build|publish|build_universal|publish_universal):\n|\Z)", self.text))
 
     def test_single_entrypoint(self):
         self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, {RELEASE.name})
-        self.assertEqual(set(self.jobs), {"preflight", "verify", "build", "publish", "build_universal", "publish_universal"})
-        for obsolete in ("assembleDebug", "Waiting for exact-commit debug CI", "actions/runs?per_page"):
+        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "build", "publish", "build_universal", "publish_universal"})
+        for obsolete in ( "Waiting for exact-commit debug CI", "actions/runs?per_page"):
             self.assertNotIn(obsolete, self.text)
 
     def test_main_and_exact_source_parallel_required_jobs(self):
         self.assertIn("branches: [main]", self.text)
-        for name in ("preflight", "verify", "build", "publish"):
+        for name in ("preflight", "verify", "emulator", "build", "publish"):
             self.assertIn("ref: ${{ github.sha }}", self.jobs[name])
             self.assertIn("git rev-parse HEAD", self.jobs[name])
         self.assertIn("steps: *variant_build_steps", self.jobs["build_universal"])
         self.assertIn("steps: *variant_publish_steps", self.jobs["publish_universal"])
-        for name in ("verify", "build", "build_universal"):
+        for name in ("verify", "emulator", "build", "build_universal"):
             self.assertIn("needs: preflight", self.jobs[name])
         publish = self.jobs["publish"]
-        for needle in ("needs: [preflight, verify, build]", "github.ref == 'refs/heads/main'", "needs.verify.result == 'success'", "needs.build.result == 'success'"):
+        for needle in ("needs: [preflight, verify, emulator, build]", "github.ref == 'refs/heads/main'", "needs.verify.result == 'success'", "needs.build.result == 'success'"):
             self.assertIn(needle, publish)
 
         secondary = self.jobs["publish_universal"]
-        self.assertIn("needs: [preflight, verify, build_universal]", secondary)
+        self.assertIn("needs: [preflight, verify, emulator, build_universal]", secondary)
         self.assertIn("needs.build_universal.result == 'success'", secondary)
         self.assertNotIn("needs.build.result", secondary)
+        for job in (publish, secondary):
+            self.assertIn("needs.emulator.result == 'success'", job)
+            self.assertIn("needs.preflight.outputs.publication_held == 'false'", job)
+        self.assertIn("tools/release-review-hold.txt", self.jobs["preflight"])
+        self.assertIn("run-gesture-emulator.sh", self.jobs["emulator"])
+        self.assertIn("api-level: 35", self.jobs["emulator"])
         self.assertNotIn("build_universal", publish)
         self.assertIn("APK_VARIANT: arm64-v8a", self.jobs["build"])
         self.assertIn("APK_VARIANT: universal", self.jobs["build_universal"])
@@ -74,7 +80,7 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertIn("needs.build.outputs.artifact_name", publish)
         self.assertIn("needs.build.outputs.attempt", publish)
         self.assertLess(publish.index("ci_release_artifact.py verify"), publish.index("OBTAINIUM_KEYSTORE_BASE64"))
-        for name in ("preflight", "verify", "build", "build_universal"):
+        for name in ("preflight", "verify", "emulator", "build", "build_universal"):
             self.assertNotIn("OBTAINIUM_KEYSTORE", self.jobs[name])
             self.assertNotIn("contents: write", self.jobs[name])
         for needle in ("contents: write", "keystore_cert", "apksigner", "zipalign"):

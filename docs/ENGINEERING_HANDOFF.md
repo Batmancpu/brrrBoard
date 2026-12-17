@@ -1,3 +1,7 @@
+# Current gesture verification candidate
+
+[Verification checkpoint](GESTURE_VERIFICATION_CANDIDATE_20261217.md) supersedes the archived candidate status but does not supersede its historical evidence. Signing remains held until evidence is complete.
+
 # Current gesture recovery
 
 See [the unverified candidate checkpoint](GESTURE_REFINEMENT_RECOVERY_20261217.md) and its adjacent patch. Android verification and production publication remain outstanding.

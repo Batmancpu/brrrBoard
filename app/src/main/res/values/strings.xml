@@ -809,6 +809,8 @@ language, hence "No language". -->
     <!-- Title of the setting for keypress sound volume -->
     <string name="prefs_keypress_sound_volume_settings">Keypress sound volume</string>
     <!-- Title of the setting for key long press delay -->
+    <string name="prefs_adaptive_longpress">Adaptive long press</string>
+    <string name="prefs_adaptive_longpress_summary">Adjust popup timing locally during eligible typing. A manually set delay or accessibility setting takes priority.</string>
     <string name="prefs_key_longpress_timeout_settings">Key long press delay</string>
     <!-- Title of the setting for overriding Android SDK level for showing emojis -->
     <string name="prefs_key_emoji_max_sdk">Override Emoji version</string>

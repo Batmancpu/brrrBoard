@@ -26,6 +26,8 @@ public interface KeyboardActionListener {
     void onPressKey(int primaryCode, int repeatCount, boolean isSinglePointer, HapticEvent hapticEvent);
 
     void onLongPressKey(int primaryCode);
+    default int adaptivePopupTimeout(int baseline) { return baseline; }
+    default void onAdaptivePopupOutcome(boolean selected) {}
 
     /** Only a live host typing listener can issue a session token for the optional Edit key. */
     default long editingGestureSession() { return -1L; }
@@ -104,6 +106,12 @@ public interface KeyboardActionListener {
      * Called when user finished sliding key input.
      */
     void onFinishSlidingInput();
+
+    /** Host-only functional gestures; borrowed keyboards retain their established routing. */
+    default long beginModifierGesture(int origin) { return -1L; }
+    default boolean isModifierGestureCurrent(long token) { return false; }
+    default boolean startModifierDrag(long token, int origin) { return false; }
+    default void finishModifierGesture(long token, FunctionalModifierGesture.Outcome outcome) {}
 
     /**
      * Send a non-"code input" custom request to the listener.

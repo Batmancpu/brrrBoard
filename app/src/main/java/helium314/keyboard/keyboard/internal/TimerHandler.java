@@ -99,7 +99,7 @@ public final class TimerHandler extends LeakGuardHandlerWrapper<DrawingProxy>
 
     @Override
     public void startLongPressTimerOf(@NonNull final PointerTracker tracker, final int delay) {
-        final Key key = tracker.getKey();
+        final Key key = tracker.getLongPressKey();
         if (key == null) {
             return;
         }

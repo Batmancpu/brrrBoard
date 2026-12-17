@@ -73,12 +73,39 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     override fun onPressKey(primaryCode: Int, repeatCount: Int, isSinglePointer: Boolean, hapticEvent: HapticEvent) {
         if (TouchpadHandler.isTouchpadModeRequested()) return
-        if(primaryCode==KeyCode.DELETE) inputLogic.beginContextDeleteBurst()
-        else inputLogic.cancelContextDeleteBurst()
+        if(primaryCode==KeyCode.DELETE && repeatCount == 0) {
+            onCancelDeletePointer()
+            deleteBlocked = false
+            inputLogic.beginContextDeleteBurst()
+        }
+        else if (primaryCode != KeyCode.DELETE) {
+            if (deleteSession != null) onCancelDeletePointer()
+            inputLogic.cancelContextDeleteBurst()
+        }
         metaOnPressKey(primaryCode)
         keyboardSwitcher.onPressKey(primaryCode, isSinglePointer, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
         // we need to use LatinIME for handling of key-down audio and haptics
         latinIME.hapticAndAudioFeedback(primaryCode, repeatCount, hapticEvent)
+    }
+
+    private val holdTiming = helium314.keyboard.keyboard.internal.AdaptiveLongPressPolicy()
+    private var holdEpoch = -1L
+    private fun adaptiveHoldEligible(): Boolean = settings.current.mAdaptiveLongpress &&
+        !helium314.keyboard.accessibility.AccessibilityUtils.instance.isAccessibilityEnabled &&
+        latinIME.mayUseProgressiveDelete() && keyboardSwitcher.visibleKeyboardView === keyboardSwitcher.mainKeyboardView
+
+    override fun adaptivePopupTimeout(baseline: Int): Int {
+        val epoch = latinIME.editorGeneration()
+        if (holdEpoch != epoch || !adaptiveHoldEligible()) {
+            holdTiming.clear()
+            holdEpoch = epoch
+        }
+        return holdTiming.timeout(baseline, adaptiveHoldEligible())
+    }
+
+    override fun onAdaptivePopupOutcome(selected: Boolean) {
+        if (holdEpoch == latinIME.editorGeneration() && adaptiveHoldEligible()) holdTiming.observe(selected)
+        else holdTiming.clear()
     }
 
     override fun onLongPressKey(primaryCode: Int) {
@@ -105,6 +132,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onKeyDown(keyCode: Int, keyEvent: KeyEvent): Boolean {
+        if (deleteSession != null) onCancelDeletePointer()
         emojiAltPhysicalKeyDetector.onKeyDown(keyEvent)
         if (!ProductionFlags.IS_HARDWARE_KEYBOARD_SUPPORTED)
             return false
@@ -143,6 +171,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        if (deleteSession != null) onCancelDeletePointer()
         // A second finger must not type an arbitrary key into the editor while
         // the first finger is steering the caret across the blank trackpad.
         if (TouchpadHandler.isTouchpadModeRequested() && primaryCode != KeyCode.ARROW_LEFT &&
@@ -173,6 +202,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onTextInput(text: String?) {
+        if (deleteSession != null) onCancelDeletePointer()
         if (!TouchpadHandler.isTouchpadModeRequested()) latinIME.onTextInput(text)
     }
 
@@ -187,11 +217,45 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     // User released a finger outside any key
     override fun onCancelInput() {
         inputLogic.cancelContextDeleteBurst()
-        if (deleteAnchor >= 0) onCancelDeletePointer()
+        onCancelDeletePointer()
     }
 
     override fun onFinishSlidingInput() =
         keyboardSwitcher.onFinishSlidingInput(latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+
+    private var modifierSequence = 0L
+    private var modifierToken = -1L
+    private var modifierEditorEpoch = -1L
+    private var modifierConnection: InputConnection? = null
+
+    override fun beginModifierGesture(origin: Int): Long {
+        val ic = latinIME.currentInputConnection ?: return -1L
+        if (!latinIME.isInputViewShown || TouchpadHandler.isTouchpadModeRequested() ||
+            keyboardSwitcher.visibleKeyboardView !== keyboardSwitcher.mainKeyboardView) return -1L
+        if (modifierToken >= 0) finishModifierGesture(modifierToken, FunctionalModifierGesture.Outcome.DISCARD)
+        if (!keyboardSwitcher.beginModifierGesture(origin)) return -1L
+        modifierToken = ++modifierSequence
+        modifierEditorEpoch = latinIME.editorGeneration()
+        modifierConnection = ic
+        return modifierToken
+    }
+
+    override fun isModifierGestureCurrent(token: Long): Boolean = token >= 0 && token == modifierToken &&
+        modifierEditorEpoch == latinIME.editorGeneration() && modifierConnection === latinIME.currentInputConnection &&
+        latinIME.isInputViewShown && keyboardSwitcher.hasModifierGesture() && !TouchpadHandler.isTouchpadModeRequested()
+
+    override fun startModifierDrag(token: Long, origin: Int): Boolean = isModifierGestureCurrent(token) &&
+        keyboardSwitcher.startModifierDrag(origin, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+
+    override fun finishModifierGesture(token: Long, outcome: FunctionalModifierGesture.Outcome) {
+        if (token != modifierToken || token < 0) return
+        val valid = isModifierGestureCurrent(token)
+        modifierToken = -1L
+        modifierEditorEpoch = -1L
+        modifierConnection = null
+        keyboardSwitcher.finishModifierGesture(if (valid) outcome else FunctionalModifierGesture.Outcome.DISCARD,
+            latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+    }
 
     override fun onCustomRequest(requestCode: Int): Boolean {
         if (requestCode == Constants.CUSTOM_CODE_SHOW_INPUT_METHOD_PICKER) {
@@ -404,95 +468,49 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         return true
     }
 
-    // Own only the preview created by this gesture. Text proof is held only in eligible editors.
-    private var deleteAnchor = -1
-    private var deleteHead = -1
-    private var deleteEpoch = -1L
-    private var deleteConnection: InputConnection? = null
-    private var deleteStarted = 0L
-    private var deleteProof: String? = null
-    private var deleteCanJournal = false
+    // The transaction and text proof belong to InputLogic. This listener owns only the touch lifetime.
+    private var deleteSession: InputLogic.ProgressiveDelete? = null
+    private var deleteBlocked = false
     private val deleteTimeout = Runnable { onCancelDeletePointer() }
 
-    private fun deleteOwnerValid(): Boolean = deleteAnchor >= 0 &&
-        deleteConnection === latinIME.currentInputConnection && deleteEpoch == latinIME.editorGeneration() &&
-        connection.expectedSelectionStart == deleteHead && connection.expectedSelectionEnd == deleteAnchor
-
     override fun onMoveDeletePointer(steps: Int) {
-        if (steps == 0) return
-        if (deleteAnchor < 0) {
-            if (steps > 0 || connection.hasSelection()) return
-            inputLogic.finishInput()
-            val ic = latinIME.currentInputConnection ?: return
-            val anchor = connection.expectedSelectionEnd
-            if (anchor < 0 || connection.expectedSelectionStart != anchor) return
-            deleteAnchor = anchor; deleteHead = anchor
-            deleteEpoch = latinIME.editorGeneration(); deleteConnection = ic
-            deleteStarted = SystemClock.elapsedRealtime()
-            deleteCanJournal = latinIME.mayUseTransientCorrectionMemory(settings.current)
+        if (steps == 0 || deleteBlocked) return
+        if (deleteSession == null) {
+            if (steps > 0 || !latinIME.isInputViewShown ||
+                !latinIME.mayUseProgressiveDelete() ||
+                TouchpadHandler.isTouchpadModeRequested() ||
+                keyboardSwitcher.visibleKeyboardView !== keyboardSwitcher.mainKeyboardView) return
+            deleteSession = inputLogic.beginProgressiveDelete()
+            if (deleteSession == null) { deleteBlocked = true; return }
             latinIME.mHandler.postDelayed(deleteTimeout, 30_000)
         }
-        if (!deleteOwnerValid() || SystemClock.elapsedRealtime() - deleteStarted >= 30_000) {
-            onCancelDeletePointer()
-            return
-        }
-        val bounded = steps.coerceIn(-128, 128)
-        val text = if (bounded > 0) connection.getSelectedText(0)
-            else connection.getTextBeforeCursor(-bounded * 4, 0)
-        if (text == null) return
-        val actual = moveStepsToCharCount(text, bounded)
-        val next = deleteHead + actual
-        // Do not clamp through a grapheme boundary; ignore oversized moves.
-        if (next < (deleteAnchor - 2048).coerceAtLeast(0) || next > deleteAnchor || next == deleteHead) return
-        if (connection.setSelection(next, deleteAnchor)) {
-            deleteHead = next
-            if (deleteCanJournal) {
-                if (!latinIME.mayUseTransientCorrectionMemory(settings.current)) { onCancelDeletePointer(); return }
-                deleteProof = if (next == deleteAnchor) "" else runCatching { deleteConnection?.getSelectedText(0)?.toString() }.getOrNull()
-                if (deleteProof?.length != deleteAnchor - next) { onCancelDeletePointer(); return }
+        val session = deleteSession ?: return
+        // Bound synchronous host calls per move. No speculative retry after a failed readback.
+        var changed = false
+        repeat(abs(steps.toLong()).coerceAtMost(2).toInt()) {
+            when (session.step(steps > 0, settings.current.mLocale)) {
+                -1 -> { onCancelDeletePointer(); return }
+                1 -> changed = true
             }
-            gestureMoveBackHaptics()
-        } else onCancelDeletePointer()
-    }
-
-    private fun clearDeletePreview() {
-        latinIME.mHandler.removeCallbacks(deleteTimeout)
-        deleteAnchor = -1; deleteHead = -1; deleteEpoch = -1L; deleteConnection = null
-        deleteProof = null; deleteCanJournal = false
+        }
+        if (changed) performHapticFeedback(HapticEvent.GESTURE_MOVE)
     }
 
     override fun onCancelDeletePointer() {
+        latinIME.mHandler.removeCallbacks(deleteTimeout)
+        deleteSession?.revoke()
+        deleteSession = null
+        deleteBlocked = true
         inputLogic.cancelContextDeleteBurst()
-        if (deleteOwnerValid()) connection.setSelection(deleteAnchor, deleteAnchor)
-        clearDeletePreview()
     }
 
     override fun onUpWithDeletePointerActive() {
-        if (!deleteOwnerValid() || deleteHead == deleteAnchor || SystemClock.elapsedRealtime() - deleteStarted >= 30_000) {
-            onCancelDeletePointer()
-            return
-        }
-        if (deleteCanJournal) {
-            val proof = deleteProof
-            val ic = deleteConnection
-            if (proof == null || ic == null || !latinIME.mayUseTransientCorrectionMemory(settings.current) ||
-                proof != runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()) {
-                onCancelDeletePointer()
-                return
-            }
-            val start = deleteHead; val end = deleteAnchor; val epoch = deleteEpoch
-            clearDeletePreview()
-            if (!inputLogic.commitVerifiedSelectionEdit(proof, "", start, end, epoch, ic,
-                    helium314.keyboard.latin.inputlogic.InputLogic.ContextEditKind.DELETION) &&
-                ic === latinIME.currentInputConnection && epoch == latinIME.editorGeneration() &&
-                connection.expectedSelectionStart == start && connection.expectedSelectionEnd == end)
-                connection.setSelection(end, end)
-        } else {
-            // No additional text capture/journal for a protected editor.
-            clearDeletePreview()
-            inputLogic.finishInput()
-            onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
-        }
+        latinIME.mHandler.removeCallbacks(deleteTimeout)
+        val session = deleteSession
+        deleteSession = null
+        deleteBlocked = true
+        if (session == null) inputLogic.cancelContextDeleteBurst()
+        else session.finish()
     }
 
     override fun resetMetaState() {

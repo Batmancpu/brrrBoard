@@ -56,6 +56,7 @@ public final class SlidingKeyInputDrawingPreview extends AbstractDrawingPreview 
     }
 
     public void dismissSlidingKeyInputPreview() {
+        if (!mShowsSlidingKeyInputPreview) return;
         mShowsSlidingKeyInputPreview = false;
         invalidateDrawingView();
     }

@@ -1,0 +1,1 @@
+Gesture candidate: hold signing until full runtime behavior, visual evidence and performance acceptance criteria have been independently checked. Do not remove merely because compilation succeeds.

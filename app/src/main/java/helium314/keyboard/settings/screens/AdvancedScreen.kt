@@ -98,6 +98,8 @@ fun createAdvancedSettings(context: Context) = listOf(
         R.string.board_secure_apps_title, R.string.board_secure_apps_summary) {
         SecureAppsPreference(it)
     },
+    Setting(context, Settings.PREF_ADAPTIVE_LONGPRESS, R.string.prefs_adaptive_longpress,
+        R.string.prefs_adaptive_longpress_summary) { SwitchPreference(it, false) },
     Setting(context, Settings.PREF_KEY_LONGPRESS_TIMEOUT, R.string.prefs_key_longpress_timeout_settings) { setting ->
         SliderPreference(
             name = setting.title,

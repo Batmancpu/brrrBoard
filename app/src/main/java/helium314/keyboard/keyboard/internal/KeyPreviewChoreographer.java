@@ -45,6 +45,10 @@ public final class KeyPreviewChoreographer {
 
     private final KeyPreviewDrawParams mParams;
     private boolean mReusingPresentedPreview;
+    private final PreviewCadence mCadence = new PreviewCadence();
+    private final HashMap<KeyPreviewView, Long> mFadeTokens = new HashMap<>();
+    private long mNextFadeToken;
+    private boolean mRapid;
 
     public KeyPreviewChoreographer(final KeyPreviewDrawParams params) {
         mParams = params;
@@ -52,6 +56,7 @@ public final class KeyPreviewChoreographer {
 
     public KeyPreviewView getKeyPreviewView(final Key key, final ViewGroup placerView) {
         mReusingPresentedPreview = false;
+        mRapid = mCadence.onPress(android.os.SystemClock.uptimeMillis());
         KeyPreviewView keyPreviewView = mShowingKeyPreviewViews.remove(key);
         if (keyPreviewView != null) {
             mReusingPresentedPreview = true;
@@ -63,11 +68,12 @@ public final class KeyPreviewChoreographer {
             }
             if (keyPreviewView != null) {
                 mFadingKeyPreviewViews.remove(keyPreviewView);
+                mFadeTokens.remove(keyPreviewView);
                 keyPreviewView.animate().withEndAction(null).cancel();
                 mReusingPresentedPreview = true;
                 return keyPreviewView;
             }
-            while (mFadingKeyPreviewViews.size() > 1) {
+            while (mFadingKeyPreviewViews.size() > (mRapid ? 0 : 1)) {
                 final KeyPreviewView oldest = mFadingKeyPreviewViews.peek();
                 oldest.animate().withEndAction(null).cancel();
                 finishDismissing(oldest);
@@ -89,17 +95,20 @@ public final class KeyPreviewChoreographer {
 
     public void clear() {
         for (final KeyPreviewView keyPreviewView : mShowingKeyPreviewViews.values()) {
-            keyPreviewView.animate().cancel();
+            keyPreviewView.animate().withEndAction(null).cancel();
             removeFromParent(keyPreviewView);
         }
         for (final KeyPreviewView keyPreviewView : mFadingKeyPreviewViews) {
-            keyPreviewView.animate().cancel();
+            keyPreviewView.animate().withEndAction(null).cancel();
             removeFromParent(keyPreviewView);
         }
         for (final KeyPreviewView keyPreviewView : mFreeKeyPreviewViews) {
-            keyPreviewView.animate().cancel();
+            keyPreviewView.animate().withEndAction(null).cancel();
             removeFromParent(keyPreviewView);
         }
+        mCadence.clear();
+        mRapid = false;
+        mFadeTokens.clear();
         mShowingKeyPreviewViews.clear();
         mFadingKeyPreviewViews.clear();
         mFreeKeyPreviewViews.clear();
@@ -115,15 +124,24 @@ public final class KeyPreviewChoreographer {
         }
         // Dismiss preview
         mShowingKeyPreviewViews.remove(key);
-        keyPreviewView.animate().cancel();
+        keyPreviewView.animate().withEndAction(null).cancel();
         final Context context = keyPreviewView.getContext();
         if (KeyboardMotionSpec.isIos27(context) && KeyboardMotionSpec.enabled()
                 && KeyboardMotionSpec.decorativeMotion(context) && keyPreviewView.isAttachedToWindow()) {
+            while (mFadingKeyPreviewViews.size() >= (mRapid ? 1 : 2)) {
+                final KeyPreviewView oldest = mFadingKeyPreviewViews.peek();
+                oldest.animate().withEndAction(null).cancel();
+                finishDismissing(oldest);
+            }
             mFadingKeyPreviewViews.add(keyPreviewView);
+            final long token = ++mNextFadeToken;
+            mFadeTokens.put(keyPreviewView, token);
             keyPreviewView.animate().alpha(0f).scaleX(.96f).scaleY(.96f)
                     .setDuration(KeyboardMotionSpec.keyPreviewExitMillis(context))
                     .setInterpolator(KeyboardMotionSpec.easing(context))
-                    .withEndAction(() -> finishDismissing(keyPreviewView)).start();
+                    .withEndAction(() -> {
+                        if (Long.valueOf(token).equals(mFadeTokens.get(keyPreviewView))) finishDismissing(keyPreviewView);
+                    }).start();
         } else {
             finishDismissing(keyPreviewView);
         }
@@ -131,6 +149,7 @@ public final class KeyPreviewChoreographer {
 
     private void finishDismissing(final KeyPreviewView view) {
         mFadingKeyPreviewViews.remove(view);
+        mFadeTokens.remove(view);
         view.setTag(null);
         view.setVisibility(View.INVISIBLE);
         view.clearGlassLens();
@@ -139,7 +158,8 @@ public final class KeyPreviewChoreographer {
         view.setScaleY(1f);
         view.setTranslationY(0f);
         if (view.getParent() != null && !mFreeKeyPreviewViews.contains(view)) {
-            mFreeKeyPreviewViews.add(view);
+            if (mFreeKeyPreviewViews.size() < 8) mFreeKeyPreviewViews.add(view);
+            else removeFromParent(view);
         }
     }
 

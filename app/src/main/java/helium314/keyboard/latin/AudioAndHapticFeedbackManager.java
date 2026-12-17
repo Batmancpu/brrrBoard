@@ -35,6 +35,8 @@ public final class AudioAndHapticFeedbackManager {
     private SettingsValues mSettingsValues;
     private boolean mSoundOn;
     private boolean mDoNotDisturb;
+    private boolean mSystemHapticsEnabled;
+    private long mLastGestureTick;
 
     private static final AudioAndHapticFeedbackManager sInstance =
             new AudioAndHapticFeedbackManager();
@@ -58,6 +60,21 @@ public final class AudioAndHapticFeedbackManager {
         mContext = context.getApplicationContext();
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mVibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        refreshSystemHaptics();
+        try {
+            mContext.getContentResolver().registerContentObserver(
+                    android.provider.Settings.System.getUriFor(android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED),
+                    false, new android.database.ContentObserver(new android.os.Handler(mContext.getMainLooper())) {
+                        @Override public void onChange(boolean selfChange) { refreshSystemHaptics(); }
+                    });
+        } catch (RuntimeException ignored) { mSystemHapticsEnabled = false; }
+    }
+
+    private void refreshSystemHaptics() {
+        try {
+            mSystemHapticsEnabled = android.provider.Settings.System.getInt(mContext.getContentResolver(),
+                    android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED) != 0;
+        } catch (Exception ignored) { mSystemHapticsEnabled = false; }
     }
 
     /** Loads current feedback and DND policy when Settings is opened without starting the IME. */
@@ -92,7 +109,7 @@ public final class AudioAndHapticFeedbackManager {
         // Direct single-pulse previews are ordinary haptics too; DND reserves
         // vibration for the explicit important-action patterns below.
         if (mSettingsValues == null || !mSettingsValues.mVibrateOn || mDoNotDisturb ||
-            mVibrator == null || milliseconds <= 0) {
+            !mSystemHapticsEnabled || !hasVibrator() || milliseconds <= 0) {
             return;
         }
         mVibrator.vibrate(milliseconds);
@@ -205,6 +222,12 @@ public final class AudioAndHapticFeedbackManager {
         if (mSettingsValues == null || !mSettingsValues.mVibrateOn || mDoNotDisturb) {
             return;
         }
+        if (!mSystemHapticsEnabled || !hasVibrator()) return;
+        if (hapticEvent == HapticEvent.GESTURE_MOVE) {
+            final long now = android.os.SystemClock.uptimeMillis();
+            if (now - mLastGestureTick < 45) return;
+            mLastGestureTick = now;
+        }
         if (hapticEvent == HapticEvent.NO_HAPTICS) {
             // Avoid surprises with the handling of HapticFeedbackConstants.NO_HAPTICS
             return;
@@ -215,9 +238,7 @@ public final class AudioAndHapticFeedbackManager {
         }
         // Go ahead with the system default
         if (viewToPerformHapticFeedbackOn != null) {
-            viewToPerformHapticFeedbackOn.performHapticFeedback(
-                    hapticEvent.feedbackConstant,
-                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            viewToPerformHapticFeedbackOn.performHapticFeedback(hapticEvent.feedbackConstant);
         }
     }
 

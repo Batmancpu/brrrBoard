@@ -160,6 +160,29 @@ object BrContextPolicy {
         return token.any(Char::isLowerCase) && token.any(Char::isUpperCase) && token.drop(1).any(Char::isUpperCase)
     }
 
+    /** Conservative manual punctuation: a dot/colon/hyphen may begin a structured token.
+     * Only positive prose evidence can arm automatic space after ordinary punctuation.
+     * Caller has already checked editor eligibility, locale and spacing preference.
+     */
+    @JvmStatic fun isUnambiguousProseSeparator(punctuation: Int): Boolean = when (punctuation) {
+        ','.code, '!'.code, '?'.code, ';'.code, '،'.code, '؛'.code, '؟'.code, '！'.code, '？'.code -> true
+        else -> false
+    }
+
+    @JvmStatic fun mayArmPunctuationSpace(prefix: CharSequence?, punctuation: Int): Boolean {
+        if (prefix.isNullOrEmpty() || !isUnambiguousProseSeparator(punctuation)) return false
+        val end = prefix.length
+        var start = end
+        while (start > 0 && !prefix[start - 1].isWhitespace()) start--
+        if (start == end) return false
+        val token = prefix.subSequence(start, end).toString()
+        if (isLiteralToken(token) || token.any { it in "@#_=/\\<>[]{}()$+*|`" }) return false
+        val body = token.trimEnd('!', '?', ',', ';', '،', '؛', '؟', '！', '？')
+        if (body.isEmpty() || body.any(Char::isDigit)) return false
+        // Do not infer natural language from arbitrary punctuation, identifiers or filenames.
+        return body.any(Char::isLetter) && body.all { it.isLetter() || Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt() || it == '\'' || it == '’' }
+    }
+
     /** Bounded token-local protection for punctuation behavior in otherwise ordinary prose. */
     @JvmStatic fun isLiteralContextSuffix(text: CharSequence?): Boolean {
         if (text == null || text.isEmpty()) return false

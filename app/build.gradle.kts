@@ -76,6 +76,7 @@ android {
         buildConfigField("boolean", "COMPATIBILITY_EDITION", providers.gradleProperty("compatibilityEdition").orElse("false").get().toBoolean().toString())
         buildConfigField("String", "SOURCE_REVISION", "\"" + providers.gradleProperty("sourceRevision").orElse("unknown").get() + "\"")
         applicationId = "com.mangoloads.board"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
         versionCode = providers.of(GitCommitCountValueSource::class.java) {}.get()
@@ -291,6 +292,8 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:0.7.3")
 
     // test
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.23.0")

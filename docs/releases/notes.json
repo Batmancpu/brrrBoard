@@ -1,18 +1,10 @@
 {
   "schema": 1,
-  "summary": "Modern contextual emoji intelligence and adaptive three-region suggestions",
+  "summary": "Gesture and input reliability candidate",
   "changes": [
-    {
-      "title": "Context-aware emoji predictions",
-      "detail": "Recognize contemporary slang, conversational intent and common English/Hinglish phrases; suppress ambiguous, literal and technical contexts; display zero to three independent emoji choices."
-    },
-    {
-      "title": "Private per-app emoji preferences",
-      "detail": "Extend the encrypted on-device learning model with bounded app-level preferences, decay and recovery from manual emoji use; retain existing learned phrase data."
-    },
-    {
-      "title": "Adaptive three-region suggestion strip",
-      "detail": "Keep native word and correction ownership, group emoji in the trailing region, retain displaced words in expanded suggestions, and reserve only the real compact action's width."
-    }
+    {"title":"Functional key gestures", "detail":"Track Shift, 123 and ABC gestures by immutable origin and real pointer release, cancel on Space without text, retain stationary numpad access, suppress modifier connecting trails while retaining other gesture presentation."},
+    {"title":"Progressive word deletion and restoration", "detail":"Use an editor-local bounded, verified delete-and-restore transaction on eligible Android editors, preserving exact segments and rejecting ambiguous or protected hosts."},
+    {"title":"Punctuation and interaction stability", "detail":"Conservatively distinguish prose punctuation from structured tokens, own popup cancellation by pointer, bound fading previews, rate-limit gesture feedback, and offer opt-in bounded adaptive hold timing without changing explicit delays."},
+    {"title":"Verification safeguards", "detail":"Add focused behavior tests and an Android 15 instrumentation job; keep both production publishers gated on exact-source verification and an explicit review hold until remaining acceptance evidence is available."}
   ]
 }

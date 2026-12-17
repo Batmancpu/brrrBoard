@@ -795,8 +795,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     @Override
     public void showSlidingKeyInputPreview(@Nullable final PointerTracker tracker) {
-        locatePreviewPlacerView();
-        if (tracker != null) {
+        if (tracker != null && !tracker.isFunctionalModifierSlide()) {
+            locatePreviewPlacerView();
             mSlidingKeyInputDrawingPreview.setPreviewPosition(tracker);
         } else {
             mSlidingKeyInputDrawingPreview.dismissSlidingKeyInputPreview();

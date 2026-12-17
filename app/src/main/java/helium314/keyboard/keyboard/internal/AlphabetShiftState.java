@@ -23,6 +23,14 @@ public final class AlphabetShiftState {
 
     private int mState = UNSHIFTED;
 
+    /** Exact in-memory capitalization receipt, including manual-from-auto and lock-shifted. */
+    public int snapshot() { return mState; }
+    public void restoreSnapshot(int state) {
+        if (state < UNSHIFTED || state > SHIFT_LOCK_SHIFTED)
+            throw new IllegalArgumentException("Invalid shift state");
+        mState = state;
+    }
+
     public void setShifted(boolean newShiftState) {
         final int oldState = mState;
         if (newShiftState) {

@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       product_changed: ${{ steps.scope.outputs.product_changed }}
+      publication_held: ${{ steps.scope.outputs.publication_held }}
       release_base: ${{ steps.scope.outputs.release_base }}
       bundle_fluid_pro: ${{ steps.scope.outputs.bundle_fluid_pro }}
       model_mode: ${{ steps.scope.outputs.model_mode }}
@@ -67,6 +68,12 @@ jobs:
           release_base="$(git rev-parse --verify "refs/tags/$last_signed_tag^{commit}")"
           git merge-base --is-ancestor "$release_base" "$GITHUB_SHA"
           echo "release_base=$release_base" >> "$GITHUB_OUTPUT"
+          # Intentional fail-closed review gate: do not sign an unreviewed gesture candidate.
+          if [[ -f tools/release-review-hold.txt ]]; then
+            echo "publication_held=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publication_held=false" >> "$GITHUB_OUTPUT"
+          fi
           changed_files="$(git diff --name-only "$release_base" "$GITHUB_SHA")"
           shipped_changes="$(sed '/^app\/src\/test\//d; /^app\/src\/androidTest\//d' <<< "$changed_files")"
           product_changed=false
@@ -258,6 +265,57 @@ jobs:
       - name: Validate ContextLM public-data and failed-gate safeguards
         run: python3 -m unittest discover -s tools -p 'test_contextlm_training_contract.py' -v
 
+  emulator:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: recursive
+      - name: Verify checkout source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Stage pinned native dependencies
+        run: |
+          bash tools/fetch-board-sherpa-onnx.sh
+          bash tools/fetch-board-gtcrn.sh
+          bash tools/fetch-board-brrclean.sh
+          bash tools/fetch-board-voice-endpoints.sh
+      - name: Assemble isolated debug and instrumentation APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 15 actual IME gestures
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/run-gesture-emulator.sh
+      - name: Upload synthetic gesture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brrBoard-gesture-evidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gesture-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+
   build:
     needs: preflight
     if: needs.preflight.outputs.product_changed == 'true'
@@ -393,8 +451,8 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [preflight, verify, build]
-    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.build.result == 'success'
+    needs: [preflight, verify, emulator, build]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.emulator.result == 'success' && needs.preflight.outputs.publication_held == 'false' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -654,8 +712,8 @@ jobs:
     steps: *variant_build_steps
 
   publish_universal:
-    needs: [preflight, verify, build_universal]
-    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.build_universal.result == 'success'
+    needs: [preflight, verify, emulator, build_universal]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.emulator.result == 'success' && needs.preflight.outputs.publication_held == 'false' && needs.build_universal.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:

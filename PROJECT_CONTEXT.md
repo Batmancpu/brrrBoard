@@ -1,3 +1,7 @@
+# Current gesture verification candidate (2026-12-17)
+
+See [the exact-source verification checkpoint](docs/GESTURE_VERIFICATION_CANDIDATE_20261217.md). This candidate adds runtime refinements and an initial emulator gate, with publication explicitly held pending full acceptance. The previous recovery archive is retained. The latest signed release is still v1.0.484.
+
 ## 2026-12-17 — Gesture refinement recovery checkpoint
 
 An unverified local candidate and its exact base, limited checks and remaining Android/emulator/release work are recorded in [the recovery checkpoint](docs/GESTURE_REFINEMENT_RECOVERY_20261217.md). Main application source and signed v1.0.484 remain unchanged. Do not treat the archived patch as a release.

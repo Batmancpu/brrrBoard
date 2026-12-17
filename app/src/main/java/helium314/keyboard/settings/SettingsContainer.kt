@@ -117,6 +117,7 @@ class SettingsContainer(context: Context) {
         helium314.keyboard.latin.settings.Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST,
         helium314.keyboard.latin.settings.Settings.PREF_SUGGEST_CLIPBOARD_CONTENT -> SettingsDestination.Clipboard
         helium314.keyboard.latin.settings.Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+        helium314.keyboard.latin.settings.Settings.PREF_ADAPTIVE_LONGPRESS,
         helium314.keyboard.latin.settings.Settings.PREF_SPACE_HORIZONTAL_SWIPE,
         helium314.keyboard.latin.settings.Settings.PREF_SPACE_VERTICAL_SWIPE,
         helium314.keyboard.latin.settings.Settings.PREF_LANGUAGE_SWIPE_DISTANCE,

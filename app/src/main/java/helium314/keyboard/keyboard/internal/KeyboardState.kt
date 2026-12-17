@@ -7,6 +7,7 @@ package helium314.keyboard.keyboard.internal
 
 import android.text.TextUtils
 import helium314.keyboard.event.Event
+import helium314.keyboard.keyboard.FunctionalModifierGesture
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.define.DebugFlags
@@ -77,6 +78,91 @@ class KeyboardState(private val switchActions: SwitchActions) {
 
     private val savedKeyboardState = SavedKeyboardState()
 
+    private data class ModifierSnapshot(
+        val origin: Int, val mode: Mode, val beforeNumpad: Mode, val phase: SwitchState,
+        val shift: Int, val symbolShifted: Boolean, val previousAlphaLock: Boolean,
+        val previousSymbolShift: Boolean, val recapitalize: RecapitalizeMode?,
+        val unshiftedFromShifted: Boolean
+    )
+    private var modifierSnapshot: ModifierSnapshot? = null
+
+    fun beginModifierGesture(origin: Int): Boolean {
+        if (!FunctionalModifierGesture.isOrigin(origin) || mode !in setOf(Mode.ALPHABET, Mode.SYMBOLS, Mode.NUMPAD)) return false
+        if (origin == KeyCode.SHIFT && mode == Mode.NUMPAD) return false
+        modifierSnapshot = ModifierSnapshot(origin, mode, modeBeforeNumpad, switchState,
+            alphabetShiftState.snapshot(), isSymbolShifted, prevMainKeyboardWasShiftLocked,
+            prevSymbolsKeyboardWasShifted, recapitalizeMode, isInAlphabetUnshiftedFromShifted)
+        return true
+    }
+
+    fun hasModifierGesture(): Boolean = modifierSnapshot != null
+
+    fun startModifierDrag(origin: Int, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?): Boolean {
+        val before = modifierSnapshot ?: return false
+        if (before.origin != origin) return false
+        when (origin) {
+            KeyCode.SHIFT -> onReleaseShift(true, autoCapsFlags, recapitalizeMode)
+            KeyCode.SYMBOL_ALPHA -> onReleaseAlphaSymbol(true, autoCapsFlags, recapitalizeMode)
+            KeyCode.SYMBOL -> {
+                if (mode == Mode.ALPHABET) toggleAlphabetAndSymbols(autoCapsFlags, recapitalizeMode)
+                else if (mode != Mode.SYMBOLS) setSymbolsKeyboard()
+            }
+            KeyCode.ALPHA -> if (mode != Mode.ALPHABET) resetKeyboardStateToAlphabet(autoCapsFlags, recapitalizeMode)
+        }
+        return true
+    }
+
+    private fun restoreModifierSource(before: ModifierSnapshot) {
+        mode = before.mode
+        modeBeforeNumpad = before.beforeNumpad
+        switchState = before.phase
+        alphabetShiftState.restoreSnapshot(before.shift)
+        isSymbolShifted = before.symbolShifted
+        prevMainKeyboardWasShiftLocked = before.previousAlphaLock
+        prevSymbolsKeyboardWasShifted = before.previousSymbolShift
+        recapitalizeMode = before.recapitalize
+        isInAlphabetUnshiftedFromShifted = before.unshiftedFromShifted
+        when (mode) {
+            Mode.ALPHABET -> when {
+                alphabetShiftState.isShiftLockShifted -> switchActions.setAlphabetShiftLockShiftedKeyboard()
+                alphabetShiftState.isShiftLocked -> switchActions.setAlphabetShiftLockedKeyboard()
+                alphabetShiftState.isAutomaticShifted -> switchActions.setAlphabetAutomaticShiftedKeyboard()
+                alphabetShiftState.isManualShifted -> switchActions.setAlphabetManualShiftedKeyboard()
+                else -> switchActions.setAlphabetKeyboard()
+            }
+            Mode.SYMBOLS -> if (isSymbolShifted) switchActions.setSymbolsShiftedKeyboard() else switchActions.setSymbolsKeyboard()
+            Mode.NUMPAD -> switchActions.setNumpadKeyboard()
+            else -> Unit // beginModifierGesture excludes unrelated panels.
+        }
+    }
+
+    fun finishModifierGesture(outcome: FunctionalModifierGesture.Outcome, autoCapsFlags: Int,
+                              recapitalizeMode: RecapitalizeMode?) {
+        val before = modifierSnapshot ?: return
+        modifierSnapshot = null // consume before synchronous layout callbacks
+        if (outcome == FunctionalModifierGesture.Outcome.DISCARD) return
+        shiftKeyState.onRelease()
+        symbolKeyState.onRelease()
+        isInDoubleTapShiftKey = false
+        switchActions.cancelDoubleTapShiftKeyTimer()
+        when (outcome) {
+            FunctionalModifierGesture.Outcome.RESTORE_SOURCE -> restoreModifierSource(before)
+            FunctionalModifierGesture.Outcome.KEEP_DESTINATION -> {
+                switchState = if (mode == Mode.ALPHABET) SwitchState.ALPHA else if (mode == Mode.NUMPAD)
+                    SwitchState.NUMPAD_BEGIN else SwitchState.SYMBOL_BEGIN
+                prevSymbolsKeyboardWasShifted = false
+            }
+            FunctionalModifierGesture.Outcome.COMMIT -> {
+                if (before.origin == KeyCode.ALPHA || before.origin == KeyCode.SYMBOL) {
+                    restoreModifierSource(before)
+                    if (mode == Mode.ALPHABET && !alphabetShiftState.isShiftLocked)
+                        switchActions.requestUpdatingShiftState(autoCapsFlags, recapitalizeMode)
+                } else onFinishSlidingInput(autoCapsFlags, recapitalizeMode)
+            }
+            FunctionalModifierGesture.Outcome.DISCARD -> Unit
+        }
+    }
+
     private class SavedKeyboardState {
         var isValid = false
         var isAlphabetShiftLocked = false
@@ -97,6 +183,8 @@ class KeyboardState(private val switchActions: SwitchActions) {
         if (DEBUG_EVENT) {
             Log.d(TAG, "onLoadKeyboard: " + stateToString(autoCapsFlags, recapitalizeMode))
         }
+        // An input/layout reload revokes a previous pointer's snapshot.
+        modifierSnapshot = null
         // Reset alphabet shift state.
         alphabetShiftState.setShiftLocked(false)
         prevMainKeyboardWasShiftLocked = false

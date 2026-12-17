@@ -115,6 +115,9 @@ public interface PopupKeysPanel {
      */
     void onUpEvent(final int x, final int y, final int pointerId, final long eventTime);
 
+    /** Live pointer-owned release target; never infer it from the last highlighted key. */
+    default boolean hasReleaseTarget(int x, int y, int pointerId) { return false; }
+
     /**
      * Translate X-coordinate of touch event to the local X-coordinate of this
      * {@link PopupKeysPanel}.
