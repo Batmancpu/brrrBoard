@@ -808,32 +808,67 @@ public final class GestureDeviceTest {
         long[] initialReadback = new long[8];
         long[] readback = new long[48];
         long[] switches = new long[32];
+        final long[] toIme = new long[48];
+        final long[] fromImeToEditor = new long[48];
+        final java.util.concurrent.atomic.AtomicLong handledUp =
+                new java.util.concurrent.atomic.AtomicLong(-1);
+        final java.util.concurrent.atomic.AtomicInteger upCount =
+                new java.util.concurrent.atomic.AtomicInteger();
+        final MainKeyboardView traced = keyboard.get();
         final String targetPackage = instrumentation.getTargetContext().getPackageName();
         final String hostPackage = targetPackage + ".test";
         shell("dumpsys gfxinfo " + targetPackage + " reset");
-        for (int i = 0; i < 56; i++) {
-            expected += 'a';
-            final String goal = expected;
-            final Point a = key('a');
-            final long[] sentUp = new long[1];
-            AccessibilityEvent event = ui.executeAndWaitForEvent(() -> {
-                final long start = SystemClock.uptimeMillis();
-                injectImmediate(MotionEvent.ACTION_DOWN, start, start, a);
-                SystemClock.sleep(16);
-                sentUp[0] = SystemClock.uptimeMillis();
-                injectImmediate(MotionEvent.ACTION_UP, start, sentUp[0], a);
-            }, ev -> ev.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
-                    && hostPackage.contentEquals(ev.getPackageName() == null ? "" : ev.getPackageName())
-                    && ev.getText().stream().anyMatch(goal::contentEquals), 2000);
-            try {
-                final long latency = event.getEventTime() - sentUp[0];
-                assertTrue("The editor event must follow the physical release", latency >= 0);
-                if (i < 8) initialReadback[i] = latency;
-                else readback[i - 8] = latency;
-            } finally {
-                event.recycle();
+        long warmCpu = -1, warmAllocated = -1;
+        instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
+                handledUp.set(SystemClock.uptimeMillis());
+                upCount.incrementAndGet();
             }
+            return false;
+        }));
+        try {
+            for (int i = 0; i < 56; i++) {
+                if (i == 8) {
+                    warmCpu = android.os.Process.getElapsedCpuTime();
+                    warmAllocated = allocatedArtBytes();
+                }
+                handledUp.set(-1);
+                expected += 'a';
+                final String goal = expected;
+                final Point a = key('a');
+                final long[] sentUp = new long[1];
+                AccessibilityEvent event = ui.executeAndWaitForEvent(() -> {
+                    final long start = SystemClock.uptimeMillis();
+                    injectImmediate(MotionEvent.ACTION_DOWN, start, start, a);
+                    SystemClock.sleep(16);
+                    sentUp[0] = SystemClock.uptimeMillis();
+                    injectImmediate(MotionEvent.ACTION_UP, start, sentUp[0], a);
+                }, ev -> ev.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+                        && hostPackage.contentEquals(ev.getPackageName() == null ? "" : ev.getPackageName())
+                        && ev.getText().stream().anyMatch(goal::contentEquals), 2000);
+                try {
+                    final long latency = event.getEventTime() - sentUp[0];
+                    assertTrue("The editor event must follow the physical release", latency >= 0);
+                    if (i < 8) initialReadback[i] = latency;
+                    else {
+                        final long atIme = handledUp.get();
+                        assertTrue("Expected this UP to reach the keyboard before the editor",
+                                atIme >= sentUp[0] && atIme <= event.getEventTime());
+                        readback[i - 8] = latency;
+                        toIme[i - 8] = atIme - sentUp[0];
+                        fromImeToEditor[i - 8] = event.getEventTime() - atIme;
+                    }
+                } finally {
+                    event.recycle();
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync(() -> traced.setOnTouchListener(null));
         }
+        assertEquals("Expected exactly one real IME UP per typed character", 56, upCount.get());
+        final long tapCpu = android.os.Process.getElapsedCpuTime() - warmCpu;
+        final long tapAllocated = allocatedArtBytes() - warmAllocated;
+        assertTrue(warmCpu >= 0 && warmAllocated >= 0 && tapCpu >= 0 && tapAllocated >= 0);
         assertHost(expected);
         for (int i = 0; i < switches.length; i++) {
             final boolean before = alphabet();
@@ -857,8 +892,14 @@ public final class GestureDeviceTest {
             out.println("operation\tcount\tp50_ms\tp95_ms\tp99_ms");
             writePercentiles(out, "first_eight_touch_up_to_test_editor_event", initialReadback);
             writePercentiles(out, "warm_touch_up_to_test_editor_event", readback);
+            writePercentiles(out, "warm_touch_up_to_ime_dispatch", toIme);
+            writePercentiles(out, "warm_ime_dispatch_to_test_editor_event", fromImeToEditor);
             writePercentiles(out, "touch_up_to_ready_layout_sample", switches);
         }
+        writeEvidence(new File(dir, "gesture-runtime-budget.tsv"),
+                "metric\tcount\tvalue\n"
+                + "warm_tap_process_cpu_ms\t48\t" + tapCpu + "\n"
+                + "warm_tap_process_art_allocated_bytes\t48\t" + tapAllocated + "\n");
         // Android stops the instrumented process when am instrument exits.
         // Capture process measurements here, while the actual tested IME is alive.
         final String graphics = shell("dumpsys gfxinfo " + targetPackage + " framestats");
@@ -867,6 +908,12 @@ public final class GestureDeviceTest {
         assertTrue("Memory output must belong to a live IME", memory.contains("TOTAL PSS"));
         writeEvidence(new File(dir, "gesture-framestats.txt"), graphics);
         writeEvidence(new File(dir, "gesture-meminfo.txt"), memory);
+    }
+
+    private static long allocatedArtBytes() {
+        final String value = android.os.Debug.getRuntimeStat("art.gc.bytes-allocated");
+        assertNotNull("Expected the Android 15 ART allocation counter", value);
+        return Long.parseLong(value);
     }
 
     private static void writeEvidence(File file, String contents) throws Exception {
