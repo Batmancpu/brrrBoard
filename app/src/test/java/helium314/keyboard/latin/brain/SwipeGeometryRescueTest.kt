@@ -9,6 +9,18 @@ class SwipeGeometryRescueTest {
     @Test fun builtInDecoderIsAvailableWithoutImportedNativeLibrary() {
         assertTrue(SwipeGeometryRescue.isStandaloneDecoderAvailable())
     }
+    @Test fun sparseReversingStrokeRecoversExactMainLexiconSeed() {
+        val centers = mapOf('w' to SwipeGeometryRescue.Point(1.0, 0.0),
+            'o' to SwipeGeometryRescue.Point(8.0, 0.0),
+            'r' to SwipeGeometryRescue.Point(3.0, 0.0),
+            'd' to SwipeGeometryRescue.Point(2.5, 1.0))
+        val trace = listOf(centers.getValue('w'), SwipeGeometryRescue.Point(4.5, 0.0),
+            centers.getValue('o'), SwipeGeometryRescue.Point(5.5, 0.0),
+            centers.getValue('r'), SwipeGeometryRescue.Point(2.75, 0.5), centers.getValue('d'))
+        val hints = SwipeGeometryRescue.hints(trace, centers, 1.0)
+        assertEquals("word", SwipeGeometryRescue.recallCandidates(hints) { null }.first().second)
+    }
+
     private val keys = mapOf(
         'h' to SwipeGeometryRescue.Point(5.0, 10.0),
         'a' to SwipeGeometryRescue.Point(0.0, 10.0),

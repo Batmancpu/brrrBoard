@@ -806,8 +806,13 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 || BrrPersonalDictionary.isNoSuggestionWord(word)) continue
             for (group in groups) {
                 for (type in types) {
-                    val dictionary = group.getSubDict(type) ?: continue
-                    if (!dictionary.isInDictionary(word)) continue
+                    // Main dictionaries are stored outside subDicts. A cold decoder
+                    // must still be able to verify a shape against the main lexicon.
+                    val dictionary = group.getDict(type) ?: continue
+                    if (type == Dictionary.TYPE_MAIN) {
+                        // Exclude absent and zero-frequency (blocked) candidates.
+                        if (dictionary.getFrequency(word) <= 0) continue
+                    } else if (!dictionary.isInDictionary(word)) continue
                     results.add(SuggestedWordInfo(word, "", rescueScore,
                         SuggestedWordInfo.KIND_CORRECTION, dictionary,
                         SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))

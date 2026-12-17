@@ -37,6 +37,10 @@
     {
       "title": "Interrupted gestures",
       "detail": "Release modifier ownership, delete recovery and adaptive hold state at editor boundaries. Cancel a Space or Backspace drag if its key disappears during a layout change."
+    },
+    {
+      "title": "Offline swipe fallback",
+      "detail": "Check the main dictionary as well as eligible add-on dictionaries when the swipe decoder is starting. Verify the packaged offline model bytes before Android gesture tests."
     }
   ]
 }

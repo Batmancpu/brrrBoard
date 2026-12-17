@@ -613,6 +613,13 @@ public final class GestureDeviceTest {
                         diagnostics.contains(" effective=true"));
                 Log.i("GestureFixture", "glide gate open trail=" + enabled + " decoder="
                         + helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState());
+                if (enabled) {
+                    // Exercise the first stroke during startup, then verify the warm decoder separately.
+                    for (int i = 0; i < 200 && !"ready".equals(
+                            helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState()); i++)
+                        SystemClock.sleep(100);
+                    assertEquals("ready", helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState());
+                }
                 final long started = gestureCounter("gestures_started");
                 final long ended = gestureCounter("batch_ends");
                 final long trails = gestureCounter("trail_dispatches");

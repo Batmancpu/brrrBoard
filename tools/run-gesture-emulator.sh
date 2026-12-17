@@ -54,6 +54,9 @@ adb shell am instrument -w -r -e class "$glide" "$runner" | tee "$out/glide-inst
 glide_result=${PIPESTATUS[0]}
 adb logcat -d -s 'GestureFixture:I' '*:S' >"$out/glide-trace.txt"
 adb logcat -b crash -d >"$out/glide-android-crash.txt"
+cat "$out/glide-trace.txt"
+adb logcat -d -s 'FutoSwipeRuntime:E' '*:S' | grep -Eo '[A-Za-z0-9.]+(Exception|Error)|FutoSwipeRuntime.kt:[0-9]+' | head -20 >"$out/decoder-errors.txt"
+cat "$out/decoder-errors.txt"
 adb shell pkill -INT screenrecord >/dev/null 2>&1
 wait "$glide_rec"
 adb pull /sdcard/gesture-glide-motion.mp4 "$out/gesture-glide-motion.mp4"
