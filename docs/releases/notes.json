@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Gesture and input reliability candidate",
+  "summary": "Gesture refinement and input reliability",
   "changes": [
     {
       "title": "Functional key gestures",
@@ -16,7 +16,7 @@
     },
     {
       "title": "Verification safeguards",
-      "detail": "Add focused behavior tests and an Android 15 instrumentation job; keep both production publishers gated on exact-source verification and an explicit review hold until remaining acceptance evidence is available."
+      "detail": "Require exact-source Android 15 gesture and model tests, matched performance checks, native and packaging verification before signing."
     },
     {
       "title": "Gesture verification corrections",

@@ -1,6 +1,6 @@
 # Gesture verification candidate — 2026-12-17
 
-Status: compiler repair compiled successfully; unit evidence and first emulator setup failure were inspected. Both full host verification variants and unsigned builds passed on the second correction. The emulator could not open the test fixture. No production publication permitted. The preceding documentation-only recovery checkpoint remains in history and is preserved. App baseline is exact v1.0.484 source eb7ad33d7c8eaef14d2adcf20ff13f0899673acb; main parent a6a8d5f94d380b0a936b7752c038a85d2e5130ab. Last release run 49840131158 succeeded. Latest ARM64 digest sha256:6ba536a4d4d95621ddc829a335c00ed096f6633a6366ea0a944ebd5c2b959d88.
+Status: Android 15 functional, performance and private-build review passed at the last held checkpoint. See the final acceptance record below for exact source, limits and release status.
 
 Implementation candidate: original functional gesture origin, physical versus synthetic release, raw coordinate movement, explicit cancel/keep/commit outcomes, stationary numpad arming, multi-pointer chord flag, per-pointer popup cancellation, bounded proof-based progressive delete/restore, contextual punctuation, bounded preview cadence/token ownership, system haptics, center-tap preservation and opt-in adaptive hold. All additions are local; no app permission or signer changes. Unsupported/selected/styled editors decline progressive swipes rather than risk corrupting text. Punctuation intentionally leaves ambiguous period and colon literal. Adaptive hold is session-only and bypassed when a delay was explicitly configured or accessibility requires baseline timing.
 
@@ -177,3 +177,34 @@ Keep real gestures and exact assertions. The test resolves the real key position
 [Exact run 50034897713](https://github.com/Batmancpu/brrrBoard/actions/runs/50034897713), source `9fb3e4cd67299ab9a626963e74a949eadb9f93d7`, passed both full host/native suites, both private unsigned variants and the mandatory Android 15 job: **16 ordinary functional cases, one separately run real-model case with both trail settings, and both matched benchmark installs**. Both publishers skipped because the review hold remains. Downloaded artifact `17108160192` independently verified SHA-256 `47e050d95d84c7d618db3766129d36e8bd85b1399f31d1c828788893278b69ca`. Opened the landscape cancellation screenshot (unchanged `alpha`, lowercase geometry), one real Shift commit (only `alphaA`, lowercase restored), and a decoded frame from the rapid typing video. Both crash buffers are empty. Landscape's real DOWN→MOVE→UP timings were 0/177/269 ms; the no-MOVE uppercase commit delivered DOWN→UP in 91 ms. Mode crossing again proves real intermediate waypoints and exact resulting text. The intentional stationary hold still passed.
 
 Matched warm touch-UP to editor p50/p95/p99: baseline **43/90/137 ms**, candidate **48/151/170 ms** (48 each). Layout readiness **250/361/370 vs 251/368/427 ms** (32 each). The preceding real-model runs had warm p95 100→98 ms and 119→133 ms; the enlarged tail deserves investigation but cannot localize a regression to app code. Capture input dispatch arrival at the real IME separately from that callback to actual editor readback. Require 56 exact real UP events and text edits. Capture aggregate process CPU and approximate [ART managed allocations](https://developer.android.com/reference/android/os/Debug#getRuntimeStat(java.lang.String)) around the warm taps, not individual events or private data. Run fresh installs in baseline→candidate and candidate→baseline order in the same existing Android job; retain each pair separately along with gfxinfo/PSS. These aggregate counters include the test harness, so not a device-level claim. No app code, compatibility, signing or test expectations changed, and no new APK was released.
+
+
+## Release review and G0–G12 evidence
+
+Release eligibility reviewed against exact application source `f9443576f227490ab961ccdfe1fad64febcf7cc3`. [Held validation run 50037820015](https://github.com/Batmancpu/brrrBoard/actions/runs/50037820015) passed both full host/native variants, private unsigned ARM64 and universal packaging, and the Android 15 job without bypasses. The release checkpoint changes only documentation, release notes and the review marker. The final run must repeat all mandatory gates on its exact source before the workflow can sign or publish. No signed version or physical acceptance is asserted here.
+
+| Programme | Evidence |
+| --- | --- |
+| G0, G10, G12 | Exact parent and baseline v1.0.484; required release ABI variants, both host flags, pinned models/native and package/privacy checks ran in held CI. Both publishers still require the shared emulator and verification gates plus their own exact-source build and pinned signer. |
+| G1–G2, G5 | Real Shift/123/ABC route, Space cancellation, no-MOVE uppercase commit, crossing Space to a real symbol/letter, both quick chords, stationary hold versus quick gestures, and portrait–landscape–portrait rebind. Actual view input receipts and content assertions, no modifier word-gesture starts or trail dispatch; renderer trail storage independently follows the ordinary swipe preference. |
+| G3 | Exact native and WebView edits, bounded large-jump reversal, Unicode/emoji round trip and second reversal, editor relaunch, withheld proof, partial editor acceptance, styled editor and synthetic password-field drag versus single ordinary Backspace tap. |
+| G4 | Exact prose punctuation, quote spacing, preference behavior, structured literals/domains/versions/JSON, and existing native US/GB tap fixtures in the host suite. |
+| G6, G7, G9 | Native popup exit/re-entry/cancel and fresh commit, fast repeated taps, functional cancellation, bounded preview/hold and touch-model policy tests. Haptics reuse system, setting and DND controls with bounded detents; no claim about motor feel or OEM behavior. |
+| G8, G11 | All **16** regular Android 15 gesture cases, **one** isolated two-trail-state real-model probe, and **four** matched fresh benchmark installs passed. Opened verified synthetic landscape, warm glide, and video frames; exact model payloads verified for baseline and candidate. |
+
+Independent evidence: downloaded artifact `17108942069` SHA-256 `15a784d738605dc3a5e468fd613da2046ec9683e29fb9446635c2138e847cb40`. Functional and glide Android crash buffers were empty. The synthetic glide reached the visible keyboard twice and delivered a word during model initialization and again with the warmed FUTO model. The intended word was offered among warm suggestions but the top choice varied. This establishes engine continuity, not a new ranking guarantee.
+
+Counterbalanced same-guest results, baseline → candidate, 48 warm taps per side:
+
+| Sample | Baseline-first | Candidate-first |
+| --- | --- | --- |
+| Touch release → editor p95 | 92→100 ms | 75→100 ms |
+| Touch release → IME arrival p95 | 50→60 ms | 68→69 ms |
+| IME arrival → editor p50/p95/p99 | 5/62/74→5/41/86 ms | 4/37/39→5/34/93 ms |
+| Layout-ready p95, 32 switches | 271→276 ms | 247→251 ms |
+| FrameCompleted − IntendedVsync p95 | 202.74→200.09 ms | 212.77→200.13 ms |
+| Warm-tap process CPU | 13588→14587 ms | 13874→13599 ms |
+| Warm-tap process ART allocation | 108308256→127280928 bytes | 130283360→112043856 bytes |
+| Live process PSS | 230841→236959 KiB | 235808→221643 KiB |
+
+Full-path tail remains slower on these short synthetic runs; source of each worst event was not isolated. Percentiles of separate phases are not additive. The post-dispatch p95 improved in both orders and medians differ by at most 1 ms; frame p95 and layout p95 show no material regression under this test, while CPU, allocation and PSS differences change direction with install order. With 48 samples, p99 is the single maximum; worse maxima are recorded rather than dismissed or attributed solely to Android. No general speedup, physical time-to-display, accuracy guarantee, OEM stability or handset battery/thermal performance is claimed. Results justify proceeding with this candidate without changing the product on emulator noise. An actual device delay, crash, or recurring misranking remains a separate diagnostic follow-up. Keep the video and per-phase benchmark in the mandatory workflow.
