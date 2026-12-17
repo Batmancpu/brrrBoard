@@ -15,6 +15,8 @@ import helium314.keyboard.keyboard.PopupKeysKeyboardView;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityEvent;
+import android.util.Log;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -200,17 +202,21 @@ public final class GestureDeviceTest {
     }
 
     @Test public void progressiveDeleteRestoresExactGraphemeAndKeepsEditsOnCancel() throws Exception {
+        Log.i("GestureFixture", "unicode gesture begins");
         final String seed = "alpha, beta 👩🏽‍💻";
         host(seed);
         final Point del = key(KeyCode.DELETE);
         final int step = Math.round(10 * instrumentation.getTargetContext().getResources().getDisplayMetrics().density);
         final Point left = new Point(del.x - step - 2, del.y);
         event(MotionEvent.ACTION_DOWN, del);
+        Log.i("GestureFixture", "unicode first left detent");
         event(MotionEvent.ACTION_MOVE, left);
         assertHost("alpha, beta ");
+        Log.i("GestureFixture", "unicode right detent");
         event(MotionEvent.ACTION_MOVE, del);
         assertHost(seed);
         screenshot("delete-unicode-restored");
+        Log.i("GestureFixture", "unicode second left detent");
         event(MotionEvent.ACTION_MOVE, left);
         assertHost("alpha, beta ");
         event(MotionEvent.ACTION_CANCEL, left);
@@ -299,5 +305,74 @@ public final class GestureDeviceTest {
         }
         screenshot("protected-delete-tap-failed");
         assertEquals("Ordinary Backspace must still work in protected input", "Synthetic edits: 1", hostState());
+    }
+    /** Synthetic readback timing, not physical-display or OPPO latency. */
+    @Test public void measureLiteralTapReadbackAndLayoutReady() throws Exception {
+        final String seed = "alpha";
+        host(seed);
+        String expected = seed;
+        long[] readback = new long[48];
+        long[] switches = new long[32];
+        final String hostPackage = instrumentation.getTargetContext().getPackageName() + ".test";
+        for (int i = 0; i < 56; i++) {
+            expected += 'a';
+            final String goal = expected;
+            final Point a = key('a');
+            final long[] sentUp = new long[1];
+            AccessibilityEvent event = ui.executeAndWaitForEvent(() -> {
+                final long start = SystemClock.uptimeMillis();
+                injectImmediate(MotionEvent.ACTION_DOWN, start, start, a);
+                SystemClock.sleep(16);
+                sentUp[0] = SystemClock.uptimeMillis();
+                injectImmediate(MotionEvent.ACTION_UP, start, sentUp[0], a);
+            }, ev -> ev.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+                    && hostPackage.contentEquals(ev.getPackageName() == null ? "" : ev.getPackageName())
+                    && ev.getText().stream().anyMatch(goal::contentEquals), 2000);
+            try {
+                final long latency = event.getEventTime() - sentUp[0];
+                assertTrue("The editor event must follow the physical release", latency >= 0);
+                if (i >= 8) readback[i - 8] = latency;
+            } finally {
+                event.recycle();
+            }
+        }
+        assertHost(expected);
+        for (int i = 0; i < switches.length; i++) {
+            final boolean before = alphabet();
+            final Point key = key(KeyCode.SYMBOL_ALPHA, before ? KeyCode.SYMBOL : KeyCode.ALPHA);
+            final long start = SystemClock.uptimeMillis();
+            injectImmediate(MotionEvent.ACTION_DOWN, start, start, key);
+            SystemClock.sleep(16);
+            final long up = SystemClock.uptimeMillis();
+            injectImmediate(MotionEvent.ACTION_UP, start, up, key);
+            final long limit = up + 2000;
+            while (alphabet() == before && SystemClock.uptimeMillis() < limit) SystemClock.sleep(8);
+            assertNotEquals("Keyboard geometry must expose a different ready layer", before, alphabet());
+            switches[i] = SystemClock.uptimeMillis() - up;
+        }
+        assertHost(expected);
+        File dir = instrumentation.getTargetContext().getExternalFilesDir("gesture-evidence");
+        assertNotNull(dir);
+        assertTrue(dir.exists() || dir.mkdirs());
+        try (java.io.PrintWriter out = new java.io.PrintWriter(new java.io.File(dir, "gesture-performance.tsv"),
+                StandardCharsets.UTF_8)) {
+            out.println("operation\tcount\tp50_ms\tp95_ms\tp99_ms");
+            writePercentiles(out, "touch_up_to_test_editor_accessibility_event", readback);
+            writePercentiles(out, "touch_up_to_ready_layout_sample", switches);
+        }
+    }
+
+    private void injectImmediate(int action, long downTime, long eventTime, Point p) {
+        MotionEvent e = MotionEvent.obtain(downTime, eventTime, action, p.x, p.y, 0);
+        e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try { assertTrue(ui.injectInputEvent(e, true)); } finally { e.recycle(); }
+    }
+
+    private static void writePercentiles(java.io.PrintWriter out, String metric, long[] values) {
+        java.util.Arrays.sort(values);
+        out.printf(java.util.Locale.ROOT, "%s\t%d\t%d\t%d\t%d%n", metric, values.length,
+                values[(int) Math.ceil(values.length * .50) - 1],
+                values[(int) Math.ceil(values.length * .95) - 1],
+                values[(int) Math.ceil(values.length * .99) - 1]);
     }
 }
