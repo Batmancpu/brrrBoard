@@ -180,6 +180,9 @@ public final class GestureDeviceTest {
         final java.util.concurrent.atomic.AtomicInteger receivedTerminal =
                 new java.util.concurrent.atomic.AtomicInteger(-1);
         final boolean[] moves = new boolean[waypoints.length];
+        final java.util.concurrent.CountDownLatch finalMove =
+                new java.util.concurrent.CountDownLatch(waypoints.length == 0 ? 0 : 1);
+        boolean movedBeforeCancel = true;
         final StringBuilder actions = new StringBuilder();
         instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
             final int action = e.getActionMasked();
@@ -195,6 +198,7 @@ public final class GestureDeviceTest {
                                 && Math.abs(originY + e.getHistoricalY(h) - p.y) <= 3) moves[i] = true;
                     }
                 }
+                if (waypoints.length > 0 && moves[waypoints.length - 1]) finalMove.countDown();
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 receivedTerminal.set(action);
@@ -209,7 +213,14 @@ public final class GestureDeviceTest {
                 SystemClock.sleep(35);
                 enqueueTouch(MotionEvent.ACTION_MOVE, start, waypoint);
             }
-            SystemClock.sleep(45);
+            if (terminal == MotionEvent.ACTION_CANCEL) {
+                // Android may discard a batched MOVE that the view has not
+                // consumed when a synthetic CANCEL is injected. Exercise the
+                // active-drag cancellation, not cancellation of a stationary hold.
+                movedBeforeCancel = finalMove.await(350, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } else {
+                SystemClock.sleep(45);
+            }
             enqueueTouch(terminal, start, end);
             assertTrue("Quick modifier terminal event did not reach the IME",
                     delivered.await(2, java.util.concurrent.TimeUnit.SECONDS));
@@ -220,6 +231,7 @@ public final class GestureDeviceTest {
             });
         }
         assertEquals("Unexpected modifier terminal: " + actions, terminal, receivedTerminal.get());
+        assertTrue("No verified modifier MOVE before cancellation: " + actions, movedBeforeCancel);
         for (boolean move : moves) assertTrue("Modifier waypoint not dispatched: " + actions, move);
     }
     private void dragToSpace(Point origin, Point space) throws Exception {
