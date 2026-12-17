@@ -476,9 +476,26 @@ public final class GestureDeviceTest {
             SystemClock.sleep(30);
         }
         assertHost("alphaaaaaaa");
-        event(MotionEvent.ACTION_DOWN, key(KeyCode.SHIFT));
-        event(MotionEvent.ACTION_UP, key('A'));
-        assertHost("alphaaaaaaaA");
+        final Point shift = key(KeyCode.SHIFT);
+        final int original = layer();
+        final MainKeyboardView traced = keyboard.get();
+        instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
+            Log.i("GestureFixture", "rapid shift event=" + e.getActionMasked() + " downMs="
+                    + (e.getEventTime() - e.getDownTime()));
+            return false;
+        }));
+        try {
+            final long start = SystemClock.uptimeMillis();
+            // Alphabet Shift does not move the letter hitboxes. Resolve the location from
+            // the rendered base layout and deliver a physical UP without a blocking query.
+            enqueueTouch(MotionEvent.ACTION_DOWN, start, shift);
+            SystemClock.sleep(44);
+            enqueueTouch(MotionEvent.ACTION_UP, start, a);
+            assertHost("alphaaaaaaaA");
+            assertEquals(original, layer());
+        } finally {
+            instrumentation.runOnMainSync(() -> traced.setOnTouchListener(null));
+        }
         assertEquals(beforeGlide, gestureCounter("gestures_started"));
         assertEquals(beforeTrail, gestureCounter("trail_dispatches"));
         screenshot("rapid-taps-and-functional-drag");
@@ -491,6 +508,7 @@ public final class GestureDeviceTest {
     }
 
     @Test public void ordinaryLetterGlideStillUsesDecoderAndTrailRouting() throws Exception {
+        Log.i("GestureFixture", "glide fixture begin");
         final android.content.SharedPreferences prefs = helium314.keyboard.latin.utils.KtxKt.prefs(
                 instrumentation.getTargetContext());
         final String gesture = helium314.keyboard.latin.settings.Settings.PREF_GESTURE_INPUT;
@@ -500,7 +518,9 @@ public final class GestureDeviceTest {
         try {
             instrumentation.runOnMainSync(() -> prefs.edit().putBoolean(gesture, true)
                     .putBoolean(trail, true).apply());
+            Log.i("GestureFixture", "glide preferences applied");
             host("alpha ");
+            Log.i("GestureFixture", "glide editor and keyboard ready");
             String diagnostics = "";
             for (int i = 0; i < 35; i++) {
                 diagnostics = helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics();
@@ -509,6 +529,7 @@ public final class GestureDeviceTest {
             }
             assertTrue("Expected live English gesture gate: " + diagnostics,
                     diagnostics.contains(" effective=true"));
+            Log.i("GestureFixture", "glide gate open");
             final long started = gestureCounter("gestures_started");
             final long ended = gestureCounter("batch_ends");
             final long trails = gestureCounter("trail_dispatches");
@@ -524,6 +545,7 @@ public final class GestureDeviceTest {
                 }
             }
             enqueueTouch(MotionEvent.ACTION_UP, start, points[points.length - 1]);
+            Log.i("GestureFixture", "glide physical events queued");
             String observed = null;
             for (int i = 0; i < 45; i++) {
                 observed = hostText();
