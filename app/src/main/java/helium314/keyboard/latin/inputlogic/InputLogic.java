@@ -2297,17 +2297,7 @@ public final class InputLogic {
             }
             setComposingTextInternal(getTextWithUnderline(mWordComposer.getTypedWord()), 1);
         } else {
-            final boolean prosePunctuationSpace = (settingsValues.mAutospaceAfterPunctuation
-                || SpaceState.PHANTOM == inputTransaction.getSpaceState())
-                && helium314.keyboard.latin.brain.BrContextPolicy.isUnambiguousProseSeparator(codePoint)
-                && settingsValues.shouldInsertSpacesAutomatically()
-                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
-                && settingsValues.mInputAttributes.mBrContext.getField()
-                    == helium314.keyboard.latin.brain.BrContextPolicy.Field.GENERAL
-                && mLatinIME.mayUseTransientCorrectionMemory(settingsValues)
-                && helium314.keyboard.latin.brain.BrContextPolicy.mayArmPunctuationSpace(
-                        mConnection.getTextBeforeCursor(96,0), codePoint);
-        final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
+            final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
 
             if (swapWeakSpace && trySwapSwapperAndSpace(event, inputTransaction)) {
                 mSpaceState = SpaceState.WEAK;
@@ -2379,6 +2369,16 @@ public final class InputLogic {
             }
         }
 
+        final boolean prosePunctuationSpace = (settingsValues.mAutospaceAfterPunctuation
+                || SpaceState.PHANTOM == inputTransaction.getSpaceState())
+                && helium314.keyboard.latin.brain.BrContextPolicy.isUnambiguousProseSeparator(codePoint)
+                && settingsValues.shouldInsertSpacesAutomatically()
+                && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
+                && settingsValues.mInputAttributes.mBrContext.getField()
+                    == helium314.keyboard.latin.brain.BrContextPolicy.Field.GENERAL
+                && mLatinIME.mayUseTransientCorrectionMemory(settingsValues)
+                && helium314.keyboard.latin.brain.BrContextPolicy.mayArmPunctuationSpace(
+                        mConnection.getTextBeforeCursor(96, 0), codePoint);
         final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
 
         final boolean isInsideDoubleQuoteOrAfterDigit = Constants.CODE_DOUBLE_QUOTE == codePoint

@@ -1,3 +1,7 @@
+## 2026-12-17 — Gesture compiler repair
+
+See [the verification candidate](GESTURE_VERIFICATION_CANDIDATE_20261217.md#compiler-repair). First exact CI 49972974844 failed because a punctuation-local Java value was scoped to the wrong handler. The repair queues exact-source CI; release hold and the full acceptance matrix remain in force.
+
 # Current gesture verification candidate
 
 [Verification checkpoint](GESTURE_VERIFICATION_CANDIDATE_20261217.md) supersedes the archived candidate status but does not supersede its historical evidence. Signing remains held until evidence is complete.
