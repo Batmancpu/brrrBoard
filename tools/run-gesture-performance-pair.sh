@@ -27,13 +27,14 @@ probe_app() {
     test "$(adb shell settings get secure default_input_method | tr -d '\r')" = "$ime"
     adb shell input keyevent KEYCODE_WAKEUP
     adb shell settings put secure show_ime_with_hard_keyboard 1
-    adb shell dumpsys gfxinfo "$target" reset >/dev/null
     adb shell am instrument -w -r -e class "$probe" "$runner" | tee "$output/$kind-instrumentation.txt"
     grep -Eq 'OK \(1 test\)' "$output/$kind-instrumentation.txt"
     ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$output/$kind-instrumentation.txt"
     adb pull "/sdcard/Android/data/$target/files/gesture-evidence/gesture-performance.tsv" "$output/$kind.tsv"
-    adb shell dumpsys gfxinfo "$target" framestats >"$output/$kind-framestats.txt"
-    adb shell dumpsys meminfo "$target" >"$output/$kind-meminfo.txt"
+    adb pull "/sdcard/Android/data/$target/files/gesture-evidence/gesture-framestats.txt" "$output/$kind-framestats.txt"
+    adb pull "/sdcard/Android/data/$target/files/gesture-evidence/gesture-meminfo.txt" "$output/$kind-meminfo.txt"
+    grep -q 'PROFILEDATA' "$output/$kind-framestats.txt"
+    grep -q 'TOTAL PSS' "$output/$kind-meminfo.txt"
     test -s "$output/$kind.tsv"
 }
 

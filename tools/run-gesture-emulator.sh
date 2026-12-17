@@ -32,12 +32,10 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell screenrecord --time-limit 120 /sdcard/gesture-motion.mp4 >/dev/null 2>&1 &
 rec=$!
 adb logcat -c
-adb shell dumpsys gfxinfo com.mangoloads.board.debug reset >/dev/null
 set +e
 adb shell am instrument -w -r -e class helium314.keyboard.gesture.GestureDeviceTest com.mangoloads.board.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
 result=${PIPESTATUS[0]}
 adb logcat -d -s 'GestureFixture:I' '*:S' >"$out/synthetic-editor-trace.txt"
-adb shell dumpsys gfxinfo com.mangoloads.board.debug framestats >"$out/candidate-frame-stats.txt"
 adb shell pkill -INT screenrecord >/dev/null 2>&1
 wait "$rec"
 adb pull /sdcard/gesture-motion.mp4 "$out/gesture-motion.mp4"
@@ -50,3 +48,5 @@ grep -Eq 'OK \(10 tests\)' "$out/instrumentation.txt"
 for f in shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel; do test -s "$out/gesture-evidence/$f.png"; done
 test -s "$out/gesture-motion.mp4"
 test -s "$out/gesture-evidence/gesture-performance.tsv"
+test -s "$out/gesture-evidence/gesture-framestats.txt"
+test -s "$out/gesture-evidence/gesture-meminfo.txt"

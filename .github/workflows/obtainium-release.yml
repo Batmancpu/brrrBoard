@@ -322,7 +322,12 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash tools/run-gesture-emulator.sh && bash tools/run-gesture-performance-pair.sh
+          script: |
+            gestures=0
+            performance=0
+            bash tools/run-gesture-emulator.sh || gestures=$?
+            bash tools/run-gesture-performance-pair.sh || performance=$?
+            test "$gestures" = 0 && test "$performance" = 0
       - name: Upload synthetic gesture evidence
         if: always()
         uses: actions/upload-artifact@v4

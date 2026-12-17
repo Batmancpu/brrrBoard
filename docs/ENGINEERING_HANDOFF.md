@@ -1,3 +1,7 @@
+## 2026-12-17 — Editor isolation green; two-finger follow-up
+
+[Exact Android evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#expanded-android-check-cross-editor-isolation-passes-real-chord-needs-diagnosis) records 9/10 real cases and the failed synthetic Shift chord. Both release verification variants and unsigned ABI builds passed. Collect native pointer-delivery evidence and independently run matched performance without weakening either gate. Published v1.0.484 unchanged.
+
 ## 2026-12-17 — Unicode reversal green; paired benchmark and extra pointer boundaries
 
 [Exact Android evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#unicode-fix-verified-all-eight-android-cases-green-broader-acceptance-running): 49981538703 passed the full host suites, both unsigned builds and eight actual Android cases, including the repaired repeated Unicode reversal. Next held CI expands real chording/editor-boundary coverage and compares the exact baseline against the current build on one emulator. Release remains signed v1.0.484 until full acceptance.

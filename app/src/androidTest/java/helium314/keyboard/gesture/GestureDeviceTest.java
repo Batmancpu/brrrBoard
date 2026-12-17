@@ -314,7 +314,9 @@ public final class GestureDeviceTest {
         long[] initialReadback = new long[8];
         long[] readback = new long[48];
         long[] switches = new long[32];
-        final String hostPackage = instrumentation.getTargetContext().getPackageName() + ".test";
+        final String targetPackage = instrumentation.getTargetContext().getPackageName();
+        final String hostPackage = targetPackage + ".test";
+        shell("dumpsys gfxinfo " + targetPackage + " reset");
         for (int i = 0; i < 56; i++) {
             expected += 'a';
             final String goal = expected;
@@ -363,6 +365,26 @@ public final class GestureDeviceTest {
             writePercentiles(out, "warm_touch_up_to_test_editor_event", readback);
             writePercentiles(out, "touch_up_to_ready_layout_sample", switches);
         }
+        // Android stops the instrumented process when am instrument exits.
+        // Capture process measurements here, while the actual tested IME is alive.
+        final String graphics = shell("dumpsys gfxinfo " + targetPackage + " framestats");
+        final String memory = shell("dumpsys meminfo " + targetPackage);
+        assertTrue("Frame history must belong to a live IME", graphics.contains("PROFILEDATA"));
+        assertTrue("Memory output must belong to a live IME", memory.contains("TOTAL PSS"));
+        writeEvidence(new File(dir, "gesture-framestats.txt"), graphics);
+        writeEvidence(new File(dir, "gesture-meminfo.txt"), memory);
+    }
+
+    private static void writeEvidence(File file, String contents) throws Exception {
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(contents.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private void traceChordStage(String stage) {
+        final String text = hostText();
+        Log.i("GestureFixture", "chord step=" + stage + ", layer=" + layer()
+                + ", editorLength=" + (text == null ? -1 : text.length()));
     }
 
     private void injectImmediate(int action, long downTime, long eventTime, Point p) {
@@ -401,26 +423,43 @@ public final class GestureDeviceTest {
 
     @Test public void modifierChordUsesRealPointerUpWithoutDuplicateOrModeLeak() throws Exception {
         host("alpha");
-        int original = layer();
-        Point shift = key(KeyCode.SHIFT);
-        chordEvent(MotionEvent.ACTION_DOWN, shift);
-        Point letter = key('A', 'a');
-        final int secondDown = MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
-        final int secondUp = MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
-        chordEvent(secondDown, shift, letter);
-        chordEvent(secondUp, shift, letter);
-        chordEvent(MotionEvent.ACTION_UP, shift);
-        assertHost("alphaA");
-        assertEquals(original, layer());
-
-        Point symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
-        chordEvent(MotionEvent.ACTION_DOWN, symbols);
-        Point digit = key('1');
-        chordEvent(secondDown, symbols, digit);
-        chordEvent(secondUp, symbols, digit);
-        chordEvent(MotionEvent.ACTION_UP, symbols);
-        assertHost("alphaA1");
-        assertEquals(original, layer());
+        final MainKeyboardView traced = keyboard.get();
+        final boolean distinct = instrumentation.getTargetContext().getPackageManager()
+                .hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH_DISTINCT);
+        Log.i("GestureFixture", "chord distinctFeature=" + distinct);
+        instrumentation.runOnMainSync(() -> traced.setOnTouchListener((view, event) -> {
+            Log.i("GestureFixture", "chord delivered action=" + event.getActionMasked()
+                    + ", index=" + event.getActionIndex() + ", pointers=" + event.getPointerCount());
+            return false;
+        }));
+        try {
+            int original = layer();
+            Point shift = key(KeyCode.SHIFT);
+            chordEvent(MotionEvent.ACTION_DOWN, shift);
+            traceChordStage("shift-down");
+            Point letter = key('A', 'a');
+            final int secondDown = MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+            final int secondUp = MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+            chordEvent(secondDown, shift, letter);
+            traceChordStage("letter-down");
+            chordEvent(secondUp, shift, letter);
+            traceChordStage("letter-up");
+            chordEvent(MotionEvent.ACTION_UP, shift);
+            traceChordStage("modifier-up");
+            assertHost("alphaA");
+            assertEquals(original, layer());
+    
+            Point symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
+            chordEvent(MotionEvent.ACTION_DOWN, symbols);
+            Point digit = key('1');
+            chordEvent(secondDown, symbols, digit);
+            chordEvent(secondUp, symbols, digit);
+            chordEvent(MotionEvent.ACTION_UP, symbols);
+            assertHost("alphaA1");
+            assertEquals(original, layer());
+        } finally {
+            instrumentation.runOnMainSync(() -> traced.setOnTouchListener(null));
+        }
     }
 
     @Test public void editorRelaunchCannotRestorePriorGestureText() throws Exception {
