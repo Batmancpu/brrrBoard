@@ -28,7 +28,7 @@
     },
     {
       "title": "Reliable emulator readiness checks",
-      "detail": "Verify the Android launcher is responsive before installation and allow one isolated pre-test reboot on an unrelated startup failure; app crashes and all test failures remain blocking."
+      "detail": "Verify the Android launcher is responsive before installation and allow one isolated pre-test reboot on an unrelated startup failure; app crashes and all test failures remain blocking. Run the Android 15 synthetic IME suite on the AOSP image to avoid the Google image’s unrelated startup crashes, while retaining the real WebView test."
     }
   ]
 }

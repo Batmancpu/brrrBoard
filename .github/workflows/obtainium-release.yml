@@ -320,13 +320,15 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          # The offline keyboard and local contenteditable fixture need no Google services.
+          target: default
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           # This action runs each script line in a separate shell. Keep both receipts in one.
           script: >-
             python3 tools/wait_for_gesture_ui.py || exit $?;
+            adb shell dumpsys webviewupdate > "$RUNNER_TEMP/gesture-evidence/emulator-webview.txt" || exit $?;
             gestures=0;
             performance=0;
             bash tools/run-gesture-emulator.sh || gestures=$?;
