@@ -6,6 +6,12 @@ import android.graphics.Bitmap;
 import android.graphics.Point;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.text.InputType;
+import android.util.Base64;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inspector.WindowInspector;
+import helium314.keyboard.keyboard.PopupKeysKeyboardView;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -20,6 +26,7 @@ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.Constants;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Before;
 import org.junit.Test;
@@ -37,30 +44,64 @@ public final class GestureDeviceTest {
         AccessibilityServiceInfo info=ui.getServiceInfo();
         info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
         ui.setServiceInfo(info);
-        try (ParcelFileDescriptor ignored=ui.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")) {}
+        shell("settings put secure show_ime_with_hard_keyboard 1");
     }
+    private String shell(String command) throws Exception {
+        try (ParcelFileDescriptor.AutoCloseInputStream stream =
+                     new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
     private void host(String synthetic) throws Exception {
-        String pkg=instrumentation.getContext().getPackageName();
-        try (ParcelFileDescriptor ignored=ui.executeShellCommand("am start -W --activity-clear-task --activity-new-task -n "+pkg+"/helium314.keyboard.gesture.GestureFixtureActivity --es seed '"+synthetic+"'")) {}
-        for(int i=0;i<60;i++) {
+        openHost(synthetic, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, false);
+    }
+
+    private void openHost(String synthetic, int inputType, boolean isPassword) throws Exception {
+        final String pkg = instrumentation.getTargetContext().getPackageName() + ".test";
+        assertEquals("The fixture must run in the installed test APK", pkg,
+                instrumentation.getContext().getPackageName());
+        // Keep the shell pipe open to EOF. Closing the descriptor immediately can
+        // discard am's status or interrupt the wrapper before the editor is ready.
+        // UiAutomation uses Runtime.exec(String), not shell quote parsing.
+        final String seed = Base64.encodeToString(synthetic.getBytes(StandardCharsets.UTF_8),
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        final String launch = shell("am start -W -f 0x10008000 -n " + pkg
+                + "/helium314.keyboard.gesture.GestureFixtureActivity --es gestureSeedBase64 " + seed
+                + " --ei type " + inputType);
+        assertTrue("Synthetic host did not launch: " + launch, launch.contains("Status: ok") &&
+                !launch.contains("Error"));
+        boolean hostReady = false;
+        for (int i = 0; i < 60; i++) {
             instrumentation.runOnMainSync(() -> {
-                MainKeyboardView v=KeyboardSwitcher.getInstance().getMainKeyboardView();
-                if(v!=null && v.isShown() && v.getKeyboard()!=null) keyboard.set(v); else keyboard.set(null);
+                MainKeyboardView v = KeyboardSwitcher.getInstance().getMainKeyboardView();
+                if (v != null && v.isShown() && v.getKeyboard() != null) keyboard.set(v);
+                else keyboard.set(null);
             });
-            if(keyboard.get()!=null && synthetic.equals(hostText())) return;
+            hostReady = isPassword ? "Synthetic edits: 0".equals(hostState()) : synthetic.equals(hostText());
+            if (keyboard.get() != null && hostReady) return;
             SystemClock.sleep(250);
         }
-        fail("Synthetic host or actual keyboard not ready");
+        screenshot("fixture-readiness-failure");
+        fail("Fixture after successful launch: editorReady=" + hostReady + ", keyboardReady="
+                + (keyboard.get() != null));
     }
-    private String textIn(AccessibilityNodeInfo node) {
+
+    private String textIn(AccessibilityNodeInfo node, boolean state) {
         if(node==null) return null;
         if("Synthetic gesture editor".contentEquals(node.getContentDescription()==null?"":node.getContentDescription()))
-            return node.getText()==null?"":node.getText().toString();
-        for(int i=0;i<node.getChildCount();i++){String r=textIn(node.getChild(i));if(r!=null)return r;}
+            return state ? (node.getStateDescription()==null?null:node.getStateDescription().toString())
+                    : (node.getText()==null?"":node.getText().toString());
+        for(int i=0;i<node.getChildCount();i++){String r=textIn(node.getChild(i), state);if(r!=null)return r;}
         return null;
     }
-    private String hostText() {
-        for(AccessibilityWindowInfo w:ui.getWindows()){String result=textIn(w.getRoot());if(result!=null)return result;}
+    private String hostText() { return hostValue(false); }
+    private String hostState() { return hostValue(true); }
+    private String hostValue(boolean state) {
+        for (AccessibilityWindowInfo w : ui.getWindows()) {
+            String result = textIn(w.getRoot(), state);
+            if (result != null) return result;
+        }
         return null;
     }
     private void assertHost(String expected){for(int i=0;i<30;i++){if(expected.equals(hostText()))return;SystemClock.sleep(100);}assertEquals(expected,hostText());}
@@ -177,5 +218,79 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_MOVE, new Point(del.x + step + 2, del.y));
         event(MotionEvent.ACTION_UP, del);
         assertHost("alpha, beta ");
+    }
+    private record PopupTarget(Point center, String value) {}
+
+    private static PopupKeysKeyboardView findVisiblePopup(View root) {
+        if (root instanceof PopupKeysKeyboardView popup && popup.isShown()) return popup;
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                PopupKeysKeyboardView child = findVisiblePopup(group.getChildAt(i));
+                if (child != null) return child;
+            }
+        }
+        return null;
+    }
+
+    private PopupTarget awaitPopupAlternative() {
+        AtomicReference<PopupTarget> result = new AtomicReference<>();
+        for (int attempt = 0; attempt < 25; attempt++) {
+            instrumentation.runOnMainSync(() -> {
+                for (View root : WindowInspector.getGlobalWindowViews()) {
+                    PopupKeysKeyboardView popup = findVisiblePopup(root);
+                    if (popup == null || popup.getKeyboard() == null || popup.getWidth() == 0) continue;
+                    int[] xy = new int[2];
+                    popup.getLocationOnScreen(xy);
+                    for (Key alternative : popup.getKeyboard().getSortedKeys()) {
+                        int code = alternative.getCode();
+                        if (alternative.isEnabled() && code > 127 && Character.isLetter(code)) {
+                            result.set(new PopupTarget(new Point(
+                                    xy[0] + popup.getPaddingLeft() + alternative.getX() + alternative.getWidth()/2,
+                                    xy[1] + popup.getPaddingTop() + alternative.getY() + alternative.getHeight()/2),
+                                    new String(Character.toChars(code))));
+                            return;
+                        }
+                    }
+                }
+            });
+            if (result.get() != null) return result.get();
+            SystemClock.sleep(80);
+        }
+        fail("The actual long-press popup did not expose an enabled accented letter");
+        throw new AssertionError();
+    }
+
+    @Test public void popupCanceledAfterHighlightCannotCommitOnReentry() throws Exception {
+        host("alpha");
+        final Point e = key('e');
+        final Point outside = key(Constants.CODE_SPACE);
+        event(MotionEvent.ACTION_DOWN, e);
+        final PopupTarget popup = awaitPopupAlternative();
+        event(MotionEvent.ACTION_MOVE, popup.center());
+        screenshot("popup-highlight-before-cancel");
+        event(MotionEvent.ACTION_MOVE, outside);
+        event(MotionEvent.ACTION_MOVE, popup.center());
+        event(MotionEvent.ACTION_UP, popup.center());
+        assertHost("alpha");
+        screenshot("popup-after-cancel");
+
+        event(MotionEvent.ACTION_DOWN, key('e'));
+        final PopupTarget selected = awaitPopupAlternative();
+        event(MotionEvent.ACTION_MOVE, selected.center());
+        event(MotionEvent.ACTION_UP, selected.center());
+        assertHost("alpha" + selected.value());
+    }
+
+    @Test public void protectedEditorDoesNotUseProgressiveRecovery() throws Exception {
+        openHost("synthetic password", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, true);
+        Point del = key(KeyCode.DELETE);
+        int step = Math.round(10 * instrumentation.getTargetContext().getResources().getDisplayMetrics().density);
+        event(MotionEvent.ACTION_DOWN, del);
+        event(MotionEvent.ACTION_MOVE, new Point(del.x - step - 2, del.y));
+        event(MotionEvent.ACTION_MOVE, del);
+        event(MotionEvent.ACTION_UP, del);
+        assertEquals("Synthetic edits: 0", hostState());
+        tap(key(KeyCode.DELETE));
+        assertEquals("Synthetic edits: 1", hostState());
     }
 }

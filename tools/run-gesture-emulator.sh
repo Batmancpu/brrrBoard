@@ -7,12 +7,18 @@ test_apk=$(find app/build/outputs/apk/androidTest/debug -name '*.apk' -print -qu
 test -f "$app" && test -f "$test_apk"
 adb install -r "$app"
 adb install -r "$test_apk"
+fixture="com.mangoloads.board.debug.test/helium314.keyboard.gesture.GestureFixtureActivity"
+resolved=$(adb shell cmd package resolve-activity --brief -n "$fixture" | tr -d '\r')
+if ! grep -Fxq "$fixture" <<<"$resolved"; then
+    echo "The test-only synthetic editor Activity did not resolve: $resolved" >&2
+    exit 1
+fi
 # Newly installed IMEs are not enabled yet. Query the installed catalogue,
 # require exactly one debug component, then verify the selected service.
 mapfile -t installed < <(adb shell ime list -a -s | tr -d '\r')
 board_imes=()
 for component in "${installed[@]}"; do
-    if [[ "$component" == com.mangoloads.board.debug/* ]]; then board_imes+=("$component"); fi
+    [[ "$component" == com.mangoloads.board.debug/* ]] && board_imes+=("$component")
 done
 if (( ${#board_imes[@]} != 1 )); then
     echo "Expected one installed brrBoard debug IME; found ${#board_imes[@]}" >&2
@@ -35,7 +41,7 @@ adb pull /sdcard/Android/data/com.mangoloads.board.debug/files/gesture-evidence 
 set -e
 test "$result" = 0
 # adb instrument can return 0 even when tests fail. Require every actual case.
-grep -Eq 'OK \(5 tests\)' "$out/instrumentation.txt"
+grep -Eq 'OK \(7 tests\)' "$out/instrumentation.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$out/instrumentation.txt"
-for f in shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored; do test -s "$out/gesture-evidence/$f.png"; done
+for f in shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel; do test -s "$out/gesture-evidence/$f.png"; done
 test -s "$out/gesture-motion.mp4"

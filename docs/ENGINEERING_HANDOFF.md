@@ -1,3 +1,7 @@
+## 2026-12-17 — Android fixture launch repair after both host suites passed
+
+[Exact evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#exact-second-run-evidence-host-suites-green-synthetic-fixture-never-opened): 49976373439 verified both ordinary variants and unsigned builds. Android started instrumentation, but recorded the system launcher instead of opening the synthetic editor. New validation checks Activity resolution and launch status; no production change or signing. Finish the actual gesture and performance acceptance before releasing.
+
 ## 2026-12-17 — Gesture CI: compiler repaired; punctuation and emulator setup follow-up
 
 The first compile-repair run built the debug and instrumentation APKs, then exposed seven punctuation test discrepancies and a runner that queried only enabled IMEs before installation setup. See [exact evidence and second correction](GESTURE_VERIFICATION_CANDIDATE_20261217.md#verified-failure-evidence-and-second-correction). Continue with exact CI, rendered evidence and outstanding acceptance. Do not remove the signing hold.
