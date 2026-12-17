@@ -712,8 +712,7 @@ public final class InputLogic {
                 final int a=surrounding.getSelectionStart(), b=surrounding.getSelectionEnd();
                 if (text==null || a!=b || a<0 || a>text.length() || a>2304 || text.length()-a>64
                         || (long)surrounding.getOffset()+a!=caret || a!=Math.min(caret,2304)) return null;
-                if (text instanceof android.text.Spanned styled &&
-                        styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
+                if (DeleteWordBoundary.hasUnverifiableStyle(text)) return null;
                 String left=text.subSequence(0,a).toString(), right=text.subSequence(a,text.length()).toString();
                 if (!current()) return null;
                 return new String[]{left,right};
@@ -802,8 +801,7 @@ public final class InputLogic {
                     || s.getSelectionStart()!=Math.min(2304,caret) || s.getText().length()-s.getSelectionEnd()>64)
                 return null;
             final CharSequence text=s.getText();
-            if (text instanceof android.text.Spanned styled &&
-                    styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
+            if (DeleteWordBoundary.hasUnverifiableStyle(text)) return null;
             final ProgressiveDelete session=new ProgressiveDelete(ic,epoch,caret,
                     text.subSequence(0,s.getSelectionStart()).toString(),
                     text.subSequence(s.getSelectionEnd(),text.length()).toString());

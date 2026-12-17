@@ -21,6 +21,10 @@
     {
       "title": "Gesture verification corrections",
       "detail": "Recovered Java separator scope, preserved spacing after balanced prose quotes, kept ambiguous dots and structured punctuation literal, and registered the installed test IME before exercising actual Android gestures."
+    },
+    {
+      "title": "Stable Unicode deletion reversals",
+      "detail": "Keep an exact verified recovery session when Android adds its transient spell-check marker after restoration; real or unknown styling still fails closed."
     }
   ]
 }

@@ -1,3 +1,7 @@
+## 2026-12-17 — Confirmed Unicode reversal failure mechanism
+
+[Exact Android trace and timing evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#root-cause-verified-in-exact-android-15-unicode-trace-correction-queued) identifies the framework spell-check marker introduced after the restoration. A narrow proof correction is queued; current lifecycle, content protection, and actual Android gates remain intact. No production release request.
+
 ## 2026-12-17 — Android fixture launch repair after both host suites passed
 
 [Exact evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#exact-second-run-evidence-host-suites-green-synthetic-fixture-never-opened): 49976373439 verified both ordinary variants and unsigned builds. Android started instrumentation, but recorded the system launcher instead of opening the synthetic editor. New validation checks Activity resolution and launch status; no production change or signing. Finish the actual gesture and performance acceptance before releasing.
