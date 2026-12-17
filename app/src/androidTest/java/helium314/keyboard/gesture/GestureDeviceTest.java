@@ -190,6 +190,62 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_UP,del);assertHost("alpha beta gamma");
     }
 
+    @Test public void largeDeleteJumpReversesWithoutBacklog() throws Exception {
+        host("alpha beta gamma delta");
+        Point del = key(KeyCode.DELETE);
+        int step = Math.round(10 * instrumentation.getTargetContext().getResources().getDisplayMetrics().density);
+        Point left = new Point(del.x - 6 * step, del.y);
+        event(MotionEvent.ACTION_DOWN, del);
+        event(MotionEvent.ACTION_MOVE, left);
+        assertHost("alpha beta ");
+        event(MotionEvent.ACTION_MOVE, new Point(left.x + step + 2, del.y));
+        assertHost("alpha beta gamma ");
+        event(MotionEvent.ACTION_MOVE, del);
+        event(MotionEvent.ACTION_UP, del);
+        assertHost("alpha beta gamma delta");
+    }
+
+    private void awaitRotatedKeyboard(int orientation) {
+        for (int i = 0; i < 100; i++) {
+            instrumentation.runOnMainSync(() -> {
+                MainKeyboardView v = KeyboardSwitcher.getInstance().getMainKeyboardView();
+                keyboard.set(v != null && v.isShown() && v.isAttachedToWindow()
+                        && v.getKeyboard() != null && v.getWidth() > 0 && !v.isLayoutRequested()
+                        && v.getResources().getConfiguration().orientation == orientation ? v : null);
+            });
+            if (keyboard.get() != null && "alpha".equals(hostText())) return;
+            SystemClock.sleep(100);
+        }
+        fail("No usable keyboard and unchanged fixture after rotation");
+    }
+
+    @Test public void rotationAfterCancelledModifierRebindsLiveGeometry() throws Exception {
+        host("alpha");
+        int original = layer();
+        Point shift = key(KeyCode.SHIFT);
+        Point space = key(Constants.CODE_SPACE);
+        event(MotionEvent.ACTION_DOWN, shift);
+        event(MotionEvent.ACTION_MOVE, space);
+        event(MotionEvent.ACTION_CANCEL, space);
+        assertHost("alpha");
+        try {
+            assertTrue(ui.setRotation(UiAutomation.ROTATION_FREEZE_90));
+            awaitRotatedKeyboard(android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+            assertEquals(original, layer());
+            dragToSpace(key(KeyCode.SHIFT));
+            assertHost("alpha");
+            assertEquals(original, layer());
+            screenshot("landscape-cancel");
+            assertTrue(ui.setRotation(UiAutomation.ROTATION_FREEZE_0));
+            awaitRotatedKeyboard(android.content.res.Configuration.ORIENTATION_PORTRAIT);
+            assertEquals(original, layer());
+            tap(key('a'));
+            assertHost("alphaa");
+        } finally {
+            ui.setRotation(UiAutomation.ROTATION_UNFREEZE);
+        }
+    }
+
     private void tap(Point key) {
         event(MotionEvent.ACTION_DOWN, key);
         event(MotionEvent.ACTION_UP, key);

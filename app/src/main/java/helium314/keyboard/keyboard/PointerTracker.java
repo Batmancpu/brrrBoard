@@ -172,6 +172,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private int mLastX;
     private int mLastY;
     private int mStartX;
+    private int mDeleteLastX;
+    private int mDeleteRemainder;
     private int mStartY;
     private long mStartTime;
     private boolean mInHorizontalSwipe = false;
@@ -865,6 +867,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 startLongPressTimer(mModifierGesture != null ? mModifierOriginKey : key);
                 setPressedKeyGraphics(key, eventTime);
                 mStartX = x;
+                mDeleteLastX = x;
+                mDeleteRemainder = 0;
                 mStartY = y;
                 mStartTime = SystemClock.elapsedRealtime();
             }
@@ -1118,7 +1122,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             }
         } else if (code == KeyCode.DELETE) {
             // Delete slider
-            int steps = (x - mStartX) / sPointerStep;
+            // Discard excess whole steps after a large jump. Otherwise the first
+            // move back toward Delete can delete another word instead of restoring.
+            final int delta = x - mDeleteLastX;
+            mDeleteLastX = x;
+            if (delta == 0) return;
+            if ((delta < 0) != (mDeleteRemainder < 0)) mDeleteRemainder = 0;
+            final int distance = mDeleteRemainder + delta;
+            mDeleteRemainder = distance % sPointerStep;
+            int steps = distance / sPointerStep;
             if (steps != 0) {
                 if (!mInHorizontalSwipe) {
                     sTimerProxy.cancelKeyTimersOf(this);
@@ -1126,7 +1138,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 }
                 // Retain only unprocessed distance, not a queue of editor operations.
                 final int bounded = Math.max(-2, Math.min(2, steps));
-                mStartX += bounded * sPointerStep;
                 sListener.onMoveDeletePointer(bounded);
             }
         }

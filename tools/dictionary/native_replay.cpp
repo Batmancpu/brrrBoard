@@ -125,6 +125,22 @@ static int tapReplay(JNIEnv *env, const std::string &fixtures, Dictionary &stock
     }
     ProximityInfo proximity(env, columns * keySize, rows * keySize, columns, rows,
             keySize, keySize, &grid, keys, &x, &y, &w, &h, &codes, nullptr, nullptr, nullptr);
+    // Reproduce the Android batch call on both policy-less dictionaries before
+    // exercising the ordinary tap fixtures. A missing policy must yield no words.
+    for (auto *dictionary : {&stock, &supplement}) {
+        int xs[] = {150, 850, 350, 250}, ys[] = {50, 50, 50, 150};
+        int times[] = {0, 70, 140, 210}, ids[] = {0, 0, 0, 0};
+        int codesIn[MAX_WORD_LENGTH] = {};
+        const int flags[] = {1, 1, 1, 0, 1000};
+        const SuggestOptions opts(flags, NELEMS(flags));
+        const auto previous = points("alpha");
+        const NgramContext context(previous.data(), previous.size(), false);
+        DicTraverseSession session(env, nullptr, true);
+        SuggestionResults suggestions(18);
+        dictionary->getSuggestions(&proximity, &session, xs, ys, times, ids, codesIn,
+                4, &context, &opts, NOT_A_WEIGHT_OF_LANG_MODEL_VS_SPATIAL_MODEL, &suggestions);
+        if (!collect(env, suggestions, 18).empty()) return 3;
+    }
     std::ifstream input(fixtures);
     if (!input) return 2;
     for (std::string line; std::getline(input, line);) {

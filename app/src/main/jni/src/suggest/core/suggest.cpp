@@ -49,6 +49,10 @@ void Suggest::getSuggestions(ProximityInfo *pInfo, void *traverseSession,
         int *inputXs, int *inputYs, int *times, int *pointerIds, int *inputCodePoints,
         int inputSize, const float weightOfLangModelVsSpatialModel,
         SuggestionResults *const outSuggestionResults) const {
+    // The bundled LatinIME core has no gesture policy. A batch may still reach
+    // any dictionary during a partial update or while the offline decoder warms.
+    // Leave its result empty so the independent swipe decoders can contribute.
+    if (!TRAVERSAL || !SCORING || !WEIGHTING) return;
     PROF_INIT;
     PROF_TIMER_START(0);
     const float maxSpatialDistance = TRAVERSAL->getMaxSpatialDistance();

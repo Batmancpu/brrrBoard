@@ -1,3 +1,7 @@
+## 2026-12-17 — Native swipe crash and deletion reversal
+
+[Crash evidence, fixes and Android coverage](docs/GESTURE_VERIFICATION_CANDIDATE_20261217.md#native-swipe-crash-and-backspace-reversal). The signed release remains v1.0.484 pending verification.
+
 ## 2026-12-17 — Gesture verification after compiler repair
 
 [Current checkpoint](docs/GESTURE_VERIFICATION_CANDIDATE_20261217.md#verified-failure-evidence-and-second-correction) separates the successful Android compilation from actual unit and initial setup failures. The newest source restores prose-quote spacing, maintains approved literal syntax behavior, and fixes installed-IME selection in the test harness. Production remains on signed v1.0.484; current candidate is held for CI and acceptance.
