@@ -1,6 +1,8 @@
 package helium314.keyboard.gesture;
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.LocaleList;
+import java.util.Locale;
 import android.content.Context;
 import android.text.InputType;
 import android.text.Editable;
@@ -16,6 +18,7 @@ public final class GestureFixtureActivity extends Activity {
         super.onCreate(state);
         EditText editor = new EditText(this);
         editor.setInputType(getIntent().getIntExtra("type", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE));
+        editor.setImeHintLocales(new LocaleList(Locale.US));
         editor.setContentDescription("Synthetic gesture editor");
         String encoded = getIntent().getStringExtra("gestureSeedBase64");
         editor.setText(encoded == null ? "" : new String(Base64.decode(encoded, Base64.URL_SAFE),

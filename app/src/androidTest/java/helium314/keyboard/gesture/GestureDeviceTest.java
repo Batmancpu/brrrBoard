@@ -112,7 +112,9 @@ public final class GestureDeviceTest {
             for(int code:codes){Key k=kb.getKey(code);if(k!=null && k.isEnabled()){p.set(new Point(origin[0]+v.getPaddingLeft()+k.getX()+k.getWidth()/2,
                 origin[1]+v.getPaddingTop()+k.getY()+k.getHeight()/2));return;}}
         });
-        assertNotNull("Required visible key missing",p.get());return p.get();
+        assertNotNull("Required visible key missing: codes=" + java.util.Arrays.toString(codes)
+                + ", layer=" + layer(), p.get());
+        return p.get();
     }
     private boolean alphabet(){AtomicReference<Boolean> a=new AtomicReference<>();instrumentation.runOnMainSync(()->a.set(keyboard.get().getKeyboard().mId.isAlphabetKeyboard()));return a.get();}
     private int layer(){AtomicReference<Integer> a=new AtomicReference<>();instrumentation.runOnMainSync(()->a.set(keyboard.get().getKeyboard().mId.mElementId));return a.get();}
@@ -291,6 +293,11 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_UP, del);
         assertEquals("Synthetic edits: 0", hostState());
         tap(key(KeyCode.DELETE));
-        assertEquals("Synthetic edits: 1", hostState());
+        for (int attempt = 0; attempt < 30; attempt++) {
+            if ("Synthetic edits: 1".equals(hostState())) return;
+            SystemClock.sleep(100);
+        }
+        screenshot("protected-delete-tap-failed");
+        assertEquals("Ordinary Backspace must still work in protected input", "Synthetic edits: 1", hostState());
     }
 }
