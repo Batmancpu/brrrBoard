@@ -22,13 +22,26 @@ import android.widget.EditText;
 public final class GestureFixtureActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        EditText editor = diagnosticEditor(this, getIntent().getStringExtra("fixtureMode"));
+        String mode = getIntent().getStringExtra("fixtureMode");
+        if ("browser".equals(mode)) {
+            openBrowserEditor();
+            return;
+        }
+        EditText editor = diagnosticEditor(this, mode);
         editor.setInputType(getIntent().getIntExtra("type", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE));
         editor.setImeHintLocales(new LocaleList(Locale.US));
         editor.setContentDescription("Synthetic gesture editor");
         String encoded = getIntent().getStringExtra("gestureSeedBase64");
-        editor.setText(encoded == null ? "" : new String(Base64.decode(encoded, Base64.URL_SAFE),
-                StandardCharsets.UTF_8));
+        String seed = encoded == null ? "" : new String(Base64.decode(encoded, Base64.URL_SAFE),
+                StandardCharsets.UTF_8);
+        if ("styled-proof".equals(mode) && seed.length() >= 5) {
+            android.text.SpannableString styled = new android.text.SpannableString(seed);
+            styled.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    seed.length() - 5, seed.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            editor.setText(styled);
+        } else {
+            editor.setText(seed);
+        }
         editor.setSelection(editor.length());
         editor.setStateDescription("Synthetic edits: 0");
         editor.addTextChangedListener(new TextWatcher() {
@@ -43,6 +56,84 @@ public final class GestureFixtureActivity extends Activity {
         editor.requestFocus();
         editor.postDelayed(() -> ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT), 250);
     }
+    private android.webkit.WebView browser;
+    private android.widget.TextView browserMirror;
+    private final Runnable readBrowserText = new Runnable() {
+        @Override public void run() {
+            final android.webkit.WebView live = browser;
+            if (live == null) return;
+            live.evaluateJavascript("document.getElementById('editor').textContent", result -> {
+                if (browser != live || result == null || "null".equals(result)) return;
+                try {
+                    String value = new org.json.JSONArray("[" + result + "]").getString(0);
+                    android.widget.TextView mirror = browserMirror;
+                    if (mirror != null && !value.contentEquals(mirror.getText())) mirror.setText(value);
+                } catch (org.json.JSONException ignored) {
+                    // Leave the previous exact readback; instrumentation fails if no valid update arrives.
+                }
+            });
+            live.postDelayed(this, 125);
+        }
+    };
+
+    private void openBrowserEditor() {
+        android.widget.LinearLayout column = new android.widget.LinearLayout(this);
+        column.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final android.webkit.WebView web = new android.webkit.WebView(this) {
+            @Override public InputConnection onCreateInputConnection(EditorInfo info) {
+                InputConnection connection = super.onCreateInputConnection(info);
+                if (connection != null) info.hintLocales = new LocaleList(Locale.US);
+                return connection;
+            }
+        };
+        browser = web;
+        web.setContentDescription("Synthetic browser surface");
+        web.getSettings().setBlockNetworkLoads(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setJavaScriptEnabled(true); // Only the fixed, synthetic inline document below.
+        android.widget.TextView mirror = new android.widget.TextView(this);
+        browserMirror = mirror;
+        mirror.setContentDescription("Synthetic gesture editor");
+        column.addView(web, new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+        column.addView(mirror, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        setContentView(column);
+        web.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public void onPageFinished(android.webkit.WebView view, String url) {
+                if (browser != view) return;
+                final String focus = "(function(){const e=document.getElementById('editor');"
+                        + "e.focus();const r=document.createRange();r.selectNodeContents(e);"
+                        + "r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);})();";
+                view.requestFocus();
+                view.evaluateJavascript(focus, unused -> {
+                    if (browser != view) return;
+                    ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE))
+                            .showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+                    view.removeCallbacks(readBrowserText);
+                    view.post(readBrowserText);
+                });
+            }
+        });
+        web.loadDataWithBaseURL(null,
+                "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                        + "<style>body{margin:0;font:24px sans-serif}#editor{min-height:75vh;"
+                        + "padding:12px;white-space:pre-wrap}</style>"
+                        + "<div id='editor' contenteditable='true' spellcheck='false'>alpha</div>",
+                "text/html", "UTF-8", null);
+    }
+
+    @Override protected void onDestroy() {
+        final android.webkit.WebView live = browser;
+        browser = null;
+        browserMirror = null;
+        if (live != null) {
+            live.removeCallbacks(readBrowserText);
+            if (live.getParent() instanceof android.view.ViewGroup group) group.removeView(live);
+            live.destroy();
+        }
+        super.onDestroy();
+    }
+
     private static EditText diagnosticEditor(Context context, String mode) {
         return new EditText(context) {
             @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {

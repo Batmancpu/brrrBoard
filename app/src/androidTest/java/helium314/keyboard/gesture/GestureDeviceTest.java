@@ -79,6 +79,7 @@ public final class GestureDeviceTest {
         assertTrue("Synthetic host did not launch: " + launch, launch.contains("Status: ok") &&
                 !launch.contains("Error"));
         boolean hostReady = false;
+        boolean focusedBrowser = false;
         for (int i = 0; i < 60; i++) {
             instrumentation.runOnMainSync(() -> {
                 MainKeyboardView v = KeyboardSwitcher.getInstance().getMainKeyboardView();
@@ -87,11 +88,41 @@ public final class GestureDeviceTest {
             });
             hostReady = isPassword ? "Synthetic edits: 0".equals(hostState()) : synthetic.equals(hostText());
             if (keyboard.get() != null && hostReady) return;
+            if ("browser".equals(fixtureMode) && hostReady && !focusedBrowser && i > 2) {
+                Point hit = browserEditorTap();
+                if (hit != null) {
+                    tap(hit);
+                    focusedBrowser = true;
+                }
+            }
             SystemClock.sleep(250);
         }
         screenshot("fixture-readiness-failure");
         fail("Fixture after successful launch: editorReady=" + hostReady + ", keyboardReady="
                 + (keyboard.get() != null));
+    }
+
+    private Point browserEditorTap() {
+        for (AccessibilityWindowInfo w : ui.getWindows()) {
+            Point hit = browserEditorTap(w.getRoot());
+            if (hit != null) return hit;
+        }
+        return null;
+    }
+
+    private Point browserEditorTap(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        if ("Synthetic browser surface".contentEquals(
+                node.getContentDescription() == null ? "" : node.getContentDescription())) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            node.getBoundsInScreen(r);
+            if (!r.isEmpty()) return new Point(r.centerX(), r.top + r.height() / 4);
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            Point hit = browserEditorTap(node.getChild(i));
+            if (hit != null) return hit;
+        }
+        return null;
     }
 
     private String textIn(AccessibilityNodeInfo node, boolean state) {
@@ -316,6 +347,7 @@ public final class GestureDeviceTest {
         screenshot("popup-fresh-tap-before-release");
         event(MotionEvent.ACTION_UP, selected.center());
         assertHost("alpha" + selected.value());
+        screenshot("popup-fresh-tap-after-release");
     }
 
     @Test public void protectedEditorDoesNotUseProgressiveRecovery() throws Exception {
@@ -368,6 +400,36 @@ public final class GestureDeviceTest {
         assertEquals("Synthetic edits: 1", hostState());
         tap(key(KeyCode.DELETE));
         assertHost("alpha beta gam");
+    }
+
+    @Test public void styledHostDeclinesWordSwipeButPreservesOrdinaryDelete() throws Exception {
+        final String seed = "alpha beta gamma";
+        openHost(seed, InputType.TYPE_CLASS_TEXT, false, "styled-proof");
+        final Point del = key(KeyCode.DELETE);
+        final int step = Math.round(10 * instrumentation.getTargetContext()
+                .getResources().getDisplayMetrics().density);
+        event(MotionEvent.ACTION_DOWN, del);
+        event(MotionEvent.ACTION_MOVE, new Point(del.x - step - 2, del.y));
+        event(MotionEvent.ACTION_MOVE, del);
+        event(MotionEvent.ACTION_UP, del);
+        assertHost(seed);
+        assertEquals("Synthetic edits: 0", hostState());
+        tap(key(KeyCode.DELETE));
+        assertHost("alpha beta gamm");
+    }
+
+    @Test public void webViewContentEditableKeepsRealTextAcrossModifierCancel() throws Exception {
+        openHost("alpha", InputType.TYPE_CLASS_TEXT, false, "browser");
+        final int original = layer();
+        dragToSpace(key(KeyCode.SHIFT));
+        assertHost("alpha");
+        assertEquals(original, layer());
+        tap(key('a'));
+        // Snapshot is from the browser DOM, not keyboard suggestions or a fake InputConnection.
+        assertHost("alphaa");
+        tap(key(KeyCode.DELETE));
+        assertHost("alpha");
+        screenshot("browser-contenteditable");
     }
 
     /** Synthetic readback timing, not physical-display or OPPO latency. */
