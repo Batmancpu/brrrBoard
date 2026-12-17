@@ -422,13 +422,54 @@ public final class GestureDeviceTest {
 
     @Test public void protectedEditorDoesNotUseProgressiveRecovery() throws Exception {
         openHost("synthetic password", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, true);
-        Point del = key(KeyCode.DELETE);
-        int step = Math.round(10 * instrumentation.getTargetContext().getResources().getDisplayMetrics().density);
-        event(MotionEvent.ACTION_DOWN, del);
-        event(MotionEvent.ACTION_MOVE, new Point(del.x - step - 2, del.y));
-        event(MotionEvent.ACTION_MOVE, del);
-        event(MotionEvent.ACTION_UP, del);
-        assertEquals("Synthetic edits: 0", hostState());
+        final Point del = key(KeyCode.DELETE);
+        final int step = Math.round(10 * instrumentation.getTargetContext().getResources().getDisplayMetrics().density);
+        final MainKeyboardView traced = keyboard.get();
+        final java.util.concurrent.CountDownLatch terminal = new java.util.concurrent.CountDownLatch(1);
+        final StringBuilder actions = new StringBuilder();
+        final boolean[] sawPath = new boolean[3]; // DOWN, outward MOVE, real UP at origin
+        final float[] origin = new float[1];
+        instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
+            final int action = e.getActionMasked();
+            actions.append(action).append('@').append(e.getEventTime() - e.getDownTime())
+                    .append("ms age=").append(SystemClock.uptimeMillis() - e.getEventTime()).append(' ');
+            if (action == MotionEvent.ACTION_DOWN) {
+                sawPath[0] = true;
+                origin[0] = e.getX();
+            } else if (action == MotionEvent.ACTION_MOVE && sawPath[0]) {
+                // Android can deliver the outward MOVE as history on the return MOVE.
+                if (origin[0] - e.getX() >= step) sawPath[1] = true;
+                for (int i = 0; i < e.getHistorySize(); i++) {
+                    if (origin[0] - e.getHistoricalX(i) >= step) sawPath[1] = true;
+                }
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                sawPath[2] = action == MotionEvent.ACTION_UP && Math.abs(e.getX() - origin[0]) < step;
+                terminal.countDown();
+            }
+            return false;
+        }));
+        try {
+            // Never wait for editor/accessibility or synchronous input dispatch with
+            // Backspace held. That could turn this short drag into a valid repeat.
+            final long start = SystemClock.uptimeMillis();
+            enqueueTouch(MotionEvent.ACTION_DOWN, start, del);
+            SystemClock.sleep(35);
+            enqueueTouch(MotionEvent.ACTION_MOVE, start, new Point(del.x - step - 2, del.y));
+            SystemClock.sleep(55);
+            enqueueTouch(MotionEvent.ACTION_MOVE, start, del);
+            SystemClock.sleep(25);
+            enqueueTouch(MotionEvent.ACTION_UP, start, del);
+            assertTrue("Protected Backspace drag did not reach a terminal event",
+                    terminal.await(2, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                traced.setOnTouchListener(null);
+                Log.i("GestureFixture", "protected Backspace drag: " + actions);
+            });
+        }
+        assertTrue("Expected protected Backspace DOWN, outward MOVE and real UP at origin: " + actions,
+                sawPath[0] && sawPath[1] && sawPath[2]);
+        assertEquals("Protected drag must not edit: " + actions, "Synthetic edits: 0", hostState());
         tap(key(KeyCode.DELETE));
         for (int attempt = 0; attempt < 30; attempt++) {
             if ("Synthetic edits: 1".equals(hostState())) return;
