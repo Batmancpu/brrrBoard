@@ -164,4 +164,13 @@ class BrContextPolicyTest {
         assertFalse(search.shouldAutocorrect)
         assertTrue(search.allowsProsePredictions)
     }
+
+    @Test fun quotedProseIsNotConfusedWithProgrammingAndJson() {
+        assertTrue(BrContextPolicy.mayArmPunctuationSpace("\"good morning", '"'.code, true))
+        assertTrue(BrContextPolicy.mayArmPunctuationSpace("\"good morning\"", ','.code))
+        assertFalse(BrContextPolicy.mayArmPunctuationSpace("\"good morning", '"'.code, false))
+        assertFalse(BrContextPolicy.mayArmPunctuationSpace("{\"name", '"'.code, true))
+        assertFalse(BrContextPolicy.mayArmPunctuationSpace("x=\"value\"", ','.code))
+        assertFalse(BrContextPolicy.mayArmPunctuationSpace("\"name\"", ':'.code))
+    }
 }

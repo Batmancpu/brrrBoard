@@ -169,19 +169,38 @@ object BrContextPolicy {
         else -> false
     }
 
-    @JvmStatic fun mayArmPunctuationSpace(prefix: CharSequence?, punctuation: Int): Boolean {
-        if (prefix.isNullOrEmpty() || !isUnambiguousProseSeparator(punctuation)) return false
+    @JvmStatic @JvmOverloads
+    fun mayArmPunctuationSpace(prefix: CharSequence?, punctuation: Int, closingDoubleQuote: Boolean = false): Boolean {
+        if (prefix.isNullOrEmpty()) return false
+        val closeQuote = punctuation == '"'.code && closingDoubleQuote
+        if (!closeQuote && !isUnambiguousProseSeparator(punctuation)) return false
         val end = prefix.length
+        // A recognized closing quote or a comma after a balanced quoted phrase can
+        // carry prose spacing. A quote next to JSON/code/path syntax is not prose.
+        if (closeQuote || prefix[end - 1] == '"') {
+            val bodyEnd = if (closeQuote) end else end - 1
+            val quoteStart = prefix.lastIndexOf('"', bodyEnd - 1)
+            if (quoteStart < 0) return false
+            if (quoteStart > 0) {
+                val previous = prefix[quoteStart - 1]
+                if (!previous.isWhitespace() && previous !in ",!?;،؛؟") return false
+            }
+            return isPunctuationProse(prefix.subSequence(quoteStart + 1, bodyEnd), allowWhitespace = true)
+        }
         var start = end
         while (start > 0 && !prefix[start - 1].isWhitespace()) start--
         if (start == end) return false
         val token = prefix.subSequence(start, end).toString()
         if (isLiteralToken(token) || token.any { it in "@#_=/\\<>[]{}()$+*|`" }) return false
-        val body = token.trimEnd('!', '?', ',', ';', '،', '؛', '؟', '！', '？')
-        if (body.isEmpty() || body.any(Char::isDigit)) return false
-        // Do not infer natural language from arbitrary punctuation, identifiers or filenames.
-        return body.any(Char::isLetter) && body.all { it.isLetter() || Character.getType(it) == Character.NON_SPACING_MARK.toInt() || Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt() || it == '\'' || it == '’' }
+        return isPunctuationProse(token.trimEnd('!', '?', ',', ';', '،', '؛', '؟', '！', '？'))
     }
+
+    private fun isPunctuationProse(body: CharSequence, allowWhitespace: Boolean = false): Boolean =
+        body.any(Char::isLetter) && body.all {
+            it.isLetter() || Character.getType(it) == Character.NON_SPACING_MARK.toInt()
+                    || Character.getType(it) == Character.COMBINING_SPACING_MARK.toInt()
+                    || it == '\'' || it == '’' || (allowWhitespace && it.isWhitespace())
+        }
 
     /** Bounded token-local protection for punctuation behavior in otherwise ordinary prose. */
     @JvmStatic fun isLiteralContextSuffix(text: CharSequence?): Boolean {

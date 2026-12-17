@@ -239,50 +239,45 @@ class InputLogicTest {
         assertEquals("", composingText)
     }
 
-    @Test fun autospace() {
+    @Test fun proseCommaSpacingRespectsExplicitPreference() {
         reset()
-        // This first case covers the disabled policy; product default is enabled.
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
-        latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, false) }
         setText("hello")
-        input('.')
-        input('a')
-        assertEquals("hello.a", textBeforeCursor)
+        chainInput(",a")
+        assertEquals("hello,a", textBeforeCursor)
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
         setText("hello")
-        input('.')
-        input('a')
-        assertEquals("hello. a", textBeforeCursor)
+        chainInput(",a")
+        assertEquals("hello, a", textBeforeCursor)
     }
 
-    @Test fun autospaceButWithTextAfter() {
+    @Test fun proseCommaSpacingDoesNotTouchExistingSuffix() {
         reset()
-        // This first case covers the disabled policy; product default is enabled.
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, false) }
-        latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, false) }
         setText("hello there")
-        setCursorPosition(5) // after hello
-        input('.')
-        input('a')
-        assertEquals("hello.a", textBeforeCursor)
-        assertEquals("hello.a there", text)
+        setCursorPosition(5)
+        chainInput(",a")
+        assertEquals("hello,a", textBeforeCursor)
+        assertEquals("hello,a there", text)
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
         setText("hello there")
-        setCursorPosition(5) // after hello
-        input('.')
-        input('a')
-        assertEquals("hello. a", textBeforeCursor)
-        assertEquals("hello. a there", text)
+        setCursorPosition(5)
+        chainInput(",a")
+        assertEquals("hello, a", textBeforeCursor)
+        assertEquals("hello, a there", text)
     }
 
-    @Test fun noAutospaceInUrlField() {
+    @Test fun ambiguousPeriodsPreserveDomainsAndVersionsEvenInProse() {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, false) }
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
-        chainInput("example.net")
-        assertEquals("example. net", text)
-        lastAddedWord = ""
+        for (literal in listOf("example.net", "hello.a", "3.14159", "v1.2.3")) {
+            setText("")
+            chainInput(literal)
+            assertEquals(literal, text)
+        }
         setText("")
+        lastAddedWord = ""
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         chainInput("example.net")
         assertEquals("", lastAddedWord)
@@ -709,13 +704,14 @@ class InputLogicTest {
         assertEquals("\"hello\", \"you\"", text)
     }
 
-    @Test fun `autospace in json editor`() {
+    @Test fun `json colon and quotes preserve literal editor input`() {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
-        chainInput("{\"label\":\"")
-        assertEquals("{\"label\": \"", text)
-        input('c')
-        assertEquals("{\"label\": \"c", text)
+        for (literal in listOf("{\"label\":\"c\"}", "{\"label\": \"c\"}")) {
+            setText("")
+            chainInput(literal)
+            assertEquals(literal, text)
+        }
     }
 
     @Test fun `text input and delete`() {

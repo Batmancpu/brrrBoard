@@ -2369,20 +2369,22 @@ public final class InputLogic {
             }
         }
 
+        final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
+
+        final boolean isInsideDoubleQuoteOrAfterDigit = Constants.CODE_DOUBLE_QUOTE == codePoint
+                && mConnection.isInsideDoubleQuoteOrAfterDigit();
+
         final boolean prosePunctuationSpace = (settingsValues.mAutospaceAfterPunctuation
                 || SpaceState.PHANTOM == inputTransaction.getSpaceState())
-                && helium314.keyboard.latin.brain.BrContextPolicy.isUnambiguousProseSeparator(codePoint)
+                && (isInsideDoubleQuoteOrAfterDigit
+                    || helium314.keyboard.latin.brain.BrContextPolicy.isUnambiguousProseSeparator(codePoint))
                 && settingsValues.shouldInsertSpacesAutomatically()
                 && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces
                 && settingsValues.mInputAttributes.mBrContext.getField()
                     == helium314.keyboard.latin.brain.BrContextPolicy.Field.GENERAL
                 && mLatinIME.mayUseTransientCorrectionMemory(settingsValues)
                 && helium314.keyboard.latin.brain.BrContextPolicy.mayArmPunctuationSpace(
-                        mConnection.getTextBeforeCursor(96, 0), codePoint);
-        final boolean swapWeakSpace = tryStripSpaceAndReturnWhetherShouldSwapInstead(event, inputTransaction);
-
-        final boolean isInsideDoubleQuoteOrAfterDigit = Constants.CODE_DOUBLE_QUOTE == codePoint
-                && mConnection.isInsideDoubleQuoteOrAfterDigit();
+                        mConnection.getTextBeforeCursor(96, 0), codePoint, isInsideDoubleQuoteOrAfterDigit);
 
         final boolean needsPrecedingSpace;
         if (SpaceState.PHANTOM != inputTransaction.getSpaceState()) {
@@ -2451,7 +2453,8 @@ public final class InputLogic {
                 // setting phantom space state after ending a sentence with a non-word.
                 // A double quote behaves like it's usually followed by space if we're inside
                 // a double quote.
-                if (prosePunctuationSpace && settingsValues.isUsuallyFollowedBySpace(codePoint)) {
+                if (prosePunctuationSpace && (settingsValues.isUsuallyFollowedBySpace(codePoint)
+                        || isInsideDoubleQuoteOrAfterDigit)) {
                     mSpaceState = SpaceState.PHANTOM;
                 }
             }

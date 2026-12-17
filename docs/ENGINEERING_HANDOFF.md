@@ -1,3 +1,7 @@
+## 2026-12-17 — Gesture CI: compiler repaired; punctuation and emulator setup follow-up
+
+The first compile-repair run built the debug and instrumentation APKs, then exposed seven punctuation test discrepancies and a runner that queried only enabled IMEs before installation setup. See [exact evidence and second correction](GESTURE_VERIFICATION_CANDIDATE_20261217.md#verified-failure-evidence-and-second-correction). Continue with exact CI, rendered evidence and outstanding acceptance. Do not remove the signing hold.
+
 ## 2026-12-17 — Gesture compiler repair
 
 See [the verification candidate](GESTURE_VERIFICATION_CANDIDATE_20261217.md#compiler-repair). First exact CI 49972974844 failed because a punctuation-local Java value was scoped to the wrong handler. The repair queues exact-source CI; release hold and the full acceptance matrix remain in force.

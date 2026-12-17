@@ -2,9 +2,25 @@
   "schema": 1,
   "summary": "Gesture and input reliability candidate",
   "changes": [
-    {"title":"Functional key gestures", "detail":"Track Shift, 123 and ABC gestures by immutable origin and real pointer release, cancel on Space without text, retain stationary numpad access, suppress modifier connecting trails while retaining other gesture presentation."},
-    {"title":"Progressive word deletion and restoration", "detail":"Use an editor-local bounded, verified delete-and-restore transaction on eligible Android editors, preserving exact segments and rejecting ambiguous or protected hosts."},
-    {"title":"Punctuation and interaction stability", "detail":"Conservatively distinguish prose punctuation from structured tokens, own popup cancellation by pointer, bound fading previews, rate-limit gesture feedback, and offer opt-in bounded adaptive hold timing without changing explicit delays."},
-    {"title":"Verification safeguards", "detail":"Add focused behavior tests and an Android 15 instrumentation job; keep both production publishers gated on exact-source verification and an explicit review hold until remaining acceptance evidence is available."}
+    {
+      "title": "Functional key gestures",
+      "detail": "Track Shift, 123 and ABC gestures by immutable origin and real pointer release, cancel on Space without text, retain stationary numpad access, suppress modifier connecting trails while retaining other gesture presentation."
+    },
+    {
+      "title": "Progressive word deletion and restoration",
+      "detail": "Use an editor-local bounded, verified delete-and-restore transaction on eligible Android editors, preserving exact segments and rejecting ambiguous or protected hosts."
+    },
+    {
+      "title": "Punctuation and interaction stability",
+      "detail": "Conservatively distinguish prose punctuation from structured tokens, own popup cancellation by pointer, bound fading previews, rate-limit gesture feedback, and offer opt-in bounded adaptive hold timing without changing explicit delays."
+    },
+    {
+      "title": "Verification safeguards",
+      "detail": "Add focused behavior tests and an Android 15 instrumentation job; keep both production publishers gated on exact-source verification and an explicit review hold until remaining acceptance evidence is available."
+    },
+    {
+      "title": "Gesture verification corrections",
+      "detail": "Recovered Java separator scope, preserved spacing after balanced prose quotes, kept ambiguous dots and structured punctuation literal, and registered the installed test IME before exercising actual Android gestures."
+    }
   ]
 }

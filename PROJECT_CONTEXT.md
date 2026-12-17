@@ -1,3 +1,7 @@
+## 2026-12-17 — Gesture verification after compiler repair
+
+[Current checkpoint](docs/GESTURE_VERIFICATION_CANDIDATE_20261217.md#verified-failure-evidence-and-second-correction) separates the successful Android compilation from actual unit and initial setup failures. The newest source restores prose-quote spacing, maintains approved literal syntax behavior, and fixes installed-IME selection in the test harness. Production remains on signed v1.0.484; current candidate is held for CI and acceptance.
+
 # Current gesture verification candidate (2026-12-17)
 
 See [the exact-source verification checkpoint](docs/GESTURE_VERIFICATION_CANDIDATE_20261217.md). This candidate adds runtime refinements and an initial emulator gate, with publication explicitly held pending full acceptance. The previous recovery archive is retained. The latest signed release is still v1.0.484.
