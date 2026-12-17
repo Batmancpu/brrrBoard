@@ -173,13 +173,74 @@ public final class GestureDeviceTest {
     private void event(int action,Point p){long now=SystemClock.uptimeMillis();if(action==MotionEvent.ACTION_DOWN)down=now;
         MotionEvent e=MotionEvent.obtain(down,now,action,p.x,p.y,0);e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try{assertTrue(ui.injectInputEvent(e,true));}finally{e.recycle();}SystemClock.sleep(70);}
-    private void dragToSpace(Point origin){event(MotionEvent.ACTION_DOWN,origin);Point space=key(Constants.CODE_SPACE);event(MotionEvent.ACTION_MOVE,space);event(MotionEvent.ACTION_UP,space);}
+    /** Quick modifier tests must not hold a key while querying layout or editor IPC. */
+    private void quickPath(int terminal, Point origin, Point end, Point... waypoints) throws Exception {
+        final MainKeyboardView traced = keyboard.get();
+        final java.util.concurrent.CountDownLatch delivered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicInteger receivedTerminal =
+                new java.util.concurrent.atomic.AtomicInteger(-1);
+        final boolean[] moves = new boolean[waypoints.length];
+        final StringBuilder actions = new StringBuilder();
+        instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
+            final int action = e.getActionMasked();
+            actions.append(action).append('@').append(e.getEventTime() - e.getDownTime()).append(' ');
+            if (action == MotionEvent.ACTION_MOVE) {
+                final float originX = e.getRawX() - e.getX();
+                final float originY = e.getRawY() - e.getY();
+                for (int i = 0; i < waypoints.length; i++) {
+                    final Point p = waypoints[i];
+                    if (Math.abs(e.getRawX() - p.x) <= 3 && Math.abs(e.getRawY() - p.y) <= 3) moves[i] = true;
+                    for (int h = 0; h < e.getHistorySize(); h++) {
+                        if (Math.abs(originX + e.getHistoricalX(h) - p.x) <= 3
+                                && Math.abs(originY + e.getHistoricalY(h) - p.y) <= 3) moves[i] = true;
+                    }
+                }
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                receivedTerminal.set(action);
+                delivered.countDown();
+            }
+            return false;
+        }));
+        try {
+            final long start = SystemClock.uptimeMillis();
+            enqueueTouch(MotionEvent.ACTION_DOWN, start, origin);
+            for (Point waypoint : waypoints) {
+                SystemClock.sleep(35);
+                enqueueTouch(MotionEvent.ACTION_MOVE, start, waypoint);
+            }
+            SystemClock.sleep(45);
+            enqueueTouch(terminal, start, end);
+            assertTrue("Quick modifier terminal event did not reach the IME",
+                    delivered.await(2, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                traced.setOnTouchListener(null);
+                Log.i("GestureFixture", "quick modifier route: " + actions);
+            });
+        }
+        assertEquals("Unexpected modifier terminal: " + actions, terminal, receivedTerminal.get());
+        for (boolean move : moves) assertTrue("Modifier waypoint not dispatched: " + actions, move);
+    }
+    private void dragToSpace(Point origin, Point space) throws Exception {
+        quickPath(MotionEvent.ACTION_UP, origin, space, space);
+    }
     private void screenshot(String name)throws Exception{Bitmap b=ui.takeScreenshot();assertNotNull(b);File dir=instrumentation.getTargetContext().getExternalFilesDir("gesture-evidence");assertNotNull(dir);assertTrue(dir.exists()||dir.mkdirs());try(FileOutputStream out=new FileOutputStream(new File(dir,name+".png"))){assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,out));}finally{b.recycle();}}
     @Test public void modifierCancellationAndOrdinarySpace() throws Exception {
         host("alpha");int original=layer();
-        dragToSpace(key(KeyCode.SHIFT));assertHost("alpha");assertEquals(original,layer());screenshot("shift-cancel");
-        dragToSpace(key(KeyCode.SYMBOL_ALPHA,KeyCode.SYMBOL));assertHost("alpha");assertFalse(alphabet());screenshot("symbol-cancel");
-        dragToSpace(key(KeyCode.SYMBOL_ALPHA,KeyCode.ALPHA));assertHost("alpha");assertTrue(alphabet());screenshot("alphabet-cancel");
+        Point alphaSpace = key(Constants.CODE_SPACE);
+        dragToSpace(key(KeyCode.SHIFT), alphaSpace);assertHost("alpha");assertEquals(original,layer());screenshot("shift-cancel");
+        quickPath(MotionEvent.ACTION_UP, key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL),
+                key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL));
+        assertFalse(alphabet());
+        Point symbolSpace = key(Constants.CODE_SPACE);
+        Point abc = key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA);
+        quickPath(MotionEvent.ACTION_UP, abc, abc);
+        assertEquals(original, layer());
+        dragToSpace(key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL), symbolSpace);
+        assertHost("alpha"); assertFalse(alphabet()); screenshot("symbol-cancel");
+        dragToSpace(key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA), alphaSpace);
+        assertHost("alpha"); assertTrue(alphabet()); screenshot("alphabet-cancel");
         Point space=key(Constants.CODE_SPACE);event(MotionEvent.ACTION_DOWN,space);event(MotionEvent.ACTION_UP,space);assertHost("alpha ");
     }
     @Test public void progressiveDeleteAndReverse() throws Exception {
@@ -224,15 +285,14 @@ public final class GestureDeviceTest {
         int original = layer();
         Point shift = key(KeyCode.SHIFT);
         Point space = key(Constants.CODE_SPACE);
-        event(MotionEvent.ACTION_DOWN, shift);
-        event(MotionEvent.ACTION_MOVE, space);
-        event(MotionEvent.ACTION_CANCEL, space);
+        quickPath(MotionEvent.ACTION_CANCEL, shift, space, space);
         assertHost("alpha");
+        assertEquals(original, layer());
         try {
             assertTrue(ui.setRotation(UiAutomation.ROTATION_FREEZE_90));
             awaitRotatedKeyboard(android.content.res.Configuration.ORIENTATION_LANDSCAPE);
             assertEquals(original, layer());
-            dragToSpace(key(KeyCode.SHIFT));
+            dragToSpace(key(KeyCode.SHIFT), key(Constants.CODE_SPACE));
             assertHost("alpha");
             assertEquals(original, layer());
             screenshot("landscape-cancel");
@@ -258,36 +318,38 @@ public final class GestureDeviceTest {
 
         // Real UP alone can land on the first destination: dropping a MOVE must not
         // resolve to the origin's tap or to a key from stale pre-Shift geometry.
-        event(MotionEvent.ACTION_DOWN, key(KeyCode.SHIFT));
-        event(MotionEvent.ACTION_UP, key('A', 'a'));
+        final Point letter = key('a');
+        final Point alphaSpace = key(Constants.CODE_SPACE);
+        quickPath(MotionEvent.ACTION_UP, key(KeyCode.SHIFT), letter);
         assertHost("alphaA");
         assertEquals(original, layer());
         screenshot("modifier-single-commit");
 
-        // Space is only terminal on UP. Pass over it, select a symbol and return.
-        event(MotionEvent.ACTION_DOWN, key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL));
-        event(MotionEvent.ACTION_MOVE, key(Constants.CODE_SPACE));
-        assertHost("alphaA");
+        // Resolve both layouts before touch. During a real drag, waiting on
+        // Accessibility or querying keys mid-hold can activate the mode hold.
+        Point symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
+        quickPath(MotionEvent.ACTION_UP, symbols, symbols);
         assertFalse(alphabet());
-        Point digit = key('1');
-        event(MotionEvent.ACTION_MOVE, digit);
-        event(MotionEvent.ACTION_UP, digit);
+        final int symbolLayer = layer();
+        final Point symbolSpace = key(Constants.CODE_SPACE);
+        final Point digit = key('1');
+        Point abc = key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA);
+        quickPath(MotionEvent.ACTION_UP, abc, abc);
+        assertEquals(original, layer());
+
+        // Space is only terminal on UP. Both actual MOVE events must arrive.
+        quickPath(MotionEvent.ACTION_UP, key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL), digit, symbolSpace, digit);
         assertHost("alphaA1");
         assertEquals(original, layer());
 
-        Point symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
-        tap(symbols);
-        assertFalse(alphabet());
-        int symbolLayer = layer();
-        event(MotionEvent.ACTION_DOWN, key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA));
-        event(MotionEvent.ACTION_MOVE, key(Constants.CODE_SPACE));
-        assertTrue(alphabet());
-        Point letter = key('a');
-        event(MotionEvent.ACTION_MOVE, letter);
-        event(MotionEvent.ACTION_UP, letter);
+        symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
+        quickPath(MotionEvent.ACTION_UP, symbols, symbols);
+        assertEquals(symbolLayer, layer());
+        quickPath(MotionEvent.ACTION_UP, key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA), letter, alphaSpace, letter);
         assertHost("alphaA1a");
         assertEquals(symbolLayer, layer());
-        tap(key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA));
+        abc = key(KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA);
+        quickPath(MotionEvent.ACTION_UP, abc, abc);
         assertTrue(alphabet());
     }
 
