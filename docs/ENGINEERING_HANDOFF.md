@@ -1,3 +1,7 @@
+# Current gesture recovery
+
+See [the unverified candidate checkpoint](GESTURE_REFINEMENT_RECOVERY_20261217.md) and its adjacent patch. Android verification and production publication remain outstanding.
+
 # Engineering handoff — navigation index
 
 - 2026-12-11: [universal dictation recovery and continuation](../PROJECT_CONTEXT.md#2026-12-11--brr-voice-universal-recovery-20261211-source-candidate); source candidate, CI and physical acceptance pending.

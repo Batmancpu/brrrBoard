@@ -1,0 +1,1670 @@
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/AdaptiveTouchGeometry.java b/app/src/main/java/helium314/keyboard/keyboard/AdaptiveTouchGeometry.java
+index 6c91a5410..081af7325 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/AdaptiveTouchGeometry.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/AdaptiveTouchGeometry.java
+@@ -103,6 +103,8 @@ public final class AdaptiveTouchGeometry {
+         int i=index(literal);
+         if (s==null || i<0 || !s.ready(groups[i])) return literal;
+         double a=rx(i,x), b=ry(i,y);
++        // A clear center hit is always intentional, even with a strong neighbor model.
++        if (Math.abs(a)<=.25 && Math.abs(b)<=.25) return literal;
+         int best=i; double cost=s.cost(groups[i],i,a,b);
+         for(int j=0;j<26;j++) if(j!=i && adjacent(i,j)) {
+             double u=rx(j,x),v=ry(j,y);
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/FunctionalModifierGesture.java b/app/src/main/java/helium314/keyboard/keyboard/FunctionalModifierGesture.java
+new file mode 100644
+index 000000000..e758dc945
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyboard/FunctionalModifierGesture.java
+@@ -0,0 +1,70 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyboard;
++
++import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
++import helium314.keyboard.latin.common.Constants;
++
++/** Per-pointer, content-free functional gesture state. No editor text or MotionEvents retained. */
++public final class FunctionalModifierGesture {
++    public enum Outcome { DISCARD, RESTORE_SOURCE, KEEP_DESTINATION, COMMIT }
++    public final int origin;
++    public final long token;
++    private final boolean fromAlphabet;
++    private final int slop;
++    private int downX, downY;
++    private boolean travelled, dragging, numpadArmed;
++
++    public FunctionalModifierGesture(int origin, long token, boolean fromAlphabet,
++            int slop, int x, int y) {
++        this.origin = origin;
++        this.token = token;
++        this.fromAlphabet = fromAlphabet;
++        this.slop = Math.max(1, slop);
++        rebase(x, y);
++    }
++
++    public static boolean isOrigin(int code) {
++        return code == KeyCode.SHIFT || code == KeyCode.SYMBOL_ALPHA
++                || code == KeyCode.SYMBOL || code == KeyCode.ALPHA;
++    }
++
++    public static boolean isModeKey(int code) {
++        return code == KeyCode.SYMBOL_ALPHA || code == KeyCode.SYMBOL || code == KeyCode.ALPHA;
++    }
++
++    public static boolean isTextTarget(int code) {
++        return code == KeyCode.MULTIPLE_CODE_POINTS ||
++                (Character.isValidCodePoint(code) && !Character.isISOControl(code)
++                 && code != Constants.CODE_SPACE);
++    }
++
++    public void rebase(int x, int y) { downX = x; downY = y; }
++
++    public void updateTravel(int x, int y) {
++        long dx = (long) x - downX, dy = (long) y - downY;
++        if (Math.abs(dx) >= slop || Math.abs(dy) >= slop) {
++            travelled = true;
++            numpadArmed = false;
++        }
++    }
++
++    public boolean hasTravelled() { return travelled; }
++    public boolean isDragging() { return dragging; }
++    public void startDrag() { dragging = true; numpadArmed = false; }
++
++    public boolean armNumpad() {
++        if (fromAlphabet && origin == KeyCode.SYMBOL_ALPHA && !travelled && !dragging) {
++            numpadArmed = true;
++        }
++        return numpadArmed;
++    }
++
++    public boolean shouldOpenNumpad() { return numpadArmed && !travelled && !dragging; }
++
++    public Outcome releaseOutcome(boolean realUp, boolean ownerCurrent, boolean enabled, int code) {
++        if (!realUp || !ownerCurrent) return Outcome.RESTORE_SOURCE;
++        if (code == Constants.CODE_SPACE)
++            return isModeKey(origin) ? Outcome.KEEP_DESTINATION : Outcome.RESTORE_SOURCE;
++        return enabled && isTextTarget(code) ? Outcome.COMMIT : Outcome.RESTORE_SOURCE;
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListener.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListener.java
+index 4e784e899..b35568dcb 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListener.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListener.java
+@@ -105,6 +105,15 @@ public interface KeyboardActionListener {
+      */
+     void onFinishSlidingInput();
+ 
++    /** Host-only functional gestures; borrowed keyboards retain their established routing. */
++    default long beginAdaptiveHold(int code) { return -1L; }
++    default int adaptiveHoldTimeout(long token, int base) { return base; }
++    default void recordAdaptiveHold(long token, int base, long duration, boolean held) {}
++    default long beginModifierGesture(int origin) { return -1L; }
++    default boolean isModifierGestureCurrent(long token) { return false; }
++    default boolean startModifierDrag(long token, int origin) { return false; }
++    default void finishModifierGesture(long token, FunctionalModifierGesture.Outcome outcome) {}
++
+     /**
+      * Send a non-"code input" custom request to the listener.
+      * @return true if the request has been consumed, false otherwise.
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt b/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt
+index 537d46c6b..e441faa6f 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt
+@@ -73,8 +73,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
+ 
+     override fun onPressKey(primaryCode: Int, repeatCount: Int, isSinglePointer: Boolean, hapticEvent: HapticEvent) {
+         if (TouchpadHandler.isTouchpadModeRequested()) return
+-        if(primaryCode==KeyCode.DELETE) inputLogic.beginContextDeleteBurst()
+-        else inputLogic.cancelContextDeleteBurst()
++        if(primaryCode==KeyCode.DELETE) {
++            onCancelDeletePointer()
++            deleteBlocked = false
++            inputLogic.beginContextDeleteBurst()
++        }
++        else {
++            if (deleteSession != null) onCancelDeletePointer()
++            inputLogic.cancelContextDeleteBurst()
++        }
+         metaOnPressKey(primaryCode)
+         keyboardSwitcher.onPressKey(primaryCode, isSinglePointer, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+         // we need to use LatinIME for handling of key-down audio and haptics
+@@ -187,12 +194,71 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
+     // User released a finger outside any key
+     override fun onCancelInput() {
+         inputLogic.cancelContextDeleteBurst()
+-        if (deleteAnchor >= 0) onCancelDeletePointer()
++        onCancelDeletePointer()
+     }
+ 
+     override fun onFinishSlidingInput() =
+         keyboardSwitcher.onFinishSlidingInput(latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
+ 
++    private val holdTiming = helium314.keyboard.keyboard.internal.AdaptiveHoldTiming()
++    private var holdEpoch = -1L
++
++    override fun beginAdaptiveHold(code: Int): Long {
++        val values = settings.current
++        if (!Character.isLetter(code) || !values.mAdaptiveHoldTiming || values.mExplicitLongpressTimeout ||
++            !latinIME.isInputViewShown || !latinIME.mayUseTransientCorrectionMemory(values) ||
++            helium314.keyboard.accessibility.AccessibilityUtils.instance.isAccessibilityEnabled ||
++            TouchpadHandler.isTouchpadModeRequested()) {
++            holdTiming.clear()
++            holdEpoch = -1L
++            return -1L
++        }
++        val epoch = latinIME.editorGeneration()
++        if (holdEpoch != epoch) { holdTiming.clear(); holdEpoch = epoch }
++        return epoch
++    }
++
++    override fun adaptiveHoldTimeout(token: Long, base: Int): Int =
++        if (token >= 0 && token == beginAdaptiveHold('a'.code)) holdTiming.timeout(base) else base
++
++    override fun recordAdaptiveHold(token: Long, base: Int, duration: Long, held: Boolean) {
++        if (token >= 0 && token == beginAdaptiveHold('a'.code)) holdTiming.record(base, duration, held)
++    }
++
++    private var modifierSequence = 0L
++    private var modifierToken = -1L
++    private var modifierEditorEpoch = -1L
++    private var modifierConnection: InputConnection? = null
++
++    override fun beginModifierGesture(origin: Int): Long {
++        val ic = latinIME.currentInputConnection ?: return -1L
++        if (!latinIME.isInputViewShown || TouchpadHandler.isTouchpadModeRequested() ||
++            keyboardSwitcher.visibleKeyboardView !== keyboardSwitcher.mainKeyboardView) return -1L
++        if (modifierToken >= 0) finishModifierGesture(modifierToken, FunctionalModifierGesture.Outcome.DISCARD)
++        if (!keyboardSwitcher.beginModifierGesture(origin)) return -1L
++        modifierToken = ++modifierSequence
++        modifierEditorEpoch = latinIME.editorGeneration()
++        modifierConnection = ic
++        return modifierToken
++    }
++
++    override fun isModifierGestureCurrent(token: Long): Boolean = token >= 0 && token == modifierToken &&
++        modifierEditorEpoch == latinIME.editorGeneration() && modifierConnection === latinIME.currentInputConnection &&
++        latinIME.isInputViewShown && keyboardSwitcher.hasModifierGesture() && !TouchpadHandler.isTouchpadModeRequested()
++
++    override fun startModifierDrag(token: Long, origin: Int): Boolean = isModifierGestureCurrent(token) &&
++        keyboardSwitcher.startModifierDrag(origin, latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
++
++    override fun finishModifierGesture(token: Long, outcome: FunctionalModifierGesture.Outcome) {
++        if (token != modifierToken || token < 0) return
++        val valid = isModifierGestureCurrent(token)
++        modifierToken = -1L
++        modifierEditorEpoch = -1L
++        modifierConnection = null
++        keyboardSwitcher.finishModifierGesture(if (valid) outcome else FunctionalModifierGesture.Outcome.DISCARD,
++            latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
++    }
++
+     override fun onCustomRequest(requestCode: Int): Boolean {
+         if (requestCode == Constants.CUSTOM_CODE_SHOW_INPUT_METHOD_PICKER) {
+             return latinIME.showInputPickerDialog()
+@@ -404,95 +470,53 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
+         return true
+     }
+ 
+-    // Own only the preview created by this gesture. Text proof is held only in eligible editors.
+-    private var deleteAnchor = -1
+-    private var deleteHead = -1
+-    private var deleteEpoch = -1L
+-    private var deleteConnection: InputConnection? = null
+-    private var deleteStarted = 0L
+-    private var deleteProof: String? = null
+-    private var deleteCanJournal = false
++    // The transaction and text proof belong to InputLogic. This listener owns only the touch lifetime.
++    private var deleteSession: InputLogic.ProgressiveDelete? = null
++    private var deleteBlocked = false
+     private val deleteTimeout = Runnable { onCancelDeletePointer() }
+ 
+-    private fun deleteOwnerValid(): Boolean = deleteAnchor >= 0 &&
+-        deleteConnection === latinIME.currentInputConnection && deleteEpoch == latinIME.editorGeneration() &&
+-        connection.expectedSelectionStart == deleteHead && connection.expectedSelectionEnd == deleteAnchor
+-
+     override fun onMoveDeletePointer(steps: Int) {
+-        if (steps == 0) return
+-        if (deleteAnchor < 0) {
+-            if (steps > 0 || connection.hasSelection()) return
+-            inputLogic.finishInput()
+-            val ic = latinIME.currentInputConnection ?: return
+-            val anchor = connection.expectedSelectionEnd
+-            if (anchor < 0 || connection.expectedSelectionStart != anchor) return
+-            deleteAnchor = anchor; deleteHead = anchor
+-            deleteEpoch = latinIME.editorGeneration(); deleteConnection = ic
+-            deleteStarted = SystemClock.elapsedRealtime()
+-            deleteCanJournal = latinIME.mayUseTransientCorrectionMemory(settings.current)
++        if (steps == 0 || deleteBlocked) return
++        if (deleteSession == null) {
++            if (steps > 0 || !latinIME.isInputViewShown ||
++                !latinIME.mayUseTransientCorrectionMemory(settings.current) ||
++                TouchpadHandler.isTouchpadModeRequested() ||
++                keyboardSwitcher.visibleKeyboardView !== keyboardSwitcher.mainKeyboardView) return
++            deleteSession = inputLogic.beginProgressiveDelete()
++            if (deleteSession == null) { deleteBlocked = true; return }
+             latinIME.mHandler.postDelayed(deleteTimeout, 30_000)
+         }
+-        if (!deleteOwnerValid() || SystemClock.elapsedRealtime() - deleteStarted >= 30_000) {
+-            onCancelDeletePointer()
+-            return
+-        }
+-        val bounded = steps.coerceIn(-128, 128)
+-        val text = if (bounded > 0) connection.getSelectedText(0)
+-            else connection.getTextBeforeCursor(-bounded * 4, 0)
+-        if (text == null) return
+-        val actual = moveStepsToCharCount(text, bounded)
+-        val next = deleteHead + actual
+-        // Do not clamp through a grapheme boundary; ignore oversized moves.
+-        if (next < (deleteAnchor - 2048).coerceAtLeast(0) || next > deleteAnchor || next == deleteHead) return
+-        if (connection.setSelection(next, deleteAnchor)) {
+-            deleteHead = next
+-            if (deleteCanJournal) {
+-                if (!latinIME.mayUseTransientCorrectionMemory(settings.current)) { onCancelDeletePointer(); return }
+-                deleteProof = if (next == deleteAnchor) "" else runCatching { deleteConnection?.getSelectedText(0)?.toString() }.getOrNull()
+-                if (deleteProof?.length != deleteAnchor - next) { onCancelDeletePointer(); return }
++        val session = deleteSession ?: return
++        // Bound synchronous host calls per move. No speculative retry after a failed readback.
++        var changed = false
++        repeat(abs(steps.toLong()).coerceAtMost(2).toInt()) {
++            if (steps > 0 && !session.canRestore()) return@repeat
++            if (!session.step(steps > 0, settings.current.mLocale)) {
++                onCancelDeletePointer()
++                return
+             }
+-            gestureMoveBackHaptics()
+-        } else onCancelDeletePointer()
+-    }
+-
+-    private fun clearDeletePreview() {
+-        latinIME.mHandler.removeCallbacks(deleteTimeout)
+-        deleteAnchor = -1; deleteHead = -1; deleteEpoch = -1L; deleteConnection = null
+-        deleteProof = null; deleteCanJournal = false
++            changed = true
++        }
++        if (changed) {
++            if (steps < 0) gestureMoveBackHaptics() else gestureMoveForwardHaptics(true)
++        }
+     }
+ 
+     override fun onCancelDeletePointer() {
++        latinIME.mHandler.removeCallbacks(deleteTimeout)
++        deleteSession?.revoke()
++        deleteSession = null
++        deleteBlocked = true
+         inputLogic.cancelContextDeleteBurst()
+-        if (deleteOwnerValid()) connection.setSelection(deleteAnchor, deleteAnchor)
+-        clearDeletePreview()
+     }
+ 
+     override fun onUpWithDeletePointerActive() {
+-        if (!deleteOwnerValid() || deleteHead == deleteAnchor || SystemClock.elapsedRealtime() - deleteStarted >= 30_000) {
+-            onCancelDeletePointer()
+-            return
+-        }
+-        if (deleteCanJournal) {
+-            val proof = deleteProof
+-            val ic = deleteConnection
+-            if (proof == null || ic == null || !latinIME.mayUseTransientCorrectionMemory(settings.current) ||
+-                proof != runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()) {
+-                onCancelDeletePointer()
+-                return
+-            }
+-            val start = deleteHead; val end = deleteAnchor; val epoch = deleteEpoch
+-            clearDeletePreview()
+-            if (!inputLogic.commitVerifiedSelectionEdit(proof, "", start, end, epoch, ic,
+-                    helium314.keyboard.latin.inputlogic.InputLogic.ContextEditKind.DELETION) &&
+-                ic === latinIME.currentInputConnection && epoch == latinIME.editorGeneration() &&
+-                connection.expectedSelectionStart == start && connection.expectedSelectionEnd == end)
+-                connection.setSelection(end, end)
+-        } else {
+-            // No additional text capture/journal for a protected editor.
+-            clearDeletePreview()
+-            inputLogic.finishInput()
+-            onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+-        }
++        latinIME.mHandler.removeCallbacks(deleteTimeout)
++        val session = deleteSession
++        deleteSession = null
++        deleteBlocked = true
++        if (session == null) inputLogic.cancelContextDeleteBurst()
++        else session.finish()
+     }
+ 
+     override fun resetMetaState() {
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java b/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
+index b3a4e1399..314d35e0b 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java
+@@ -643,6 +643,25 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
+         mState.onReleaseKey(code, withSliding, currentAutoCapsState, currentRecapitalizeState);
+     }
+ 
++    public boolean beginModifierGesture(final int origin) {
++        return getVisibleKeyboardView() == mKeyboardView && mState.beginModifierGesture(origin);
++    }
++
++    public boolean hasModifierGesture() {
++        return getVisibleKeyboardView() == mKeyboardView && mState.hasModifierGesture();
++    }
++
++    public boolean startModifierDrag(final int origin, final int autoCaps,
++            @Nullable final RecapitalizeMode recapitalize) {
++        return hasModifierGesture() && mState.startModifierDrag(origin, autoCaps, recapitalize);
++    }
++
++    public void finishModifierGesture(final FunctionalModifierGesture.Outcome outcome,
++            final int autoCaps, @Nullable final RecapitalizeMode recapitalize) {
++        mState.finishModifierGesture(hasModifierGesture() ? outcome : FunctionalModifierGesture.Outcome.DISCARD,
++                autoCaps, recapitalize);
++    }
++
+     public void onFinishSlidingInput(final int currentAutoCapsState,
+             @Nullable final RecapitalizeMode currentRecapitalizeState) {
+         if (isShowingKlipyPalettes() || isShowingEmojiPalettes() || isShowingClipboardHistory()
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java
+index c371b4f65..19931d3c1 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java
+@@ -795,12 +795,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
+ 
+     @Override
+     public void showSlidingKeyInputPreview(@Nullable final PointerTracker tracker) {
+-        locatePreviewPlacerView();
+-        if (tracker != null) {
+-            mSlidingKeyInputDrawingPreview.setPreviewPosition(tracker);
+-        } else {
+-            mSlidingKeyInputDrawingPreview.dismissSlidingKeyInputPreview();
+-        }
++        // Functional key slides have no connecting rubber band. Word glide uses its own renderer.
++        mSlidingKeyInputDrawingPreview.dismissSlidingKeyInputPreview();
+     }
+ 
+     private void setGesturePreviewMode(final boolean isGestureTrailEnabled,
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/PointerTracker.java b/app/src/main/java/helium314/keyboard/keyboard/PointerTracker.java
+index f15d48a2a..8b1f0d2ff 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/PointerTracker.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/PointerTracker.java
+@@ -192,7 +192,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+     // true if this pointer is sliding from a modifier key and in the sliding key input mode,
+     // so that further modifier keys should be ignored.
+     boolean mIsInSlidingKeyInput;
+-    // Captured before SYMBOL_ALPHA switches the live layout to Symbols on down.
++    // Immutable functional origin survives synchronous layout replacement on key-down.
++    private FunctionalModifierGesture mModifierGesture;
++    private KeyboardActionListener mModifierOwner;
++    private Key mModifierOriginKey;
++    private Key mHoldKey;
++    private long mHoldToken = -1;
++    private int mHoldBase;
+     // if not a NOT_A_CODE, the key of this code is repeating
+     private int mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
+ 
+@@ -305,7 +311,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         final int trackersSize = sTrackers.size();
+         for (int i = 0; i < trackersSize; ++i) {
+             final PointerTracker tracker = sTrackers.get(i);
+-            tracker.dismissPopupKeysPanel();
++            tracker.cancelPopupSelection();
+         }
+     }
+ 
+@@ -750,7 +756,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         // A gesture should start only from a non-modifier key. Note that the gesture detection is
+         // disabled when the key is repeating.
+         mIsDetectingGesture = (mKeyboard != null) && mKeyboard.mId.isAlphabetKeyboard()
+-                && key != null && !key.isModifier() && !mKeySwipeAllowed && !sInKeySwipe;
++                && key != null && !key.isModifier() && !FunctionalModifierGesture.isOrigin(key.getCode())
++                && !mKeySwipeAllowed && !sInKeySwipe;
+         if (mIsDetectingGesture) {
+             sGestureTrackingArmed.incrementAndGet();
+             SwipeTestSession.keyboardEvent("tracking_armed", "");
+@@ -769,10 +776,23 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+     }
+ 
+     private void dismissPopupKeysPanel() {
+-        if (isShowingPopupKeysPanel()) {
+-            mPopupKeysPanel.dismissPopupKeysPanel();
+-            mPopupKeysPanel = null;
+-        }
++        final PopupKeysPanel panel = mPopupKeysPanel;
++        mPopupKeysPanel = null; // consume before reentrant controller callbacks
++        if (panel != null) panel.dismissPopupKeysPanel();
++    }
++
++    private void cancelPopupSelection() {
++        if (!isShowingPopupKeysPanel()) return;
++        mIsTrackingForActionDisabled = true;
++        mIsDetectingGesture = false;
++        sTimerProxy.cancelKeyTimersOf(this);
++        setReleasedKeyGraphics(mCurrentKey, true);
++        mCurrentKey = null;
++        final boolean sliding = mIsInSlidingKeyInput;
++        resetKeySelectionByDraggingFinger();
++        dismissPopupKeysPanel();
++        if (mModifierGesture != null) finishModifier(FunctionalModifierGesture.Outcome.RESTORE_SOURCE);
++        else if (sliding) callListenerOnFinishSlidingInput();
+     }
+ 
+     private void onDownEventInternal(final int x, final int y, final long eventTime) {
+@@ -795,6 +815,22 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+             mKeyboardLayoutHasBeenChanged = false;
+             mIsTrackingForActionDisabled = false;
+             resetKeySelectionByDraggingFinger();
++            mHoldToken = key != null && key.isEnabled() && Character.isLetter(key.getCode())
++                    ? sListener.beginAdaptiveHold(key.getCode()) : -1;
++            mHoldKey = mHoldToken >= 0 ? key : null;
++            mHoldBase = Settings.getValues().mKeyLongpressTimeout;
++            if (mModifierGesture != null) finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
++            if (key != null && key.isEnabled() && FunctionalModifierGesture.isOrigin(key.getCode())) {
++                final long token = sListener.beginModifierGesture(key.getCode());
++                if (token >= 0) {
++                    mModifierOwner = sListener;
++                    mModifierOriginKey = key;
++                    mModifierGesture = new FunctionalModifierGesture(key.getCode(), token,
++                            mKeyboard != null && mKeyboard.mId.isAlphabetKeyboard(),
++                            Math.max(1, Math.min(sPointerStep, key.getWidth() / 4)), x, y);
++                    mIsAllowedDraggingFinger = true;
++                }
++            }
+             if (key != null) {
+                 // This onPress call may have changed keyboard layout. Those cases are detected at
+                 // {@link #setKeyboard}. In those cases, we should update key according to the new
+@@ -805,6 +841,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+                     keyboardChangeOccupiedHeightDifference = 0;
+                     CoordinateUtils.set(mDownCoordinates, x, y + yOffset);
+                     key = onDownKey(x, y + yOffset, eventTime);
++                    if (mModifierGesture != null) mModifierGesture.rebase(x, y + yOffset);
+                 }
+ 
+                 startRepeatKey(key);
+@@ -908,9 +945,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+             final int translatedY = mPopupKeysPanel.translateY(y);
+             mPopupKeysPanel.onMoveEvent(translatedX, translatedY, mPointerId, eventTime);
+             onMoveKey(x, y);
+-            if (mIsInSlidingKeyInput) {
+-                sDrawingProxy.showSlidingKeyInputPreview(this);
+-            }
++            return;
++        }
++        if (mModifierGesture != null) {
++            moveModifier(x, y, eventTime);
+             return;
+         }
+         onMoveEventInternal(x, y, eventTime);
+@@ -947,7 +985,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+                     lastX, lastY, Constants.printableCode(oldKey.getCode()),
+                     x, y, Constants.printableCode(key.getCode())));
+         }
+-        onUpEventInternal(x, y, eventTime, false);
++        onUpEventInternal(x, y, eventTime, false, false);
+         onDownEventInternal(x, y, eventTime);
+     }
+ 
+@@ -1064,8 +1102,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+                     sTimerProxy.cancelKeyTimersOf(this);
+                     mInHorizontalSwipe = true;
+                 }
+-                mStartX += steps * sPointerStep;
+-                sListener.onMoveDeletePointer(steps);
++                // Keep unprocessed detents as distance residual; bound host work per event.
++                final int bounded = Math.max(-2, Math.min(2, steps));
++                mStartX += bounded * sPointerStep;
++                sListener.onMoveDeletePointer(bounded);
+             }
+         }
+     }
+@@ -1106,11 +1146,131 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+                 dragFingerOutFromOldKey(oldKey, x, y);
+             }
+         }
+-        if (mIsInSlidingKeyInput) {
+-            sDrawingProxy.showSlidingKeyInputPreview(this);
++    }
++
++    private boolean modifierOwnerCurrent() {
++        return mModifierGesture != null && mModifierOwner == sListener
++                && sListener.isModifierGestureCurrent(mModifierGesture.token);
++    }
++
++    private void finishModifier(final FunctionalModifierGesture.Outcome outcome) {
++        final FunctionalModifierGesture gesture = mModifierGesture;
++        final KeyboardActionListener owner = mModifierOwner;
++        mModifierGesture = null;
++        mModifierOwner = null;
++        mModifierOriginKey = null;
++        if (gesture != null && owner != null) owner.finishModifierGesture(gesture.token,
++                owner == sListener ? outcome : FunctionalModifierGesture.Outcome.DISCARD);
++    }
++
++    /** Functional drags use live geometry, not the word-gesture arbiter or cached UP target. */
++    private void moveModifier(final int x, final int y, final long eventTime) {
++        final FunctionalModifierGesture gesture = mModifierGesture;
++        if (!modifierOwnerCurrent()) {
++            cancelTrackingForAction();
++            return;
++        }
++        gesture.updateTravel(x, y);
++        Key hit = onMoveKey(x, y);
++        int hitY = y;
++        if (!gesture.isDragging()) {
++            if (!gesture.hasTravelled() || (hit == mCurrentKey &&
++                    (hit == null || hit.getCode() != Constants.CODE_SPACE))) return;
++            sTimerProxy.cancelKeyTimersOf(this);
++            setReleasedKeyGraphics(mCurrentKey, true);
++            mCurrentKey = null;
++            mKeyboardLayoutHasBeenChanged = false;
++            if (!sListener.startModifierDrag(gesture.token, gesture.origin)) {
++                cancelTrackingForAction();
++                return;
++            }
++            gesture.startDrag();
++            mIsInDraggingFinger = true;
++            mIsInSlidingKeyInput = true;
++            if (mKeyboardLayoutHasBeenChanged) {
++                hitY += keyboardChangeOccupiedHeightDifference;
++                keyboardChangeOccupiedHeightDifference = 0;
++                mKeyboardLayoutHasBeenChanged = false;
++            }
++            hit = onMoveKey(x, hitY);
++        }
++        if (hit == mCurrentKey) return;
++        sTimerProxy.cancelKeyTimersOf(this);
++        setReleasedKeyGraphics(mCurrentKey, true);
++        onMoveToNewKey(hit, x, hitY);
++        if (hit != null) {
++            // Space and other functional controls are visual targets only. No synthetic press,
++            // cursor/picker activation, repeat, prediction or text event is delivered for them.
++            if (hit.isEnabled() && FunctionalModifierGesture.isTextTarget(hit.getCode())) {
++                callListenerOnPressAndCheckKeyboardLayoutChange(hit, 0);
++                startLongPressTimer(hit);
++            }
++            setPressedKeyGraphics(hit, eventTime);
+         }
+     }
+ 
++    private boolean finishFunctionalPointer(final int x, final int y, final long eventTime,
++            final boolean realUp, final boolean physicalUp) {
++        final FunctionalModifierGesture gesture = mModifierGesture;
++        if (gesture == null) return false;
++        // A normal non-drag chord retains the established queue/phantom-up semantics.
++        if (!realUp && !gesture.isDragging() && !mIsTrackingForActionDisabled
++                && getActivePointerTrackerCount() > 1) {
++            finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
++            return false;
++        }
++        if (realUp && !mIsTrackingForActionDisabled && modifierOwnerCurrent()
++                && !isShowingPopupKeysPanel()) moveModifier(x, y, eventTime);
++        if (mModifierGesture != gesture) return true;
++        final boolean current = modifierOwnerCurrent() && !mIsTrackingForActionDisabled;
++        if (realUp && current && !gesture.isDragging() && !gesture.shouldOpenNumpad()
++                && !isShowingPopupKeysPanel()) {
++            // A mode press can replace the layout under this pointer. The key now at
++            // the same coordinates is not the key that was pressed.
++            final Key origin = mModifierOriginKey;
++            finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
++            if (origin != null) {
++                sTimerProxy.cancelKeyTimersOf(this);
++                setReleasedKeyGraphics(mCurrentKey, true);
++                mCurrentKey = null;
++                callListenerOnCodeInput(origin, origin.getCode(), x, y, eventTime, false, false);
++                callListenerOnRelease(origin, origin.getCode(), false);
++            }
++            return true;
++        }
++        sTimerProxy.cancelKeyTimersOf(this);
++        final Key previous = mCurrentKey;
++        mCurrentKey = null;
++        setReleasedKeyGraphics(previous, true);
++        mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
++        mIsDetectingGesture = false;
++        resetKeySelectionByDraggingFinger();
++        if (isShowingPopupKeysPanel()) {
++            final PopupKeysPanel panel = mPopupKeysPanel;
++            final int px = panel.translateX(x), py = panel.translateY(y);
++            final boolean commit = realUp && current && panel.hasReleaseTarget(px, py, mPointerId);
++            mPopupKeysPanel = null;
++            if (commit) panel.onUpEvent(px, py, mPointerId, eventTime);
++            panel.dismissPopupKeysPanel();
++            finishModifier(commit ? FunctionalModifierGesture.Outcome.COMMIT : FunctionalModifierGesture.Outcome.RESTORE_SOURCE);
++            return true;
++        }
++        if (realUp && current && gesture.shouldOpenNumpad()) {
++            finishModifier(FunctionalModifierGesture.Outcome.KEEP_DESTINATION);
++            sListener.toggleNumpad(false, true);
++            return true;
++        }
++        final Key hit = realUp && current ? getKeyOn(x, y) : null;
++        final FunctionalModifierGesture.Outcome outcome = gesture.releaseOutcome(realUp,
++                current, hit != null && hit.isEnabled(), hit == null ? Constants.NOT_A_CODE : hit.getCode());
++        if (outcome == FunctionalModifierGesture.Outcome.COMMIT && gesture.isDragging()) {
++            detectAndSendKey(hit, x, y, eventTime, false);
++        }
++        finishModifier(outcome == FunctionalModifierGesture.Outcome.COMMIT && !gesture.isDragging()
++                ? FunctionalModifierGesture.Outcome.RESTORE_SOURCE : outcome);
++        return true;
++    }
++
+     private void onUpEvent(final int x, final int y, final long eventTime) {
+         if (SwipeTestSession.isKeyboardRecording()) SwipeTestSession.keyboardEvent("pointer_up",
+                 "moves=" + mSwipeTestMoves + " trails=" + mSwipeTestTrails + " detecting=" + mIsDetectingGesture + " gesture=" + sInGesture);
+@@ -1128,7 +1288,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+                 sPointerTrackerQueue.releaseAllPointersOlderThan(this, eventTime);
+             }
+         }
+-        onUpEventInternal(x, y, eventTime, getActivePointerTrackerCount() == 1);
++        onUpEventInternal(x, y, eventTime, getActivePointerTrackerCount() == 1, true);
+         sPointerTrackerQueue.remove(this);
+     }
+ 
+@@ -1140,11 +1300,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         if (DEBUG_EVENT) {
+             printTouchEvent("onPhntEvent:", mLastX, mLastY, eventTime);
+         }
+-        onUpEventInternal(mLastX, mLastY, eventTime, false);
++        onUpEventInternal(mLastX, mLastY, eventTime, false, false);
+         cancelTrackingForAction();
+     }
+ 
+-    private void onUpEventInternal(final int x, final int y, final long eventTime, final boolean physicalUp) {
++    private void onUpEventInternal(final int x, final int y, final long eventTime, final boolean physicalUp,
++            final boolean realUp) {
++        if (finishFunctionalPointer(x, y, eventTime, realUp, physicalUp)) return;
+         sTimerProxy.cancelKeyTimersOf(this);
+         final boolean isInDraggingFinger = mIsInDraggingFinger;
+         final boolean isInSlidingKeyInput = mIsInSlidingKeyInput;
+@@ -1215,6 +1377,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+                 && (currentKey.getCode() == currentRepeatingKeyCode) && !isInDraggingFinger) {
+             return;
+         }
++        if (realUp && !isInDraggingFinger && currentKey != null && currentKey == mHoldKey && mHoldToken >= 0) {
++            sListener.recordAdaptiveHold(mHoldToken, mHoldBase, Math.max(0, eventTime - mDownTime), false);
++        }
++        mHoldToken = -1;
++        mHoldKey = null;
+         detectAndSendKey(currentKey, mKeyX, mKeyY, eventTime, physicalUp && !isInDraggingFinger && !isInSlidingKeyInput);
+         if (isInSlidingKeyInput) {
+             callListenerOnFinishSlidingInput();
+@@ -1227,6 +1394,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+             return;
+         }
+         mIsTrackingForActionDisabled = true;
++        if (mModifierGesture != null) {
++            sTimerProxy.cancelKeyTimersOf(this);
++            resetKeySelectionByDraggingFinger();
++            finishModifier(FunctionalModifierGesture.Outcome.RESTORE_SOURCE);
++        }
+     }
+ 
+     public boolean isInOperation() {
+@@ -1238,6 +1410,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         if (isShowingPopupKeysPanel()) {
+             return;
+         }
++        if (mIsTrackingForActionDisabled) return;
++        final FunctionalModifierGesture gesture = mModifierGesture;
++        if (gesture != null && !gesture.isDragging() && FunctionalModifierGesture.isModeKey(gesture.origin)) {
++            // A stationary alphabet 123 hold arms the enlarged numpad. Motion, including
++            // motion after the timeout, permanently disarms it for this physical touch.
++            if (modifierOwnerCurrent() && gesture.armNumpad()) sListener.onLongPressKey(gesture.origin);
++            return;
++        }
+         final Key key = getKey();
+         if (key == null) {
+             return;
+@@ -1288,6 +1468,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         final int translatedY = popupKeysPanel.translateY(mLastY);
+         popupKeysPanel.onDownEvent(translatedX, translatedY, mPointerId, SystemClock.uptimeMillis());
+         mPopupKeysPanel = popupKeysPanel;
++        if (mHoldToken >= 0 && key == mHoldKey && !mIsInDraggingFinger) {
++            sListener.recordAdaptiveHold(mHoldToken, mHoldBase,
++                    Math.max(0, SystemClock.uptimeMillis() - mDownTime), true);
++        }
++        mHoldToken = -1;
++        mHoldKey = null;
+         if (mKeySwipeAllowed) {
+             mKeySwipeAllowed = false;
+             sInKeySwipe = false;
+@@ -1295,6 +1481,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+     }
+ 
+     private void cancelKeyTracking() {
++        // Immediate single-alternative shortcuts are already terminal actions, not cancelable panels.
++        if (mModifierGesture != null) finishModifier(FunctionalModifierGesture.Outcome.DISCARD);
+         resetKeySelectionByDraggingFinger();
+         cancelTrackingForAction();
+         setReleasedKeyGraphics(mCurrentKey, true);
+@@ -1314,6 +1502,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+     }
+ 
+     private void onCancelEventInternal() {
++        mHoldToken = -1;
++        mHoldKey = null;
+         if (mInHorizontalSwipe && mCurrentKey != null && mCurrentKey.getCode() == KeyCode.DELETE) {
+             sListener.onCancelDeletePointer();
+             mInHorizontalSwipe = false;
+@@ -1380,6 +1570,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+         // We always need to start the long press timer if the key has its popup keys regardless of
+         // whether or not we are in the dragging finger mode.
+         if (mIsInDraggingFinger && key.getPopupKeys() == null) return;
++        if (mModifierGesture != null && mModifierGesture.isDragging()
++                && !FunctionalModifierGesture.isTextTarget(key.getCode())) return;
+ 
+         final int delay = getLongPressTimeout(key.getCode());
+         if (delay <= 0) return;
+@@ -1395,7 +1587,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
+             // We use longer timeout for sliding finger input started from a modifier key.
+             return longpressTimeout * 3;
+         }
+-        return longpressTimeout;
++        return mHoldToken >= 0 && mCurrentKey == mHoldKey
++                ? sListener.adaptiveHoldTimeout(mHoldToken, longpressTimeout) : longpressTimeout;
+     }
+ 
+     private boolean isClearlyInsideKey(final Key key, final int x, final int y) {
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java b/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java
+index d14dd2c38..c57783a97 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/PopupKeysKeyboardView.java
+@@ -44,7 +44,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+     private int mOriginY;
+     private Key mCurrentKey;
+ 
+-    private int mActivePointerId;
++    private int mActivePointerId = -1;
+ 
+     protected PopupKeysKeyboardAccessibilityDelegate mAccessibilityDelegate;
+ 
+@@ -194,6 +194,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+ 
+     @Override
+     public void onDownEvent(final int x, final int y, final int pointerId, final long eventTime) {
++        if (mActivePointerId != -1 && mActivePointerId != pointerId) return;
+         mActivePointerId = pointerId;
+         mCurrentKey = detectKey(x, y);
+     }
+@@ -206,22 +207,28 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+         final boolean hasOldKey = (mCurrentKey != null);
+         mCurrentKey = detectKey(x, y);
+         if (hasOldKey && mCurrentKey == null) {
+-            // A popup keys keyboard is canceled when detecting no key.
++            // A canceled selection consumes this pointer even if it re-enters later.
++            mActivePointerId = -1;
+             mController.onCancelPopupKeysPanel();
+         }
+     }
+ 
++    @Override
++    public boolean hasReleaseTarget(final int x, final int y, final int pointerId) {
++        final Key key = mActivePointerId == pointerId ? mKeyDetector.detectHitKey(x, y) : null;
++        return key != null && key.isEnabled();
++    }
++
+     @Override
+     public void onUpEvent(final int x, final int y, final int pointerId, final long eventTime) {
+         if (mActivePointerId != pointerId) {
+             return;
+         }
+-        // Calling {@link #detectKey(int,int,int)} here is harmless because the last move event and
+-        // the following up event share the same coordinates.
++        mActivePointerId = -1; // terminal before dispatch
+         mCurrentKey = detectKey(x, y);
+         if (mCurrentKey != null) {
+             updateReleaseKeyGraphics(mCurrentKey);
+-            onKeyInput(mCurrentKey, x, y);
++            if (mCurrentKey.isEnabled()) onKeyInput(mCurrentKey, x, y);
+             mCurrentKey = null;
+         }
+     }
+@@ -277,6 +284,11 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+ 
+     @Override
+     public void dismissPopupKeysPanel() {
++        mActivePointerId = -1;
++        if (mCurrentKey != null) {
++            updateReleaseKeyGraphics(mCurrentKey);
++            mCurrentKey = null;
++        }
+         cancelLayerPresentation();
+         if (!isShowingInParent()) {
+             return;
+@@ -318,7 +330,16 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
+             onUpEvent(x, y, pointerId, eventTime);
+             break;
+         case MotionEvent.ACTION_MOVE:
+-            onMoveEvent(x, y, pointerId, eventTime);
++            final int activeIndex = me.findPointerIndex(mActivePointerId);
++            if (activeIndex >= 0) onMoveEvent((int)me.getX(activeIndex), (int)me.getY(activeIndex), mActivePointerId, eventTime);
++            break;
++        case MotionEvent.ACTION_CANCEL:
++            mActivePointerId = -1;
++            if (mCurrentKey != null) {
++                updateReleaseKeyGraphics(mCurrentKey);
++                mCurrentKey = null;
++            }
++            mController.onCancelPopupKeysPanel();
+             break;
+         }
+         return true;
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/PopupKeysPanel.java b/app/src/main/java/helium314/keyboard/keyboard/PopupKeysPanel.java
+index b511db9d3..71e73ccdb 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/PopupKeysPanel.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/PopupKeysPanel.java
+@@ -115,6 +115,9 @@ public interface PopupKeysPanel {
+      */
+     void onUpEvent(final int x, final int y, final int pointerId, final long eventTime);
+ 
++    /** Live pointer-owned release target; never infer it from the last highlighted key. */
++    default boolean hasReleaseTarget(int x, int y, int pointerId) { return false; }
++
+     /**
+      * Translate X-coordinate of touch event to the local X-coordinate of this
+      * {@link PopupKeysPanel}.
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/AdaptiveHoldTiming.java b/app/src/main/java/helium314/keyboard/keyboard/internal/AdaptiveHoldTiming.java
+new file mode 100644
+index 000000000..664ec024e
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/AdaptiveHoldTiming.java
+@@ -0,0 +1,23 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyboard.internal;
++
++/** Session-only, content-free timing evidence. Adaptation can only lengthen a hold. */
++public final class AdaptiveHoldTiming {
++    private int samples, nearTaps, adjustment;
++    private int base = -1;
++    public void clear() { samples=nearTaps=adjustment=0; base=-1; }
++    public int timeout(int configured) {
++        if (configured != base) { clear(); base=configured; }
++        return configured + adjustment;
++    }
++    public void record(int configured, long duration, boolean held) {
++        timeout(configured);
++        if (duration<0 || duration>2000) return;
++        if (samples>=200) { samples/=2; nearTaps/=2; }
++        samples++;
++        if (!held && duration>=configured*0.7 && duration<configured) nearTaps++;
++        if (samples>=40 && samples%20==0 && nearTaps*5>=samples) {
++            adjustment=Math.min(adjustment+5,Math.min(30,configured/10));
++        }
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/AlphabetShiftState.java b/app/src/main/java/helium314/keyboard/keyboard/internal/AlphabetShiftState.java
+index 8d9165e8b..12764877f 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/internal/AlphabetShiftState.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/AlphabetShiftState.java
+@@ -23,6 +23,14 @@ public final class AlphabetShiftState {
+ 
+     private int mState = UNSHIFTED;
+ 
++    /** Exact in-memory capitalization receipt, including manual-from-auto and lock-shifted. */
++    public int snapshot() { return mState; }
++    public void restoreSnapshot(int state) {
++        if (state < UNSHIFTED || state > SHIFT_LOCK_SHIFTED)
++            throw new IllegalArgumentException("Invalid shift state");
++        mState = state;
++    }
++
+     public void setShifted(boolean newShiftState) {
+         final int oldState = mState;
+         if (newShiftState) {
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/KeyPreviewChoreographer.java b/app/src/main/java/helium314/keyboard/keyboard/internal/KeyPreviewChoreographer.java
+index 871a25266..4cc808e48 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/internal/KeyPreviewChoreographer.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/KeyPreviewChoreographer.java
+@@ -45,6 +45,7 @@ public final class KeyPreviewChoreographer {
+ 
+     private final KeyPreviewDrawParams mParams;
+     private boolean mReusingPresentedPreview;
++    private final PreviewCadence mCadence = new PreviewCadence();
+ 
+     public KeyPreviewChoreographer(final KeyPreviewDrawParams params) {
+         mParams = params;
+@@ -52,6 +53,7 @@ public final class KeyPreviewChoreographer {
+ 
+     public KeyPreviewView getKeyPreviewView(final Key key, final ViewGroup placerView) {
+         mReusingPresentedPreview = false;
++        final boolean rapid = mCadence.onPress(android.os.SystemClock.uptimeMillis());
+         KeyPreviewView keyPreviewView = mShowingKeyPreviewViews.remove(key);
+         if (keyPreviewView != null) {
+             mReusingPresentedPreview = true;
+@@ -67,7 +69,7 @@ public final class KeyPreviewChoreographer {
+                 mReusingPresentedPreview = true;
+                 return keyPreviewView;
+             }
+-            while (mFadingKeyPreviewViews.size() > 1) {
++            while (rapid && mFadingKeyPreviewViews.size() > 1) {
+                 final KeyPreviewView oldest = mFadingKeyPreviewViews.peek();
+                 oldest.animate().withEndAction(null).cancel();
+                 finishDismissing(oldest);
+@@ -89,17 +91,18 @@ public final class KeyPreviewChoreographer {
+ 
+     public void clear() {
+         for (final KeyPreviewView keyPreviewView : mShowingKeyPreviewViews.values()) {
+-            keyPreviewView.animate().cancel();
++            keyPreviewView.animate().withEndAction(null).cancel();
+             removeFromParent(keyPreviewView);
+         }
+         for (final KeyPreviewView keyPreviewView : mFadingKeyPreviewViews) {
+-            keyPreviewView.animate().cancel();
++            keyPreviewView.animate().withEndAction(null).cancel();
+             removeFromParent(keyPreviewView);
+         }
+         for (final KeyPreviewView keyPreviewView : mFreeKeyPreviewViews) {
+-            keyPreviewView.animate().cancel();
++            keyPreviewView.animate().withEndAction(null).cancel();
+             removeFromParent(keyPreviewView);
+         }
++        mCadence.clear();
+         mShowingKeyPreviewViews.clear();
+         mFadingKeyPreviewViews.clear();
+         mFreeKeyPreviewViews.clear();
+@@ -139,7 +142,8 @@ public final class KeyPreviewChoreographer {
+         view.setScaleY(1f);
+         view.setTranslationY(0f);
+         if (view.getParent() != null && !mFreeKeyPreviewViews.contains(view)) {
+-            mFreeKeyPreviewViews.add(view);
++            if (mFreeKeyPreviewViews.size() < 8) mFreeKeyPreviewViews.add(view);
++            else removeFromParent(view);
+         }
+     }
+ 
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardState.kt b/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardState.kt
+index ce684fffa..e1f5b7ebd 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardState.kt
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardState.kt
+@@ -7,6 +7,7 @@ package helium314.keyboard.keyboard.internal
+ 
+ import android.text.TextUtils
+ import helium314.keyboard.event.Event
++import helium314.keyboard.keyboard.FunctionalModifierGesture
+ import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+ import helium314.keyboard.latin.common.Constants
+ import helium314.keyboard.latin.define.DebugFlags
+@@ -77,6 +78,91 @@ class KeyboardState(private val switchActions: SwitchActions) {
+ 
+     private val savedKeyboardState = SavedKeyboardState()
+ 
++    private data class ModifierSnapshot(
++        val origin: Int, val mode: Mode, val beforeNumpad: Mode, val phase: SwitchState,
++        val shift: Int, val symbolShifted: Boolean, val previousAlphaLock: Boolean,
++        val previousSymbolShift: Boolean, val recapitalize: RecapitalizeMode?,
++        val unshiftedFromShifted: Boolean
++    )
++    private var modifierSnapshot: ModifierSnapshot? = null
++
++    fun beginModifierGesture(origin: Int): Boolean {
++        if (!FunctionalModifierGesture.isOrigin(origin) || mode !in setOf(Mode.ALPHABET, Mode.SYMBOLS, Mode.NUMPAD)) return false
++        if (origin == KeyCode.SHIFT && mode == Mode.NUMPAD) return false
++        modifierSnapshot = ModifierSnapshot(origin, mode, modeBeforeNumpad, switchState,
++            alphabetShiftState.snapshot(), isSymbolShifted, prevMainKeyboardWasShiftLocked,
++            prevSymbolsKeyboardWasShifted, recapitalizeMode, isInAlphabetUnshiftedFromShifted)
++        return true
++    }
++
++    fun hasModifierGesture(): Boolean = modifierSnapshot != null
++
++    fun startModifierDrag(origin: Int, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?): Boolean {
++        val before = modifierSnapshot ?: return false
++        if (before.origin != origin) return false
++        when (origin) {
++            KeyCode.SHIFT -> onReleaseShift(true, autoCapsFlags, recapitalizeMode)
++            KeyCode.SYMBOL_ALPHA -> onReleaseAlphaSymbol(true, autoCapsFlags, recapitalizeMode)
++            KeyCode.SYMBOL -> {
++                if (mode == Mode.ALPHABET) toggleAlphabetAndSymbols(autoCapsFlags, recapitalizeMode)
++                else if (mode != Mode.SYMBOLS) setSymbolsKeyboard()
++            }
++            KeyCode.ALPHA -> if (mode != Mode.ALPHABET) resetKeyboardStateToAlphabet(autoCapsFlags, recapitalizeMode)
++        }
++        return true
++    }
++
++    private fun restoreModifierSource(before: ModifierSnapshot) {
++        mode = before.mode
++        modeBeforeNumpad = before.beforeNumpad
++        switchState = before.phase
++        alphabetShiftState.restoreSnapshot(before.shift)
++        isSymbolShifted = before.symbolShifted
++        prevMainKeyboardWasShiftLocked = before.previousAlphaLock
++        prevSymbolsKeyboardWasShifted = before.previousSymbolShift
++        recapitalizeMode = before.recapitalize
++        isInAlphabetUnshiftedFromShifted = before.unshiftedFromShifted
++        when (mode) {
++            Mode.ALPHABET -> when {
++                alphabetShiftState.isShiftLockShifted -> switchActions.setAlphabetShiftLockShiftedKeyboard()
++                alphabetShiftState.isShiftLocked -> switchActions.setAlphabetShiftLockedKeyboard()
++                alphabetShiftState.isAutomaticShifted -> switchActions.setAlphabetAutomaticShiftedKeyboard()
++                alphabetShiftState.isManualShifted -> switchActions.setAlphabetManualShiftedKeyboard()
++                else -> switchActions.setAlphabetKeyboard()
++            }
++            Mode.SYMBOLS -> if (isSymbolShifted) switchActions.setSymbolsShiftedKeyboard() else switchActions.setSymbolsKeyboard()
++            Mode.NUMPAD -> switchActions.setNumpadKeyboard()
++            else -> Unit // beginModifierGesture excludes unrelated panels.
++        }
++    }
++
++    fun finishModifierGesture(outcome: FunctionalModifierGesture.Outcome, autoCapsFlags: Int,
++                              recapitalizeMode: RecapitalizeMode?) {
++        val before = modifierSnapshot ?: return
++        modifierSnapshot = null // consume before synchronous layout callbacks
++        if (outcome == FunctionalModifierGesture.Outcome.DISCARD) return
++        shiftKeyState.onRelease()
++        symbolKeyState.onRelease()
++        isInDoubleTapShiftKey = false
++        switchActions.cancelDoubleTapShiftKeyTimer()
++        when (outcome) {
++            FunctionalModifierGesture.Outcome.RESTORE_SOURCE -> restoreModifierSource(before)
++            FunctionalModifierGesture.Outcome.KEEP_DESTINATION -> {
++                switchState = if (mode == Mode.ALPHABET) SwitchState.ALPHA else if (mode == Mode.NUMPAD)
++                    SwitchState.NUMPAD_BEGIN else SwitchState.SYMBOL_BEGIN
++                prevSymbolsKeyboardWasShifted = false
++            }
++            FunctionalModifierGesture.Outcome.COMMIT -> {
++                if (before.origin == KeyCode.ALPHA || before.origin == KeyCode.SYMBOL) {
++                    restoreModifierSource(before)
++                    if (mode == Mode.ALPHABET && !alphabetShiftState.isShiftLocked)
++                        switchActions.requestUpdatingShiftState(autoCapsFlags, recapitalizeMode)
++                } else onFinishSlidingInput(autoCapsFlags, recapitalizeMode)
++            }
++            FunctionalModifierGesture.Outcome.DISCARD -> Unit
++        }
++    }
++
+     private class SavedKeyboardState {
+         var isValid = false
+         var isAlphabetShiftLocked = false
+@@ -97,6 +183,8 @@ class KeyboardState(private val switchActions: SwitchActions) {
+         if (DEBUG_EVENT) {
+             Log.d(TAG, "onLoadKeyboard: " + stateToString(autoCapsFlags, recapitalizeMode))
+         }
++        // An input/layout reload revokes a previous pointer's snapshot.
++        modifierSnapshot = null
+         // Reset alphabet shift state.
+         alphabetShiftState.setShiftLocked(false)
+         prevMainKeyboardWasShiftLocked = false
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/PreviewCadence.java b/app/src/main/java/helium314/keyboard/keyboard/internal/PreviewCadence.java
+new file mode 100644
+index 000000000..74f4ffd99
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/PreviewCadence.java
+@@ -0,0 +1,19 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyboard.internal;
++
++/** Content-free cadence for optional outgoing preview overlap. */
++public final class PreviewCadence {
++    private long last = -1;
++    private int rapidIntervals;
++
++    public boolean onPress(long time) {
++        long gap = last < 0 ? Long.MAX_VALUE : time - last;
++        last = time;
++        if (gap < 0 || gap >= 220) rapidIntervals = 0;
++        else if (gap <= 100) rapidIntervals = Math.min(3, rapidIntervals + 1);
++        else rapidIntervals = Math.max(0, rapidIntervals - 1);
++        return rapidIntervals >= 3;
++    }
++
++    public void clear() { last = -1; rapidIntervals = 0; }
++}
+diff --git a/app/src/main/java/helium314/keyboard/keyboard/internal/SlidingKeyInputDrawingPreview.java b/app/src/main/java/helium314/keyboard/keyboard/internal/SlidingKeyInputDrawingPreview.java
+index 1e2a2ec3e..5f8e8c9c4 100644
+--- a/app/src/main/java/helium314/keyboard/keyboard/internal/SlidingKeyInputDrawingPreview.java
++++ b/app/src/main/java/helium314/keyboard/keyboard/internal/SlidingKeyInputDrawingPreview.java
+@@ -56,6 +56,7 @@ public final class SlidingKeyInputDrawingPreview extends AbstractDrawingPreview
+     }
+ 
+     public void dismissSlidingKeyInputPreview() {
++        if (!mShowsSlidingKeyInputPreview) return;
+         mShowsSlidingKeyInputPreview = false;
+         invalidateDrawingView();
+     }
+diff --git a/app/src/main/java/helium314/keyboard/latin/AudioAndHapticFeedbackManager.java b/app/src/main/java/helium314/keyboard/latin/AudioAndHapticFeedbackManager.java
+index 599722b36..e872f3d36 100644
+--- a/app/src/main/java/helium314/keyboard/latin/AudioAndHapticFeedbackManager.java
++++ b/app/src/main/java/helium314/keyboard/latin/AudioAndHapticFeedbackManager.java
+@@ -35,6 +35,8 @@ public final class AudioAndHapticFeedbackManager {
+     private SettingsValues mSettingsValues;
+     private boolean mSoundOn;
+     private boolean mDoNotDisturb;
++    private boolean mSystemHapticsEnabled;
++    private long mLastGestureTick;
+ 
+     private static final AudioAndHapticFeedbackManager sInstance =
+             new AudioAndHapticFeedbackManager();
+@@ -58,6 +60,21 @@ public final class AudioAndHapticFeedbackManager {
+         mContext = context.getApplicationContext();
+         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+         mVibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
++        refreshSystemHaptics();
++        try {
++            mContext.getContentResolver().registerContentObserver(
++                    android.provider.Settings.System.getUriFor(android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED),
++                    false, new android.database.ContentObserver(new android.os.Handler(mContext.getMainLooper())) {
++                        @Override public void onChange(boolean selfChange) { refreshSystemHaptics(); }
++                    });
++        } catch (RuntimeException ignored) { mSystemHapticsEnabled = false; }
++    }
++
++    private void refreshSystemHaptics() {
++        try {
++            mSystemHapticsEnabled = android.provider.Settings.System.getInt(mContext.getContentResolver(),
++                    android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED) != 0;
++        } catch (Exception ignored) { mSystemHapticsEnabled = false; }
+     }
+ 
+     /** Loads current feedback and DND policy when Settings is opened without starting the IME. */
+@@ -92,7 +109,7 @@ public final class AudioAndHapticFeedbackManager {
+         // Direct single-pulse previews are ordinary haptics too; DND reserves
+         // vibration for the explicit important-action patterns below.
+         if (mSettingsValues == null || !mSettingsValues.mVibrateOn || mDoNotDisturb ||
+-            mVibrator == null || milliseconds <= 0) {
++            !mSystemHapticsEnabled || !hasVibrator() || milliseconds <= 0) {
+             return;
+         }
+         mVibrator.vibrate(milliseconds);
+@@ -205,6 +222,12 @@ public final class AudioAndHapticFeedbackManager {
+         if (mSettingsValues == null || !mSettingsValues.mVibrateOn || mDoNotDisturb) {
+             return;
+         }
++        if (!mSystemHapticsEnabled || !hasVibrator()) return;
++        if (hapticEvent == HapticEvent.GESTURE_MOVE) {
++            final long now = android.os.SystemClock.uptimeMillis();
++            if (now - mLastGestureTick < 45) return;
++            mLastGestureTick = now;
++        }
+         if (hapticEvent == HapticEvent.NO_HAPTICS) {
+             // Avoid surprises with the handling of HapticFeedbackConstants.NO_HAPTICS
+             return;
+@@ -215,9 +238,7 @@ public final class AudioAndHapticFeedbackManager {
+         }
+         // Go ahead with the system default
+         if (viewToPerformHapticFeedbackOn != null) {
+-            viewToPerformHapticFeedbackOn.performHapticFeedback(
+-                    hapticEvent.feedbackConstant,
+-                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
++            viewToPerformHapticFeedbackOn.performHapticFeedback(hapticEvent.feedbackConstant);
+         }
+     }
+ 
+diff --git a/app/src/main/java/helium314/keyboard/latin/brain/BrContextPolicy.kt b/app/src/main/java/helium314/keyboard/latin/brain/BrContextPolicy.kt
+index b9e90ec08..a6621f7e3 100644
+--- a/app/src/main/java/helium314/keyboard/latin/brain/BrContextPolicy.kt
++++ b/app/src/main/java/helium314/keyboard/latin/brain/BrContextPolicy.kt
+@@ -160,6 +160,18 @@ object BrContextPolicy {
+         return token.any(Char::isLowerCase) && token.any(Char::isUpperCase) && token.drop(1).any(Char::isUpperCase)
+     }
+ 
++    /** Decide whether typed punctuation may defer a prose space until the next word.
++     * Ambiguous dots, quotes, colons and connectors remain literal.
++     */
++    @JvmStatic fun shouldDeferPunctuationSpace(text: CharSequence?, punctuation: Int): Boolean {
++        if (text.isNullOrEmpty() || punctuation !in setOf(','.code, '!'.code, '?'.code, ';'.code,
++                0x060c, 0x061b, 0x061f)) return false
++        val end = text.length
++        val last = Character.codePointBefore(text, end)
++        if (!Character.isLetter(last)) return false
++        return !isLiteralContextSuffix(text)
++    }
++
+     /** Bounded token-local protection for punctuation behavior in otherwise ordinary prose. */
+     @JvmStatic fun isLiteralContextSuffix(text: CharSequence?): Boolean {
+         if (text == null || text.isEmpty()) return false
+diff --git a/app/src/main/java/helium314/keyboard/latin/inputlogic/DeleteWordBoundary.java b/app/src/main/java/helium314/keyboard/latin/inputlogic/DeleteWordBoundary.java
+new file mode 100644
+index 000000000..644ab69c0
+--- /dev/null
++++ b/app/src/main/java/helium314/keyboard/latin/inputlogic/DeleteWordBoundary.java
+@@ -0,0 +1,59 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.latin.inputlogic;
++
++import android.icu.text.BreakIterator;
++import java.util.Locale;
++
++/** Finds a complete preceding word or symbol in a bounded plain-text window. */
++public final class DeleteWordBoundary {
++    private DeleteWordBoundary() {}
++
++    // Returns a UTF-16 offset, or -1 when the left edge may be truncated.
++    public static int precedingStart(String left, boolean startsAtDocumentStart, Locale locale) {
++        if (left == null || left.isEmpty()) return -1;
++        BreakIterator chars = BreakIterator.getCharacterInstance(locale);
++        chars.setText(left);
++        int end = left.length();
++        int start = chars.preceding(end);
++        if (start == BreakIterator.DONE) return -1;
++        // A trailing pictograph is a unit of its own, including its modifiers and ZWJ.
++        if (isSymbol(left, start, end)) return start == 0 && !startsAtDocumentStart ? -1 : start;
++        // Include trailing spaces and punctuation with the preceding word.
++        while (start > 0 && !isWord(left, start, end)) {
++            end = start;
++            start = chars.preceding(end);
++            if (start == BreakIterator.DONE) return -1;
++            if (isSymbol(left, start, end)) return start;
++        }
++        if (!isWord(left, start, end)) return startsAtDocumentStart ? 0 : -1;
++        BreakIterator words = BreakIterator.getWordInstance(locale);
++        words.setText(left);
++        int wordStart = words.preceding(end);
++        if (wordStart == BreakIterator.DONE) return -1;
++        // ICU word boundaries can fall inside an extended grapheme on older releases.
++        if (!chars.isBoundary(wordStart)) return -1;
++        if (wordStart == 0 && !startsAtDocumentStart) return -1;
++        return wordStart;
++    }
++
++    private static boolean isWord(String s, int start, int end) {
++        for (int i = start; i < end;) {
++            int cp = s.codePointAt(i);
++            int type = Character.getType(cp);
++            if (Character.isLetterOrDigit(cp) || type == Character.NON_SPACING_MARK
++                    || type == Character.COMBINING_SPACING_MARK) return true;
++            i += Character.charCount(cp);
++        }
++        return false;
++    }
++    private static boolean isSymbol(String s, int start, int end) {
++        for (int i = start; i < end;) {
++            int cp = s.codePointAt(i);
++            int type = Character.getType(cp);
++            if (type == Character.OTHER_SYMBOL || type == Character.MODIFIER_SYMBOL
++                    || cp == 0x20e3) return true;
++            i += Character.charCount(cp);
++        }
++        return false;
++    }
++}
+diff --git a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+index f4af54224..382141696 100644
+--- a/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
++++ b/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+@@ -678,6 +678,124 @@ public final class InputLogic {
+             return verified;
+         } catch (RuntimeException ignored) { clearVerifiedEdits(); return false; }
+     }
++    /** A short-lived, editor-local receipt for progressive deletion. Never persisted. */
++    public final class ProgressiveDelete {
++        private final android.view.inputmethod.InputConnection connection;
++        private final long epoch, deadline;
++        private final java.util.ArrayDeque<String> removed = new java.util.ArrayDeque<>();
++        private int caret, units;
++        private String leftProof, rightProof;
++        private boolean revoked;
++        private ProgressiveDelete(android.view.inputmethod.InputConnection connection, long epoch,
++                int caret, String left, String right) {
++            this.connection=connection; this.epoch=epoch; this.caret=caret;
++            deadline=SystemClock.elapsedRealtime()+30_000L;
++            leftProof=tail(left,64); rightProof=right;
++        }
++        private String tail(String text,int limit) {
++            return text.substring(Math.max(0,text.length()-limit));
++        }
++        private boolean current() {
++            return !revoked && SystemClock.elapsedRealtime()<deadline && mLatinIME.isInputViewShown()
++                    && epoch==mLatinIME.editorGeneration() && connection==mLatinIME.getCurrentInputConnection()
++                    && mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())
++                    && !mWordComposer.isComposingWord()
++                    && mConnection.getExpectedSelectionStart()==caret && mConnection.getExpectedSelectionEnd()==caret;
++        }
++        private String[] read() {
++            if (!current() || android.os.Build.VERSION.SDK_INT<31) return null;
++            try {
++                final var surrounding=connection.getSurroundingText(2304,64,
++                        android.view.inputmethod.InputConnection.GET_TEXT_WITH_STYLES);
++                if (surrounding==null || surrounding.getOffset()<0) return null;
++                final CharSequence text=surrounding.getText();
++                final int a=surrounding.getSelectionStart(), b=surrounding.getSelectionEnd();
++                if (text==null || a!=b || a<0 || a>text.length() || a>2304 || text.length()-a>64
++                        || (long)surrounding.getOffset()+a!=caret || a!=Math.min(caret,2304)) return null;
++                if (text instanceof android.text.Spanned styled &&
++                        styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
++                String left=text.subSequence(0,a).toString(), right=text.subSequence(a,text.length()).toString();
++                if (!current() || !tail(left,64).equals(leftProof) || !right.equals(rightProof)) return null;
++                return new String[]{left,right};
++            } catch (RuntimeException ignored) { return null; }
++        }
++        public boolean canRestore() { return !revoked && !removed.isEmpty(); }
++        /** A false result terminates the gesture, including on an ambiguous host write. */
++        public boolean step(boolean restore, java.util.Locale locale) {
++            if (restore && removed.isEmpty()) return true;
++            final String[] before=read();
++            if (before==null) { revoke(); return false; }
++            final String left=before[0];
++            final String piece;
++            if (restore) piece=removed.peekLast();
++            else {
++                if (removed.size()>=64 || units>=2048) { revoke(); return false; }
++                final int start=DeleteWordBoundary.precedingStart(left,caret==left.length(),locale);
++                if (start<0 || start>=left.length() || left.length()-start>2048-units) {
++                    revoke(); return false;
++                }
++                piece=left.substring(start);
++            }
++            final String expected=restore ? left+piece : left.substring(0,left.length()-piece.length());
++            final int next=caret+(restore?piece.length():-piece.length());
++            if (!current() || next<0 || next<caret && restore) { revoke(); return false; }
++            try {
++                clearCorrectionRecall();
++                invalidateSuggestionRequests();
++                mConnection.beginBatchEdit();
++                try {
++                    if (restore) mConnection.commitText(piece,1);
++                    else mConnection.deleteTextBeforeCursor(piece.length());
++                    mSpaceState=SpaceState.NONE;
++                } finally { mConnection.endBatchEdit(); }
++                caret=next;
++                leftProof=tail(expected,64);
++                if (read()==null) { revoke(); clearVerifiedEdits(); return false; }
++                if (restore) { removed.removeLast(); units-=piece.length(); }
++                else { removed.addLast(piece); units+=piece.length(); }
++                return true;
++            } catch (RuntimeException ignored) { revoke(); clearVerifiedEdits(); return false; }
++        }
++        public void finish() {
++            if (read()!=null) finishContextDeleteBurst();
++            else cancelContextDeleteBurst();
++            revoke();
++        }
++        public void revoke() {
++            revoked=true; removed.clear(); leftProof=null; rightProof=null; units=0;
++        }
++    }
++    public ProgressiveDelete beginProgressiveDelete() {
++        if (android.os.Build.VERSION.SDK_INT<31 || !mLatinIME.isInputViewShown()
++                || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return null;
++        final var ic=mLatinIME.getCurrentInputConnection();
++        final long epoch=mLatinIME.editorGeneration();
++        if (ic==null || mConnection.hasSelection()) return null;
++        cancelContextDeleteBurst();
++        finishInput();
++        if (ic!=mLatinIME.getCurrentInputConnection() || epoch!=mLatinIME.editorGeneration()
++                || !mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues())) return null;
++        final int caret=mConnection.getExpectedSelectionStart();
++        if (caret<0 || caret!=mConnection.getExpectedSelectionEnd()) return null;
++        try {
++            final var s=ic.getSurroundingText(64,64,android.view.inputmethod.InputConnection.GET_TEXT_WITH_STYLES);
++            if (s==null || s.getOffset()<0 || s.getSelectionStart()!=s.getSelectionEnd()
++                    || (long)s.getOffset()+s.getSelectionStart()!=caret || s.getText()==null
++                    || s.getSelectionStart()<0 || s.getSelectionStart()>s.getText().length()
++                    || s.getSelectionStart()!=Math.min(64,caret) || s.getText().length()-s.getSelectionEnd()>64)
++                return null;
++            final CharSequence text=s.getText();
++            if (text instanceof android.text.Spanned styled &&
++                    styled.getSpans(0,styled.length(),Object.class).length!=0) return null;
++            final ProgressiveDelete session=new ProgressiveDelete(ic,epoch,caret,
++                    text.subSequence(0,s.getSelectionStart()).toString(),
++                    text.subSequence(s.getSelectionEnd(),text.length()).toString());
++            if (!session.current()) { session.revoke(); return null; }
++            beginContextDeleteBurst();
++            return session;
++        } catch (RuntimeException ignored) { return null; }
++    }
++
+     /** Explicit template insertion at a verified collapsed cursor, never a typing/learning event. */
+     public boolean commitVerifiedTemplate(String text, int offset, int start, long epoch,
+             android.view.inputmethod.InputConnection ic, String prefix, String suffix) {
+@@ -2307,9 +2425,10 @@ public final class InputLogic {
+                 // a double quote.
+                 if (wasComposingWord
+                         && settingsValues.mAutospaceAfterPunctuation
+-                        && !helium314.keyboard.latin.brain.BrContextPolicy.isLiteralContextSuffix(
+-                                mConnection.getTextBeforeCursor(96, 0))
+-                        && (settingsValues.isUsuallyFollowedBySpace(codePoint) || isInsideDoubleQuoteOrAfterDigit)) {
++                        && settingsValues.mInputAttributes.mBrContext.getShouldAutoSpace()
++                        && helium314.keyboard.latin.brain.BrContextPolicy.shouldDeferPunctuationSpace(
++                                mConnection.getTextBeforeCursor(96, 0), codePoint)
++                        && settingsValues.isUsuallyFollowedBySpace(codePoint)) {
+                     mSpaceState = SpaceState.PHANTOM;
+                 }
+             }
+diff --git a/app/src/main/java/helium314/keyboard/latin/settings/Settings.java b/app/src/main/java/helium314/keyboard/latin/settings/Settings.java
+index e2c1a936d..f831f6725 100644
+--- a/app/src/main/java/helium314/keyboard/latin/settings/Settings.java
++++ b/app/src/main/java/helium314/keyboard/latin/settings/Settings.java
+@@ -168,6 +168,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
+     public static final String PREF_GESTURE_INPUT = "gesture_input";
+     public static final String PREF_VIBRATION_DURATION_SETTINGS = "vibration_duration_settings";
+     public static final String PREF_KEYPRESS_SOUND_VOLUME = "keypress_sound_volume";
++    public static final String PREF_ADAPTIVE_HOLD = "adaptive_hold_timing";
+     public static final String PREF_KEY_LONGPRESS_TIMEOUT = "key_longpress_timeout";
+     public static final String PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY = "enable_emoji_alt_physical_key";
+     public static final String PREF_GESTURE_PREVIEW_TRAIL = "gesture_preview_trail";
+diff --git a/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java b/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java
+index 17bb13c4d..9cec2af6f 100644
+--- a/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java
++++ b/app/src/main/java/helium314/keyboard/latin/settings/SettingsValues.java
+@@ -119,6 +119,8 @@ public class SettingsValues {
+     public final int mGestureTrailFadeoutDuration;
+     public final boolean mSlidingKeyInputPreviewEnabled;
+     public final int mKeyLongpressTimeout;
++    public final boolean mAdaptiveHoldTiming;
++    public final boolean mExplicitLongpressTimeout;
+     public final boolean mEnableEmojiAltPhysicalKey;
+     public final boolean mIsSplitKeyboardEnabled;
+     public final float mSplitKeyboardSpacerRelativeWidth;
+@@ -275,6 +277,8 @@ public class SettingsValues {
+         mScreenMetrics = Settings.readScreenMetrics(res);
+ 
+         // Compute other readable settings
++        mAdaptiveHoldTiming = prefs.getBoolean(Settings.PREF_ADAPTIVE_HOLD, false);
++        mExplicitLongpressTimeout = prefs.contains(Settings.PREF_KEY_LONGPRESS_TIMEOUT);
+         mKeyLongpressTimeout = prefs.getInt(Settings.PREF_KEY_LONGPRESS_TIMEOUT, Defaults.PREF_KEY_LONGPRESS_TIMEOUT);
+         mKeypressVibrationDuration = prefs.getInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, Defaults.PREF_VIBRATION_DURATION_SETTINGS);
+         mKeypressSoundVolume = prefs.getFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, Defaults.PREF_KEYPRESS_SOUND_VOLUME);
+diff --git a/app/src/main/java/helium314/keyboard/settings/WorkspaceSettings.kt b/app/src/main/java/helium314/keyboard/settings/WorkspaceSettings.kt
+index 6e3acfd0c..5599bd234 100644
+--- a/app/src/main/java/helium314/keyboard/settings/WorkspaceSettings.kt
++++ b/app/src/main/java/helium314/keyboard/settings/WorkspaceSettings.kt
+@@ -12,7 +12,7 @@ internal object WorkspaceSettings {
+     private val emoji = setOf(SettingsWithoutKey.CUSTOM_EMOJI_FONT, SettingsWithoutKey.CUSTOM_EMOJI_SEARCH_SHORTCUTS,
+         S.PREF_EMOJI_FONT_SCALE, S.PREF_EMOJI_KEY_FIT, S.PREF_EMOJI_SKIN_TONE, S.PREF_PERSISTENT_EMOJI_ROW,
+         S.PREF_EMOJI_GLASS_TONE, S.PREF_SHOW_EMOJI_DESCRIPTIONS, S.PREF_ABC_AFTER_EMOJI)
+-    private val gestures = setOf(S.PREF_KEY_LONGPRESS_TIMEOUT, S.PREF_SPACE_HORIZONTAL_SWIPE,
++    private val gestures = setOf(S.PREF_ADAPTIVE_HOLD, S.PREF_KEY_LONGPRESS_TIMEOUT, S.PREF_SPACE_HORIZONTAL_SWIPE,
+         S.PREF_SPACE_VERTICAL_SWIPE, S.PREF_LANGUAGE_SWIPE_DISTANCE, S.PREF_TOUCHPAD_SENSITIVITY,
+         S.PREF_TOUCHPAD_EDGE_SCROLL, S.PREF_DELETE_SWIPE, S.PREF_SPACE_TO_CHANGE_LANG,
+         S.PREF_ABC_AFTER_SYMBOL_SPACE, S.PREF_ABC_AFTER_NUMPAD_SPACE)
+diff --git a/app/src/main/java/helium314/keyboard/settings/screens/AdvancedScreen.kt b/app/src/main/java/helium314/keyboard/settings/screens/AdvancedScreen.kt
+index f2500138b..fedd440c7 100644
+--- a/app/src/main/java/helium314/keyboard/settings/screens/AdvancedScreen.kt
++++ b/app/src/main/java/helium314/keyboard/settings/screens/AdvancedScreen.kt
+@@ -98,6 +98,9 @@ fun createAdvancedSettings(context: Context) = listOf(
+         R.string.board_secure_apps_title, R.string.board_secure_apps_summary) {
+         SecureAppsPreference(it)
+     },
++    Setting(context, Settings.PREF_ADAPTIVE_HOLD, R.string.adaptive_hold_title, R.string.adaptive_hold_summary) {
++        SwitchPreference(it, false)
++    },
+     Setting(context, Settings.PREF_KEY_LONGPRESS_TIMEOUT, R.string.prefs_key_longpress_timeout_settings) { setting ->
+         SliderPreference(
+             name = setting.title,
+diff --git a/app/src/main/java/helium314/keyboard/settings/screens/FocusedSettingsScreens.kt b/app/src/main/java/helium314/keyboard/settings/screens/FocusedSettingsScreens.kt
+index cf4f71580..97c01b071 100644
+--- a/app/src/main/java/helium314/keyboard/settings/screens/FocusedSettingsScreens.kt
++++ b/app/src/main/java/helium314/keyboard/settings/screens/FocusedSettingsScreens.kt
+@@ -92,6 +92,7 @@ fun KeysLayoutScreen(onClickBack: () -> Unit, section: String = "legacy") {
+         R.string.brr_category_advanced_interactions,
+         Settings.PREF_SAVE_SUBTYPE_PER_APP,
+         Settings.PREF_SHOW_EMOJI_DESCRIPTIONS,
++        Settings.PREF_ADAPTIVE_HOLD,
+         Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+         Settings.PREF_SPACE_HORIZONTAL_SWIPE,
+         Settings.PREF_SPACE_VERTICAL_SWIPE,
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index b2008fd64..5000c565e 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -809,6 +809,8 @@ language, hence "No language". -->
+     <!-- Title of the setting for keypress sound volume -->
+     <string name="prefs_keypress_sound_volume_settings">Keypress sound volume</string>
+     <!-- Title of the setting for key long press delay -->
++    <string name="adaptive_hold_title">Adaptive long press</string>
++    <string name="adaptive_hold_summary">Gradually increase the default delay for accidental near-holds during this session. A manually set delay takes precedence.</string>
+     <string name="prefs_key_longpress_timeout_settings">Key long press delay</string>
+     <!-- Title of the setting for overriding Android SDK level for showing emojis -->
+     <string name="prefs_key_emoji_max_sdk">Override Emoji version</string>
+diff --git a/app/src/test/java/helium314/keyboard/keyboard/FunctionalModifierGestureTest.java b/app/src/test/java/helium314/keyboard/keyboard/FunctionalModifierGestureTest.java
+new file mode 100644
+index 000000000..0a462f016
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyboard/FunctionalModifierGestureTest.java
+@@ -0,0 +1,47 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyboard;
++
++import static org.junit.Assert.*;
++import org.junit.Test;
++import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
++import helium314.keyboard.latin.common.Constants;
++
++public class FunctionalModifierGestureTest {
++    private FunctionalModifierGesture gesture(int code, boolean alphabet) {
++        return new FunctionalModifierGesture(code, 17, alphabet, 8, 50, 50);
++    }
++    @Test public void spaceRestoresShiftButKeepsModeWithoutText() {
++        assertEquals(FunctionalModifierGesture.Outcome.RESTORE_SOURCE,
++                gesture(KeyCode.SHIFT, true).releaseOutcome(true, true, true, Constants.CODE_SPACE));
++        for (int code : new int[] {KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL, KeyCode.ALPHA}) {
++            assertEquals(FunctionalModifierGesture.Outcome.KEEP_DESTINATION,
++                    gesture(code, true).releaseOutcome(true, true, true, Constants.CODE_SPACE));
++        }
++    }
++    @Test public void onlyLivePhysicalReleaseCanCommit() {
++        FunctionalModifierGesture g = gesture(KeyCode.SHIFT, true);
++        assertEquals(FunctionalModifierGesture.Outcome.COMMIT, g.releaseOutcome(true, true, true, 'A'));
++        assertEquals(FunctionalModifierGesture.Outcome.RESTORE_SOURCE, g.releaseOutcome(false, true, true, 'A'));
++        assertEquals(FunctionalModifierGesture.Outcome.RESTORE_SOURCE, g.releaseOutcome(true, false, true, 'A'));
++        assertEquals(FunctionalModifierGesture.Outcome.RESTORE_SOURCE, g.releaseOutcome(true, true, false, 'A'));
++        assertEquals(FunctionalModifierGesture.Outcome.RESTORE_SOURCE, g.releaseOutcome(true, true, true, KeyCode.DELETE));
++    }
++    @Test public void stationaryAlphabetHoldIsArmedButMovementPermanentlyDisarms() {
++        FunctionalModifierGesture g = gesture(KeyCode.SYMBOL_ALPHA, true);
++        g.updateTravel(55, 54);
++        assertTrue(g.armNumpad());
++        assertTrue(g.shouldOpenNumpad());
++        g.updateTravel(58, 50);
++        assertFalse(g.shouldOpenNumpad());
++        g.updateTravel(50, 50);
++        assertFalse(g.armNumpad());
++        assertFalse(gesture(KeyCode.SYMBOL_ALPHA, false).armNumpad());
++        assertFalse(gesture(KeyCode.ALPHA, true).armNumpad());
++    }
++    @Test public void passingSpaceDoesNotSelectUntilRealUp() {
++        FunctionalModifierGesture g = gesture(KeyCode.SYMBOL_ALPHA, true);
++        g.startDrag();
++        assertFalse(g.shouldOpenNumpad());
++        assertEquals(FunctionalModifierGesture.Outcome.COMMIT, g.releaseOutcome(true, true, true, '@'));
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/keyboard/internal/GestureTimingTest.java b/app/src/test/java/helium314/keyboard/keyboard/internal/GestureTimingTest.java
+new file mode 100644
+index 000000000..01bcb39bf
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/keyboard/internal/GestureTimingTest.java
+@@ -0,0 +1,35 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.keyboard.internal;
++
++import org.junit.Test;
++import static org.junit.Assert.*;
++
++public class GestureTimingTest {
++    @Test public void holdTimingIsBoundedAndResetsOnExplicitBaseChange() {
++        AdaptiveHoldTiming timing = new AdaptiveHoldTiming();
++        for (int i=0;i<39;i++) timing.record(300,250,false);
++        assertEquals(300,timing.timeout(300));
++        timing.record(300,250,false);
++        assertEquals(305,timing.timeout(300));
++        for (int i=0;i<200;i++) timing.record(300,250,false);
++        assertTrue(timing.timeout(300)<=330);
++        assertEquals(400,timing.timeout(400));
++        timing.clear();
++        assertEquals(300,timing.timeout(300));
++    }
++    @Test public void ordinaryTapsAndHoldsDoNotIncreaseDelay() {
++        AdaptiveHoldTiming timing = new AdaptiveHoldTiming();
++        for (int i=0;i<100;i++) timing.record(300, i%2==0?70:450, i%2!=0);
++        assertEquals(300,timing.timeout(300));
++    }
++    @Test public void cadenceRequiresSustainedRapidPressesAndResetsAfterGap() {
++        PreviewCadence cadence = new PreviewCadence();
++        assertFalse(cadence.onPress(0));
++        assertFalse(cadence.onPress(90));
++        assertFalse(cadence.onPress(180));
++        assertTrue(cadence.onPress(270));
++        assertFalse(cadence.onPress(500));
++        cadence.clear();
++        assertFalse(cadence.onPress(501));
++    }
++}
+diff --git a/app/src/test/java/helium314/keyboard/latin/inputlogic/DeleteWordBoundaryTest.java b/app/src/test/java/helium314/keyboard/latin/inputlogic/DeleteWordBoundaryTest.java
+new file mode 100644
+index 000000000..84e9dbdf3
+--- /dev/null
++++ b/app/src/test/java/helium314/keyboard/latin/inputlogic/DeleteWordBoundaryTest.java
+@@ -0,0 +1,30 @@
++// SPDX-License-Identifier: GPL-3.0-only
++package helium314.keyboard.latin.inputlogic;
++
++import java.util.Locale;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.Config;
++import static org.junit.Assert.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk=35)
++public class DeleteWordBoundaryTest {
++    private void removes(String text, String expected) {
++        int start=DeleteWordBoundary.precedingStart(text,true,Locale.ENGLISH);
++        assertTrue(start>=0);
++        assertEquals(expected,text.substring(start));
++    }
++    @Test public void retainsExactPunctuationWhitespaceAndUnicode() {
++        removes("one two three","three");
++        removes("I can’t wait!","wait!");
++        removes("Hi 👩🏽‍💻","👩🏽‍💻");
++        removes("Hi 🇮🇳","🇮🇳");
++        removes("cafe\u0301","cafe\u0301");
++        removes("one two\r\n","two\r\n");
++    }
++    @Test public void refusesPossiblyTruncatedWord() {
++        assertEquals(-1,DeleteWordBoundary.precedingStart("unfinished",false,Locale.ENGLISH));
++    }
++}
+diff --git a/docs/releases/notes.json b/docs/releases/notes.json
+index e8bf04fd4..f8bc88805 100644
+--- a/docs/releases/notes.json
++++ b/docs/releases/notes.json
+@@ -1,18 +1,22 @@
+ {
+   "schema": 1,
+-  "summary": "Modern contextual emoji intelligence and adaptive three-region suggestions",
++  "summary": "Functional gesture and typing reliability refinements",
+   "changes": [
+     {
+-      "title": "Context-aware emoji predictions",
+-      "detail": "Recognize contemporary slang, conversational intent and common English/Hinglish phrases; suppress ambiguous, literal and technical contexts; display zero to three independent emoji choices."
++      "title": "Modifier gestures and popup cancellation",
++      "detail": "Remove functional connecting trails, resolve Space cancellation and stationary numpad holds, and consume canceled popup selections."
+     },
+     {
+-      "title": "Private per-app emoji preferences",
+-      "detail": "Extend the encrypted on-device learning model with bounded app-level preferences, decay and recovery from manual emoji use; retain existing learned phrase data."
++      "title": "Progressive deletion",
++      "detail": "Apply word deletion and same-gesture restoration with bounded editor-local verification in eligible ordinary fields."
+     },
+     {
+-      "title": "Adaptive three-region suggestion strip",
+-      "detail": "Keep native word and correction ownership, group emoji in the trailing region, retain displaced words in expanded suggestions, and reserve only the real compact action's width."
++      "title": "Typing and feedback",
++      "detail": "Conservatively defer prose punctuation spacing, bound preview overlap, respect system haptic settings, and offer opt-in session-only adaptive long press timing."
++    },
++    {
++      "title": "Touch accuracy",
++      "detail": "Keep clear key-center taps literal when adaptive touch geometry is enabled."
+     }
+   ]
+ }

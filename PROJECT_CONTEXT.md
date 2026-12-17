@@ -1,3 +1,7 @@
+## 2026-12-17 — Gesture refinement recovery checkpoint
+
+An unverified local candidate and its exact base, limited checks and remaining Android/emulator/release work are recorded in [the recovery checkpoint](docs/GESTURE_REFINEMENT_RECOVERY_20261217.md). Main application source and signed v1.0.484 remain unchanged. Do not treat the archived patch as a release.
+
 # brrBoard — active project context
 
 ## 2026-12-16 — Contextual emoji intelligence and adaptive strip (candidate)
