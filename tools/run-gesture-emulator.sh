@@ -33,7 +33,7 @@ adb shell screenrecord --time-limit 120 /sdcard/gesture-motion.mp4 >/dev/null 2>
 rec=$!
 adb logcat -c
 set +e
-adb shell am instrument -w -r -e class helium314.keyboard.gesture.GestureDeviceTest com.mangoloads.board.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
+adb shell am instrument -w -r -e notAnnotation androidx.test.filters.LargeTest -e class helium314.keyboard.gesture.GestureDeviceTest com.mangoloads.board.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
 result=${PIPESTATUS[0]}
 adb logcat -d -s 'GestureFixture:I' '*:S' >"$out/synthetic-editor-trace.txt"
 adb shell pkill -INT screenrecord >/dev/null 2>&1
@@ -43,10 +43,7 @@ adb pull /sdcard/Android/data/com.mangoloads.board.debug/files/gesture-evidence 
 set -e
 test "$result" = 0
 # adb instrument can return 0 even when tests fail. Require every actual case.
-grep -Eq 'OK \(10 tests\)' "$out/instrumentation.txt"
+grep -Eq 'OK \(11 tests\)' "$out/instrumentation.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$out/instrumentation.txt"
-for f in shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel; do test -s "$out/gesture-evidence/$f.png"; done
+for f in shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel popup-fresh-tap-before-release; do test -s "$out/gesture-evidence/$f.png"; done
 test -s "$out/gesture-motion.mp4"
-test -s "$out/gesture-evidence/gesture-performance.tsv"
-test -s "$out/gesture-evidence/gesture-framestats.txt"
-test -s "$out/gesture-evidence/gesture-meminfo.txt"

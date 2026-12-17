@@ -22,7 +22,7 @@ import android.widget.EditText;
 public final class GestureFixtureActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        EditText editor = diagnosticEditor(this);
+        EditText editor = diagnosticEditor(this, getIntent().getStringExtra("fixtureMode"));
         editor.setInputType(getIntent().getIntExtra("type", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE));
         editor.setImeHintLocales(new LocaleList(Locale.US));
         editor.setContentDescription("Synthetic gesture editor");
@@ -43,13 +43,17 @@ public final class GestureFixtureActivity extends Activity {
         editor.requestFocus();
         editor.postDelayed(() -> ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT), 250);
     }
-    private static EditText diagnosticEditor(Context context) {
+    private static EditText diagnosticEditor(Context context, String mode) {
         return new EditText(context) {
             @Override public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
                 InputConnection target = super.onCreateInputConnection(outAttrs);
                 if (target == null) return null;
                 return new InputConnectionWrapper(target, false) {
                     @Override public SurroundingText getSurroundingText(int before, int after, int flags) {
+                        if (before >= 2000 && "no-proof".equals(mode)) {
+                            Log.i("GestureFixture", "fixture refused absolute proof");
+                            return null;
+                        }
                         SurroundingText result = super.getSurroundingText(before, after, flags);
                         if (before >= 2000) {
                             final CharSequence spanText = result == null ? null : result.getText();
@@ -71,6 +75,11 @@ public final class GestureFixtureActivity extends Activity {
                     }
 
                     @Override public boolean deleteSurroundingText(int before, int after) {
+                        if (before > 1 && after == 0 && "partial-delete".equals(mode)) {
+                            final boolean applied = super.deleteSurroundingText(1, 0);
+                            Log.i("GestureFixture", "fixture acknowledged partial delete=" + applied);
+                            return applied;
+                        }
                         boolean accepted = super.deleteSurroundingText(before, after);
                         Log.i("GestureFixture", "delete accepted=" + accepted);
                         return accepted;

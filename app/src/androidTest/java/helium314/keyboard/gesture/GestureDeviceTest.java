@@ -60,6 +60,11 @@ public final class GestureDeviceTest {
     }
 
     private void openHost(String synthetic, int inputType, boolean isPassword) throws Exception {
+        openHost(synthetic, inputType, isPassword, "ordinary");
+    }
+
+    private void openHost(String synthetic, int inputType, boolean isPassword, String fixtureMode)
+            throws Exception {
         final String pkg = instrumentation.getTargetContext().getPackageName() + ".test";
         assertEquals("The fixture must run in the installed test APK", pkg,
                 instrumentation.getContext().getPackageName());
@@ -70,7 +75,7 @@ public final class GestureDeviceTest {
                 Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
         final String launch = shell("am start -W -f 0x10008000 -n " + pkg
                 + "/helium314.keyboard.gesture.GestureFixtureActivity --es gestureSeedBase64 " + seed
-                + " --ei type " + inputType);
+                + " --ei type " + inputType + " --es fixtureMode " + fixtureMode);
         assertTrue("Synthetic host did not launch: " + launch, launch.contains("Status: ok") &&
                 !launch.contains("Error"));
         boolean hostReady = false;
@@ -240,10 +245,26 @@ public final class GestureDeviceTest {
         return null;
     }
 
+    private void awaitPopupDismissed() {
+        for (int i = 0; i < 25; i++) {
+            final java.util.concurrent.atomic.AtomicBoolean shown =
+                    new java.util.concurrent.atomic.AtomicBoolean();
+            instrumentation.runOnMainSync(() -> shown.set(keyboard.get().isShowingPopupKeysPanel()));
+            if (!shown.get()) return;
+            SystemClock.sleep(80);
+        }
+        fail("Canceled popup did not clear its active panel");
+    }
+
     private PopupTarget awaitPopupAlternative() {
         AtomicReference<PopupTarget> result = new AtomicReference<>();
+        PopupTarget previous = null;
         for (int attempt = 0; attempt < 25; attempt++) {
             instrumentation.runOnMainSync(() -> {
+                MainKeyboardView main = keyboard.get();
+                if (!main.isShowingPopupKeysPanel()) return;
+                int[] mainOrigin = new int[2];
+                main.getLocationOnScreen(mainOrigin);
                 for (View root : WindowInspector.getGlobalWindowViews()) {
                     PopupKeysKeyboardView popup = findVisiblePopup(root);
                     if (popup == null || popup.getKeyboard() == null || popup.getWidth() == 0) continue;
@@ -252,16 +273,22 @@ public final class GestureDeviceTest {
                     for (Key alternative : popup.getKeyboard().getSortedKeys()) {
                         int code = alternative.getCode();
                         if (alternative.isEnabled() && code > 127 && Character.isLetter(code)) {
-                            result.set(new PopupTarget(new Point(
+                            Point center = new Point(
                                     xy[0] + popup.getPaddingLeft() + alternative.getX() + alternative.getWidth()/2,
-                                    xy[1] + popup.getPaddingTop() + alternative.getY() + alternative.getHeight()/2),
-                                    new String(Character.toChars(code))));
+                                    xy[1] + popup.getPaddingTop() + alternative.getY() + alternative.getHeight()/2);
+                            // A window can be visible before its reveal finishes. Require a stable
+                            // rendered center and active routing, not merely a visible popup View.
+                            if (!popup.hasReleaseTarget(popup.translateX(center.x - mainOrigin[0]),
+                                    popup.translateY(center.y - mainOrigin[1]), 0)) continue;
+                            result.set(new PopupTarget(center, new String(Character.toChars(code))));
                             return;
                         }
                     }
                 }
             });
-            if (result.get() != null) return result.get();
+            PopupTarget now = result.getAndSet(null);
+            if (now != null && now.equals(previous)) return now;
+            previous = now;
             SystemClock.sleep(80);
         }
         fail("The actual long-press popup did not expose an enabled accented letter");
@@ -281,10 +308,12 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_UP, popup.center());
         assertHost("alpha");
         screenshot("popup-after-cancel");
+        awaitPopupDismissed();
 
         event(MotionEvent.ACTION_DOWN, key('e'));
         final PopupTarget selected = awaitPopupAlternative();
         event(MotionEvent.ACTION_MOVE, selected.center());
+        screenshot("popup-fresh-tap-before-release");
         event(MotionEvent.ACTION_UP, selected.center());
         assertHost("alpha" + selected.value());
     }
@@ -306,7 +335,43 @@ public final class GestureDeviceTest {
         screenshot("protected-delete-tap-failed");
         assertEquals("Ordinary Backspace must still work in protected input", "Synthetic edits: 1", hostState());
     }
+    @Test public void gestureDeclinesWhenHostWithholdsAbsoluteProof() throws Exception {
+        final String seed = "alpha beta gamma";
+        openHost(seed, InputType.TYPE_CLASS_TEXT, false, "no-proof");
+        final Point del = key(KeyCode.DELETE);
+        final int step = Math.round(10 * instrumentation.getTargetContext()
+                .getResources().getDisplayMetrics().density);
+        event(MotionEvent.ACTION_DOWN, del);
+        event(MotionEvent.ACTION_MOVE, new Point(del.x - step - 2, del.y));
+        event(MotionEvent.ACTION_MOVE, del);
+        event(MotionEvent.ACTION_UP, del);
+        assertHost(seed);
+        assertEquals("Synthetic edits: 0", hostState());
+        tap(key(KeyCode.DELETE));
+        assertHost("alpha beta gamm");
+    }
+
+    @Test public void ambiguousHostEditDoesNotRetryOrSpeculativelyRestore() throws Exception {
+        final String seed = "alpha beta gamma";
+        openHost(seed, InputType.TYPE_CLASS_TEXT, false, "partial-delete");
+        final Point del = key(KeyCode.DELETE);
+        final int step = Math.round(10 * instrumentation.getTargetContext()
+                .getResources().getDisplayMetrics().density);
+        event(MotionEvent.ACTION_DOWN, del);
+        event(MotionEvent.ACTION_MOVE, new Point(del.x - step - 2, del.y));
+        // The host acknowledges the operation but applies only one code unit.
+        assertHost("alpha beta gamm");
+        event(MotionEvent.ACTION_MOVE, new Point(del.x - 2 * step - 2, del.y));
+        event(MotionEvent.ACTION_MOVE, del);
+        event(MotionEvent.ACTION_UP, del);
+        assertHost("alpha beta gamm");
+        assertEquals("Synthetic edits: 1", hostState());
+        tap(key(KeyCode.DELETE));
+        assertHost("alpha beta gam");
+    }
+
     /** Synthetic readback timing, not physical-display or OPPO latency. */
+    @androidx.test.filters.LargeTest
     @Test public void measureLiteralTapReadbackAndLayoutReady() throws Exception {
         final String seed = "alpha";
         host(seed);
@@ -442,7 +507,6 @@ public final class GestureDeviceTest {
             final int secondUp = MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
             long letterStart = SystemClock.uptimeMillis();
             chordEvent(secondDown, shift, letter);
-            SystemClock.sleep(32);
             chordEvent(secondUp, shift, letter);
             chordEvent(MotionEvent.ACTION_UP, shift);
             Log.i("GestureFixture", "shift chord injections ms=" + (SystemClock.uptimeMillis() - letterStart));
@@ -453,7 +517,6 @@ public final class GestureDeviceTest {
             chordEvent(MotionEvent.ACTION_DOWN, symbols);
             Point digit = key('1');
             chordEvent(secondDown, symbols, digit);
-            SystemClock.sleep(32);
             chordEvent(secondUp, symbols, digit);
             chordEvent(MotionEvent.ACTION_UP, symbols);
             traceChordStage("symbols-finished");
