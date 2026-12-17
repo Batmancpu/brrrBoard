@@ -577,6 +577,16 @@ public final class GestureDeviceTest {
         try { assertTrue(ui.injectInputEvent(e, false)); } finally { e.recycle(); }
     }
 
+    private boolean hasTrailStroke(MainKeyboardView view) throws Exception {
+        java.lang.reflect.Field preview = MainKeyboardView.class.getDeclaredField("mGestureTrailsDrawingPreview");
+        preview.setAccessible(true);
+        Object renderer = preview.get(view);
+        java.lang.reflect.Field strokes = renderer.getClass().getDeclaredField("mGestureTrails");
+        strokes.setAccessible(true);
+        android.util.SparseArray<?> data = (android.util.SparseArray<?>) strokes.get(renderer);
+        synchronized (data) { return data.size() > 0; }
+    }
+
     @Test public void ordinaryLetterGlideStillUsesDecoderAndTrailRouting() throws Exception {
         Log.i("GestureFixture", "glide fixture begin");
         final android.content.SharedPreferences prefs = helium314.keyboard.latin.utils.KtxKt.prefs(
@@ -586,80 +596,89 @@ public final class GestureDeviceTest {
         final boolean hadGesture = prefs.contains(gesture), hadTrail = prefs.contains(trail);
         final boolean wasGesture = prefs.getBoolean(gesture, false), wasTrail = prefs.getBoolean(trail, false);
         try {
-            instrumentation.runOnMainSync(() -> prefs.edit().putBoolean(gesture, true)
-                    .putBoolean(trail, true).apply());
-            Log.i("GestureFixture", "glide preferences applied");
-            host("alpha ");
-            Log.i("GestureFixture", "glide editor and keyboard ready");
-            String diagnostics = "";
-            for (int i = 0; i < 35; i++) {
-                diagnostics = helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics();
-                if (diagnostics.contains(" effective=true")) break;
-                SystemClock.sleep(100);
-            }
-            assertTrue("Expected live English gesture gate: " + diagnostics,
-                    diagnostics.contains(" effective=true"));
-            Log.i("GestureFixture", "glide gate open");
-            final long started = gestureCounter("gestures_started");
-            final long ended = gestureCounter("batch_ends");
-            final long trails = gestureCounter("trail_dispatches");
-            // Start with a fast, long alphabetical stroke. Eight separate
-            // injections per leg can take >1 s on a recording CI emulator, turning
-            // the intended flick into a slow drag. Leave recognition unchanged.
-            final Point[] points = {key('w'), key('o'), key('r'), key('d')};
-            final MainKeyboardView traced = keyboard.get();
-            Log.i("GestureFixture", "glide before: "
-                    + helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics());
-            final StringBuilder dispatched = new StringBuilder();
-            final java.util.concurrent.atomic.AtomicBoolean terminalSeen =
-                    new java.util.concurrent.atomic.AtomicBoolean();
-            instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
-                if (dispatched.length() < 800) {
-                    dispatched.append(e.getActionMasked()).append('@')
-                            .append(e.getEventTime() - e.getDownTime()).append("ms+h")
-                            .append(e.getHistorySize()).append(' ');
+            // Use a fresh IME process for the disabled case before any trail exists.
+            for (boolean enabled : new boolean[]{false, true}) {
+                instrumentation.runOnMainSync(() -> prefs.edit().putBoolean(gesture, true)
+                        .putBoolean(trail, enabled).apply());
+                Log.i("GestureFixture", "glide preferences applied");
+                host("alpha ");
+                Log.i("GestureFixture", "glide editor and keyboard ready");
+                String diagnostics = "";
+                for (int i = 0; i < 35; i++) {
+                    diagnostics = helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics();
+                    if (diagnostics.contains(" effective=true")) break;
+                    SystemClock.sleep(100);
                 }
-                if (e.getActionMasked() == MotionEvent.ACTION_UP
-                        || e.getActionMasked() == MotionEvent.ACTION_CANCEL) terminalSeen.set(true);
-                return false;
-            }));
-            try {
-                final long start = SystemClock.uptimeMillis();
-                enqueueTouch(MotionEvent.ACTION_DOWN, start, points[0]);
-                for (int i = 1; i < points.length; i++) {
-                    Point from = points[i - 1], to = points[i];
-                    SystemClock.sleep(22);
-                    enqueueTouch(MotionEvent.ACTION_MOVE, start,
-                            new Point((from.x + to.x) / 2, (from.y + to.y) / 2));
-                    SystemClock.sleep(22);
-                    enqueueTouch(MotionEvent.ACTION_MOVE, start, to);
+                assertTrue("Expected live English gesture gate: " + diagnostics,
+                        diagnostics.contains(" effective=true"));
+                Log.i("GestureFixture", "glide gate open trail=" + enabled + " decoder="
+                        + helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState());
+                final long started = gestureCounter("gestures_started");
+                final long ended = gestureCounter("batch_ends");
+                final long trails = gestureCounter("trail_dispatches");
+                // Start with a fast, long alphabetical stroke. Eight separate
+                // injections per leg can take >1 s on a recording CI emulator, turning
+                // the intended flick into a slow drag. Leave recognition unchanged.
+                final Point[] points = {key('w'), key('o'), key('r'), key('d')};
+                final MainKeyboardView traced = keyboard.get();
+                Log.i("GestureFixture", "glide before: "
+                        + helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics());
+                final StringBuilder dispatched = new StringBuilder();
+                final java.util.concurrent.atomic.AtomicBoolean terminalSeen =
+                        new java.util.concurrent.atomic.AtomicBoolean();
+                instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
+                    if (dispatched.length() < 800) {
+                        dispatched.append(e.getActionMasked()).append('@')
+                                .append(e.getEventTime() - e.getDownTime()).append("ms+h")
+                                .append(e.getHistorySize()).append(' ');
+                    }
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP
+                            || e.getActionMasked() == MotionEvent.ACTION_CANCEL) terminalSeen.set(true);
+                    return false;
+                }));
+                try {
+                    final long start = SystemClock.uptimeMillis();
+                    enqueueTouch(MotionEvent.ACTION_DOWN, start, points[0]);
+                    for (int i = 1; i < points.length; i++) {
+                        Point from = points[i - 1], to = points[i];
+                        SystemClock.sleep(22);
+                        enqueueTouch(MotionEvent.ACTION_MOVE, start,
+                                new Point((from.x + to.x) / 2, (from.y + to.y) / 2));
+                        SystemClock.sleep(22);
+                        enqueueTouch(MotionEvent.ACTION_MOVE, start, to);
+                    }
+                    enqueueTouch(MotionEvent.ACTION_UP, start, points[points.length - 1]);
+                    Log.i("GestureFixture", "glide physical events queued in "
+                            + (SystemClock.uptimeMillis() - start) + "ms");
+                    for (int i = 0; i < 20 && !terminalSeen.get(); i++) SystemClock.sleep(50);
+                } finally {
+                    instrumentation.runOnMainSync(() -> {
+                        traced.setOnTouchListener(null);
+                        Log.i("GestureFixture", "glide view events: " + dispatched);
+                    });
                 }
-                enqueueTouch(MotionEvent.ACTION_UP, start, points[points.length - 1]);
-                Log.i("GestureFixture", "glide physical events queued in "
-                        + (SystemClock.uptimeMillis() - start) + "ms");
-                for (int i = 0; i < 20 && !terminalSeen.get(); i++) SystemClock.sleep(50);
-            } finally {
-                instrumentation.runOnMainSync(() -> {
-                    traced.setOnTouchListener(null);
-                    Log.i("GestureFixture", "glide view events: " + dispatched);
-                });
+                final long readStart = SystemClock.uptimeMillis();
+                String observed = null;
+                for (int i = 0; i < 45; i++) {
+                    observed = hostText();
+                    if (observed != null && observed.matches("alpha \\p{L}{2,} ?")
+                            && gestureCounter("batch_ends") == ended + 1) break;
+                    SystemClock.sleep(100);
+                }
+                Log.i("GestureFixture", "glide result wait=" + (SystemClock.uptimeMillis()-readStart)
+                        + " decoder=" + helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState()
+                        + " contribution=" + helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getLastContribution());
+                Log.i("GestureFixture", "glide after: "
+                        + helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics());
+                // Validate actual decoder output as one word, not a model-specific winning candidate.
+                assertTrue("Expected one decoded letter word, got " + observed,
+                        observed != null && observed.matches("alpha \\p{L}{2,} ?"));
+                assertEquals(started + 1, gestureCounter("gestures_started"));
+                assertEquals(ended + 1, gestureCounter("batch_ends"));
+                assertTrue(gestureCounter("trail_dispatches") > trails);
+                assertEquals("Trail stroke storage must follow the preference", enabled, hasTrailStroke(traced));
+                screenshot(enabled ? "ordinary-word-glide" : "ordinary-word-glide-hidden");
             }
-            String observed = null;
-            for (int i = 0; i < 45; i++) {
-                observed = hostText();
-                if (observed != null && observed.matches("alpha \\p{L}{2,} ?")
-                        && gestureCounter("batch_ends") == ended + 1) break;
-                SystemClock.sleep(100);
-            }
-            Log.i("GestureFixture", "glide after: "
-                    + helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics());
-            // Validate actual decoder output as one word, not a model-specific winning candidate.
-            assertTrue("Expected one decoded letter word, got " + observed,
-                    observed != null && observed.matches("alpha \\p{L}{2,} ?"));
-            assertEquals(started + 1, gestureCounter("gestures_started"));
-            assertEquals(ended + 1, gestureCounter("batch_ends"));
-            assertTrue(gestureCounter("trail_dispatches") > trails);
-            screenshot("ordinary-word-glide");
         } finally {
             instrumentation.runOnMainSync(() -> {
                 android.content.SharedPreferences.Editor edit = prefs.edit();

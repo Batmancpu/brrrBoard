@@ -33,6 +33,10 @@
     {
       "title": "Swipe typing and Backspace reliability",
       "detail": "Prevent a native crash when a dictionary has no gesture decoder. Keep offline swipe decoding available and discard excess Backspace movement so reversing direction restores text immediately."
+    },
+    {
+      "title": "Interrupted gestures",
+      "detail": "Release modifier ownership, delete recovery and adaptive hold state at editor boundaries. Cancel a Space or Backspace drag if its key disappears during a layout change."
     }
   ]
 }

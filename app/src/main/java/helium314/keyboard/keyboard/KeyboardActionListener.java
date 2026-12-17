@@ -135,6 +135,7 @@ public interface KeyboardActionListener {
     void onMoveDeletePointer(int steps);
     void onUpWithDeletePointerActive();
     default void onCancelDeletePointer() {}
+    default void onGestureEditorBoundary() { onCancelDeletePointer(); }
     void resetMetaState();
 
     KeyboardActionListener EMPTY_LISTENER = new Adapter();

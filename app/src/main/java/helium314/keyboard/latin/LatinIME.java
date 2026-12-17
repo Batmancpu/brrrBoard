@@ -1876,6 +1876,7 @@ public class LatinIME extends InputMethodService implements
         stopCrossWindowBlurListener();
         FrostedGlassHelper.onHiddenWindow(this, mInputView);
         cancelBackspacePresentation();
+        mKeyboardActionListener.onGestureEditorBoundary();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
@@ -2196,6 +2197,7 @@ public class LatinIME extends InputMethodService implements
     private void onStartInputInternal(final EditorInfo editorInfo, final boolean restarting) {
         SecureAppTemporaryOptOut.clear();
         cancelBackspacePresentation();
+        mKeyboardActionListener.onGestureEditorBoundary();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
@@ -2534,7 +2536,7 @@ public class LatinIME extends InputMethodService implements
         mTextTools.dismiss();
         mClipboardHistoryManager.dismissExtraction();
         mClipboardHistoryManager.clearDecryptedHistory();
-        mKeyboardActionListener.onCancelDeletePointer();
+        mKeyboardActionListener.onGestureEditorBoundary();
         mInputLogic.clearVerifiedEdits();
         mInputLogic.clearCorrectionRecall();
         mInputLogic.clearTransientCorrectionMemory();
@@ -2577,6 +2579,7 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputInternal() {
         SecureAppTemporaryOptOut.clear();
         cancelBackspacePresentation();
+        mKeyboardActionListener.onGestureEditorBoundary();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
@@ -2605,6 +2608,7 @@ public class LatinIME extends InputMethodService implements
         mClipboardHistoryManager.releaseClipboardAccessory();
         SecureAppTemporaryOptOut.clear();
         cancelBackspacePresentation();
+        mKeyboardActionListener.onGestureEditorBoundary();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();
         BrContextLmExperiment.clearContextCache();
@@ -3753,7 +3757,7 @@ public class LatinIME extends InputMethodService implements
         mTextTools.dismiss();
         mClipboardHistoryManager.dismissExtraction();
         mClipboardHistoryManager.clearDecryptedHistory();
-        mKeyboardActionListener.onCancelDeletePointer();
+        mKeyboardActionListener.onGestureEditorBoundary();
         cancelBackspacePresentation();
         mEditorSessionGeneration.invalidate();
         resetSuggestionOrigin();

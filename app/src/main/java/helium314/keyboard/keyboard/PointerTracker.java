@@ -207,6 +207,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private boolean mIsAllowedDraggingFinger;
     // true if a keyswipe gesture is enabled and warranted.
     private boolean mKeySwipeAllowed = false;
+    private int mSwipeOriginCode = Constants.NOT_A_CODE;
     private static boolean sInKeySwipe = false;
 
     // Touchpad mode for cursor control
@@ -831,6 +832,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     || (key != null && key.isModifier())
                     || mKeyDetector.alwaysAllowsKeySelectionByDraggingFinger();
             if (key != null && isSwiper(key.getCode()) && !sInGesture) {
+                mSwipeOriginCode = key.getCode();
                 mKeySwipeAllowed = true;
                 sInKeySwipe = true;
             }
@@ -1148,6 +1150,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
 
         // todo (later): move key swipe stuff to KeyboardActionListener (and finally extend it)
         if (mKeySwipeAllowed) {
+            // A synchronous layout replacement can remove the original Space/Delete key.
+            // Never dereference a missing key or dispatch this drag to the replacement.
+            if (oldKey == null || oldKey.getCode() != mSwipeOriginCode) {
+                mKeySwipeAllowed = sInKeySwipe = false;
+                mInHorizontalSwipe = mInVerticalSwipe = false;
+                sListener.onCancelDeletePointer();
+                mTouchpadHandler.disableTouchpadMode();
+                sListener.onEndSpaceSwipe();
+                cancelTrackingForAction();
+                return;
+            }
             onKeySwipe(oldKey.getCode(), x, y, eventTime);
             return;
         }

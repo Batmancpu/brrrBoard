@@ -1683,6 +1683,8 @@ public final class InputLogic {
             final java.util.List<String> hints = SwipeGeometryRescue.INSTANCE.hints(batchPointers, keyboard);
             if (!hints.isEmpty()) mCurrentSwipeSkeleton = hints.get(0);
         }
+        if (helium314.keyboard.latin.BuildConfig.DEBUG)
+            Log.i("GestureFixture", "tail queued points=" + batchPointers.getPointerSize());
         mInputLogicHandler.updateTailBatchInput(batchPointers, mAutoCommitSequenceNumber);
         ++mAutoCommitSequenceNumber;
     }
@@ -3964,6 +3966,8 @@ public final class InputLogic {
     public void onUpdateTailBatchInputCompleted(final SettingsValues settingsValues,
             final SuggestedWords suggestedWords, final KeyboardSwitcher keyboardSwitcher) {
         final String batchInputText = suggestedWords.isEmpty() ? null : suggestedWords.getWord(0);
+        if (helium314.keyboard.latin.BuildConfig.DEBUG)
+            Log.i("GestureFixture", "tail delivered=" + !TextUtils.isEmpty(batchInputText));
         if (helium314.keyboard.latin.utils.SwipeTestSession.isKeyboardRecording())
             helium314.keyboard.latin.utils.SwipeTestSession.keyboardEvent("tail_editor_result", "has_candidate=" + !TextUtils.isEmpty(batchInputText));
         if (TextUtils.isEmpty(batchInputText)) {
@@ -4348,8 +4352,16 @@ public final class InputLogic {
                     settingsValues.mAutoCorrectEnabled && (snapshot == null ||
                             (mConnection.isCursorPositionKnown() && !mConnection.hasSelection())),
                     inputStyle, sequenceNumber, requestSerial, mSuggestionRequestSerialSupplier, forCommit, generation);
+            if (helium314.keyboard.latin.BuildConfig.DEBUG && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)
+                Log.i("GestureFixture", "tail candidates=" + suggestedWords.size());
             callback.onGetSuggestedWords(suggestedWords);
         } catch (Exception e) {
+            if (helium314.keyboard.latin.BuildConfig.DEBUG && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH) {
+                StackTraceElement[] frames = e.getStackTrace();
+                Log.i("GestureFixture", "tail error=" + e.getClass().getSimpleName()
+                        + (frames.length == 0 ? "" : " at " + frames[0].getClassName()
+                        + "." + frames[0].getMethodName() + ":" + frames[0].getLineNumber()));
+            }
             // No exception message or editor payload in prediction diagnostics.
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.QUERY_FAILED);
             Log.w(TAG, "Suggestion query failed");

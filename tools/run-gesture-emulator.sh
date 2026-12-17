@@ -64,6 +64,6 @@ test "$result" = 0 && test "$glide_result" = 0
 grep -Eq 'OK \(16 tests\)' "$out/instrumentation.txt"
 grep -Eq 'OK \(1 test\)' "$out/glide-instrumentation.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$out/instrumentation.txt" "$out/glide-instrumentation.txt"
-for f in landscape-cancel shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel popup-fresh-tap-before-release popup-fresh-tap-after-release browser-contenteditable browser-shift-cancel rapid-taps-and-functional-drag ordinary-word-glide; do test -s "$out/gesture-evidence/$f.png"; done
+for f in landscape-cancel shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel popup-fresh-tap-before-release popup-fresh-tap-after-release browser-contenteditable browser-shift-cancel rapid-taps-and-functional-drag ordinary-word-glide ordinary-word-glide-hidden; do test -s "$out/gesture-evidence/$f.png"; done
 test -s "$out/gesture-motion.mp4"
 test -s "$out/gesture-glide-motion.mp4"

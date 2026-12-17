@@ -228,6 +228,19 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     private var modifierEditorEpoch = -1L
     private var modifierConnection: InputConnection? = null
 
+    override fun onGestureEditorBoundary() {
+        onCancelDeletePointer()
+        holdTiming.clear()
+        holdEpoch = -1L
+        // A hidden or replaced editor may never send UP. Revoke ownership
+        // without reading selection or restoring an old layout into a new field.
+        if (modifierToken < 0) return
+        modifierToken = -1L
+        modifierEditorEpoch = -1L
+        modifierConnection = null
+        keyboardSwitcher.finishModifierGesture(FunctionalModifierGesture.Outcome.DISCARD, 0, null)
+    }
+
     override fun beginModifierGesture(origin: Int): Long {
         val ic = latinIME.currentInputConnection ?: return -1L
         if (!latinIME.isInputViewShown || TouchpadHandler.isTouchpadModeRequested() ||
