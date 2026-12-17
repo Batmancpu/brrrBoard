@@ -51,7 +51,7 @@ def reject_anrs(events, home):
         raise BootNotReady("HOME ANR before installing any test APK: " + launcher_event)
 
 
-def wait_for_home(emit, previous_boot=None, seconds=85):
+def wait_for_home(emit, previous_boot=None, seconds=145):
     deadline = time.monotonic() + seconds
     stable = 0
     unlocked_boot = None
