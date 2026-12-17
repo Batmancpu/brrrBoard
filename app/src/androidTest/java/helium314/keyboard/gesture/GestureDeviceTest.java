@@ -547,19 +547,47 @@ public final class GestureDeviceTest {
             final long started = gestureCounter("gestures_started");
             final long ended = gestureCounter("batch_ends");
             final long trails = gestureCounter("trail_dispatches");
-            Point[] points = {key('w'), key('i'), key('n'), key('e')};
-            final long start = SystemClock.uptimeMillis();
-            enqueueTouch(MotionEvent.ACTION_DOWN, start, points[0]);
-            for (int i = 1; i < points.length; i++) {
-                Point from = points[i - 1], to = points[i];
-                for (int j = 1; j <= 8; j++) {
-                    SystemClock.sleep(14);
-                    enqueueTouch(MotionEvent.ACTION_MOVE, start,
-                            new Point(from.x + (to.x - from.x) * j / 8, from.y + (to.y - from.y) * j / 8));
+            // Start with a fast, long alphabetical stroke. Eight separate
+            // injections per leg can take >1 s on a recording CI emulator, turning
+            // the intended flick into a slow drag. Leave recognition unchanged.
+            final Point[] points = {key('w'), key('o'), key('r'), key('d')};
+            final MainKeyboardView traced = keyboard.get();
+            Log.i("GestureFixture", "glide before: "
+                    + helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics());
+            final StringBuilder dispatched = new StringBuilder();
+            final java.util.concurrent.atomic.AtomicBoolean terminalSeen =
+                    new java.util.concurrent.atomic.AtomicBoolean();
+            instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
+                if (dispatched.length() < 800) {
+                    dispatched.append(e.getActionMasked()).append('@')
+                            .append(e.getEventTime() - e.getDownTime()).append("ms+h")
+                            .append(e.getHistorySize()).append(' ');
                 }
+                if (e.getActionMasked() == MotionEvent.ACTION_UP
+                        || e.getActionMasked() == MotionEvent.ACTION_CANCEL) terminalSeen.set(true);
+                return false;
+            }));
+            try {
+                final long start = SystemClock.uptimeMillis();
+                enqueueTouch(MotionEvent.ACTION_DOWN, start, points[0]);
+                for (int i = 1; i < points.length; i++) {
+                    Point from = points[i - 1], to = points[i];
+                    SystemClock.sleep(22);
+                    enqueueTouch(MotionEvent.ACTION_MOVE, start,
+                            new Point((from.x + to.x) / 2, (from.y + to.y) / 2));
+                    SystemClock.sleep(22);
+                    enqueueTouch(MotionEvent.ACTION_MOVE, start, to);
+                }
+                enqueueTouch(MotionEvent.ACTION_UP, start, points[points.length - 1]);
+                Log.i("GestureFixture", "glide physical events queued in "
+                        + (SystemClock.uptimeMillis() - start) + "ms");
+                for (int i = 0; i < 20 && !terminalSeen.get(); i++) SystemClock.sleep(50);
+            } finally {
+                instrumentation.runOnMainSync(() -> {
+                    traced.setOnTouchListener(null);
+                    Log.i("GestureFixture", "glide view events: " + dispatched);
+                });
             }
-            enqueueTouch(MotionEvent.ACTION_UP, start, points[points.length - 1]);
-            Log.i("GestureFixture", "glide physical events queued");
             String observed = null;
             for (int i = 0; i < 45; i++) {
                 observed = hostText();
@@ -567,6 +595,8 @@ public final class GestureDeviceTest {
                         && gestureCounter("batch_ends") == ended + 1) break;
                 SystemClock.sleep(100);
             }
+            Log.i("GestureFixture", "glide after: "
+                    + helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics());
             // Validate actual decoder output as one word, not a model-specific winning candidate.
             assertTrue("Expected one decoded letter word, got " + observed,
                     observed != null && observed.matches("alpha \\p{L}{2,} ?"));
