@@ -421,15 +421,131 @@ public final class GestureDeviceTest {
     @Test public void webViewContentEditableKeepsRealTextAcrossModifierCancel() throws Exception {
         openHost("alpha", InputType.TYPE_CLASS_TEXT, false, "browser");
         final int original = layer();
-        dragToSpace(key(KeyCode.SHIFT));
-        assertHost("alpha");
-        assertEquals(original, layer());
+        final Point shift = key(KeyCode.SHIFT), space = key(Constants.CODE_SPACE);
+        final MainKeyboardView traced = keyboard.get();
+        instrumentation.runOnMainSync(() -> traced.setOnTouchListener((v, e) -> {
+            Log.i("GestureFixture", "browser shift event=" + e.getActionMasked() + " downMs="
+                    + (e.getEventTime() - e.getDownTime()) + " dispatchAgeMs="
+                    + (SystemClock.uptimeMillis() - e.getEventTime()));
+            return false;
+        }));
+        try {
+            final long start = SystemClock.uptimeMillis();
+            // Resolve both stable alphabet positions first. Avoid waiting for synchronous
+            // dispatch and doing cross-process inspection while Shift is physically down.
+            enqueueTouch(MotionEvent.ACTION_DOWN, start, shift);
+            SystemClock.sleep(28);
+            enqueueTouch(MotionEvent.ACTION_MOVE, start, space);
+            SystemClock.sleep(28);
+            enqueueTouch(MotionEvent.ACTION_UP, start, space);
+            SystemClock.sleep(100);
+            screenshot("browser-shift-cancel");
+            assertHost("alpha");
+            assertEquals("Cancel must restore the source alphabet layer", original, layer());
+        } finally {
+            instrumentation.runOnMainSync(() -> traced.setOnTouchListener(null));
+        }
         tap(key('a'));
         // Snapshot is from the browser DOM, not keyboard suggestions or a fake InputConnection.
         assertHost("alphaa");
         tap(key(KeyCode.DELETE));
         assertHost("alpha");
         screenshot("browser-contenteditable");
+    }
+
+    private long gestureCounter(String label) {
+        String counters = helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "(?:^| )" + label + "=(\\d+)").matcher(counters);
+        assertTrue("Missing content-free counter " + label + ": " + counters, m.find());
+        return Long.parseLong(m.group(1));
+    }
+
+    @Test public void quickTapsAndModifierDragDoNotStartOrdinaryGlide() throws Exception {
+        host("alpha");
+        final long beforeGlide = gestureCounter("gestures_started");
+        final long beforeTrail = gestureCounter("trail_dispatches");
+        Point a = key('a');
+        // Queue each complete tap without an accessibility or screenshot round trip between
+        // DOWN and UP. Android still dispatches actual MotionEvents to the keyboard window.
+        for (int i = 0; i < 6; i++) {
+            final long start = SystemClock.uptimeMillis();
+            enqueueTouch(MotionEvent.ACTION_DOWN, start, a);
+            SystemClock.sleep(22);
+            enqueueTouch(MotionEvent.ACTION_UP, start, a);
+            SystemClock.sleep(30);
+        }
+        assertHost("alphaaaaaaa");
+        event(MotionEvent.ACTION_DOWN, key(KeyCode.SHIFT));
+        event(MotionEvent.ACTION_UP, key('A'));
+        assertHost("alphaaaaaaaA");
+        assertEquals(beforeGlide, gestureCounter("gestures_started"));
+        assertEquals(beforeTrail, gestureCounter("trail_dispatches"));
+        screenshot("rapid-taps-and-functional-drag");
+    }
+
+    private void enqueueTouch(int action, long start, Point point) {
+        MotionEvent e = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, point.x, point.y, 0);
+        e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try { assertTrue(ui.injectInputEvent(e, false)); } finally { e.recycle(); }
+    }
+
+    @Test public void ordinaryLetterGlideStillUsesDecoderAndTrailRouting() throws Exception {
+        final android.content.SharedPreferences prefs = helium314.keyboard.latin.utils.KtxKt.prefs(
+                instrumentation.getTargetContext());
+        final String gesture = helium314.keyboard.latin.settings.Settings.PREF_GESTURE_INPUT;
+        final String trail = helium314.keyboard.latin.settings.Settings.PREF_GESTURE_PREVIEW_TRAIL;
+        final boolean hadGesture = prefs.contains(gesture), hadTrail = prefs.contains(trail);
+        final boolean wasGesture = prefs.getBoolean(gesture, false), wasTrail = prefs.getBoolean(trail, false);
+        try {
+            instrumentation.runOnMainSync(() -> prefs.edit().putBoolean(gesture, true)
+                    .putBoolean(trail, true).apply());
+            host("alpha ");
+            String diagnostics = "";
+            for (int i = 0; i < 35; i++) {
+                diagnostics = helium314.keyboard.keyboard.PointerTracker.getGestureRuntimeDiagnostics();
+                if (diagnostics.contains(" effective=true")) break;
+                SystemClock.sleep(100);
+            }
+            assertTrue("Expected live English gesture gate: " + diagnostics,
+                    diagnostics.contains(" effective=true"));
+            final long started = gestureCounter("gestures_started");
+            final long ended = gestureCounter("batch_ends");
+            final long trails = gestureCounter("trail_dispatches");
+            Point[] points = {key('w'), key('i'), key('n'), key('e')};
+            final long start = SystemClock.uptimeMillis();
+            enqueueTouch(MotionEvent.ACTION_DOWN, start, points[0]);
+            for (int i = 1; i < points.length; i++) {
+                Point from = points[i - 1], to = points[i];
+                for (int j = 1; j <= 8; j++) {
+                    SystemClock.sleep(14);
+                    enqueueTouch(MotionEvent.ACTION_MOVE, start,
+                            new Point(from.x + (to.x - from.x) * j / 8, from.y + (to.y - from.y) * j / 8));
+                }
+            }
+            enqueueTouch(MotionEvent.ACTION_UP, start, points[points.length - 1]);
+            String observed = null;
+            for (int i = 0; i < 45; i++) {
+                observed = hostText();
+                if (observed != null && observed.matches("alpha \\p{L}{2,} ?")
+                        && gestureCounter("batch_ends") == ended + 1) break;
+                SystemClock.sleep(100);
+            }
+            // Validate actual decoder output as one word, not a model-specific winning candidate.
+            assertTrue("Expected one decoded letter word, got " + observed,
+                    observed != null && observed.matches("alpha \\p{L}{2,} ?"));
+            assertEquals(started + 1, gestureCounter("gestures_started"));
+            assertEquals(ended + 1, gestureCounter("batch_ends"));
+            assertTrue(gestureCounter("trail_dispatches") > trails);
+            screenshot("ordinary-word-glide");
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                android.content.SharedPreferences.Editor edit = prefs.edit();
+                if (hadGesture) edit.putBoolean(gesture, wasGesture); else edit.remove(gesture);
+                if (hadTrail) edit.putBoolean(trail, wasTrail); else edit.remove(trail);
+                edit.apply();
+            });
+        }
     }
 
     /** Synthetic readback timing, not physical-display or OPPO latency. */
