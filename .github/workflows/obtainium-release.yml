@@ -129,7 +129,9 @@ jobs:
       - name: Verify MangoLoads identity resources and motion contract
         run: python3 -m unittest discover -s tools/tests -p 'test_mangoloads_brand.py' -v
       - name: Verify workflow security and unit-test gate contract
-        run: python3 -m unittest discover -s tools/tests -p 'test_ci_workflow_contract.py' -v
+        run: |
+          python3 -m unittest discover -s tools/tests -p 'test_ci_workflow_contract.py' -v
+          python3 -m unittest discover -s tools/tests -p 'test_wait_for_gesture_ui.py' -v
       - name: Verify per-app correction evidence privacy reset
         run: python3 -m unittest discover -s tools/tests -p 'test_app_profile_privacy_contract.py' -v
       - name: Reject known private-content diagnostic logs
@@ -324,6 +326,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           # This action runs each script line in a separate shell. Keep both receipts in one.
           script: >-
+            python3 tools/wait_for_gesture_ui.py || exit $?;
             gestures=0;
             performance=0;
             bash tools/run-gesture-emulator.sh || gestures=$?;
