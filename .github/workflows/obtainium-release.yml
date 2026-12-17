@@ -292,6 +292,22 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal
+      - name: Check out the exact signed-release source for a test-only comparison
+        uses: actions/checkout@v4
+        with:
+          ref: eb7ad33d7c8eaef14d2adcf20ff13f0899673acb
+          path: gesture-baseline
+          persist-credentials: false
+          submodules: recursive
+      - name: Assemble the pinned baseline debug APK without publication
+        working-directory: gesture-baseline
+        run: |
+          bash tools/fetch-board-sherpa-onnx.sh
+          bash tools/fetch-board-gtcrn.sh
+          bash tools/fetch-board-brrclean.sh
+          bash tools/fetch-board-voice-endpoints.sh
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug -PdistributionAbi=universal
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -306,7 +322,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash tools/run-gesture-emulator.sh
+          script: bash tools/run-gesture-emulator.sh && bash tools/run-gesture-performance-pair.sh
       - name: Upload synthetic gesture evidence
         if: always()
         uses: actions/upload-artifact@v4

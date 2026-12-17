@@ -1,3 +1,7 @@
+## 2026-12-17 — Unicode reversal green; paired benchmark and extra pointer boundaries
+
+[Exact Android evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#unicode-fix-verified-all-eight-android-cases-green-broader-acceptance-running): 49981538703 passed the full host suites, both unsigned builds and eight actual Android cases, including the repaired repeated Unicode reversal. Next held CI expands real chording/editor-boundary coverage and compares the exact baseline against the current build on one emulator. Release remains signed v1.0.484 until full acceptance.
+
 ## 2026-12-17 — Confirmed Unicode reversal failure mechanism
 
 [Exact Android trace and timing evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#root-cause-verified-in-exact-android-15-unicode-trace-correction-queued) identifies the framework spell-check marker introduced after the restoration. A narrow proof correction is queued; current lifecycle, content protection, and actual Android gates remain intact. No production release request.

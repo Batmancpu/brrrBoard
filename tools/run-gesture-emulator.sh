@@ -45,7 +45,7 @@ adb pull /sdcard/Android/data/com.mangoloads.board.debug/files/gesture-evidence 
 set -e
 test "$result" = 0
 # adb instrument can return 0 even when tests fail. Require every actual case.
-grep -Eq 'OK \(8 tests\)' "$out/instrumentation.txt"
+grep -Eq 'OK \(10 tests\)' "$out/instrumentation.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$out/instrumentation.txt"
 for f in shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel; do test -s "$out/gesture-evidence/$f.png"; done
 test -s "$out/gesture-motion.mp4"

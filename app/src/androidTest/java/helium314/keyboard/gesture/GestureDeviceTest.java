@@ -311,6 +311,7 @@ public final class GestureDeviceTest {
         final String seed = "alpha";
         host(seed);
         String expected = seed;
+        long[] initialReadback = new long[8];
         long[] readback = new long[48];
         long[] switches = new long[32];
         final String hostPackage = instrumentation.getTargetContext().getPackageName() + ".test";
@@ -331,7 +332,8 @@ public final class GestureDeviceTest {
             try {
                 final long latency = event.getEventTime() - sentUp[0];
                 assertTrue("The editor event must follow the physical release", latency >= 0);
-                if (i >= 8) readback[i - 8] = latency;
+                if (i < 8) initialReadback[i] = latency;
+                else readback[i - 8] = latency;
             } finally {
                 event.recycle();
             }
@@ -357,7 +359,8 @@ public final class GestureDeviceTest {
         try (java.io.PrintWriter out = new java.io.PrintWriter(new java.io.File(dir, "gesture-performance.tsv"),
                 StandardCharsets.UTF_8)) {
             out.println("operation\tcount\tp50_ms\tp95_ms\tp99_ms");
-            writePercentiles(out, "touch_up_to_test_editor_accessibility_event", readback);
+            writePercentiles(out, "first_eight_touch_up_to_test_editor_event", initialReadback);
+            writePercentiles(out, "warm_touch_up_to_test_editor_event", readback);
             writePercentiles(out, "touch_up_to_ready_layout_sample", switches);
         }
     }
@@ -374,5 +377,71 @@ public final class GestureDeviceTest {
                 values[(int) Math.ceil(values.length * .50) - 1],
                 values[(int) Math.ceil(values.length * .95) - 1],
                 values[(int) Math.ceil(values.length * .99) - 1]);
+    }
+    private void chordEvent(int action, Point ... positions) {
+        final long now = SystemClock.uptimeMillis();
+        if (action == MotionEvent.ACTION_DOWN) down = now;
+        MotionEvent.PointerProperties[] pointers = new MotionEvent.PointerProperties[positions.length];
+        MotionEvent.PointerCoords[] points = new MotionEvent.PointerCoords[positions.length];
+        for (int i = 0; i < positions.length; i++) {
+            pointers[i] = new MotionEvent.PointerProperties();
+            pointers[i].id = i;
+            pointers[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            points[i] = new MotionEvent.PointerCoords();
+            points[i].x = positions[i].x;
+            points[i].y = positions[i].y;
+            points[i].pressure = 1f;
+            points[i].size = 1f;
+        }
+        final MotionEvent touch = MotionEvent.obtain(down, now, action, positions.length, pointers, points,
+                0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        try { assertTrue(ui.injectInputEvent(touch, true)); } finally { touch.recycle(); }
+        SystemClock.sleep(70);
+    }
+
+    @Test public void modifierChordUsesRealPointerUpWithoutDuplicateOrModeLeak() throws Exception {
+        host("alpha");
+        int original = layer();
+        Point shift = key(KeyCode.SHIFT);
+        chordEvent(MotionEvent.ACTION_DOWN, shift);
+        Point letter = key('A', 'a');
+        final int secondDown = MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+        final int secondUp = MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+        chordEvent(secondDown, shift, letter);
+        chordEvent(secondUp, shift, letter);
+        chordEvent(MotionEvent.ACTION_UP, shift);
+        assertHost("alphaA");
+        assertEquals(original, layer());
+
+        Point symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
+        chordEvent(MotionEvent.ACTION_DOWN, symbols);
+        Point digit = key('1');
+        chordEvent(secondDown, symbols, digit);
+        chordEvent(secondUp, symbols, digit);
+        chordEvent(MotionEvent.ACTION_UP, symbols);
+        assertHost("alphaA1");
+        assertEquals(original, layer());
+    }
+
+    @Test public void editorRelaunchCannotRestorePriorGestureText() throws Exception {
+        host("alpha beta gamma");
+        Point del = key(KeyCode.DELETE);
+        int step = Math.round(10 * instrumentation.getTargetContext().getResources().getDisplayMetrics().density);
+        event(MotionEvent.ACTION_DOWN, del);
+        event(MotionEvent.ACTION_MOVE, new Point(del.x - step - 2, del.y));
+        assertHost("alpha beta ");
+        host("new editor");
+        // Android may drop events for a pointer already canceled by the window
+        // transition. Whether delivered or rejected, it must not restore text.
+        for (int action : new int[]{MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP}) {
+            MotionEvent stale = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, del.x, del.y, 0);
+            stale.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            try {
+                Log.i("GestureFixture", "stale pointer injected=" + ui.injectInputEvent(stale, true));
+            } finally { stale.recycle(); }
+        }
+        assertHost("new editor");
+        tap(key('a'));
+        assertHost("new editora");
     }
 }
