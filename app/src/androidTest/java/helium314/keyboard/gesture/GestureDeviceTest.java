@@ -418,7 +418,6 @@ public final class GestureDeviceTest {
         final MotionEvent touch = MotionEvent.obtain(down, now, action, positions.length, pointers, points,
                 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
         try { assertTrue(ui.injectInputEvent(touch, true)); } finally { touch.recycle(); }
-        SystemClock.sleep(70);
     }
 
     @Test public void modifierChordUsesRealPointerUpWithoutDuplicateOrModeLeak() throws Exception {
@@ -436,25 +435,28 @@ public final class GestureDeviceTest {
             int original = layer();
             Point shift = key(KeyCode.SHIFT);
             chordEvent(MotionEvent.ACTION_DOWN, shift);
-            traceChordStage("shift-down");
-            Point letter = key('A', 'a');
+            // Inspect current key geometry on the main thread, but do not query the external
+            // editor via accessibility between DOWN and UP. That can trigger a real long press.
+            Point letter = key('A');
             final int secondDown = MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
             final int secondUp = MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
+            long letterStart = SystemClock.uptimeMillis();
             chordEvent(secondDown, shift, letter);
-            traceChordStage("letter-down");
+            SystemClock.sleep(32);
             chordEvent(secondUp, shift, letter);
-            traceChordStage("letter-up");
             chordEvent(MotionEvent.ACTION_UP, shift);
-            traceChordStage("modifier-up");
+            Log.i("GestureFixture", "shift chord injections ms=" + (SystemClock.uptimeMillis() - letterStart));
+            traceChordStage("shift-finished");
             assertHost("alphaA");
             assertEquals(original, layer());
-    
             Point symbols = key(KeyCode.SYMBOL_ALPHA, KeyCode.SYMBOL);
             chordEvent(MotionEvent.ACTION_DOWN, symbols);
             Point digit = key('1');
             chordEvent(secondDown, symbols, digit);
+            SystemClock.sleep(32);
             chordEvent(secondUp, symbols, digit);
             chordEvent(MotionEvent.ACTION_UP, symbols);
+            traceChordStage("symbols-finished");
             assertHost("alphaA1");
             assertEquals(original, layer());
         } finally {

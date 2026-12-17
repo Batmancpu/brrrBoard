@@ -53,3 +53,22 @@ Expanded the actual Android harness with an independent two-pointer Shift/123 ch
 [Exact run 49982942644](https://github.com/Batmancpu/brrrBoard/actions/runs/49982942644) passed both full host/native suites, both unsigned ABI builds, and 9 of 10 real Android 15 cases. A moved pointer after an editor switch did not restore text into the new editor; the new field remained usable. The two-finger Shift case was not accepted: the real editor showed two lowercase letters instead of exactly one uppercase letter. Do not treat this as a passing fallback or relax the assertion. Exact artifact 17084054677 SHA-256 `a72d4b97c1159b82b4d30ed2941d8e6d17c0b4f0585aa03c045d67b40c05e961`. Both baseline and candidate debug APKs built, but the paired probe did not run because the failing functional command short-circuited it. Candidate-only timing still exists; the post-instrumentation gfxinfo file reported no process, not zero frames.
 
 Next run samples actual MotionEvents received by the IME view, the emulator's distinct-touch feature, visible layout ID and fixture text length at each real chord stage, without logging characters or pointer coordinates. The candidate cannot distinguish compatibility fallback from a tracker defect without that evidence. Collect matched baseline/candidate timings and capture graphics/memory from inside the live instrumentation case. The two independent commands now both run even when one fails, but **both must pass** to make the emulator job green. Existing release review hold remains. No app-source change or release in this diagnostic step.
+
+### Distinct-touch delivery and first paired measurement
+
+Exact run [49985133765](https://github.com/Batmancpu/brrrBoard/actions/runs/49985133765) on `3923a6fc05d377676967768316641211e68d328c`: host/native checks and both private unsigned APK builds passed. Functional Android results were 9/10; both independent paired benchmark cases passed. Signing/publication skipped. Downloaded synthetic evidence artifact `17084907400` and independently matched SHA-256 `155e9f162a919fac0ab729fc497d71dedae90cf9fa3728a2b5f0469e73c7e808`.
+
+The emulator advertises distinct multitouch and the actual keyboard received DOWN, POINTER_DOWN (index 1, two pointers), POINTER_UP (index 1, two pointers), UP. The layer shifted then returned; the observed edit was one `@`, not the expected `A`. The temporary phase diagnostics queried the external accessibility tree while the letter was held; delivery timestamps are **554 ms apart** for second-finger DOWN/UP. A popup/hold-path side effect is plausible, not yet established for previous runs. The next fixture injects a quick real chord, verifies visible uppercase geometry, and reads the editor only after the releases. It retains the exact single-uppercase and digit assertions, and leaves the independent long-press tests intact. No production touch behavior is changed based on this trace alone.
+
+The workflow log showed the emulator action starts a new `sh -c` per script line, so its trailing aggregate status check could not see earlier assignments. The folded shell command retains the two separate test invocations, reports both statuses, and fails if either is nonzero.
+
+Paired Android 15 debug/x86_64 benchmark on the same runner, no screen recording: v1.0.484 (`eb7ad33d7c8eaef14d2adcf20ff13f0899673acb`) versus diagnostic candidate `3923a6f`. Median / p95 / p99 in ms:
+
+| Metric | Samples per APK | Baseline | Candidate |
+| --- | ---: | ---: | ---: |
+| First eight tap releases to synthetic editor accessibility event | 8 | 29 / 695 / 695 | 55 / 142 / 142 |
+| Warm tap releases to synthetic editor accessibility event | 48 | 39 / 88 / 95 | 20 / 66 / 89 |
+| Tap release to observed destination layout | 32 | 238 / 298 / 332 | 235 / 304 / 307 |
+| gfxinfo intended-vsync to frame completion, valid unflagged recent frames | 120 | 175.8 / 248.8 / 267.6 | 170.0 / 238.1 / 250.1 |
+
+All 120 retained frames per APK exceeded a nominal 16.67 ms; these capture debug emulator/runner effects, not physical display jank. Live total PSS was 212,122 vs 217,502 KiB. One baseline-first pair, accessibility/automation overhead, noisy cold samples, and one live memory snapshot do not establish a durable improvement or OPPO behavior. Functional, structured-editor, and expanded regression acceptance are still pending; review hold remains.
