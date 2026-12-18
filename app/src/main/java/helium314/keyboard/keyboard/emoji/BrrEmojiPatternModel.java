@@ -24,6 +24,7 @@ final class BrrEmojiPatternModel {
     static final long MAX_AGE_MS = 45L * 24L * 60L * 60L * 1000L;
     private static final Pattern WORDS = Pattern.compile("[\\p{L}][\\p{L}\\p{M}'’]*");
     private static final int MAX_INPUT_CHARS = 160;
+    final EmojiSequencePreferences sequences = new EmojiSequencePreferences();
     private final LinkedHashMap<String, Record> records = new LinkedHashMap<>();
     private static final int MAX_APP_PROFILES = 48;
     private static final long DECAY_PERIOD_MS = 14L * 86400000L;
@@ -219,16 +220,19 @@ final class BrrEmojiPatternModel {
             result.append("p.").append(entry.getKey()).append('\t').append(profile.selected)
                     .append('\t').append(profile.declined).append('\t').append(profile.lastUsed).append('\n');
         }
+        sequences.appendTo(result);
         return result.toString();
     }
 
     void deserialize(final String serialized, final long now) {
         records.clear();
         appProfiles.clear();
+        sequences.clear();
         if (serialized == null || !(serialized.startsWith("v1\n") || serialized.startsWith("v2\n"))
                 || serialized.length() > 24000) return;
         final String[] lines = serialized.split("\n");
-        for (int i = 1; i < lines.length && i <= MAX_RECORDS + MAX_APP_PROFILES; ++i) {
+        for (int i = 1; i < lines.length && i <= MAX_RECORDS + MAX_APP_PROFILES + EmojiSequencePreferences.MAX_RECORDS; ++i) {
+            if (lines[i].startsWith("s.")) { sequences.readLine(lines[i], now); continue; }
             final String[] pieces = lines[i].split("\\t", -1);
             if (pieces.length == 4 && pieces[0].matches("p\\.a[0-9a-f]{20}f0")) {
                 try {

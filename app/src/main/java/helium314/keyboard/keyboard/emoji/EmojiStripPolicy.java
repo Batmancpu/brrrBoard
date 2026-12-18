@@ -74,6 +74,35 @@ public final class EmojiStripPolicy {
         intent("kya baat|bahut badhiya|bohot badhiya", new String[]{"👏","🔥"}, 670, 615)
     );
 
+    // IDs are the one-based positions in the shipped table. Append only. Changing
+    // existing IDs or emoji positions requires a new sequence storage version.
+    static int intentId(String normalized) {
+        if (!isAllowed(normalized)) return 0;
+        int id = 0;
+        for (int i = 0; i < INTENTS.size(); i++) {
+            if (!INTENTS.get(i).pattern.matcher(normalized).find()) continue;
+            if (id != 0) return 0;
+            id = i + 1;
+        }
+        return id;
+    }
+
+    static int emojiIndex(int id, String emoji) {
+        if (id <= 0 || id > INTENTS.size() || emoji == null) return -1;
+        final String[] choices = INTENTS.get(id - 1).emojis;
+        for (int i = 0; i < choices.length; i++) if (choices[i].equals(emoji)) return i;
+        return -1;
+    }
+
+    static String choiceAt(int id, int index) {
+        return validChoice(id, index) ? INTENTS.get(id - 1).emojis[index] : null;
+    }
+
+    static boolean validChoice(int id, int index) {
+        return id > 0 && id <= INTENTS.size() && index >= 0
+                && index < INTENTS.get(id - 1).emojis.length;
+    }
+
     private EmojiStripPolicy() {}
 
     static String normalize(CharSequence context) {

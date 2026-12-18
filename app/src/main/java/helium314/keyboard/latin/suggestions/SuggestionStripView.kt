@@ -1114,6 +1114,41 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 if (ime.hasVerifiedEmojiContinuation(false)) {
                     continuationEmojiPicks = visiblePicks
                     refreshContextEmojiRegion(false)
+                    val stop = ime.prefersStopEmojiContinuation()
+                    val preferred = ime.preferredEmojiSequenceNext()
+                    if (stop || preferred != null) {
+                        val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                        val delay = if (android.os.Build.VERSION.SDK_INT >= 29)
+                            accessibility?.getRecommendedTimeoutMillis(650, AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: 650
+                            else 650
+                        val finish = object : Runnable {
+                            override fun run() {
+                                if (continuationEmojiPicks !== visiblePicks || !isShown ||
+                                    !ime.hasVerifiedEmojiContinuation(false)) return
+                                if (contextEmojiCells.any { it.isPressed || it.isAccessibilityFocused }) {
+                                    postDelayed(this, 650)
+                                    return
+                                }
+                                if (stop) {
+                                    continuationEmojiPicks = emptyList()
+                                    refreshContextEmojiRegion(false)
+                                } else if (preferred != null && visiblePicks.none { it.mWord == preferred }) {
+                                    // Replace only an unused cell. Keep the selected target fixed.
+                                    val index = visiblePicks.indexOfLast { it.mWord != info.mWord }
+                                    if (index >= 0 && wordViews[emojiSlot()].paint.hasGlyph(preferred)) {
+                                        val updated = visiblePicks.toMutableList()
+                                        updated[index] = Suggest.useDefaultEmojiSkinTone(SuggestedWordInfo(
+                                            preferred, "", 0, SuggestedWordInfo.KIND_PREDICTION,
+                                            Dictionary.DICTIONARY_HARDCODED, SuggestedWordInfo.NOT_AN_INDEX,
+                                            SuggestedWordInfo.NOT_A_CONFIDENCE))
+                                        continuationEmojiPicks = updated
+                                        refreshContextEmojiRegion(false)
+                                    }
+                                }
+                            }
+                        }
+                        postDelayed(finish, delay.toLong())
+                    }
                 } else continuationEmojiPicks = emptyList()
             }
             group.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))

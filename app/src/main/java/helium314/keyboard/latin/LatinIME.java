@@ -3288,9 +3288,11 @@ public class LatinIME extends InputMethodService implements
         }
         final long transactionStarted = measureKeyLatency
                 ? helium314.keyboard.latin.brain.BrainPerformanceMetrics.begin() : 0L;
+        final boolean settleEmojiSequence = beforeEmojiSequenceText(event.getCodePoint(), event.getKeyCode(), event.isFunctionalKeyEvent());
         final InputTransaction completeInputTransaction = mInputLogic.onCodeInput(mSettings.getCurrent(), event,
                 mKeyboardSwitcher.getKeyboardShiftMode(),
                 mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
+        if (settleEmojiSequence) afterEmojiSequenceText(event.getCodePoint());
         if (transactionStarted > 0) {
             helium314.keyboard.latin.brain.BrainPerformanceMetrics.end(
                     helium314.keyboard.latin.brain.BrainPerformanceMetrics.Stage.KEY_TO_INPUT_TRANSACTION,
@@ -4832,6 +4834,83 @@ public class LatinIME extends InputMethodService implements
     // Called from {@link SuggestionStripView} through the {@link
     // SuggestionStripView#Listener}
     // interface
+    // Transient receipt for a single strip sequence. Never contains draft text.
+    private int mSequenceIntent, mSequenceFirst, mSequenceNext, mSequenceLength;
+    private String mSequenceLast;
+    private android.view.inputmethod.InputConnection mSequenceConnection;
+    private long mSequenceEpoch;
+
+    private void clearEmojiSequence() {
+        mSequenceIntent = 0;
+        mSequenceLast = null;
+        mSequenceConnection = null;
+        mSequenceLength = 0;
+    }
+
+    private boolean sameEmojiSequence() {
+        return mSequenceIntent != 0 && mSequenceConnection == getCurrentInputConnection()
+                && mSequenceEpoch == editorGeneration() && hasVerifiedEmojiContinuation(true);
+    }
+
+    public boolean prefersStopEmojiContinuation() {
+        return mSequenceIntent != 0 && helium314.keyboard.keyboard.emoji.BrrSmartEmojiEngine
+                .prefersStop(this, getCurrentInputEditorInfo(), mSequenceIntent, mSequenceFirst);
+    }
+
+    public String preferredEmojiSequenceNext() {
+        return mSequenceIntent == 0 ? null : helium314.keyboard.keyboard.emoji.BrrSmartEmojiEngine
+                .preferredSequenceNext(this, getCurrentInputEditorInfo(), mSequenceIntent, mSequenceFirst);
+    }
+
+    private void recordEmojiSequencePick(final int intent, final String emoji,
+            final boolean continuing) {
+        final int choice = helium314.keyboard.keyboard.emoji.BrrSmartEmojiEngine
+                .sequenceChoice(continuing ? mSequenceIntent : intent, emoji);
+        if (continuing && choice >= 0) {
+            mSequenceLength = Math.min(3, mSequenceLength + 1);
+            if (choice != mSequenceFirst) mSequenceNext = choice;
+            mSequenceLast = emoji;
+        } else {
+            clearEmojiSequence();
+            if (intent <= 0 || choice < 0) return;
+            mSequenceIntent = intent;
+            mSequenceFirst = mSequenceNext = choice;
+            mSequenceLength = 1;
+            mSequenceLast = emoji;
+            mSequenceConnection = getCurrentInputConnection();
+            mSequenceEpoch = editorGeneration();
+        }
+    }
+
+    private boolean beforeEmojiSequenceText(final int codePoint, final int keyCode, final boolean functional) {
+        if (mSequenceIntent == 0) return false;
+        if (functional) {
+            if (keyCode == KeyCode.DELETE) clearEmojiSequence();
+            return false;
+        }
+        if (!Character.isLetter(codePoint) || !sameEmojiSequence()) {
+            clearEmojiSequence();
+            return false;
+        }
+        return true;
+    }
+
+    private void afterEmojiSequenceText(final int codePoint) {
+        try {
+            final android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
+            final String tail = mSequenceLast + new String(Character.toChars(codePoint));
+            final CharSequence actual = connection == null ? null
+                    : connection.getTextBeforeCursor(tail.length(), 0);
+            if (connection == mSequenceConnection && editorGeneration() == mSequenceEpoch
+                    && android.text.TextUtils.equals(tail, actual)) {
+                helium314.keyboard.keyboard.emoji.BrrSmartEmojiEngine.noteSequence(this,
+                        getCurrentInputEditorInfo(), mSequenceIntent, mSequenceFirst,
+                        mSequenceNext, mSequenceLength);
+            }
+        } catch (RuntimeException ignored) { /* uncertain host receives no credit */ }
+        clearEmojiSequence();
+    }
+
     public boolean hasVerifiedEmojiContinuation(final boolean verifyHost) {
         return mInputLogic != null && mInputLogic.hasEmojiContinuation(verifyHost);
     }
@@ -4848,6 +4927,8 @@ public class LatinIME extends InputMethodService implements
                     suggestionInfo.isEmoji());
         }
         if (suggestionInfo.isEmoji()) {
+            final boolean sequenceContinues = sameEmojiSequence();
+            if (!sequenceContinues) clearEmojiSequence();
             CharSequence emojiContextBefore = null;
             try {
                 final android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
@@ -4859,6 +4940,11 @@ public class LatinIME extends InputMethodService implements
                     mSettings.getCurrent(), suggestionInfo.mWord,
                     mKeyboardSwitcher.getKeyboardShiftMode(), mHandler);
             updateStateAfterInputTransaction(emojiTransaction);
+            if (hasVerifiedEmojiContinuation(true)) {
+                final int intent = sequenceContinues ? mSequenceIntent
+                        : helium314.keyboard.keyboard.emoji.BrrSmartEmojiEngine.sequenceIntent(emojiContextBefore);
+                recordEmojiSequencePick(intent, suggestionInfo.mWord, sequenceContinues);
+            } else clearEmojiSequence();
             if (hasVerifiedEmojiContinuation(true) &&
                     helium314.keyboard.keyboard.emoji.EmojiContextEligibility.isEligible(
                     getCurrentInputEditorInfo(), mSettings.getCurrent().mIncognitoModeEnabled)) {

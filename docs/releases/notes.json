@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Explicit offline Fix text",
+  "summary": "Refine learned emoji sequences",
   "changes": [
     {
-      "title": "Bounded prose cleanup",
-      "detail": "Offer explicit offline Fix for supported plain text, with conservative mechanical spacing and reviewed agreement or punctuation changes."
+      "title": "Verified sequence preferences",
+      "detail": "Learn stop, repeat and mixed choices from completed, verified local emoji sequences using bounded encrypted aggregates."
     },
     {
-      "title": "Review and Undo",
-      "detail": "Preview wording changes before applying. Require exact editor evidence and a verified Undo receipt, and leave unsupported text unchanged."
-    },
-    {
-      "title": "Fix shortcut settings",
-      "detail": "Show the shortcut only in an unoccupied action position. Keep Fix available in Text tools and provide an Advanced intelligence visibility setting."
+      "title": "Stable emoji targets",
+      "detail": "Respect accessibility timing and preserve the selected target when a learned mixed choice becomes available."
     }
   ]
 }

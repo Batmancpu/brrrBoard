@@ -183,6 +183,54 @@ public final class BrrSmartEmojiEngine {
         });
     }
 
+    /** Credit only a completed, host-verified sequence. IDs refer to shipped choices. */
+    public static void noteSequence(@NonNull final Context context, final EditorInfo editor,
+            final int intent, final int first, final int next, final int length) {
+        if (!EmojiContextEligibility.isEligible(editor, Settings.getValues().mIncognitoModeEnabled)
+                || !personalizationAllowed(context) || !userUnlocked(context)) return;
+        final Context app = context.getApplicationContext();
+        IO.execute(() -> {
+            if (!NoBackupStorageMigration.migrateEncryptedRecord(app, FILE_NAME)) return;
+            loadOnce(app);
+            if (!storageWritable || !personalizationAllowed(app) || !userUnlocked(app)) return;
+            final String serialized;
+            synchronized (LOCK) {
+                final long now = System.currentTimeMillis();
+                MODEL.sequences.note(intent, first, next, length, now);
+                serialized = MODEL.serialize(now);
+            }
+            persist(app, serialized);
+        });
+    }
+
+    public static int sequenceIntent(final CharSequence context) {
+        return EmojiStripPolicy.intentId(EmojiStripPolicy.normalize(context));
+    }
+
+    public static int sequenceChoice(final int intent, final String emoji) {
+        return EmojiStripPolicy.emojiIndex(intent, emoji);
+    }
+
+    public static boolean prefersStop(@NonNull final Context context, final EditorInfo editor,
+            final int intent, final int first) {
+        if (!loaded || !EmojiContextEligibility.isEligible(editor, Settings.getValues().mIncognitoModeEnabled)
+                || !personalizationAllowed(context)) return false;
+        synchronized (LOCK) {
+            return MODEL.sequences.mode(intent, first, System.currentTimeMillis())
+                    == EmojiSequencePreferences.Mode.STOP;
+        }
+    }
+
+    @Nullable
+    public static String preferredSequenceNext(@NonNull final Context context, final EditorInfo editor,
+            final int intent, final int first) {
+        if (!loaded || !EmojiContextEligibility.isEligible(editor, Settings.getValues().mIncognitoModeEnabled)
+                || !personalizationAllowed(context)) return null;
+        synchronized (LOCK) {
+            return MODEL.sequences.preferredNext(intent, first, System.currentTimeMillis());
+        }
+    }
+
     private static void persist(final Context app, final String serialized) {
         final AtomicFile file = new AtomicFile(new File(app.getNoBackupFilesDir(), FILE_NAME));
         FileOutputStream out = null;

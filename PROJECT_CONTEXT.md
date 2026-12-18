@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B6 published
+
+B6 shipped in [v1.0.529](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.529), source 7493232d1f30dbdf391006f2ba470dcfe2d6c1b8, with both published APK checks passing in [run 50292321910](https://github.com/Batmancpu/brrrBoard/actions/runs/50292321910). A follow-up addresses the missing bounded emoji sequence adaptation. See the [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) for evidence and remaining limits.
+
 ## 2026-12-18 — BR Brain B6 candidate
 
 B5 shipped in [v1.0.528](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.528) from 8d6ab1fe46989ef9a783661249d92cd95747ec16. Both published APK checks passed in [run 50289289461](https://github.com/Batmancpu/brrrBoard/actions/runs/50289289461). B6 adds bounded explicit offline Fix, review for wording changes, and verified Undo. See the [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) for evidence and limitations.
