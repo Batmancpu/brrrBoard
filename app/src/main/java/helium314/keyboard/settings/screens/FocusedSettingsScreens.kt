@@ -198,6 +198,7 @@ internal fun AdvancedIntelligenceScreen(onClickBack: () -> Unit) {
         Settings.PREF_INLINE_EMOJI_SEARCH,
         Settings.PREF_BIGRAM_PREDICTIONS,
         Settings.PREF_OFFLINE_CONTEXT,
+        Settings.PREF_SHOW_DRAFT_FIX,
         R.string.brr_category_personal_learning,
         Settings.PREF_SAVE_SUBTYPE_PER_APP,
         if (learning) Settings.PREF_ADD_TO_PERSONAL_DICTIONARY else null,

@@ -105,3 +105,9 @@ B5 candidate uses a serialized incremental joiner, retains the original joiner a
 ### B5 second voice contract repair
 
 [Run 50286375987](https://github.com/Batmancpu/brrrBoard/actions/runs/50286375987) passed builds and emulator, but both verify jobs retained static assertions for the old merge and settings APIs. Update those assertions to verify the serialized merge and all noise modes. Other capture, fallback, packaging and privacy checks remain in force. Publication skipped.
+
+### B5 published · B6 candidate
+
+[Run 50289289461](https://github.com/Batmancpu/brrrBoard/actions/runs/50289289461) passed all jobs for 8d6ab1fe46989ef9a783661249d92cd95747ec16, including both published APK checks. [v1.0.528](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.528) is stable. ARM64 SHA-256 e40f84291913d15a472f2da6ddff3d7d072d18e4a55c897c6be825aa410d43a4; universal 31414b9aee9eee1b9b42f9fc71b9cf5cf59033be1291873ac0445c85fce39b17. No acoustic WER or physical voice performance comparison observed.
+
+B6 candidate adds bounded reviewed prose rules, explicit selection or verified full-field acquisition, preview for wording changes, a dedicated verified Undo kind, and a conditional free-position shortcut with settings and Text tools fallback. Unsupported text is preserved. Exact-source CI and publication pending. Physical TalkBack, host diversity and pressure acceptance remain unverified.

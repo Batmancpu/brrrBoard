@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "Incremental offline dictation and noise controls",
+  "summary": "Explicit offline Fix text",
   "changes": [
     {
-      "title": "Background transcript merging",
-      "detail": "Merge and format decoded windows on a serialized session worker, keeping only the overlap boundary for incremental joining and preserving the existing transcript rules. Use the same joining policy for bounded fallback decode windows."
+      "title": "Bounded prose cleanup",
+      "detail": "Offer explicit offline Fix for supported plain text, with conservative mechanical spacing and reviewed agreement or punctuation changes."
     },
     {
-      "title": "Voice noise options",
-      "detail": "Show brrClean, Android noise suppression and Off as distinct choices, preserving the saved mode. Fluid Speech Pro remains unchanged."
+      "title": "Review and Undo",
+      "detail": "Preview wording changes before applying. Require exact editor evidence and a verified Undo receipt, and leave unsupported text unchanged."
+    },
+    {
+      "title": "Fix shortcut settings",
+      "detail": "Show the shortcut only in an unoccupied action position. Keep Fix available in Text tools and provide an Advanced intelligence visibility setting."
     }
   ]
 }

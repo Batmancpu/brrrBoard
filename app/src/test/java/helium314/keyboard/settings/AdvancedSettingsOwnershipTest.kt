@@ -42,6 +42,8 @@ class AdvancedSettingsOwnershipTest {
         assertTrue(Defaults.PREF_SUGGEST_EMOJIS)
         assertTrue(Defaults.PREF_BIGRAM_PREDICTIONS)
         assertTrue(Defaults.PREF_OFFLINE_CONTEXT)
+        assertTrue(Defaults.PREF_SHOW_DRAFT_FIX)
+        assertTrue(S.PREF_SHOW_DRAFT_FIX in WorkspaceSettings.advancedIntelligence)
         assertTrue(Defaults.PREF_LEARN_SWIPE_CORRECTIONS)
     }
 }

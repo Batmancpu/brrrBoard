@@ -7,6 +7,9 @@ import android.text.Spanned
 import android.view.WindowManager
 import android.view.inputmethod.InputConnection
 import helium314.keyboard.latin.inputlogic.ContextualTextActions
+import helium314.keyboard.latin.inputlogic.DraftFixPolicy
+import helium314.keyboard.latin.inputlogic.InputLogic
+import android.view.inputmethod.ExtractedTextRequest
 import helium314.keyboard.latin.utils.getPlatformDialogThemeContext
 import java.security.MessageDigest
 import helium314.keyboard.latin.inputlogic.DynamicTextTemplate
@@ -52,6 +55,123 @@ class TextToolsController(private val ime: LatinIME) {
         if (before == null || after == null || before.length > 8 || after.length > 8) null
         else before.toString() to after.toString()
     } catch (_: RuntimeException) { null }
+    /** Acquire a bounded target only after the user invokes Fix. */
+    fun requestFix() {
+        dismiss()
+        val values = ime.mSettings.current
+        if (!ime.canRequestDraftFix()) return
+        val ic = ime.currentInputConnection ?: return
+        val editor = ime.currentInputEditorInfo ?: return
+        val epoch = ime.editorGeneration()
+        val connection = ime.mInputLogic.mConnection
+        val start = connection.expectedSelectionStart
+        val end = connection.expectedSelectionEnd
+        if (start < 0 || end < start || end - start > DraftFixPolicy.MAX_CHARS) return
+        val generation = requestGeneration
+        val created = SystemClock.elapsedRealtime()
+        fun current(a: Int, b: Int) = generation == requestGeneration &&
+            SystemClock.elapsedRealtime() - created in 0L until 30_000L &&
+            ime.canRequestDraftFix() && epoch == ime.editorGeneration() &&
+            ic === ime.currentInputConnection && editor === ime.currentInputEditorInfo &&
+            connection.expectedSelectionStart == a && connection.expectedSelectionEnd == b
+
+        fun showTarget(before: String, a: Int, b: Int, originalCursor: Int?) {
+            if (!current(a, b) || readPlainSelection(ic) != before) return
+            val anchors = cursorContext(ic) ?: return
+            val proposal = DraftFixPolicy.propose(before)
+            fun restore() {
+                if (originalCursor != null && current(a, b) && readPlainSelection(ic) == before &&
+                    cursorContext(ic) == anchors) {
+                    connection.setSelection(originalCursor, originalCursor)
+                }
+            }
+            if (proposal == null) {
+                ime.mKeyboardSwitcher.showToast("No safe changes found", false)
+                restore()
+                return
+            }
+            var dispatched = false
+            fun apply() {
+                if (!current(a, b) || readPlainSelection(ic) != before || cursorContext(ic) != anchors) return
+                dispatched = true
+                val ok = ime.mInputLogic.commitVerifiedSelectionEdit(before, proposal.text, a, b, epoch, ic,
+                    InputLogic.ContextEditKind.FIX)
+                ime.mKeyboardSwitcher.showToast(
+                    if (ok) "Text fixed · Undo available" else "Check the editor. The change could not be verified.",
+                    false)
+            }
+            if (!proposal.needsReview) { apply(); return }
+            try {
+                val changes = proposal.edits.take(5).joinToString("\n") { edit ->
+                    "“${before.substring(edit.start, edit.end)}” → “${edit.replacement}”"
+                }
+                val dialog = AlertDialog.Builder(getPlatformDialogThemeContext(ime))
+                    .setTitle("Review text fix")
+                    .setMessage(changes)
+                    .setPositiveButton("Apply") { _, _ -> apply() }
+                    .setNegativeButton(android.R.string.cancel, null).create()
+                val window = dialog.window ?: return
+                val token = ime.window?.window?.attributes?.token ?: return
+                window.attributes = window.attributes.apply {
+                    this.token = token
+                    type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
+                }
+                window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or WindowManager.LayoutParams.FLAG_SECURE)
+                dialog.setOnDismissListener {
+                    if (!dispatched) restore()
+                    if (active === dialog) { active = null; selectionStart = -1; selectionEnd = -1 }
+                }
+                active = dialog; selectionStart = a; selectionEnd = b
+                dialog.show()
+                ime.mHandler.postDelayed(expire, 30_000L)
+            } catch (_: RuntimeException) { restore(); dismiss() }
+        }
+
+        if (end > start) {
+            val selected = readPlainSelection(ic) ?: return
+            if (selected.length == end - start) showTarget(selected, start, end, null)
+            return
+        }
+        // A full, untruncated extraction must agree with both sides of the cursor.
+        // No selection or write is attempted when the host cannot prove the extent.
+        val extracted = try {
+            ic.getExtractedText(ExtractedTextRequest().apply {
+                hintMaxChars = DraftFixPolicy.MAX_CHARS + 1
+                hintMaxLines = 100
+            }, 0)
+        } catch (_: RuntimeException) { null }
+        val whole = extracted?.text?.toString()
+        val beforeCursor = try { ic.getTextBeforeCursor(DraftFixPolicy.MAX_CHARS + 1, 0)?.toString() }
+            catch (_: RuntimeException) { null }
+        val afterCursor = try { ic.getTextAfterCursor(DraftFixPolicy.MAX_CHARS + 1, 0)?.toString() }
+            catch (_: RuntimeException) { null }
+        if (SystemClock.elapsedRealtime() - created > 3_000L) return
+        if (extracted?.text is Spanned &&
+            (extracted.text as Spanned).getSpans(0, extracted.text.length, Any::class.java).isNotEmpty()) return
+        if (extracted == null || extracted.startOffset != 0 || extracted.partialStartOffset != -1 ||
+            extracted.partialEndOffset != -1 || whole == null || whole.isEmpty() ||
+            whole.length > DraftFixPolicy.MAX_CHARS || extracted.selectionStart != start ||
+            extracted.selectionEnd != start || start > whole.length ||
+            beforeCursor != whole.substring(0, start) || afterCursor != whole.substring(start) ||
+            !current(start, end)) {
+            ime.mKeyboardSwitcher.showToast("Select the text to fix", false)
+            return
+        }
+        if (DraftFixPolicy.propose(whole) == null) {
+            ime.mKeyboardSwitcher.showToast("No safe changes found", false)
+            return
+        }
+        selectionStart = 0; selectionEnd = whole.length
+        if (!connection.setSelection(0, whole.length)) return
+        // Wait briefly for the host selection acknowledgement. Never retry a write.
+        fun awaitSelection(attempt: Int) {
+            if (!current(0, whole.length)) return
+            if (readPlainSelection(ic) == whole) showTarget(whole, 0, whole.length, start)
+            else if (attempt < 8) ime.mHandler.postDelayed({ awaitSelection(attempt + 1) }, 150L)
+        }
+        ime.mHandler.postDelayed({ awaitSelection(0) }, 150L)
+    }
+
     private fun requestTemplates(ic: InputConnection, editor: android.view.inputmethod.EditorInfo,
                                  epoch: Long, start: Int, locale: java.util.Locale) {
         val original = cursorContext(ic) ?: return
@@ -70,20 +190,18 @@ class TextToolsController(private val ime: LatinIME) {
         loadJob = CoroutineScope(Dispatchers.Main.immediate).launch {
             val saved = withContext(Dispatchers.IO) { TextTemplateStore.load(ime) }
             if (!current()) { if (generation == requestGeneration) dismiss(); return@launch }
-            if (saved == null || saved.templates.isEmpty()) {
-                ime.mKeyboardSwitcher.showToast("Add templates in brrBoard Settings → Tools → Text tools",false)
-                dismiss()
-                return@launch
-            }
+            val templates = saved?.templates.orEmpty()
             try {
                 val dialog = AlertDialog.Builder(getPlatformDialogThemeContext(ime))
-                    .setTitle("Insert text template")
-                    .setItems(saved.templates.map { it.name }.toTypedArray()) { _, index ->
-                        if (!current() || TextTemplateStore.revision() != saved.revision) return@setItems
+                    .setTitle("Text tools")
+                    .setItems((listOf("Fix text") + templates.map { it.name }).toTypedArray()) { _, index ->
+                        if (!current()) return@setItems
+                        if (index == 0) { requestFix(); return@setItems }
+                        if (saved == null || TextTemplateStore.revision() != saved.revision) return@setItems
                         val live = cursorContext(ic) ?: return@setItems
                         if (!MessageDigest.isEqual(beforeDigest,digest(live.first)) ||
                             !MessageDigest.isEqual(afterDigest,digest(live.second))) return@setItems
-                        val rendered = DynamicTextTemplate.renderNow(saved.templates[index],locale) ?: return@setItems
+                        val rendered = DynamicTextTemplate.renderNow(templates[index - 1],locale) ?: return@setItems
                         if (!ime.mInputLogic.commitVerifiedTemplate(rendered.text,rendered.cursor,start,
                                 epoch,ic,live.first,live.second))
                             ime.mKeyboardSwitcher.showToast("Insertion could not be verified. Check the editor before trying again.",false)
@@ -194,7 +312,7 @@ class TextToolsController(private val ime: LatinIME) {
         try {
             val dialog = AlertDialog.Builder(getPlatformDialogThemeContext(ime))
                 .setTitle("Edit selected text")
-                .setItems((actions.map { it.label } + "Find & replace").toTypedArray()) { _, index ->
+                .setItems((actions.map { it.label } + listOf("Find & replace", "Fix selection")).toTypedArray()) { _, index ->
                     if (SystemClock.elapsedRealtime()-now !in 0L until 30_000L ||
                         !ime.isInputViewShown || epoch != ime.editorGeneration() ||
                         ic !== ime.currentInputConnection || editor !== ime.currentInputEditorInfo ||
@@ -206,6 +324,7 @@ class TextToolsController(private val ime: LatinIME) {
                         requestReplacementRules(ic,editor,epoch,start,end,fingerprint,now)
                         return@setItems
                     }
+                    if (index == actions.size + 1) { requestFix(); return@setItems }
                     val after = ContextualTextActions.transform(before,actions[index],locale) ?: return@setItems
                     ime.mInputLogic.commitVerifiedSelectionEdit(before,after,start,end,epoch,ic)
                 }.setNegativeButton(android.R.string.cancel,null).create()

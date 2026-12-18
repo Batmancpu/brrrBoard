@@ -456,7 +456,13 @@ public final class InputLogic {
         }
     }
 
-    public enum ContextEditKind { OTHER, CUT, DELETION, PASTE, DICTATION, CORRECTION, REPLACEMENT }
+    public enum ContextEditKind { OTHER, CUT, DELETION, PASTE, DICTATION, CORRECTION, REPLACEMENT, FIX }
+
+    public boolean canRequestDraftFix() {
+        return android.os.Build.VERSION.SDK_INT >= 31
+                && !mWordComposer.isComposingWord() && !mConnection.hasSlowInputConnection()
+                && mLatinIME.isInputViewShown() && mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues());
+    }
     /** Stack-local snapshot for one explicit mutation; never serialize or log. */
     public static final class ContextEditCapture {
         private final int start, end;
@@ -745,7 +751,8 @@ public final class InputLogic {
                 || mConnection.getExpectedSelectionStart()!=start || mConnection.getExpectedSelectionEnd()!=end) return false;
         boolean verified=false;
         try {
-            if (!TextUtils.equals(before,ic.getSelectedText(0))) return false;
+            if (!TextUtils.equals(before,ic.getSelectedText(0))
+                    || (kind == ContextEditKind.FIX && !absoluteRangeMatches(ic,start,end))) return false;
             CharSequence pre=ic.getTextBeforeCursor(EditorEditJournal.CONTEXT,0), post=ic.getTextAfterCursor(EditorEditJournal.CONTEXT,0);
             if (pre==null || post==null || pre.length()>EditorEditJournal.CONTEXT || post.length()>EditorEditJournal.CONTEXT) return false;
             final String prefix=pre.toString(), suffix=post.toString();
@@ -758,10 +765,16 @@ public final class InputLogic {
                 mConnection.commitText(after,1);
                 mSpaceState=SpaceState.NONE;
                 verified = epoch==mLatinIME.editorGeneration() && ic==mLatinIME.getCurrentInputConnection()
-                        && mLatinIME.mayUseTransientCorrectionMemory(sv) && editContextMatches(ic,prefix,after,suffix);
+                        && mLatinIME.mayUseTransientCorrectionMemory(sv) && editContextMatches(ic,prefix,after,suffix)
+                        && (kind != ContextEditKind.FIX ||
+                            (mConnection.getExpectedSelectionStart() == start + after.length()
+                            && mConnection.getExpectedSelectionEnd() == start + after.length()
+                            && absoluteRangeMatches(ic,start + after.length(),start + after.length())));
                 if (verified) {
                     long now=SystemClock.elapsedRealtime();
-                    if (mEditJournal.remember(start,before,after,prefix,suffix,now,epoch,ic,kind)) scheduleVerifiedEditExpiry(now);
+                    final boolean journaled = mEditJournal.remember(start,before,after,prefix,suffix,now,epoch,ic,kind);
+                    if (journaled) scheduleVerifiedEditExpiry(now);
+                    else if (kind == ContextEditKind.FIX) { verified = false; clearVerifiedEdits(); }
                 } else clearVerifiedEdits();
             } finally { mConnection.endBatchEdit(); }
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();

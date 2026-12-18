@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B6 candidate
+
+B5 shipped in [v1.0.528](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.528) from 8d6ab1fe46989ef9a783661249d92cd95747ec16. Both published APK checks passed in [run 50289289461](https://github.com/Batmancpu/brrrBoard/actions/runs/50289289461). B6 adds bounded explicit offline Fix, review for wording changes, and verified Undo. See the [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) for evidence and limitations.
+
 ## 2026-12-18 — BR Brain B5 candidate
 
 B4 shipped in [v1.0.523](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.523) from 8aa5d89c04b4e9c4393775ed7d46f5661d596a1b. Both published APK checks passed in [run 50277766045](https://github.com/Batmancpu/brrrBoard/actions/runs/50277766045). B5 moves transcript joining and formatting to a session worker and exposes all saved noise modes. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md).

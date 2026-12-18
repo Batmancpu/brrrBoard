@@ -314,6 +314,12 @@ public class LatinIME extends InputMethodService implements
     private final ClipboardHistoryManager mClipboardHistoryManager = new ClipboardHistoryManager(this);
     private final TextToolsController mTextTools = new TextToolsController(this);
     public void requestContextualTextActions() { mTextTools.request(); }
+    public boolean canRequestDraftFix() {
+        return mInputLogic != null && mSettings.getCurrent() != null
+                && !mOfflineDictation.isForegroundActive() && !mSuggestionOrigin.isBoardActive()
+                && mInputLogic.canRequestDraftFix();
+    }
+    public void requestDraftFix() { mTextTools.requestFix(); }
 
     private static final class ContextualRepaste {
         final long epoch,deadline,voiceId;

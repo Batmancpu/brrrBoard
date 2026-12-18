@@ -1658,6 +1658,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onClick(view: View) {
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
+        if (view.id == R.id.access_point_trigger_btn && view.isVisible) {
+            LatinIME.getInstance()?.requestDraftFix()
+            return
+        }
         if (view.id == R.id.access_point_trigger_btn) {
             KeyboardSwitcher.getInstance().onToggleKeyboard(KeyboardSwitcher.KeyboardSwitchState.ACCESS_POINT)
             // Toolbar owns ABC in the persistent footer; no redundant Back arrow.
@@ -1914,6 +1918,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun updateSuggestionContainersVisibility(showSuggestions: Boolean) {
+        accessPointTriggerBtn.visibility = GONE
         val compactHeader = shouldCollapseUnusedStrip()
         if (lastCompactHeader != compactHeader) {
             lastCompactHeader = compactHeader
@@ -1966,7 +1971,25 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         pinnedKeys.isVisible = showSuggestions && allowPinnedKeys && !showSuggestionContent && hasPinnedKeys
         if (!suggestionsStrip.isVisible) revokeEmojiTargets(true)
+        updateDraftFixButton(compactHeader)
         recordPredictionGeometry()
+    }
+
+    /** Use the free trailing action position only when no word or accessory owns it. */
+    private fun updateDraftFixButton(compactHeader: Boolean) {
+        val ime = LatinIME.getInstance() ?: return
+        if (compactHeader || layoutDirection == View.LAYOUT_DIRECTION_RTL ||
+            !Settings.getValues().mShowDraftFix || !ime.canRequestDraftFix() || shouldShowSuggestionContent() ||
+            isExternalSuggestionVisible || clipboardAccessory?.hasLiveChrome == true ||
+            editorAccessory?.hasLiveChrome == true || toolbarContainer.isVisible ||
+            isPinnedToolbarDragActive || isAccessPointMenuShowing()) return
+        val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_board_draft_fix)
+            ?.mutate() ?: return
+        accessPointTriggerBtn.setImageDrawable(drawable)
+        accessPointTriggerBtn.contentDescription = context.getString(R.string.brr_draft_fix_title)
+        applyAlphabetIconTint(accessPointTriggerBtn, Settings.getValues().mColors)
+        applySuggestionStripButtonIconSizing(accessPointTriggerBtn)
+        accessPointTriggerBtn.visibility = VISIBLE
     }
 
     private fun recordPredictionGeometry() {

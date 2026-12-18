@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="brr_draft_fix_title">Show Fix text</string>
+    <string name="brr_draft_fix_summary">Offer offline proofreading for supported plain text. Review wording changes before applying.</string>
+</resources>

@@ -89,6 +89,9 @@ fun AdvancedSettingsScreen(
 
 @SuppressLint("ApplySharedPref")
 fun createAdvancedSettings(context: Context) = listOf(
+    Setting(context, Settings.PREF_SHOW_DRAFT_FIX, R.string.brr_draft_fix_title, R.string.brr_draft_fix_summary) {
+        SwitchPreference(it, Defaults.PREF_SHOW_DRAFT_FIX)
+    },
     Setting(context, Settings.PREF_ALWAYS_INCOGNITO_MODE,
         R.string.incognito, R.string.prefs_force_incognito_mode_summary)
     {
