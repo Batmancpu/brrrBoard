@@ -351,6 +351,8 @@ public class SuggestedWords {
         public static final int KIND_OFFLINE_ALIAS = 12; // reviewed omission; revalidated on commit
         public static final int KIND_SESSION_RECALL = 11; // Expiring editor-local recall, manual only
 
+        // Decoder rank is ordinal and cannot be compared to native dictionary scores.
+        public static final int KIND_FLAG_ORDINAL_SWIPE = 0x08000000;
         public static final int KIND_FLAG_POSSIBLY_OFFENSIVE = 0x80000000;
         public static final int KIND_FLAG_EXACT_MATCH = 0x40000000;
         public static final int KIND_FLAG_EXACT_MATCH_WITH_INTENTIONAL_OMISSION = 0x20000000;
@@ -428,6 +430,10 @@ public class SuggestedWords {
 
         public boolean isKindOf(final int kind) {
             return getKind() == kind;
+        }
+
+        public boolean isOrdinalSwipe() {
+            return (mKindAndFlags & KIND_FLAG_ORDINAL_SWIPE) != 0;
         }
 
         public boolean isPossiblyOffensive() {

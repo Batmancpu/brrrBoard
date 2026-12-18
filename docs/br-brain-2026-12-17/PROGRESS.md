@@ -71,3 +71,9 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 B1 source [20404f4](https://github.com/Batmancpu/brrrBoard/commit/20404f4e1ddac8110d147ec8ecde315833b83b7f) passed [run 50267237443](https://github.com/Batmancpu/brrrBoard/actions/runs/50267237443), including both published APK verification steps. [v1.0.520](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.520) is stable and contains ARM64 and universal assets. CI verified the original certificate and package. ARM64 SHA-256 750f3f59e466b5307922020a023fbb03d792d0fb2f7282bf77eb314eb6addf4a; universal bac17b2cdecca1ff314c301b9158f486798c0dfd4b42de406c3ea903623103a9. Physical-device acceptance has not been observed.
 
 B2 candidate routes reviewed whole-token mixed phrases with English fallback, preserves existing user and shortcut candidates, and updates settings explanation. Added focused routing and protected-choice tests. Exact-source CI and signed publication pending.
+
+### B2 published · B3 candidate
+
+[f84d230](https://github.com/Batmancpu/brrrBoard/commit/f84d23027b49aae7e3fb98ca528916c5b7f45197) passed [run 50270770838](https://github.com/Batmancpu/brrrBoard/actions/runs/50270770838), including both published APK verification steps. [v1.0.521](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.521) is stable. ARM64 SHA-256 f921160dc2c6993ef912c01ff8cd4b3a176f0df55b84c975e3867e399777638e; universal 4f9e7ef48184eb842fa5a38428210d142dc26788c6483c49be5c0dd6a5721385. No owner-device comparison observed.
+
+B3 candidate prepares one generation at a time from a bounded-lifetime dictionary snapshot, rejects stale native initialization, validates FUTO candidates and tags ordinal results. Adds a focused score-policy test. Exact-source CI and publication pending. Physical paired comparison and imported-engine superiority remain unmeasured.

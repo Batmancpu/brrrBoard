@@ -797,6 +797,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             // suppress single letter suggestions if next suggestion is close and has more than one letter
             val first = suggestionResults[0]
             val second = suggestionResults[1]
+            if (first.isOrdinalSwipe || second.isOrdinalSwipe) return
             if (second.mWord.length > 1 && second.mScore > 0.94 * first.mScore) {
                 suggestionResults.remove(first) // remove and re-add with lower score
                 val modifiedFirst = SuggestedWordInfo(
@@ -821,10 +822,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             if (pseudoTypedWordInfo == null || !Settings.getValues().mUsePersonalizedDicts
                 || pseudoTypedWordInfo.mSourceDict.mDictType != Dictionary.TYPE_MAIN || suggestionsContainer.size < 2
             ) return pseudoTypedWordInfo
-            if (nextWordSuggestions.isEmpty()) return pseudoTypedWordInfo
+            if (nextWordSuggestions.isEmpty() || pseudoTypedWordInfo.isOrdinalSwipe) return pseudoTypedWordInfo
 
             // for each suggestion, check whether the word was already typed in this ngram context (i.e. is nextWordSuggestion)
             for (suggestion in suggestionsContainer) {
+                if (suggestion.isOrdinalSwipe) continue
                 if (suggestion.mScore < pseudoTypedWordInfo.mScore * 0.93) break // we only want reasonably good suggestions, value may require tuning
                 if (suggestion === rejected) continue  // ignore rejected suggestions
                 for (nextWordSuggestion in nextWordSuggestions) {

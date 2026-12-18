@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B3 candidate
+
+B2 shipped in [v1.0.521](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.521) from f84d23027b49aae7e3fb98ca528916c5b7f45197. Both published APK checks passed in [run 50270770838](https://github.com/Batmancpu/brrrBoard/actions/runs/50270770838). B3 moves bundled decoder preparation outside the dictionary lock and protects ordinal results from incompatible score comparisons. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md) for verification and remaining physical comparisons.
+
 ## 2026-12-18 — BR Brain B2 candidate
 
 B1 shipped in [v1.0.520](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.520) from 20404f4e1ddac8110d147ec8ecde315833b83b7f. Both published APK verification steps passed in [run 50267237443](https://github.com/Batmancpu/brrrBoard/actions/runs/50267237443). B2 adds conservative routing for reviewed Roman Hindi phrases and preserves native fallback and explicit choices. Exact-source verification is pending. See the [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md).

@@ -617,13 +617,20 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     private fun scheduleFutoSwipePreparation(context: Context, targetGroups: List<DictionaryGroup>) {
         val primary = targetGroups.firstOrNull() ?: return
         if (!SwipeLexiconPolicy.supportsFuto(primary.locale)) return
-        scope.launch(Dispatchers.IO) {
+        val ticket = futoSwipeRuntime.beginPreparation() ?: return
+        val preparation = scope.launch(Dispatchers.IO) {
             try {
-                withDictionaryReadLock {
-                    if (dictionaryGroups !== targetGroups) return@withDictionaryReadLock
-                    val main = primary.getDict(Dictionary.TYPE_MAIN) as? DictionaryCollection ?: return@withDictionaryReadLock
-                    if (main.isInitialized) futoSwipeRuntime.prepare(context.applicationContext, main)
-                }
+                val snapshot = withDictionaryReadLock {
+                    if (dictionaryGroups !== targetGroups) return@withDictionaryReadLock null
+                    val main = primary.getDict(Dictionary.TYPE_MAIN) as? DictionaryCollection
+                        ?: return@withDictionaryReadLock null
+                    if (!main.isInitialized) return@withDictionaryReadLock null
+                    val words = ArrayList<String>()
+                    val frequencies = ArrayList<Int>()
+                    main.appendSwipeWords(words, frequencies)
+                    words.toTypedArray() to IntArray(frequencies.size) { frequencies[it] }
+                } ?: return@launch
+                futoSwipeRuntime.prepare(context.applicationContext, snapshot.first, snapshot.second, ticket)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -632,6 +639,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                 Log.e(TAG, "FUTO Swipe library unavailable; existing gesture path remains active", e)
             }
         }
+        preparation.invokeOnCompletion { futoSwipeRuntime.finishPreparation(ticket) }
     }
 
     override fun getSuggestionResults(
@@ -693,6 +701,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                         composedData.mInputPointers, keyboard, ngramContext, allowContext
                     ) else null
                     val mainDictionary = groups[0].getDict(Dictionary.TYPE_MAIN)
+                    // An engine result must be present in the active lexicon and unblocked.
+                    // If every result is rejected, keep the native main route available.
+                    futoWords = futoWords?.filter { word ->
+                        mainDictionary != null && mainDictionary.getFrequency(word) > 0 &&
+                            !isBlacklisted(word, groups) && !isBlacklisted(word.lowercase(Locale.ROOT), groups)
+                    }
                     val useFutoResults = !futoWords.isNullOrEmpty() && mainDictionary != null
                     val suggestions = getSuggestions(composedData, ngramContext, settingsValuesForSuggestion,
                         sessionId, proximityInfoHandle, primaryWeights, groups[0], groups,
@@ -705,7 +719,10 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                     )) {
                         futoWords = futoSwipeRuntime.decode(
                             composedData.mInputPointers, keyboard, ngramContext, allowContext
-                        )
+                        )?.filter { word ->
+                            mainDictionary != null && mainDictionary.getFrequency(word) > 0 &&
+                                !isBlacklisted(word, groups) && !isBlacklisted(word.lowercase(Locale.ROOT), groups)
+                        }
                     }
                     if (composedData.mIsBatchMode && inputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)
                         SwipeTestSession.keyboardEvent("decoder_candidates", "native_main=$nativeMainResultPresent futo_count=" + (futoWords?.size ?: 0) + " count=" + suggestions.size)
@@ -720,7 +737,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
                                     StringUtils.capitalizeFirstAndDowncaseRest(word, groups[0].locale)
                                 else word
                                 suggestions.add(SuggestedWordInfo(displayWord, "", 999_999 - index,
-                                    SuggestedWordInfo.KIND_CORRECTION, mainDictionary!!,
+                                    SuggestedWordInfo.KIND_CORRECTION or SuggestedWordInfo.KIND_FLAG_ORDINAL_SWIPE, mainDictionary!!,
                                     SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
                             }
                         }

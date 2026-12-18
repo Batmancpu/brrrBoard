@@ -6,7 +6,6 @@ import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.NgramContext
 import helium314.keyboard.latin.common.InputPointers
-import helium314.keyboard.latin.dictionary.DictionaryCollection
 import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.SwipeTestSession
 import org.futo.ml.inference.SwipeDecoder
@@ -22,45 +21,63 @@ internal class FutoSwipeRuntime {
     private data class State(val engine:SwipeDecoder,val trie:Long)
     private data class Layout(val cx:FloatArray,val cy:FloatArray)
     private val lock=Any()
+    private val preparationLock=Any()
+    private var generation=0L
+    private var preparing = -1L
+    fun beginPreparation(): Long? = synchronized(lock) {
+        if (state != null || preparing == generation) null else generation.also { preparing = it }
+    }
+    fun finishPreparation(ticket: Long) {
+        synchronized(lock) { if (preparing == ticket) preparing = -1L }
+    }
+    private fun current(ticket: Long): Boolean = synchronized(lock) { generation == ticket && state == null }
     @Volatile private var state:State?=null
     private val layouts = WeakHashMap<Keyboard, Layout?>()
 
-    fun prepare(context:Context,dictionary:DictionaryCollection) {
-        synchronized(lock) {
-            if(state!=null)return
+    /** The dictionary snapshot is taken under its lifecycle lock by the caller.
+     * Native initialization and asset copying happen off the input and dictionary locks. */
+    fun prepare(context:Context, words: Array<String>, frequencies: IntArray, ticket: Long) {
+        synchronized(preparationLock) {
+            if (!current(ticket)) return
             SwipeDiagnostics.recordFuto(context, "initializing")
             var trie=0L
             var engine:SwipeDecoder?=null
             try {
-                val models=installModels(context.applicationContext)
-                val words=ArrayList<String>()
-                val frequencies=ArrayList<Int>()
-                dictionary.appendSwipeWords(words,frequencies)
-                if(words.isEmpty()||words.size!=frequencies.size) {
+                if(words.isEmpty() || words.size != frequencies.size) {
                     SwipeDiagnostics.recordFuto(context, "no_swipe_words_in_dictionary")
                     return
                 }
-                trie=FutoSwipeTrie.create(words.toTypedArray(),IntArray(frequencies.size){frequencies[it]},QWERTY)
+                val models=installModels(context.applicationContext)
+                trie=FutoSwipeTrie.create(words, frequencies, QWERTY)
                 if(trie==0L) {
                     SwipeDiagnostics.recordFuto(context, "dictionary_trie_creation_failed")
                     return
                 }
+                if (!current(ticket)) return
                 SwipeDecoder.installCaseMappingFor(models.vocab)
-                engine=SwipeDecoder(models.encoder,models.decoder,1,BEAM_WIDTH,TOP_K,true,"f",models.lm,models.vocab)
-                if(!engine.setMode(tries=longArrayOf(trie))){
+                val created=SwipeDecoder(models.encoder,models.decoder,1,BEAM_WIDTH,TOP_K,true,"f",models.lm,models.vocab)
+                engine=created
+                if(!created.setMode(tries=longArrayOf(trie))) {
                     SwipeDiagnostics.recordFuto(context, "decoder_rejected_dictionary")
-                    engine.close();FutoSwipeTrie.destroy(trie);return
+                    return
                 }
-                state=State(engine,trie)
-                SwipeDiagnostics.recordFuto(context, "ready")
+                synchronized(lock) {
+                    if (generation == ticket && state == null) {
+                        state=State(created,trie)
+                        engine=null
+                        trie=0L
+                        SwipeDiagnostics.recordFuto(context, "ready")
+                    }
+                }
             } catch(e:Exception) {
-                engine?.close();if(trie!=0L)FutoSwipeTrie.destroy(trie)
                 SwipeDiagnostics.recordFuto(context, "initialization_failed", e)
                 Log.e(TAG,"FUTO Swipe initialization failed; existing gesture path remains active",e)
             } catch(e:LinkageError) {
-                engine?.close();if(trie!=0L)FutoSwipeTrie.destroy(trie)
                 SwipeDiagnostics.recordFuto(context, "native_decoder_unavailable", e)
                 Log.e(TAG,"FUTO Swipe library unavailable; existing gesture path remains active",e)
+            } finally {
+                runCatching { engine?.close() }
+                if (trie != 0L) FutoSwipeTrie.destroy(trie)
             }
         }
     }
@@ -106,7 +123,7 @@ internal class FutoSwipeRuntime {
             try {
                 val candidates = current.engine.recognize(x,y,t,topK=TOP_K,beamWidth=BEAM_WIDTH)
                     .asSequence().map{it.word.lowercase(Locale.ROOT)}
-                    .filter{it.isNotBlank()&&it.all{c->c in 'a'..'z'}}
+                    .filter{ CANDIDATE_WORD.matches(it) }
                     .distinct().take(TOP_K).toList().ifEmpty{null}
                 SwipeDiagnostics.recordFutoOutcome(candidates != null)
                 candidates
@@ -122,6 +139,8 @@ internal class FutoSwipeRuntime {
 
     fun reset() {
         synchronized(lock) {
+            generation++
+            preparing = -1L
             val old = state
             state = null
             layouts.clear()
@@ -190,5 +209,6 @@ internal class FutoSwipeRuntime {
         const val QWERTY="qwertyuiopasdfghjklzxcvbnm"
         val ROWS=listOf("qwertyuiop","asdfghjkl","zxcvbnm")
         val CONTEXT_WORD=Regex("[A-Za-z]+")
+        val CANDIDATE_WORD=Regex("[a-z]+(?:'[a-z]+)*")
     }
 }

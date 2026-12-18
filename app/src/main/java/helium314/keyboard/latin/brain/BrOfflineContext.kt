@@ -149,7 +149,7 @@ internal object BrOfflineContext {
 
     private fun alternative(info: SuggestedWordInfo): Boolean =
         info.mWord.length in 1..48 && tokenPattern.matches(normalize(info.mWord)) &&
-            !info.isPossiblyOffensive && !info.isExactMatch &&
+            !info.isOrdinalSwipe && !info.isPossiblyOffensive && !info.isExactMatch &&
             !info.isExactMatchWithIntentionalOmission &&
             info.mIndexOfTouchPointOfSecondWord == SuggestedWordInfo.NOT_AN_INDEX &&
             (info.kind == SuggestedWordInfo.KIND_COMPLETION ||

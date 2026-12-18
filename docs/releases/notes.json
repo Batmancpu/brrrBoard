@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Mixed-language suggestions and stable word choices",
+  "summary": "Self-contained swipe initialization and safe alternatives",
   "changes": [
     {
-      "title": "Reviewed Roman Hindi phrases",
-      "detail": "Offer eligible manual completions for specific Roman Hindi phrases on English layouts while retaining English fallback and existing automatic correction rules."
+      "title": "Offline swipe preparation",
+      "detail": "Prepare the bundled decoder off the dictionary lifecycle lock and discard stale initialization after a dictionary reset. Keep the native fallback available while it warms."
     },
     {
-      "title": "Protected suggestion order",
-      "detail": "Keep explicit choices and native word history in place when applying offline context to manual alternatives."
+      "title": "Swipe candidate safety",
+      "detail": "Check bundled decoder words against the active lexicon and explicit blocks. Preserve ordinal decoder order when native score comparisons are not applicable."
     }
   ]
 }
