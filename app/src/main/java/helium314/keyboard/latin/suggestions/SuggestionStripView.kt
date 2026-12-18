@@ -174,6 +174,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val moreSuggestionsContainer: View
     private val wordViews = ArrayList<TextView>()
     private var contextEmojiRegion: LinearLayout? = null
+    private var continuationEmojiPicks: List<SuggestedWordInfo> = emptyList()
     private val contextEmojiCells = ArrayList<TextView>(3)
     private val contextEmojiDividers = ArrayList<View>(2)
     private var boundEmojiSnapshot: SuggestedWords? = null
@@ -995,16 +996,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             !shouldUseChipSuggestions() && suggestionsStrip.childCount == 5 &&
             (0..2).all { index ->
                 val child = suggestionsStrip.getChildAt(index * 2)
-                child === wordViews[index] || (index == 2 && child === contextEmojiRegion)
+                child === wordViews[index] || (index == emojiSlot() && child === contextEmojiRegion)
             }
 
+    // The group occupies the physical left region, including on RTL layouts.
+    private fun emojiSlot(): Int =
+        if (suggestionsStrip.layoutDirection == View.LAYOUT_DIRECTION_RTL) 2 else 0
+
     private fun hasAttachedMotionSlots(): Boolean = hasAttachedPredictionSlots() &&
-        suggestionsStrip.getChildAt(4) === wordViews[2]
+        (0..2).all { suggestionsStrip.getChildAt(it * 2) === wordViews[it] }
 
     private fun liveEmojiEditor(snapshot: SuggestedWords): EditorInfo? {
         val ime = LatinIME.getInstance() ?: return null
         val editor = ime.currentInputEditorInfo ?: return null
-        if (!snapshot.mEmojiStripEvaluated || snapshot.mEmojiSuggestionEditor !== editor ||
+        if (!Settings.getValues().mSuggestEmojis || !snapshot.mEmojiStripEvaluated || snapshot.mEmojiSuggestionEditor !== editor ||
             snapshot.mIsObsoleteSuggestions || !BrSuggestionBrain.isEligible(ime, editor, Settings.getValues()))
             return null
         return editor
@@ -1032,6 +1037,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** Only a real ordinary letter edit can turn a visible opportunity into a pass. */
     fun noteEmojiOpportunityContinued() {
+        continuationEmojiPicks = emptyList()
         if (opportunityEditor != null && isShown && suggestionsStrip.isVisible)
             opportunityContinued = true
     }
@@ -1092,15 +1098,23 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 val snapshot = boundEmojiSnapshot ?: return@setOnClickListener
                 val info = cell.tag as? SuggestedWordInfo ?: return@setOnClickListener
                 val ime = LatinIME.getInstance() ?: return@setOnClickListener
+                val continuing = continuationEmojiPicks.isNotEmpty() && ime.hasVerifiedEmojiContinuation(false)
                 if (!cell.isEnabled || !cell.isShown || snapshot !== suggestedWords ||
-                    liveEmojiEditor(snapshot) == null || ime.isVoiceRecoveryDeviceLocked() ||
+                    (!continuing && liveEmojiEditor(snapshot) == null) ||
+                    (continuing && !ime.hasVerifiedEmojiContinuation(true)) ||
+                    !Settings.getValues().mSuggestEmojis || ime.isVoiceRecoveryDeviceLocked() ||
                     heldBackspaceFrame || hasExclusivePredictionAccessory() ||
                     layoutHelper.isLiveGesturePresentation()) return@setOnClickListener
+                val visiblePicks = contextEmojiCells.mapNotNull { it.tag as? SuggestedWordInfo }
                 PredictionDiagnostics.emojiOpportunity(true)
                 revokeEmojiTargets()
                 AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(
                     KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
                 listener.pickSuggestionManually(info)
+                if (ime.hasVerifiedEmojiContinuation(false)) {
+                    continuationEmojiPicks = visiblePicks
+                    refreshContextEmojiRegion(false)
+                } else continuationEmojiPicks = emptyList()
             }
             group.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             contextEmojiCells.add(cell)
@@ -1113,35 +1127,44 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val snapshot = boundEmojiSnapshot ?: return
         if (snapshot !== suggestedWords || !hasAttachedPredictionSlots()) return
         val mounted = contextEmojiRegion?.parent === suggestionsStrip
-        if (!mounted && snapshot.mStripEmojiCandidates.isEmpty()) return
-        val editor = liveEmojiEditor(snapshot)
-        val right = wordViews[2]
-        val rightIndex = right.tag as? Int
-        val rightInfo = rightIndex?.takeIf { it in 0 until snapshot.size() }?.let { snapshot.getInfo(it) }
-        val protectedRight = rightInfo?.let {
-            it.isKindOf(SuggestedWordInfo.KIND_TYPED) ||
-                it.isKindOf(SuggestedWordInfo.KIND_SESSION_RECALL) ||
-                it.isKindOf(SuggestedWordInfo.KIND_SHORTCUT) ||
-                it.isKindOf(SuggestedWordInfo.KIND_OFFLINE_ALIAS) ||
-                it.isKindOf(SuggestedWordInfo.KIND_WHITELIST)
+        val ime = LatinIME.getInstance()
+        val continuing = continuationEmojiPicks.isNotEmpty() && ime != null &&
+            ime.hasVerifiedEmojiContinuation(false) && Settings.getValues().mSuggestEmojis &&
+            BrSuggestionBrain.isEligible(ime, ime.currentInputEditorInfo, Settings.getValues())
+        if (!continuing) continuationEmojiPicks = emptyList()
+        if (!mounted && snapshot.mStripEmojiCandidates.isEmpty() && !continuing) return
+        val editor = if (continuing) ime?.currentInputEditorInfo else liveEmojiEditor(snapshot)
+        val slot = emojiSlot()
+        val target = wordViews[slot]
+        val targetIndex = target.tag as? Int
+        val targetInfo = targetIndex?.takeIf { it in 0 until snapshot.size() }?.let { snapshot.getInfo(it) }
+        // Keep literal, correction, recall, shortcuts and application actions accessible.
+        // Only a plain prediction can yield its region to contextual emoji.
+        val protectedTarget = targetInfo?.let {
+            !it.isKindOf(SuggestedWordInfo.KIND_PREDICTION) || it.isEmoji()
         } == true
-        val hasTextWord = (0..1).any { i ->
+        val hasTextWord = (0..2).filter { it != slot }.any { i ->
             val index = wordViews[i].tag as? Int
             index != null && index in 0 until snapshot.size() && !snapshot.getInfo(index).isEmoji()
         }
-        val width = layoutHelper.emojiRegionWidth(suggestionsStrip)
+        val width = layoutHelper.emojiRegionWidth(suggestionsStrip, slot)
         val touch = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)
             ?.isTouchExplorationEnabled == true
-        val limit = if (editor != null && !protectedRight && hasTextWord && !DEBUG_SUGGESTIONS &&
+        val limit = if (editor != null && !protectedTarget && hasTextWord && !DEBUG_SUGGESTIONS &&
             !heldBackspaceFrame && !hasExclusivePredictionAccessory() && !layoutHelper.isLiveGesturePresentation())
             EmojiStripPolicy.visibleCount(snapshot.mStripEmojiCandidates.size, width,
                 resources.displayMetrics.density, resources.configuration.fontScale, touch)
         else 0
-        val picks = snapshot.mStripEmojiCandidates.asSequence().take(limit).map { emoji ->
+        val picks = if (continuing && editor != null && !protectedTarget && !DEBUG_SUGGESTIONS &&
+            !heldBackspaceFrame && !hasExclusivePredictionAccessory() && !layoutHelper.isLiveGesturePresentation()) {
+            val count = EmojiStripPolicy.visibleCount(continuationEmojiPicks.size, width,
+                resources.displayMetrics.density, resources.configuration.fontScale, touch)
+            continuationEmojiPicks.take(count).filter { target.paint.hasGlyph(it.mWord) }
+        } else snapshot.mStripEmojiCandidates.asSequence().take(limit).map { emoji ->
             Suggest.useDefaultEmojiSkinTone(SuggestedWordInfo(emoji, "", 0,
                 SuggestedWordInfo.KIND_PREDICTION, Dictionary.DICTIONARY_HARDCODED,
                 SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
-        }.filter { it.isEmoji() && right.paint.hasGlyph(it.mWord) }.distinctBy { it.mWord }.toList()
+        }.filter { it.isEmoji() && target.paint.hasGlyph(it.mWord) }.distinctBy { it.mWord }.toList()
         val choices = picks.map { it.mWord }
         if (newSnapshot && opportunityEditor === editor && opportunityContinued &&
             choices != opportunityChoices && snapshot.mStripEmojiCandidates.none { it in opportunityChoices }) {
@@ -1157,16 +1180,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 val group = contextEmojiRegion!!
                 val params = group.layoutParams
                 suggestionsStrip.removeView(group)
-                suggestionsStrip.addView(right, 4, params)
+                suggestionsStrip.addView(target, slot * 2, params)
                 startIndexOfMoreSuggestions = nativeMoreStart
                 layoutHelper.setContextEmojiMoreAvailable(nativeMoreStart < snapshot.size())
             }
         } else {
             val group = obtainEmojiRegion()
             if (!mounted) {
-                val params = right.layoutParams
-                suggestionsStrip.removeView(right)
-                suggestionsStrip.addView(group, 4, params)
+                val params = target.layoutParams
+                suggestionsStrip.removeView(target)
+                suggestionsStrip.addView(group, slot * 2, params)
             }
             contextEmojiCells.forEachIndexed { i, cell ->
                 val info = picks.getOrNull(i)
@@ -1178,7 +1201,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 cell.tag = info
             }
             contextEmojiDividers.forEachIndexed { i, divider -> divider.isVisible = i < picks.size - 1 }
-            startIndexOfMoreSuggestions = rightIndex?.let { min(nativeMoreStart, it) } ?: nativeMoreStart
+            startIndexOfMoreSuggestions = targetIndex?.let { min(nativeMoreStart, it) } ?: nativeMoreStart
             layoutHelper.setContextEmojiMoreAvailable(startIndexOfMoreSuggestions < snapshot.size())
             if (!retainOpportunity && isShown) {
                 opportunityEditor = editor

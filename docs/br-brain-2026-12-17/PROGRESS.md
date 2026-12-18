@@ -77,3 +77,9 @@ B2 candidate routes reviewed whole-token mixed phrases with English fallback, pr
 [f84d230](https://github.com/Batmancpu/brrrBoard/commit/f84d23027b49aae7e3fb98ca528916c5b7f45197) passed [run 50270770838](https://github.com/Batmancpu/brrrBoard/actions/runs/50270770838), including both published APK verification steps. [v1.0.521](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.521) is stable. ARM64 SHA-256 f921160dc2c6993ef912c01ff8cd4b3a176f0df55b84c975e3867e399777638e; universal 4f9e7ef48184eb842fa5a38428210d142dc26788c6483c49be5c0dd6a5721385. No owner-device comparison observed.
 
 B3 candidate prepares one generation at a time from a bounded-lifetime dictionary snapshot, rejects stale native initialization, validates FUTO candidates and tags ordinal results. Adds a focused score-policy test. Exact-source CI and publication pending. Physical paired comparison and imported-engine superiority remain unmeasured.
+
+### B3 published · B4 candidate
+
+[Run 50274020785](https://github.com/Batmancpu/brrrBoard/actions/runs/50274020785) passed all jobs for 8169d2625840221614631e15f6e7068de6b7d4e6, including published APK verification. [v1.0.522](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.522) is stable. ARM64 SHA-256 1d88047fdb9a8cd9ea599650a0853435964a343b885b83cee3f5bb2e34ce4f37; universal 901bbc25b9d8873c7f257500f8690eb3c68d8b335427222420a22ab1a0ba7c79. Physical paired swipe comparison remains unmeasured.
+
+B4 candidate moves eligible emoji targets left, protects non-prediction actions, adds bounded exact-host continuation and delays strip learning until verified insertion. Added idiom and grapheme-spacing tests. CI and publication pending. Full STOP/REPEAT/MIX preference adaptation and physical accessibility acceptance require further verification.

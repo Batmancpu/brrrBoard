@@ -4826,6 +4826,10 @@ public class LatinIME extends InputMethodService implements
     // Called from {@link SuggestionStripView} through the {@link
     // SuggestionStripView#Listener}
     // interface
+    public boolean hasVerifiedEmojiContinuation(final boolean verifyHost) {
+        return mInputLogic != null && mInputLogic.hasEmojiContinuation(verifyHost);
+    }
+
     @Override
     public void pickSuggestionManually(final SuggestedWordInfo suggestionInfo) {
         noteLocalSuggestionInput(ChatGptVoiceSuggestionStability.Origin.MANUAL);
@@ -4838,11 +4842,19 @@ public class LatinIME extends InputMethodService implements
                     suggestionInfo.isEmoji());
         }
         if (suggestionInfo.isEmoji()) {
+            CharSequence emojiContextBefore = null;
+            try {
+                final android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
+                if (connection != null && BrSuggestionBrain.isEligible(this,
+                        getCurrentInputEditorInfo(), mSettings.getCurrent()))
+                    emojiContextBefore = connection.getTextBeforeCursor(160, 0);
+            } catch (RuntimeException ignored) { /* no learning without context */ }
             final InputTransaction emojiTransaction = mInputLogic.onInsertEmojiSuggestion(
                     mSettings.getCurrent(), suggestionInfo.mWord,
                     mKeyboardSwitcher.getKeyboardShiftMode(), mHandler);
             updateStateAfterInputTransaction(emojiTransaction);
-            if (helium314.keyboard.keyboard.emoji.EmojiContextEligibility.isEligible(
+            if (hasVerifiedEmojiContinuation(true) &&
+                    helium314.keyboard.keyboard.emoji.EmojiContextEligibility.isEligible(
                     getCurrentInputEditorInfo(), mSettings.getCurrent().mIncognitoModeEnabled)) {
                 final EmojiPalettesView emojiPalettesView = mKeyboardSwitcher.getEmojiPalettesView();
                 if (emojiPalettesView != null) {
@@ -4850,15 +4862,8 @@ public class LatinIME extends InputMethodService implements
                 } else {
                     // The Emoji panel is lazy. A strip-only Emoji selection
                     // still teaches the SAME context model as an Emoji-page tap.
-                    CharSequence preceding = null;
-                    try {
-                        final android.view.inputmethod.InputConnection connection =
-                                getCurrentInputConnection();
-                        if (connection != null) preceding = connection.getTextBeforeCursor(160, 0);
-                    } catch (RuntimeException ignored) { // Never interrupt the insertion.
-                    }
                     BrSuggestionBrain.learnEmoji(this, this, getCurrentInputEditorInfo(),
-                            mSettings.getCurrent(), preceding, suggestionInfo.mWord);
+                            mSettings.getCurrent(), emojiContextBefore, suggestionInfo.mWord);
                     EmojiPalettesView.AdaptiveEmojiEngine.recordEmojiUsage(this, suggestionInfo.mWord);
                 }
             }

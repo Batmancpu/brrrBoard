@@ -1,14 +1,18 @@
 {
   "schema": 1,
-  "summary": "Self-contained swipe initialization and safe alternatives",
+  "summary": "Left-side contextual emoji and safer repeat taps",
   "changes": [
     {
-      "title": "Offline swipe preparation",
-      "detail": "Prepare the bundled decoder off the dictionary lifecycle lock and discard stale initialization after a dictionary reset. Keep the native fallback available while it warms."
+      "title": "Contextual emoji on the left",
+      "detail": "Place eligible emoji targets in the physical left suggestion region while preserving literal, correction and explicit actions."
     },
     {
-      "title": "Swipe candidate safety",
-      "detail": "Check bundled decoder words against the active lexicon and explicit blocks. Preserve ordinal decoder order when native score comparisons are not applicable."
+      "title": "Verified emoji continuation",
+      "detail": "Allow a short sequence of deliberate emoji taps after exact host readback. Preserve emoji graphemes without adding a separating space and suppress learning after unverified insertion."
+    },
+    {
+      "title": "Reviewed conversational phrases",
+      "detail": "Recognize additional English and Roman Hindi idioms while keeping negation and technical discussion protected."
     }
   ]
 }

@@ -21,6 +21,13 @@ public class EmojiSuggestionInsertPolicyTest {
         assertFalse(EmojiSuggestionInsertPolicy.needsSpace("wow!", true));
     }
 
+    @Test public void consecutiveEmojiGraphemesHaveNoGeneratedSpace() {
+        assertFalse(EmojiSuggestionInsertPolicy.needsSpace("❤️", true));
+        assertFalse(EmojiSuggestionInsertPolicy.needsSpace("1️⃣", true));
+        assertFalse(EmojiSuggestionInsertPolicy.needsSpace("👍🏽", true));
+        assertFalse(EmojiSuggestionInsertPolicy.needsSpace("👨‍👩‍👧‍👦", true));
+    }
+
     @Test public void honorsEditorSpacingPolicy() {
         assertFalse(EmojiSuggestionInsertPolicy.needsSpace("happy", false));
     }

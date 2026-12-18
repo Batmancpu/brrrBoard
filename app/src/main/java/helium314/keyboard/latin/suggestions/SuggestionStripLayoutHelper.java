@@ -523,10 +523,10 @@ final class SuggestionStripLayoutHelper {
         return stripView.getWidth();
     }
 
-    int emojiRegionWidth(final ViewGroup stripView) {
+    int emojiRegionWidth(final ViewGroup stripView, final int slot) {
         return Math.max(0, (int) ((measuredPredictionWidth(stripView)
                 - mDividerWidth * (mSuggestionsCountInStrip - 1))
-                * getSuggestionWeight(mSuggestionsCountInStrip - 1)));
+                * getSuggestionWeight(slot)));
     }
 
     void setContextEmojiMoreAvailable(final boolean available) {
@@ -548,8 +548,7 @@ final class SuggestionStripLayoutHelper {
                 || stripView.getChildCount() != mSuggestionsCountInStrip * 2 - 1) return -1;
         for (int i = 0; i < mSuggestionsCountInStrip; ++i) {
             if (stripView.getChildAt(i * 2) != mWordViews.get(i)
-                    && !(i == mSuggestionsCountInStrip - 1 && emojiRegion != null
-                    && stripView.getChildAt(i * 2) == emojiRegion)) return -1;
+                    && !(emojiRegion != null && stripView.getChildAt(i * 2) == emojiRegion)) return -1;
             if (i > 0 && stripView.getChildAt(i * 2 - 1) != mDividerViews.get(i)) return -1;
         }
 

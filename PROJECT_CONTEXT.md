@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B4 candidate
+
+B3 shipped in [v1.0.522](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.522) from 8169d2625840221614631e15f6e7068de6b7d4e6. Both published APK checks passed in [run 50274020785](https://github.com/Batmancpu/brrrBoard/actions/runs/50274020785). B4 moves eligible contextual emoji to the physical left and adds verified short-lived continuation. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md).
+
 ## 2026-12-18 — BR Brain B3 candidate
 
 B2 shipped in [v1.0.521](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.521) from f84d23027b49aae7e3fb98ca528916c5b7f45197. Both published APK checks passed in [run 50270770838](https://github.com/Batmancpu/brrrBoard/actions/runs/50270770838). B3 moves bundled decoder preparation outside the dictionary lock and protects ordinal results from incompatible score comparisons. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md) for verification and remaining physical comparisons.

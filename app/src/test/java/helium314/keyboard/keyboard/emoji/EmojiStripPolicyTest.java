@@ -31,6 +31,18 @@ public class EmojiStripPolicyTest {
         assertFalse(EmojiStripPolicy.allowLegacy("house is on fire", "on fire", "🔥", false, false));
     }
 
+    @Test public void reviewedIdiomsPreserveOtherNegation() {
+        assertEquals(List.of("😂", "😭", "💀"), rank("hasi nahi ruk rahi"));
+        assertEquals(List.of("😂", "😭", "💀"), rank("can't stop laughing"));
+        assertEquals(List.of("💅", "🔥"), rank("ate and left no crumbs"));
+        assertEquals(List.of("🎂", "🎉", "🥳"), rank("janamdin mubarak"));
+        assertEquals(List.of("🙏", "❤️"), rank("bahut shukriya"));
+        for (String context : List.of("not happy birthday", "nahi chahiye pizza",
+                "mazaak nahi tha", "not like he ate and left no crumbs",
+                "explain hansi nahi ruk rahi", "no pizza"))
+            assertTrue(context, rank(context).isEmpty());
+    }
+
     @Test public void thresholdAndWidthNeverPad() {
         var birthday = EmojiStripPolicy.reviewed("happy birthday");
         assertEquals(3, EmojiStripPolicy.select(birthday, 540).size());

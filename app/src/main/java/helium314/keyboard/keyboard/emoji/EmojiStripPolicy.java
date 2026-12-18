@@ -19,7 +19,10 @@ public final class EmojiStripPolicy {
             + "algorithm|syntax|compiler|source code|test case|diagnosis|anatomy|wildfire|"
             + "accident|fatal|injury|funeral|hospital|emergency|burning|building)(?: |$)");
     private static final Pattern NEGATION = Pattern.compile(
-            "(?:^| )(?:not|never|wasn t|isn t|don t|didn t|no longer)(?: |$)");
+            "(?:^| )(?:not|never|no|wasn t|isn t|don t|didn t|nahi|nahin|nhi|mat)(?: |$)");
+    // These idioms contain negative words with a positive conversational meaning.
+    private static final Pattern POSITIVE_IDIOM = Pattern.compile(
+            "(?:^| )(?:can t stop laughing|hasi nahi ruk rahi|ate and left no crumbs|no cap)(?= |$)");
     private static final class Intent {
         final Pattern pattern;
         final String[] emojis;
@@ -40,19 +43,19 @@ public final class EmojiStripPolicy {
     }
     private static final List<Intent> INTENTS = List.of(
         intent("(?:ha){2,}h?|hahaha+|lmao|lmfao|rofl|so funny|too funny|(?:was|is) hilarious|"
-                + "can t stop laughing|laughing so hard|hasi nahi ruk rahi|bahut funny",
+                + "can t stop laughing|laughing so hard|hasi nahi ruk rahi|hansi nahi ruk rahi|has has ke pagal ho gaya|bahut funny",
                 new String[]{"😂","😭","💀"}, 735, 695, 665),
         intent("lol|that cracked me up|this cracked me up", new String[]{"😂","💀"}, 680, 640),
         intent("(?:performance|song|beat|track|edit|outfit|dance|show|movie|game|"
                 + "video|fit|verse|design|food|that|this|it) (?:was|is) fire|"
                 + "you (?:are|re) on fire|absolutely fire|straight fire|kya mast performance",
                 new String[]{"🔥"}, 750),
-        intent("happy birthday|many happy returns", new String[]{"🎂","🎉","🥳"}, 735, 700, 665),
+        intent("happy birthday|many happy returns|janamdin mubarak", new String[]{"🎂","🎉","🥳"}, 735, 700, 665),
         intent("happy new year", new String[]{"🎆","🎉"}, 715, 650),
         intent("congratulations|congrats|well deserved", new String[]{"🎉","👏","🥳"}, 705, 655, 625),
-        intent("thank you|thanks|thanks a lot|shukriya", new String[]{"🙏","❤️"}, 680, 610),
+        intent("thank you|thanks|thanks a lot|shukriya|bahut shukriya", new String[]{"🙏","❤️"}, 680, 610),
         intent("i love you|love you|love u", new String[]{"❤️","🥰"}, 740, 665),
-        intent("miss you|miss u|sending hugs", new String[]{"🥺","❤️"}, 665, 610),
+        intent("miss you|miss u|sending hugs|yaad aa rahi hai", new String[]{"🥺","❤️"}, 665, 610),
         intent("pizza|order pizza|want pizza", new String[]{"🍕"}, 650),
         intent("coffee time|want coffee|grab coffee", new String[]{"☕"}, 645),
         intent("so cute|too cute|adorable", new String[]{"🥹","🥰"}, 685, 640),
@@ -87,8 +90,10 @@ public final class EmojiStripPolicy {
     }
 
     static boolean isAllowed(String normalized) {
-        return !normalized.isEmpty() && !DISCUSSION.matcher(normalized).find()
-                && (!NEGATION.matcher(normalized).find() || normalized.endsWith("no cap"));
+        if (normalized.isEmpty() || DISCUSSION.matcher(normalized).find()) return false;
+        // Only remove the exact idiom. Other negation in the clause still wins.
+        final String polarity = POSITIVE_IDIOM.matcher(normalized).replaceFirst(" ").trim();
+        return !NEGATION.matcher(polarity).find();
     }
 
     static Map<String, Choice> reviewed(String normalized) {

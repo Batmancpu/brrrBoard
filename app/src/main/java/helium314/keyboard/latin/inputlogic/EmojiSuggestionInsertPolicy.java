@@ -15,6 +15,9 @@ public final class EmojiSuggestionInsertPolicy {
             return false;
         }
         final int last = Character.codePointBefore(textBeforeCursor, textBeforeCursor.length());
+        // Emoji variation selectors, keycaps and skin-tone modifiers are part
+        // of the preceding grapheme. Consecutive emoji should remain adjacent.
+        if (last == 0xfe0f || last == 0x20e3 || (last >= 0x1f3fb && last <= 0x1f3ff)) return false;
         // Preserve existing space/punctuation; don't introduce a leading space.
         final int category = Character.getType(last);
         return Character.isLetterOrDigit(last)

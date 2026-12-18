@@ -639,6 +639,7 @@ public final class InputLogic {
     private boolean mOfferRedo;
     private final Runnable mExpireEditJournal = this::clearVerifiedEdits;
     public void clearVerifiedEdits() {
+        clearEmojiContinuation();
         if (mEditJournal.isEmpty()) return;
         mEditJournal.clear();
         mOfferRedo=false;
@@ -1426,6 +1427,36 @@ public final class InputLogic {
         return inputTransaction;
     }
 
+    // A short-lived receipt for a deliberate strip insertion. No text is persisted.
+    private android.view.inputmethod.InputConnection mEmojiContinuationConnection;
+    private String mEmojiContinuationText;
+    private int mEmojiContinuationCursor = -1;
+    private long mEmojiContinuationEpoch, mEmojiContinuationAt;
+
+    private void clearEmojiContinuation() {
+        mEmojiContinuationConnection = null;
+        mEmojiContinuationText = null;
+        mEmojiContinuationCursor = -1;
+    }
+
+    /** Cheap owner-thread check for presentation. Activation also requires host readback. */
+    public boolean hasEmojiContinuation(final boolean verifyHost) {
+        final android.view.inputmethod.InputConnection ic = mLatinIME.getCurrentInputConnection();
+        final long age = SystemClock.elapsedRealtime() - mEmojiContinuationAt;
+        if (ic == null || ic != mEmojiContinuationConnection || mEmojiContinuationText == null
+                || mEmojiContinuationEpoch != mLatinIME.editorGeneration()
+                || age < 0 || age > 5000 || !mLatinIME.isInputViewShown()
+                || mConnection.getExpectedSelectionStart() != mEmojiContinuationCursor
+                || mConnection.getExpectedSelectionEnd() != mEmojiContinuationCursor) return false;
+        if (!verifyHost) return true;
+        try {
+            return android.os.Build.VERSION.SDK_INT >= 31
+                    && absoluteRangeMatches(ic, mEmojiContinuationCursor, mEmojiContinuationCursor)
+                    && TextUtils.equals(mEmojiContinuationText,
+                            ic.getTextBeforeCursor(mEmojiContinuationText.length(), 0));
+        } catch (RuntimeException ignored) { return false; }
+    }
+
     /**
      * A contextual Emoji suggestion is an insertion, not a spelling correction.
      * Finish the exact composing word first; then insert at the editor cursor with
@@ -1455,14 +1486,49 @@ public final class InputLogic {
                 settingsValues.mInputAttributes.mShouldInsertSpacesAutomatically)) {
             mConnection.commitText(" ", 1);
         }
-        // Reuse the native last-word -> Emoji history path before clearing it.
-        addToHistoryIfEmoji(emoji, settingsValues);
+        // Capture the existing word context before the insertion. Credit it only
+        // after the host confirms the exact emoji.
+        NgramContext emojiHistoryContext = null;
+        if (helium314.keyboard.keyboard.emoji.EmojiContextEligibility.isEligible(
+                mLatinIME.getCurrentInputEditorInfo(), settingsValues.mIncognitoModeEnabled)
+                && mLastComposedWord != LastComposedWord.NOT_A_COMPOSED_WORD
+                && !mWordComposer.isComposingWord() && settingsValues.mBigramPredictionEnabled
+                && settingsValues.mInputAttributes.mBrContext.getShouldLearnPersonalizedText()
+                && settingsValues.isSuggestionsEnabledPerUserSettings()
+                && !mConnection.hasSlowInputConnection()) {
+            emojiHistoryContext = mConnection.getNgramContextFromNthPreviousWord(
+                    settingsValues.mSpacingAndPunctuations, 2);
+        }
+        final int emojiStart = mConnection.getExpectedSelectionStart();
+        final boolean collapsed = emojiStart >= 0 && emojiStart == mConnection.getExpectedSelectionEnd();
+        final android.view.inputmethod.InputConnection emojiConnection = mLatinIME.getCurrentInputConnection();
+        final long emojiEpoch = mLatinIME.editorGeneration();
         mConnection.commitText(emoji, 1);
         resetComposingState(true);
         mSpaceState = SpaceState.NONE;
         mEnteredText = emoji;
         mWordBeingCorrectedByCursor = null;
         mConnection.endBatchEdit();
+        // Only a confirmed host insertion can support a continuation or learning.
+        if (collapsed && emojiConnection != null && emoji.length() <= 32
+                && android.os.Build.VERSION.SDK_INT >= 31
+                && emojiConnection == mLatinIME.getCurrentInputConnection()
+                && emojiEpoch == mLatinIME.editorGeneration()) {
+            mEmojiContinuationConnection = emojiConnection;
+            mEmojiContinuationText = emoji;
+            mEmojiContinuationCursor = emojiStart + emoji.length();
+            mEmojiContinuationEpoch = emojiEpoch;
+            mEmojiContinuationAt = SystemClock.elapsedRealtime();
+            if (!hasEmojiContinuation(true)) clearEmojiContinuation();
+        }
+        if (emojiHistoryContext != null && hasEmojiContinuation(false)
+                && helium314.keyboard.keyboard.emoji.EmojiContextEligibility.isEligible(
+                        mLatinIME.getCurrentInputEditorInfo(), settingsValues.mIncognitoModeEnabled)) {
+            mDictionaryFacilitator.addToUserHistory(emoji, false, emojiHistoryContext,
+                    (int) TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis()),
+                    settingsValues.mBlockPotentiallyOffensive);
+            mSuggest.clearNextWordSuggestionsCache();
+        }
         transaction.setDidAffectContents();
         transaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
         handler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
