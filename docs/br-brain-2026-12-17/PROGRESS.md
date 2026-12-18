@@ -89,3 +89,7 @@ B4 candidate moves eligible emoji targets left, protects non-prediction actions,
 [Run 50277766045](https://github.com/Batmancpu/brrrBoard/actions/runs/50277766045) passed all jobs for 8aa5d89c04b4e9c4393775ed7d46f5661d596a1b, including both published APK checks. [v1.0.523](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.523) is stable. ARM64 SHA-256 8e926df4f4f9c6259484c757467f42390256127e8df4eea8b6b4bcc9796c7af7; universal 1fce7159505bed231790e716d164a82a77ca73ff80317b2b7127cf00da1ae684. Physical accessibility and learned STOP/REPEAT/MIX behavior remain unverified.
 
 B5 candidate uses a serialized incremental joiner, retains the original joiner as a test oracle and adds deterministic partial/final equivalence tests. The existing recognizer and audio processing remain unchanged. All noise modes are visible in settings. CI and publication pending. Acoustic WER remains unmeasured.
+
+### B5 compilation repair
+
+[Run 50280578454](https://github.com/Batmancpu/brrrBoard/actions/runs/50280578454) failed because the offline fallback decoder still referenced the test-only joiner. A separate checkout received HTTP 429 from the model host. Migrate the fallback caller to the incremental implementation and rerun all gates. No release was published.

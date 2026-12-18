@@ -115,7 +115,14 @@ internal class OfflineVoiceEngine(
                             samples.fill(0f)
                         }
                         }
-                        return VoiceTranscriptJoiner.merge(pieces)
+                        val joiner = IncrementalVoiceTranscriptJoiner()
+                        var merged = ""
+                        try {
+                            for (piece in pieces) merged = joiner.append(piece)
+                            return merged
+                        } finally {
+                            joiner.clear()
+                        }
                     }
                     val combined = try {
                         decodeWindows(15)

@@ -4,7 +4,7 @@
   "changes": [
     {
       "title": "Background transcript merging",
-      "detail": "Merge and format decoded windows on a serialized session worker, keeping only the overlap boundary for incremental joining and preserving the existing transcript rules."
+      "detail": "Merge and format decoded windows on a serialized session worker, keeping only the overlap boundary for incremental joining and preserving the existing transcript rules. Use the same joining policy for bounded fallback decode windows."
     },
     {
       "title": "Voice noise options",
