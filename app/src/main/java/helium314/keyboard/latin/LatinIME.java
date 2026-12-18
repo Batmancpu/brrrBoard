@@ -4743,6 +4743,17 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
+    /** Reopen the normal prediction path after a settled, complete board delivery. */
+    void onVerifiedBoardDictation(final InputConnection connection, final long epoch) {
+        if (connection == null || connection != getCurrentInputConnection() || epoch != editorGeneration()
+                || !canRefreshVisiblePredictions()
+                || !BrSuggestionBrain.isEligible(this, getCurrentInputEditorInfo(), mSettings.getCurrent())) return;
+        mHandler.cancelUpdateSuggestionStrip();
+        mHandler.cancelResumeSuggestions();
+        mInputLogic.resumePredictionsAfterVerifiedDictation();
+        mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
+    }
+
     void onBoardDictationDraft() {
         if (mSuggestionOrigin.origin() != ChatGptVoiceSuggestionStability.Origin.BOARD_DICTATION) {
             mSuggestionOrigin.noteBoardText();

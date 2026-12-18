@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain final delivery follow-up
+
+[v1.0.531](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.531) includes exact-range swipe recovery. A follow-up adds verified Undo and a settled dictation prediction refresh. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md).
+
 ## 2026-12-18 — BR Brain swipe recovery follow-up
 
 The sequence preference follow-up shipped in [v1.0.530](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.530). B3 now retains bounded, verified swipe alternatives for exact-word recovery in the current editor session. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md) for verification status.

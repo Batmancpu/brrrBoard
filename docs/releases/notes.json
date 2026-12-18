@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Recover recent swipe alternatives",
+  "summary": "Refine verified recovery and dictation",
   "changes": [
     {
-      "title": "Exact-word recovery",
-      "detail": "Return to a recently accepted swipe word to choose from its eligible alternatives during the current editor session."
+      "title": "Undo swipe recovery",
+      "detail": "Offer Undo after the host confirms a delayed swipe alternative replacement."
     },
     {
-      "title": "Private and bounded",
-      "detail": "Keep alternatives in short-lived memory, check current word blocks and avoid treating a swipe choice as an autocorrection rejection."
+      "title": "Refresh after dictation",
+      "detail": "Request current suggestions only after complete board dictation has settled in the same eligible editor."
     }
   ]
 }

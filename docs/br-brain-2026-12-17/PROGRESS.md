@@ -123,3 +123,9 @@ Review found B4 sequence adaptation was absent in the published build. Follow-up
 [Run 50295725356](https://github.com/Batmancpu/brrrBoard/actions/runs/50295725356) passed all jobs on 141786e9e8d2eedd52ac1e61eac9909a07ff6fbf, including both published APK checks. [v1.0.530](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.530) is stable. ARM64 85,496,941 bytes, SHA-256 9ab79a2872a86aeab112c5ecfc3d8eb7a864c648434f1d3a83fd098a20fe4a39; universal 106,016,484 bytes, SHA-256 e3a3f9c4dc6ac4f925b3d31849885fd83434250f8d3a9976570ae3b5d247d512. Verified original signer and package. Sequence policy tests passed. Physical touch and accessibility remain unmeasured.
 
 B3 follow-up captures up to three verified eligible swipe alternatives in the existing 8-entry, 30-second exact-range RAM receipt store. Rechecks current dictionary eligibility at display and activation; delayed swipe selection does not teach autocorrection rejection. CI and signed publication pending.
+
+### Swipe recovery published · final delivery follow-up
+
+[Run 50299017879](https://github.com/Batmancpu/brrrBoard/actions/runs/50299017879) passed all jobs for e726393c5d18c294b9321cdaca27b9da26f60cd1, including both published APK checks. [v1.0.531](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.531) is stable. ARM64 85,496,941 bytes, SHA-256 b214fd55fdaa41d2b773f9349acccbd0bed3ad9a58a0181aa33195672f565d80; universal 106,016,484 bytes, SHA-256 e487968de73e267157128ee02e9d4dd33ed3f8d11c55e185cde213095e69e8a9. Original signer and package verified.
+
+Final follow-up adds a verified Undo journal entry for delayed swipe replacement and requests current predictions after a complete settled board dictation. Partial and detached results do not trigger this request. CI and publication pending. Physical host and accessibility acceptance remain unmeasured.

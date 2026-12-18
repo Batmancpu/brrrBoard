@@ -411,6 +411,7 @@ public final class InputLogic {
             if (range == null || range.mHasUrlSpans || !r.correctedEquals(range.mWord)
                     || cursor-range.getNumberOfCharsInWordBeforeCursor()!=r.start
                     || cursor+range.getNumberOfCharsInWordAfterCursor()!=r.end) return tx;
+            final ContextEditCapture swipeUndo = r.isSwipe() ? captureWordReplacement(info.mWord, "") : null;
             mConnection.beginBatchEdit();
             try {
                 mConnection.finishComposingText();
@@ -440,9 +441,10 @@ public final class InputLogic {
                             && mLatinIME.mayUseTransientCorrectionMemory(sv)
                             && mConnection.getExpectedSelectionStart() == restoredEnd
                             && mConnection.getExpectedSelectionEnd() == restoredEnd
-                            && TextUtils.equals(info.mWord, ic.getTextBeforeCursor(info.mWord.length(), 0))
-                            && !r.isSwipe()) {
-                        rememberRejectedCorrection(sv, info.mWord, r.corrected());
+                            && TextUtils.equals(info.mWord, ic.getTextBeforeCursor(info.mWord.length(), 0))) {
+                        if (r.isSwipe()) {
+                            if (swipeUndo != null) finishContextEdit(swipeUndo, info.mWord, ContextEditKind.REPLACEMENT);
+                        } else rememberRejectedCorrection(sv, info.mWord, r.corrected());
                     }
                 } catch (RuntimeException ignored) {
                     // A host that cannot confirm the edit contributes no rejection evidence.
@@ -3259,6 +3261,14 @@ public final class InputLogic {
     /** Called on the UI thread when any newer input invalidates pending decoder results. */
     public void invalidateSuggestionRequests() {
         ++mSuggestionRequestSerial;
+    }
+
+    /** Called only after a complete board dictation has settled in this editor. */
+    public void resumePredictionsAfterVerifiedDictation() {
+        mIgnoreOldContextUntilWordCommit = false;
+        discardSuggestionCandidates();
+        mSuggest.clearNextWordSuggestionsCache();
+        noteOrdinaryPredictionDemand();
     }
 
     public void noteOrdinaryPredictionDemand() {

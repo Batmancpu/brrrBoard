@@ -394,6 +394,8 @@ internal class OfflineBoardDictation(private val ime: LatinIME) {
                     val send = settled && shouldSend && checks == 2 && sameEditor(connection)
                     if (settled && !partialResult) engine.onVerifiedDelivery()
                     finish(OfflineDictationExit.OTHER, successful = settled && !partialResult, completeText = phrase)
+                    if (settled && !partialResult && sameEditor(connection))
+                        ime.onVerifiedBoardDictation(connection, epoch)
                     if ((!settled || partialResult) && phrase.isNotBlank() && validEditor)
                         recovery.refresh()
                     if (partialResult) statusFooter?.showDictationError(R.string.board_voice_partial_transcript)
