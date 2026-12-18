@@ -316,7 +316,12 @@ public final class GestureDeviceTest {
                         && v.getKeyboard() != null && v.getWidth() > 0 && !v.isLayoutRequested()
                         && v.getResources().getConfiguration().orientation == orientation ? v : null);
             });
-            if (keyboard.get() != null && "alpha".equals(hostText())) return;
+            if (keyboard.get() != null && "alpha".equals(hostText())) {
+                // Rotation can report the target orientation before the IME window
+                // finishes moving. Resolve subsequent key positions only once stable.
+                awaitStableKeyboardLayout();
+                return;
+            }
             SystemClock.sleep(100);
         }
         fail("No usable keyboard and unchanged fixture after rotation");
