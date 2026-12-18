@@ -33,3 +33,7 @@ Reconcile the ledger against actual GitHub source and release evidence after int
 Base main 74e87bf0c1393aae3bf02207c6f27c6d67b27d5e. Changes make exact rejection matching non-consuming, retain unrelated receipts on verified reversal, mask automatic correction in the displayed snapshot, and preserve history during ordinary deletion/reversal. Updated focused policy and handler tests. Publication is held while B1 remains incomplete. No tests have been run locally because the executor failed to provision.
 
 Next: inspect exact-source CI, repair failures, implement remaining B1 verified-learning, privacy and device fixtures, then remove only this work's hold after review and verify signed publication. B2–B6 remain pending.
+
+### B1 follow-up candidate
+
+[Run 50246264906](https://github.com/Batmancpu/brrrBoard/actions/runs/50246264906) on 920eefb465feaea9c58e6710c3e2883193a7abdb passed preflight, both builds, both unit variants and emulator; publication skipped by our review hold. This evidence covers the earlier candidate only. Follow-up stages word, swipe and touch credit until a bounded editor readback after a forward edit, and separates the settings status labels. New exact-source CI required. Additional B1 contract and fixture review remains pending.

@@ -1,6 +1,6 @@
 ## 2026-12-18 — BR Brain B1 candidate
 
-Owner GO received. [Execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) records the in-progress correction rejection and history repair. Publication held pending complete B1 verification. No signed release claimed.
+Owner GO received. [Execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) records the in-progress correction rejection and history repair. Initial candidate passed gated CI; follow-up adds verified learning and separate settings status. Publication held pending complete B1 verification. No signed release claimed.
 
 ## 2026-12-17 — BR Brain implementation handoff · planning only
 

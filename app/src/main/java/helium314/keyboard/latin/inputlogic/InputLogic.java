@@ -146,6 +146,7 @@ public final class InputLogic {
 
     /** Only the transient correction receipt; do not reset normal composition or swipe state. */
     public void clearTransientCorrectionMemory() {
+        clearPendingWordChoice();
         clearAdaptiveTouchProof();
         mCorrectionRejection.clear();
     }
@@ -215,7 +216,16 @@ public final class InputLogic {
         mLatinIME.mHandler.postDelayed(mExpireAdaptiveProof, 30_000);
         } finally { mPendingX = 0; mPendingY = 0; mPendingLiteral = 0; mPendingGeometry = null; }
     }
-    private void confirmAdaptiveTouch(SettingsValues sv, String selected) {
+    private static final class TouchChoice {
+        final long layout;
+        final int[] counts = new int[6];
+        final double[] x = new double[6], y = new double[6];
+        final helium314.keyboard.latin.brain.AdaptiveTouchEvidence evidence =
+                new helium314.keyboard.latin.brain.AdaptiveTouchEvidence();
+        TouchChoice(long layout) { this.layout = layout; }
+    }
+
+    private TouchChoice takeAdaptiveTouchChoice(SettingsValues sv, String selected) {
         try {
             final long now = SystemClock.elapsedRealtime();
             final String typed = mWordComposer.getTypedWord();
@@ -223,13 +233,83 @@ public final class InputLogic {
                     || mAdaptiveCount != typed.length() || mAdaptiveEpoch != mLatinIME.editorGeneration()
                     || now < mAdaptiveAt || now - mAdaptiveAt >= 30_000
                     || mWordComposer.isResumed() || mWordComposer.isBatchMode()
-                    || !BrSuggestionBrain.adaptiveTouchAllowed(mLatinIME, sv)) return;
-            int[] n = new int[6]; double[] x = new double[6], y = new double[6];
-            helium314.keyboard.latin.brain.AdaptiveTouchEvidence evidence =
-                    new helium314.keyboard.latin.brain.AdaptiveTouchEvidence();
-            if (mAdaptiveGeometry.aggregate(typed, selected, mAdaptiveX, mAdaptiveY, mAdaptiveLiteral, n, x, y, evidence))
-                BrSuggestionBrain.learnAdaptiveTouch(mLatinIME, sv, mAdaptiveGeometry.signature, n, x, y, evidence);
+                    || !BrSuggestionBrain.adaptiveTouchAllowed(mLatinIME, sv)) return null;
+            TouchChoice choice = new TouchChoice(mAdaptiveGeometry.signature);
+            return mAdaptiveGeometry.aggregate(typed, selected, mAdaptiveX, mAdaptiveY,
+                    mAdaptiveLiteral, choice.counts, choice.x, choice.y, choice.evidence)
+                    ? choice : null;
         } finally { clearAdaptiveTouchProof(); }
+    }
+
+    private TouchChoice mStagedTouchChoice;
+    private static final class PendingWordChoice {
+        final ContextEditCapture capture;
+        final String word, swipeSkeleton;
+        final NgramContext context;
+        final boolean languageConfidence, autoCapitalized;
+        final TouchChoice touch;
+        final long at;
+        PendingWordChoice(ContextEditCapture capture, String word, String skeleton,
+                NgramContext context, boolean confidence, boolean capitalized, TouchChoice touch, long at) {
+            this.capture = capture; this.word = word; swipeSkeleton = skeleton;
+            this.context = context; languageConfidence = confidence; autoCapitalized = capitalized;
+            this.touch = touch; this.at = at;
+        }
+    }
+    private PendingWordChoice mPendingWordChoice;
+
+    private void clearPendingWordChoice() {
+        mPendingWordChoice = null;
+        mStagedTouchChoice = null;
+    }
+
+    private boolean learningAllowed(SettingsValues sv) {
+        return sv != null && Settings.getValues() == sv && sv.mUsePersonalizedDicts
+                && sv.isSuggestionsEnabledPerUserSettings()
+                && BrSuggestionBrain.isEligible(mLatinIME, mLatinIME.getCurrentInputEditorInfo(), sv)
+                && mLatinIME.mayUseTransientCorrectionMemory(sv)
+                && !mConnection.hasSlowInputConnection();
+    }
+
+    // Read only on the first forward input after a word choice. Ambiguous hosts receive no credit.
+    private String pendingChoiceSeparator(PendingWordChoice p, SettingsValues sv) {
+        if (p == null || !learningAllowed(sv)) return null;
+        ContextEditCapture c = p.capture;
+        long now = SystemClock.elapsedRealtime();
+        if (now < p.at || now - p.at >= 30_000 || c.epoch != mLatinIME.editorGeneration()
+                || c.connection != mLatinIME.getCurrentInputConnection()) return null;
+        int end = c.start + p.word.length();
+        int cursor = mConnection.getExpectedSelectionEnd();
+        if (cursor != mConnection.getExpectedSelectionStart() || cursor < end || cursor > end + 1) return null;
+        try {
+            String separator = "";
+            if (cursor == end + 1) {
+                CharSequence tail = c.connection.getTextBeforeCursor(1, 0);
+                if (tail == null || tail.length() != 1 || !Character.isWhitespace(tail.charAt(0))) return null;
+                separator = tail.toString();
+            }
+            return absoluteRangeMatches(c.connection, cursor, cursor)
+                    && editContextMatches(c.connection, c.prefix, p.word + separator, c.suffix)
+                    ? separator : null;
+        } catch (RuntimeException ignored) { return null; }
+    }
+
+    private void settleWordChoice(PendingWordChoice p, String separator, int code, SettingsValues sv) {
+        if (p == null || separator == null || !learningAllowed(sv)
+                || p.capture.epoch != mLatinIME.editorGeneration()
+                || p.capture.connection != mLatinIME.getCurrentInputConnection()) return;
+        String next = new String(Character.toChars(code));
+        int end = p.capture.start + p.word.length() + separator.length() + next.length();
+        if (mConnection.getExpectedSelectionStart() != end || mConnection.getExpectedSelectionEnd() != end
+                || !absoluteRangeMatches(p.capture.connection, end, end)
+                || !editContextMatches(p.capture.connection, p.capture.prefix, p.word + separator + next,
+                        p.capture.suffix)) return;
+        performAdditionToUserHistoryDictionary(sv, p.word, p.context, p.languageConfidence, p.autoCapitalized);
+        if (p.swipeSkeleton != null) confirmSwipeCorrection(sv, p.swipeSkeleton, p.word);
+        if (p.touch != null && BrSuggestionBrain.adaptiveTouchAllowed(mLatinIME, sv)) {
+            BrSuggestionBrain.learnAdaptiveTouch(mLatinIME, sv, p.touch.layout, p.touch.counts,
+                    p.touch.x, p.touch.y, p.touch.evidence);
+        }
     }
 
     // Separate recall receipts from ordinary dictionaries, spans and rejection suppression.
@@ -413,13 +493,18 @@ public final class InputLogic {
         } catch(RuntimeException ignored) { return null; }
     }
     private ContextEditCapture captureWordReplacement(String replacement, String separator) {
+        return captureWordReplacement(replacement, separator, false);
+    }
+
+    private ContextEditCapture captureWordReplacement(String replacement, String separator, boolean learning) {
         if (!mWordComposer.isComposingWord() || mWordComposer.isResumed()
-                || mWordComposer.isCursorFrontOrMiddleOfComposingWord() || !mLatinIME.mayUseContextualEditing()) return null;
+                || mWordComposer.isCursorFrontOrMiddleOfComposingWord()
+                || (!learning && !mLatinIME.mayUseContextualEditing())) return null;
         final String typed=mWordComposer.getTypedWord();
         final int caret=mConnection.getExpectedSelectionEnd();
         final android.view.inputmethod.InputConnection ic=mLatinIME.getCurrentInputConnection();
         final long epoch=mLatinIME.editorGeneration();
-        if(typed==null || typed.isEmpty() || typed.equals(replacement) || typed.length()>512 ||
+        if(typed==null || typed.isEmpty() || (!learning && typed.equals(replacement)) || typed.length()>512 ||
                 caret<typed.length() || caret!=mConnection.getExpectedSelectionStart() || ic==null) return null;
         try {
             final CharSequence left=ic.getTextBeforeCursor(typed.length()+EditorEditJournal.CONTEXT,0);
@@ -945,7 +1030,9 @@ public final class InputLogic {
 
     /** Privacy boundaries must not carry an unfinished swipe receipt across modes. */
     public void clearPendingPrivateLearning() {
+        clearPendingWordChoice();
         clearVerifiedEdits();
+        clearPendingWordChoice();
         clearCorrectionRecall();
         clearTransientCorrectionMemory();
         mCurrentSwipeSkeleton = null;
@@ -1077,6 +1164,7 @@ public final class InputLogic {
      * Clean up the input logic after input is finished.
      */
     public void finishInput() {
+        clearPendingWordChoice();
         clearCorrectionRecall();
         invalidateSuggestionRequests();
         clearTransientCorrectionMemory();
@@ -1242,15 +1330,10 @@ public final class InputLogic {
 
         final SuggestedWords suggestedWords = mSuggestedWords;
         final String suggestion = suggestionInfo.mWord;
+        mStagedTouchChoice = null;
         if (!isInlineEmojiSearchAction() && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED))
-            confirmAdaptiveTouch(settingsValues, suggestion);
+            mStagedTouchChoice = takeAdaptiveTouchChoice(settingsValues, suggestion);
         else clearAdaptiveTouchProof();
-        if (mWordComposer.isBatchMode() && mCurrentSwipeSkeleton != null
-                && !suggestion.equalsIgnoreCase(mWordComposer.getTypedWord())) {
-            confirmSwipeCorrection(settingsValues, mCurrentSwipeSkeleton, suggestion);
-        }
-        mCurrentSwipeSkeleton = null;
-        mRejectedSwipeSkeleton = null;
         // If this is a punctuation picked from the suggestion strip, pass it to
         // onCodeInput
         if (suggestion.length() == 1 && suggestedWords.isPunctuationSuggestions()) {
@@ -1502,6 +1585,12 @@ public final class InputLogic {
     public InputTransaction onCodeInput(final SettingsValues settingsValues,
             @NonNull final Event event, final int keyboardShiftMode,
             final String currentKeyboardScript, final LatinIME.UIHandler handler) {
+        final PendingWordChoice pendingChoice = mPendingWordChoice;
+        mPendingWordChoice = null;
+        final int nextCode = event.getCodePoint();
+        final String choiceSeparator = pendingChoice != null && !event.isFunctionalKeyEvent()
+                && Character.isValidCodePoint(nextCode) && Character.isLetterOrDigit(nextCode)
+                ? pendingChoiceSeparator(pendingChoice, settingsValues) : null;
         clearNativeSelectionReceipt();
         if(event.getKeyCode()!=KeyCode.DELETE) cancelContextDeleteBurst();
         if (event.getKeyCode()!=KeyCode.UNDO && event.getKeyCode()!=KeyCode.REDO) clearVerifiedEdits();
@@ -1567,6 +1656,9 @@ public final class InputLogic {
             mEnteredText = null;
         }
         mConnection.endBatchEdit();
+        if (choiceSeparator != null && processedEvent.getCodePoint() == nextCode) {
+            settleWordChoice(pendingChoice, choiceSeparator, nextCode, settingsValues);
+        }
         return inputTransaction;
     }
 
@@ -2999,6 +3091,13 @@ public final class InputLogic {
     private void performAdditionToUserHistoryDictionary(final SettingsValues settingsValues,
             final String suggestion, @NonNull final NgramContext ngramContext,
             final boolean updateLanguageConfidence) {
+        performAdditionToUserHistoryDictionary(settingsValues, suggestion, ngramContext,
+                updateLanguageConfidence, mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps());
+    }
+
+    private void performAdditionToUserHistoryDictionary(final SettingsValues settingsValues,
+            final String suggestion, @NonNull final NgramContext ngramContext,
+            final boolean updateLanguageConfidence, final boolean wasAutoCapitalized) {
         // If correction is not enabled, we don't add words to the user history
         // dictionary.
         // That's to avoid unintended additions in some sensitive fields, or fields that
@@ -3008,7 +3107,6 @@ public final class InputLogic {
         if (!settingsValues.isSuggestionsEnabledPerUserSettings() || TextUtils.isEmpty(suggestion)
                 || !settingsValues.mInputAttributes.mBrContext.getShouldLearnPersonalizedText())
             return;
-        final boolean wasAutoCapitalized = mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
         final String word = helium314.keyboard.latin.common.StringUtilsKt.stripTrailingSeparatorsAndConnectors(
                 suggestion, settingsValues.mSpacingAndPunctuations);
         if (word.isEmpty() || !helium314.keyboard.latin.SmartCorrectionSafety.INSTANCE.permitsAutomaticReplacement(word)
@@ -3049,6 +3147,7 @@ public final class InputLogic {
 
     /** Verified unexpected host text growth is neither recorrection nor local learning. */
     public void onExternalTextUpdate(final int newSelStart, final int newSelEnd) {
+        clearPendingWordChoice();
         clearVerifiedEdits();
         clearCorrectionRecall();
         clearTransientCorrectionMemory();
@@ -4174,17 +4273,21 @@ public final class InputLogic {
      */
     private void commitChosenWord(final SettingsValues settingsValues, final String chosenWord,
             final int commitType, final String separatorString) {
-        if (mRejectedSwipeSkeleton != null) {
-            // The first *typed* word directly after deleting a bad swipe can
-            // confirm the intended target. A later/pasted/swiped word cannot.
-            if (!mWordComposer.isBatchMode() && SystemClock.uptimeMillis() - mRejectedSwipeAt <= 20_000L
-                    && (commitType == LastComposedWord.COMMIT_TYPE_MANUAL_PICK
-                        || chosenWord.equals(mWordComposer.getTypedWord()))) {
-                confirmSwipeCorrection(settingsValues, mRejectedSwipeSkeleton, chosenWord);
-            }
-            mRejectedSwipeSkeleton = null;
+        String learningSkeleton = null;
+        if (mRejectedSwipeSkeleton != null && !mWordComposer.isBatchMode()
+                && SystemClock.uptimeMillis() >= mRejectedSwipeAt
+                && SystemClock.uptimeMillis() - mRejectedSwipeAt <= 20_000L
+                && (commitType == LastComposedWord.COMMIT_TYPE_MANUAL_PICK
+                    || chosenWord.equals(mWordComposer.getTypedWord()))) {
+            learningSkeleton = mRejectedSwipeSkeleton;
+        } else if (mWordComposer.isBatchMode() && commitType == LastComposedWord.COMMIT_TYPE_MANUAL_PICK
+                && !chosenWord.equalsIgnoreCase(mWordComposer.getTypedWord())) {
+            learningSkeleton = mCurrentSwipeSkeleton;
         }
-        if (mWordComposer.isBatchMode()) mCurrentSwipeSkeleton = null;
+        mRejectedSwipeSkeleton = null;
+        mCurrentSwipeSkeleton = null;
+        final TouchChoice touchChoice = mStagedTouchChoice;
+        mStagedTouchChoice = null;
         long startTimeMillis = 0;
         if (DebugFlags.DEBUG_ENABLED) {
             startTimeMillis = SystemClock.elapsedRealtime();
@@ -4217,6 +4320,13 @@ public final class InputLogic {
             Log.d(TAG, "commitChosenWord() : previous-word context collected");
             startTimeMillis = SystemClock.elapsedRealtime();
         }
+        final boolean learnChoice = learningAllowed(settingsValues)
+                && (commitType == LastComposedWord.COMMIT_TYPE_MANUAL_PICK
+                    || chosenWord.equals(mWordComposer.getTypedWord()));
+        final ContextEditCapture learningCapture = learnChoice
+                ? captureWordReplacement(chosenWord, "", true) : null;
+        final boolean wasAutoCapitalizedForLearning =
+                mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
         mConnection.commitText(chosenWordWithSuggestions, 1);
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
@@ -4228,9 +4338,10 @@ public final class InputLogic {
         // confirmed evidence for switching the active language preference.
         final boolean updateLanguageConfidence = LanguageConfidenceEvidencePolicy.shouldUse(
                 commitType, chosenWord, mWordComposer.getTypedWord());
-        // Add the word to the user history dictionary
-        performAdditionToUserHistoryDictionary(settingsValues, chosenWord, ngramContext,
-                updateLanguageConfidence);
+        // Credit only a verified surviving choice after the next forward edit.
+        mPendingWordChoice = learningCapture == null ? null : new PendingWordChoice(
+                learningCapture, chosenWord, learningSkeleton, ngramContext, updateLanguageConfidence,
+                wasAutoCapitalizedForLearning, touchChoice, SystemClock.elapsedRealtime());
         mIgnoreOldContextUntilWordCommit = false;
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;

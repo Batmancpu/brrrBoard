@@ -45,6 +45,10 @@
     {
       "title": "Correction reversal protection",
       "detail": "Keep an exact rejected correction suppressed until its original deadline and preserve unrelated word history during ordinary editing and correction reversal."
+    },
+    {
+      "title": "Verified word choices",
+      "detail": "Require an exact editor readback after a forward edit before crediting word, swipe or touch learning. Show dictionary and swipe learning settings separately."
     }
   ]
 }

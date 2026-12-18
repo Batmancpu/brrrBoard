@@ -65,20 +65,19 @@ fun BrainDashboardScreen(
 ) {
     val context = LocalContext.current
     if (!showDetailedStats) {
-        val enabled = context.prefs().getBoolean(
-            Settings.PREF_LEARN_SWIPE_CORRECTIONS, Defaults.PREF_LEARN_SWIPE_CORRECTIONS
-        ) && context.prefs().getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true)
+        val personalLearning = context.prefs().getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS)
+        val swipeLearning = context.prefs().getBoolean(Settings.PREF_LEARN_SWIPE_CORRECTIONS, Defaults.PREF_LEARN_SWIPE_CORRECTIONS)
         SearchSettingsScreen(onClickBack = onClickBack, title = "BR Brain", settings = emptyList()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Local intelligence", style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold)
-                        Text(if (enabled) "Learning is enabled in eligible text fields."
-                            else "Personal learning is paused by your settings.",
+                        Text("Personal dictionary learning: " + if (personalLearning) "On" else "Off",
                             style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                Text("Swipe corrections: " + if (!personalLearning) "Paused" else if (swipeLearning) "On" else "Off", style = MaterialTheme.typography.bodySmall)
                 var adaptive by remember { mutableStateOf(context.prefs().getBoolean(Settings.PREF_ADAPTIVE_TOUCH, true)) }
                 var eraseAdaptive by remember { mutableStateOf(false) }
                 Card {
@@ -158,9 +157,8 @@ fun BrainDashboardScreen(
     var contextLmEnabled by remember {
         mutableStateOf(BrContextLmExperiment.isEnabled(context))
     }
-    val enabled = context.prefs().getBoolean(
-        Settings.PREF_LEARN_SWIPE_CORRECTIONS, Defaults.PREF_LEARN_SWIPE_CORRECTIONS
-    ) && context.prefs().getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, true)
+    val personalLearning = context.prefs().getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS)
+    val swipeLearning = context.prefs().getBoolean(Settings.PREF_LEARN_SWIPE_CORRECTIONS, Defaults.PREF_LEARN_SWIPE_CORRECTIONS)
 
     SearchSettingsScreen(onClickBack = onClickBack,
         title = "BR Brain", settings = emptyList()) {
@@ -177,10 +175,10 @@ fun BrainDashboardScreen(
                 BrainGoldShimmer()
                 Text("Local intelligence", style = MaterialTheme.typography.titleLarge,
                     color = palette.onSurface, fontWeight = FontWeight.SemiBold)
-                Text(if (enabled) "Learning ON in eligible text fields"
-                     else "Learning paused by your settings",
+                Text("Personal dictionary learning: " + if (personalLearning) "On" else "Off",
                     color = palette.onSurface,
                     style = MaterialTheme.typography.titleMedium)
+                Text("Swipe corrections: " + if (!personalLearning) "Paused" else if (swipeLearning) "On" else "Off", style = MaterialTheme.typography.bodySmall)
                 Text("Incognito, protected and no-personalized-learning fields are excluded.",
                     color = palette.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
