@@ -951,6 +951,19 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
+        // Android may coalesce an outward delete drag and its return into one MOVE.
+        // Consume the historical path so release cannot turn that drag into a tap.
+        if (mKeySwipeAllowed && mSwipeOriginCode == KeyCode.DELETE && mCurrentKey != null
+                && mCurrentKey.getCode() == KeyCode.DELETE && me != null) {
+            final int pointerIndex = me.findPointerIndex(mPointerId);
+            if (pointerIndex >= 0) {
+                for (int h = 0; h < me.getHistorySize(); h++) {
+                    onKeySwipe(KeyCode.DELETE, (int) me.getHistoricalX(pointerIndex, h),
+                            (int) me.getHistoricalY(pointerIndex, h), me.getHistoricalEventTime(h));
+                }
+            }
+        }
+
         if (mModifierGesture == null && mIsDetectingGesture && sGestureEnabler.shouldHandleGesture() && me != null) {
             // Add historical points to gesture path.
             final int pointerIndex = me.findPointerIndex(mPointerId);

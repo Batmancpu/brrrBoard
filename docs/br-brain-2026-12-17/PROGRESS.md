@@ -41,3 +41,7 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 verification repair
 
 [Run 50248710987](https://github.com/Batmancpu/brrrBoard/actions/runs/50248710987) on 545380bbf6154a25d998861ffd01970cd8d993be passed builds and emulator, but both unit variants failed five assertions expecting immediate history updates for structured input or a pasted phrase. Update those assertions to require no unverified learning and retain exact text checks. Add canonical 60-family policy fixture coverage. Publication remains held. Replacement CI pending.
+
+### B1 emulator repair and policy coverage
+
+[Run 50251217593](https://github.com/Batmancpu/brrrBoard/actions/runs/50251217593) passed both builds and unit variants, but the emulator protected Backspace drag test observed an edit after Android coalesced MOVE events. Process historical delete movement to preserve drag ownership. Add independent capability policy tests and a synthetic Android editor suite; link the public Brain page to Privacy. New exact-source verification pending. Publication remains held.

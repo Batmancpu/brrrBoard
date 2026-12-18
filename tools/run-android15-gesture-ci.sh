@@ -31,8 +31,10 @@ python3 tools/wait_for_gesture_ui.py
 adb shell dumpsys webviewupdate > "$out/emulator-webview.txt"
 
 gestures=0
+brain=0
 performance=0
 bash tools/run-gesture-emulator.sh || gestures=$?
+bash tools/run-brain-emulator.sh || brain=$?
 bash tools/run-gesture-performance-pair.sh || performance=$?
-printf 'gesture status=%s; performance status=%s\n' "$gestures" "$performance"
-test "$gestures" = 0 && test "$performance" = 0
+printf 'gesture status=%s; brain status=%s; performance status=%s\n' "$gestures" "$brain" "$performance"
+test "$gestures" = 0 && test "$brain" = 0 && test "$performance" = 0

@@ -57,6 +57,17 @@ public final class BrSuggestionBrain {
         return true;
     }
 
+    /** Resolve optional capabilities once on the IME owner thread. */
+    public static BrainDecisionPolicy.Rights rights(@Nullable LatinIME ime, @Nullable SettingsValues values) {
+        if (ime == null || values == null || values.mInputAttributes == null) {
+            return BrainDecisionPolicy.evaluate(false, false, false, false, false, false, true);
+        }
+        return BrainDecisionPolicy.evaluate(values.isSuggestionsEnabledPerUserSettings(),
+                isEligible(ime, ime.getCurrentInputEditorInfo(), values),
+                ime.mayUseTransientCorrectionMemory(values), values.mUsePersonalizedDicts,
+                values.mAutoCorrectEnabled, values.mSuggestEmojis, values.isApplicationSpecifiedCompletionsOn());
+    }
+
     /** Pure editor policy, kept testable without constructing the IME service. */
     public static boolean isPrivacyEligible(@Nullable final EditorInfo editor,
             final boolean incognito, final boolean noLearning,

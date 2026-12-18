@@ -62,6 +62,7 @@ fun BrainDashboardScreen(
     onOpenCorrection: () -> Unit,
     showDetailedStats: Boolean = false,
     onOpenDetails: (() -> Unit)? = null,
+    onOpenPrivacy: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     if (!showDetailedStats) {
@@ -109,6 +110,11 @@ fun BrainDashboardScreen(
                 Text("Templates and replacements are under Tools. Editing gestures are under Interactions.", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onOpenCorrection, modifier = Modifier.fillMaxWidth()) {
                     Text("Correction & suggestion controls")
+                }
+                if (onOpenPrivacy != null) {
+                    OutlinedButton(onClick = onOpenPrivacy, modifier = Modifier.fillMaxWidth()) {
+                        Text("Privacy controls")
+                    }
                 }
                 // A verified foreground session can use the ordinary dashboard.
                 // Locked users see neither an unlock prompt nor a protected link.

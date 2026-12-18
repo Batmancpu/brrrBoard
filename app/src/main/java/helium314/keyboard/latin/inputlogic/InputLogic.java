@@ -264,10 +264,8 @@ public final class InputLogic {
     }
 
     private boolean learningAllowed(SettingsValues sv) {
-        return sv != null && Settings.getValues() == sv && sv.mUsePersonalizedDicts
-                && sv.isSuggestionsEnabledPerUserSettings()
-                && BrSuggestionBrain.isEligible(mLatinIME, mLatinIME.getCurrentInputEditorInfo(), sv)
-                && mLatinIME.mayUseTransientCorrectionMemory(sv)
+        return sv != null && Settings.getValues() == sv
+                && BrSuggestionBrain.rights(mLatinIME, sv).personalize
                 && !mConnection.hasSlowInputConnection();
     }
 

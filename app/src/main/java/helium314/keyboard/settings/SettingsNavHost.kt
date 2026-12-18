@@ -259,6 +259,7 @@ fun SettingsNavHost(
             BrainDashboardScreen(
                 onClickBack = ::goBack,
                 onOpenCorrection = { navController.navigate(SettingsDestination.Correction) },
+                onOpenPrivacy = { navController.navigate(SettingsDestination.Privacy) { launchSingleTop = true } },
                 onOpenDetails = if (currentAuthorization) {
                     { navController.navigate(SettingsDestination.ProtectedBrain) }
                 } else null,
