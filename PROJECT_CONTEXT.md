@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain releases verified
+
+B1–B6 and follow-ups published through [v1.0.532](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.532). Both signed APKs passed [run 50301979272](https://github.com/Batmancpu/brrrBoard/actions/runs/50301979272). The [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) records exact sources, checksums, remaining physical and benchmark limitations, and device acceptance steps.
+
 ## 2026-12-18 — BR Brain final delivery follow-up
 
 [v1.0.531](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.531) includes exact-range swipe recovery. A follow-up adds verified Undo and a settled dictation prediction refresh. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md).

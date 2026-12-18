@@ -129,3 +129,23 @@ B3 follow-up captures up to three verified eligible swipe alternatives in the ex
 [Run 50299017879](https://github.com/Batmancpu/brrrBoard/actions/runs/50299017879) passed all jobs for e726393c5d18c294b9321cdaca27b9da26f60cd1, including both published APK checks. [v1.0.531](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.531) is stable. ARM64 85,496,941 bytes, SHA-256 b214fd55fdaa41d2b773f9349acccbd0bed3ad9a58a0181aa33195672f565d80; universal 106,016,484 bytes, SHA-256 e487968de73e267157128ee02e9d4dd33ed3f8d11c55e185cde213095e69e8a9. Original signer and package verified.
 
 Final follow-up adds a verified Undo journal entry for delayed swipe replacement and requests current predictions after a complete settled board dictation. Partial and detached results do not trigger this request. CI and publication pending. Physical host and accessibility acceptance remain unmeasured.
+
+### Final delivery published
+
+[Run 50301979272](https://github.com/Batmancpu/brrrBoard/actions/runs/50301979272) passed preflight, both build and unit variants, Android 15 emulator, and both published APK checks for e392b10b4a2a1c6c027793893fc941a3129a83ac. [v1.0.532](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.532) is stable and is the latest Obtainium release. ARM64 85,496,941 bytes, SHA-256 655ed025a6902f7f86025c020729bdefe30c0b11b95d793b1a54898d974780a7; universal 106,016,484 bytes, SHA-256 9118df1bf1c45278fb15d90e0f66cd48a19bebca31b05b7366dc0269ecbb7e43. Both published assets passed original signer and package verification.
+
+| Batch | Signed release | Exact source | CI |
+| --- | --- | --- | --- |
+| B1 | [v1.0.520](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.520) | 20404f4e1ddac8110d147ec8ecde315833b83b7f | [50267237443](https://github.com/Batmancpu/brrrBoard/actions/runs/50267237443) |
+| B2 | [v1.0.521](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.521) | f84d23027b49aae7e3fb98ca528916c5b7f45197 | [50270770838](https://github.com/Batmancpu/brrrBoard/actions/runs/50270770838) |
+| B3 | [v1.0.522](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.522) | 8169d2625840221614631e15f6e7068de6b7d4e6 | [50274020785](https://github.com/Batmancpu/brrrBoard/actions/runs/50274020785) |
+| B4 | [v1.0.523](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.523) | 8aa5d89c04b4e9c4393775ed7d46f5661d596a1b | [50277766045](https://github.com/Batmancpu/brrrBoard/actions/runs/50277766045) |
+| B5 | [v1.0.528](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.528) | 8d6ab1fe46989ef9a783661249d92cd95747ec16 | [50289289461](https://github.com/Batmancpu/brrrBoard/actions/runs/50289289461) |
+| B6 | [v1.0.529](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.529) | 7493232d1f30dbdf391006f2ba470dcfe2d6c1b8 | [50292321910](https://github.com/Batmancpu/brrrBoard/actions/runs/50292321910) |
+| B4 follow-up | [v1.0.530](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.530) | 141786e9e8d2eedd52ac1e61eac9909a07ff6fbf | [50295725356](https://github.com/Batmancpu/brrrBoard/actions/runs/50295725356) |
+| B3 follow-up | [v1.0.531](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.531) | e726393c5d18c294b9321cdaca27b9da26f60cd1 | [50299017879](https://github.com/Batmancpu/brrrBoard/actions/runs/50299017879) |
+| Final follow-up | [v1.0.532](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.532) | e392b10b4a2a1c6c027793893fc941a3129a83ac | [50301979272](https://github.com/Batmancpu/brrrBoard/actions/runs/50301979272) |
+
+All listed releases passed their exact-source publication gates. These are CI results. Physical-device acceptance, TalkBack behavior, acoustic WER and a paired imported-engine comparison remain unmeasured. No proprietary engine was bundled or automatically selected. Remaining engineering evidence gaps include a paired native-history versus learned-choice evaluation, full first-loss swipe benchmarks, and pressure/endpoint acoustic evaluation. The mixed-language path uses reviewed routing and existing native history, with no new free-form word store. Do not infer measured accuracy gains from passing CI.
+
+Next action · On the owner device verify fresh and upgraded profiles, repeated swipe and emoji activation, TalkBack and large fonts, long dictation under pressure, and privacy/clear behavior. Record only non-sensitive outcomes. No CI run is active for this release.
