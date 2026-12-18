@@ -262,7 +262,7 @@ fun BrainDashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("What powers your suggestions", fontWeight = FontWeight.SemiBold,
                         color = palette.onTertiaryContainer)
-                    Text("Typing and next word use the native dictionaries, native word history and the optional offline context model. Completed swipe can reorder manual alternatives. The separate neural experiment is available below.",
+                    Text("Typing and next word use native dictionaries and word history. Offline context can offer manual suggestions for reviewed Roman Hindi phrases on English layouts. Completed swipes can reorder manual alternatives. Automatic correction keeps its existing safety rules.",
                         color = palette.onTertiaryContainer, style = MaterialTheme.typography.bodySmall)
                     Text("How BR Brain learns: deliberate word/swipe corrections and Emoji selections in eligible fields. It never uses protected fields, clipboard or voice transcripts as training input.",
                         color = palette.onTertiaryContainer, style = MaterialTheme.typography.bodySmall)

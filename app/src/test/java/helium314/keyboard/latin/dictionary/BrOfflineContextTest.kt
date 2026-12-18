@@ -30,6 +30,25 @@ class BrOfflineContextTest {
         assertTrue(model.lookup(listOf("kal", "milte"), false).isEmpty())
     }
 
+    @Test
+    fun reviewedMixedPhrasesRouteWithoutSwitchingEnglishControls() {
+        val model = model(
+            "en\tis it\ttrue\t150",
+            "en\tmain issue\tresolved\t150",
+            "en\tcall\tback\t150",
+            "mix\tck\tunused\t1",
+            "mix\tkal call\tkarna\t255",
+            "mix\tkya baat\thai\t255",
+            "mix\tis it\tpossible\t135",
+        )
+        assertEquals("karna", model.select(listOf("kal", "call"), Locale.US).first().surface)
+        assertEquals("hai", model.select(listOf("well", "kya", "baat"), Locale.US).first().surface)
+        assertEquals("true", model.select(listOf("is", "it"), Locale.US).first().surface)
+        assertEquals("resolved", model.select(listOf("main", "issue"), Locale.US).first().surface)
+        assertEquals("back", model.select(listOf("Kalki".lowercase(Locale.ROOT), "call"), Locale.US).first().surface)
+        assertEquals("possible", model.select(listOf("is", "it"), Locale.forLanguageTag("hi-Latn")).first().surface)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun malformedRowsCannotProduceAPartialModel() {
         model(
@@ -101,6 +120,35 @@ class BrOfflineContextTest {
             activeModel = model,
         )
         assertEquals(listOf("water", "brew", "brow"), output.map { it.mWord })
+    }
+
+    @Test
+    fun nativeHistoryAndExplicitChoicesKeepTheirPositions() {
+        val model = model("en\tcold\tbrew\t255", "mix\tmilte\thain\t255")
+        val native = arrayListOf(
+            word("cold", SuggestedWordInfo.KIND_TYPED, Dictionary.TYPE_USER_TYPED),
+            word("brow", SuggestedWordInfo.KIND_COMPLETION, Dictionary.TYPE_USER_HISTORY),
+            word("brew", SuggestedWordInfo.KIND_SHORTCUT, Dictionary.TYPE_USER_SHORTCUT),
+        )
+        val output = BrOfflineContext.rank(
+            native, NgramContext(NgramContext.WordInfo("cold")), Locale.US, "br",
+            prediction = false, swipe = false, pinnedCount = 1,
+            isCurrent = { true }, allowNewPrediction = { true }, activeModel = model,
+        )
+        assertEquals(native, output)
+        assertEquals(listOf("cold", "brow", "brew"), output.map { it.mWord })
+    }
+
+    @Test
+    fun staleOrUnsupportedContextLeavesNativeChoicesUntouched() {
+        val model = model("en\tcall\tback\t255", "mix\tkal call\tkarna\t255")
+        val native = arrayListOf(word("back", SuggestedWordInfo.KIND_PREDICTION, Dictionary.TYPE_MAIN))
+        val context = NgramContext(NgramContext.WordInfo("call"))
+        for (locale in listOf(Locale.US, Locale.FRANCE)) {
+            val output = BrOfflineContext.rank(native, context, locale, "", true, false, 0,
+                isCurrent = { locale == Locale.FRANCE }, allowNewPrediction = { true }, activeModel = model)
+            assertEquals(native, output)
+        }
     }
 
     private fun word(word: String, kind: Int, source: String) = SuggestedWordInfo(

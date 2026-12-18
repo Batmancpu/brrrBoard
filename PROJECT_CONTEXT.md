@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B2 candidate
+
+B1 shipped in [v1.0.520](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.520) from 20404f4e1ddac8110d147ec8ecde315833b83b7f. Both published APK verification steps passed in [run 50267237443](https://github.com/Batmancpu/brrrBoard/actions/runs/50267237443). B2 adds conservative routing for reviewed Roman Hindi phrases and preserves native fallback and explicit choices. Exact-source verification is pending. See the [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md).
+
 ## 2026-12-18 — BR Brain B1 candidate
 
 Owner GO received. [Execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) records the in-progress correction rejection and history repair. Initial candidate passed gated CI; follow-up adds verified learning and separate settings status. Publication held pending complete B1 verification. No signed release claimed.

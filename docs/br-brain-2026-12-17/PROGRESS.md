@@ -65,3 +65,9 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 repaired candidate verified
 
 [Run 50264123000](https://github.com/Batmancpu/brrrBoard/actions/runs/50264123000) passed both builds, both unit variants and Android 15 checks at b9747266e62e0db884b540984fcc94a29f3f452d. Publication was held. Remove the temporary work-owned hold for the signed run; release verification remains pending.
+
+### B1 published · B2 candidate
+
+B1 source [20404f4](https://github.com/Batmancpu/brrrBoard/commit/20404f4e1ddac8110d147ec8ecde315833b83b7f) passed [run 50267237443](https://github.com/Batmancpu/brrrBoard/actions/runs/50267237443), including both published APK verification steps. [v1.0.520](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.520) is stable and contains ARM64 and universal assets. CI verified the original certificate and package. ARM64 SHA-256 750f3f59e466b5307922020a023fbb03d792d0fb2f7282bf77eb314eb6addf4a; universal bac17b2cdecca1ff314c301b9158f486798c0dfd4b42de406c3ea903623103a9. Physical-device acceptance has not been observed.
+
+B2 candidate routes reviewed whole-token mixed phrases with English fallback, preserves existing user and shortcut candidates, and updates settings explanation. Added focused routing and protected-choice tests. Exact-source CI and signed publication pending.

@@ -1,58 +1,14 @@
 {
   "schema": 1,
-  "summary": "Correction reversal and input reliability",
+  "summary": "Mixed-language suggestions and stable word choices",
   "changes": [
     {
-      "title": "Functional key gestures",
-      "detail": "Track Shift, 123 and ABC gestures by immutable origin and real pointer release, cancel on Space without text, retain stationary numpad access, suppress modifier connecting trails while retaining other gesture presentation."
+      "title": "Reviewed Roman Hindi phrases",
+      "detail": "Offer eligible manual completions for specific Roman Hindi phrases on English layouts while retaining English fallback and existing automatic correction rules."
     },
     {
-      "title": "Progressive word deletion and restoration",
-      "detail": "Use an editor-local bounded, verified delete-and-restore transaction on eligible Android editors, preserving exact segments and rejecting ambiguous or protected hosts."
-    },
-    {
-      "title": "Punctuation and interaction stability",
-      "detail": "Conservatively distinguish prose punctuation from structured tokens, own popup cancellation by pointer, bound fading previews, rate-limit gesture feedback, and offer opt-in bounded adaptive hold timing without changing explicit delays."
-    },
-    {
-      "title": "Verification safeguards",
-      "detail": "Require exact-source Android 15 gesture and model tests, matched performance checks, native and packaging verification before signing."
-    },
-    {
-      "title": "Gesture verification corrections",
-      "detail": "Recovered Java separator scope, preserved spacing after balanced prose quotes, kept ambiguous dots and structured punctuation literal, and registered the installed test IME before exercising actual Android gestures."
-    },
-    {
-      "title": "Stable Unicode deletion reversals",
-      "detail": "Keep an exact verified recovery session when Android adds its transient spell-check marker after restoration; real or unknown styling still fails closed."
-    },
-    {
-      "title": "Reliable emulator readiness checks",
-      "detail": "Verify the Android launcher is responsive before installation and allow one isolated pre-test reboot on an unrelated startup failure; app crashes and all test failures remain blocking. Run the Android 15 synthetic IME suite on the AOSP image to avoid the Google image’s unrelated startup crashes, while retaining the real WebView test. Launch the test emulator directly so no key is injected before Home gets focus."
-    },
-    {
-      "title": "Swipe typing and Backspace reliability",
-      "detail": "Prevent a native crash when a dictionary has no gesture decoder. Keep offline swipe decoding available and discard excess Backspace movement so reversing direction restores text immediately."
-    },
-    {
-      "title": "Interrupted gestures",
-      "detail": "Release modifier ownership, delete recovery and adaptive hold state at editor boundaries. Cancel a Space or Backspace drag if its key disappears during a layout change."
-    },
-    {
-      "title": "Offline swipe fallback",
-      "detail": "Check the main dictionary as well as eligible add-on dictionaries when the swipe decoder is starting. Verify the packaged offline model bytes before Android gesture tests."
-    },
-    {
-      "title": "Correction reversal protection",
-      "detail": "Keep an exact rejected correction suppressed until its original deadline and preserve unrelated word history during ordinary editing and correction reversal."
-    },
-    {
-      "title": "Verified word choices",
-      "detail": "Require an exact editor readback after a forward edit before crediting word, swipe or touch learning. Show dictionary and swipe learning settings separately."
-    },
-    {
-      "title": "Delete gesture continuity",
-      "detail": "Preserve the outward and return movement in coalesced Android touch events so a protected delete drag cannot become a tap."
+      "title": "Protected suggestion order",
+      "detail": "Keep explicit choices and native word history in place when applying offline context to manual alternatives."
     }
   ]
 }

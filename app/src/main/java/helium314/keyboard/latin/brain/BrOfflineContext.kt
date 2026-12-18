@@ -43,6 +43,29 @@ internal object BrOfflineContext {
             }
             return emptyList()
         }
+
+        fun mixedPhrase(context: List<String>): List<Choice> {
+            for (start in context.indices) {
+                val key = context.subList(start, context.size).joinToString(" ")
+                if (key in BrOfflineContext.reviewedMixedPhrases) {
+                    val choices = mixed[key]
+                    if (choices != null) return choices
+                }
+            }
+            return emptyList()
+        }
+
+        fun select(context: List<String>, locale: Locale): List<Choice> {
+            if (locale.language == "hi" && locale.script == "Latn") return lookup(context, true)
+            if (locale.language != "en" || context.isEmpty()) return lookup(context, false)
+            val phrase = mixedPhrase(context)
+            if (phrase.isNotEmpty()) return phrase
+            if (context.last() in BrOfflineContext.romanMarkers) {
+                val mixedChoices = mixed[context.last()]
+                if (!mixedChoices.isNullOrEmpty()) return mixedChoices
+            }
+            return lookup(context, false)
+        }
     }
 
     fun warm(context: Context) {
@@ -149,9 +172,7 @@ internal object BrOfflineContext {
             fun cancelled(): Boolean = !isCurrent() || System.nanoTime() - started >= DEADLINE_NS
             if (typed.length > 48 || cancelled()) return native
             val previous = tokens(context)
-            val mixed = locale.language == "hi" && locale.script == "Latn" ||
-                locale.language == "en" && previous.any { it in romanMarkers }
-            val choices = active.lookup(previous, mixed)
+            val choices = active.select(previous, locale)
             if (choices.isEmpty() || cancelled()) return native
             val result = ArrayList(native)
             if (prediction) {
@@ -238,6 +259,12 @@ internal object BrOfflineContext {
         return if (regional == "i" || regional.startsWith("i'") || start)
             regional.replaceFirstChar { it.uppercaseChar() } else regional
     }
+
+    // Reviewed complete phrases disambiguate tokens such as kal, kya, main and is.
+    // English collisions remain on the English lane.
+    private val reviewedMixedPhrases = setOf(
+        "kal call", "kya baat", "aaj meeting", "kal milte", "kal subah milte",
+    )
 
     private val romanMarkers = setOf(
         "aaj", "abhi", "accha", "achha", "bahut", "bhai", "chahiye", "chalo", "haan", "hain",
