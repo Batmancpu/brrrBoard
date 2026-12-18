@@ -49,3 +49,7 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 gate repair
 
 [Run 50253749577](https://github.com/Batmancpu/brrrBoard/actions/runs/50253749577) passed both builds and the emulator, including 3 synthetic Brain editor tests. Both verify jobs failed the pre-existing static shell contract because the final expression changed. Restore that expression, check the additional Brain result separately, and add explicit verified acceptance of only the matching rejected pair. Exact-source verification pending.
+
+### B1 device test input repair
+
+[Run 50256514280](https://github.com/Batmancpu/brrrBoard/actions/runs/50256514280) passed builds and unit tests. Emulator failed a rapid tap assertion and a paired baseline layout/readback timeout. Stabilize keyboard layout before touch coordinate capture and dispatch rapid gestures without waiting on editor IPC between touches. This changes the test harness, retaining the assertions and timing measurements. Exact-source verification remains pending. Publication remains held.

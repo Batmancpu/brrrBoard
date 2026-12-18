@@ -87,7 +87,10 @@ public final class GestureDeviceTest {
                 else keyboard.set(null);
             });
             hostReady = isPassword ? "Synthetic edits: 0".equals(hostState()) : synthetic.equals(hostText());
-            if (keyboard.get() != null && hostReady) return;
+            if (keyboard.get() != null && hostReady) {
+                awaitStableKeyboardLayout();
+                return;
+            }
             if (hostReady && !tappedForKeyboard && i > 3) {
                 boolean browser = "browser".equals(fixtureMode);
                 Point hit = fixtureEditorTap(browser);
@@ -109,6 +112,33 @@ public final class GestureDeviceTest {
         }
         fail("Fixture after successful launch: editorReady=" + hostReady + ", keyboardReady="
                 + (keyboard.get() != null));
+    }
+
+    // The IME can be shown while its window is still moving. Resolve touch coordinates
+    // only after the real view geometry has settled, before any timed measurement.
+    private void awaitStableKeyboardLayout() {
+        final int[] previous = new int[5];
+        int stable = 0;
+        for (int i = 0; i < 40; i++) {
+            final int[] current = new int[5];
+            instrumentation.runOnMainSync(() -> {
+                MainKeyboardView view = KeyboardSwitcher.getInstance().getMainKeyboardView();
+                if (view == null || !view.isShown() || !view.isAttachedToWindow()
+                        || view.isLayoutRequested() || view.getKeyboard() == null) return;
+                int[] location = new int[2];
+                view.getLocationOnScreen(location);
+                current[0] = location[0]; current[1] = location[1];
+                current[2] = view.getWidth(); current[3] = view.getHeight();
+                current[4] = System.identityHashCode(view.getKeyboard());
+                keyboard.set(view);
+            });
+            if (current[2] > 0 && current[3] > 0 && java.util.Arrays.equals(previous, current)) {
+                if (++stable >= 3) return;
+            } else stable = 0;
+            System.arraycopy(current, 0, previous, 0, current.length);
+            SystemClock.sleep(100);
+        }
+        fail("Keyboard geometry did not stabilize");
     }
 
     private Point fixtureEditorTap(boolean browser) {
@@ -651,13 +681,13 @@ public final class GestureDeviceTest {
         final long beforeGlide = gestureCounter("gestures_started");
         final long beforeTrail = gestureCounter("trail_dispatches");
         Point a = key('a');
-        // Queue each complete tap without an accessibility or screenshot round trip between
-        // DOWN and UP. Android still dispatches actual MotionEvents to the keyboard window.
+        // Wait for Android to dispatch each event without querying the editor between DOWN and UP.
+        // This keeps separate rapid taps from being dropped by an overloaded emulator.
         for (int i = 0; i < 6; i++) {
             final long start = SystemClock.uptimeMillis();
-            enqueueTouch(MotionEvent.ACTION_DOWN, start, a);
+            injectImmediate(MotionEvent.ACTION_DOWN, start, start, a);
             SystemClock.sleep(22);
-            enqueueTouch(MotionEvent.ACTION_UP, start, a);
+            injectImmediate(MotionEvent.ACTION_UP, start, SystemClock.uptimeMillis(), a);
             SystemClock.sleep(30);
         }
         assertHost("alphaaaaaaa");
@@ -673,9 +703,9 @@ public final class GestureDeviceTest {
             final long start = SystemClock.uptimeMillis();
             // Alphabet Shift does not move the letter hitboxes. Resolve the location from
             // the rendered base layout and deliver a physical UP without a blocking query.
-            enqueueTouch(MotionEvent.ACTION_DOWN, start, shift);
+            injectImmediate(MotionEvent.ACTION_DOWN, start, start, shift);
             SystemClock.sleep(44);
-            enqueueTouch(MotionEvent.ACTION_UP, start, a);
+            injectImmediate(MotionEvent.ACTION_UP, start, SystemClock.uptimeMillis(), a);
             assertHost("alphaaaaaaaA");
             assertEquals(original, layer());
         } finally {
