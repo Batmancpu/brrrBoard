@@ -3945,7 +3945,9 @@ public class LatinIME extends InputMethodService implements
         return mSuggestionStripView.contextualEmojiCandidates(editorInfo);
     }
 
-    private void setSuggestedWords(final SuggestedWords suggestedWords) {
+    private void setSuggestedWords(final SuggestedWords incomingWords) {
+        final SuggestedWords suggestedWords = mInputLogic.applyCorrectionRejection(
+                incomingWords, mSettings.getCurrent());
         if (suppressWordSuggestions() && !suggestedWords.isEmpty()
                 && !suggestedWords.isPunctuationSuggestions()
                 && suggestedWords.mInputStyle != SuggestedWords.INPUT_STYLE_APPLICATION_SPECIFIED) return;

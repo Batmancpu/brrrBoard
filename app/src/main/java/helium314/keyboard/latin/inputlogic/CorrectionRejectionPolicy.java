@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 
 /**
- * Bounded, one-use in-memory suppression of explicitly rejected autocorrections.
+ * Bounded, deadline-scoped in-memory suppression of explicitly rejected autocorrections.
  * It never persists words, logs their contents, or changes dictionary scores.
  */
 final class CorrectionRejectionPolicy {
@@ -58,7 +58,7 @@ final class CorrectionRejectionPolicy {
     }
 
     /** Keeps unrelated pairs until their original expiry or a genuine editor boundary. */
-    boolean consumeIfMatches(String typed, String replacement, Object currentEditor,
+    boolean matches(String typed, String replacement, Object currentEditor,
             Object currentConnection, long now) {
         expire(now);
         if (receipts.isEmpty()) return false;
@@ -70,7 +70,6 @@ final class CorrectionRejectionPolicy {
         for (Iterator<Receipt> iterator = receipts.iterator(); iterator.hasNext();) {
             final Receipt receipt = iterator.next();
             if (receipt.original.equals(typed) && receipt.corrected.equals(replacement)) {
-                iterator.remove();
                 return true;
             }
         }

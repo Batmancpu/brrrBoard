@@ -8,7 +8,7 @@ Source and signed baseline at planning · [e891ddd](https://github.com/Batmancpu
 
 | Batch | State | Product SHA, run and attempt | Stable tag and variant evidence | Next action |
 |---|---|---|---|---|
-| [B1](B1.md) | Pending | — | — | Reproduce rejection and history effects |
+| [B1](B1.md) | Candidate | CI pending | Unpublished | Verify rejection and history changes; finish verified learning and remaining B1 gates |
 | [B2](B2.md) | Pending | — | — | Trace language routing and visible positions |
 | [B3](B3.md) | Pending | — | — | Verify bundled first swipe and actual contribution |
 | [B4](B4.md) | Pending | — | — | Test intent, left layout and sequence actions |
@@ -27,3 +27,9 @@ Replace each row as evidence arrives. Use Pending, Candidate, Repairing, Publish
 - Exact next action, outstanding failure, next source to inspect and whether a run is active.
 
 Reconcile the ledger against actual GitHub source and release evidence after interruption. Carry forward only unfinished work. Keep the corresponding project context record concise and link here instead of duplicating long logs.
+
+## B1 candidate checkpoint
+
+Base main 74e87bf0c1393aae3bf02207c6f27c6d67b27d5e. Changes make exact rejection matching non-consuming, retain unrelated receipts on verified reversal, mask automatic correction in the displayed snapshot, and preserve history during ordinary deletion/reversal. Updated focused policy and handler tests. Publication is held while B1 remains incomplete. No tests have been run locally because the executor failed to provision.
+
+Next: inspect exact-source CI, repair failures, implement remaining B1 verified-learning, privacy and device fixtures, then remove only this work's hold after review and verify signed publication. B2–B6 remain pending.

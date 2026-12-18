@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Gesture refinement and input reliability",
+  "summary": "Correction reversal and input reliability",
   "changes": [
     {
       "title": "Functional key gestures",
@@ -41,6 +41,10 @@
     {
       "title": "Offline swipe fallback",
       "detail": "Check the main dictionary as well as eligible add-on dictionaries when the swipe decoder is starting. Verify the packaged offline model bytes before Android gesture tests."
+    },
+    {
+      "title": "Correction reversal protection",
+      "detail": "Keep an exact rejected correction suppressed until its original deadline and preserve unrelated word history during ordinary editing and correction reversal."
     }
   ]
 }

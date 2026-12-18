@@ -79,6 +79,15 @@ public class SuggestedWords {
     @Nullable
     public final ArrayList<SuggestedWordInfo> mRawSuggestions;
 
+    /** Preserve candidate identities and manual choices while disabling automatic replacement. */
+    public SuggestedWords withoutAutoCorrection() {
+        if (!mWillAutoCorrect) return this;
+        return new SuggestedWords(mSuggestedWordInfoList, mRawSuggestions, mTypedWordInfo,
+                mTypedWordValid, false, mIsObsoleteSuggestions, mInputStyle, mSequenceNumber,
+                mRankedEmojiCandidates, mEmojiSuggestionEditor, mStripEmojiCandidates,
+                mEmojiStripEvaluated);
+    }
+
     public SuggestedWords(@NonNull final ArrayList<SuggestedWordInfo> suggestedWordInfoList,
             @Nullable final ArrayList<SuggestedWordInfo> rawSuggestions,
             @Nullable final SuggestedWordInfo typedWordInfo,

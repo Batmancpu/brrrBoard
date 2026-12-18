@@ -605,13 +605,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     }
 
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext, timeStampInSeconds: Long, eventType: Int) = withDictionaryWriteLock {
-        // TODO: Decide whether or not to remove the word on EVENT_BACKSPACE.
-        if (eventType != Constants.EVENT_BACKSPACE) {
-            currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
-        }
-
-        // Update the spelling cache after unlearning. Words that are removed from user history
-        // and appear in no other language model are not considered valid.
+        // Ordinary editing and reversal do not establish that a word is invalid.
+        // Explicit Forget uses removeWord, which owns intentional dictionary removal.
+        if (eventType == Constants.EVENT_BACKSPACE || eventType == Constants.EVENT_REJECTION
+            || eventType == Constants.EVENT_REVERT) return@withDictionaryWriteLock
+        currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
         putWordIntoValidSpellingWordCache("unlearnFromUserHistory", word.lowercase(Locale.getDefault()))
     }
 

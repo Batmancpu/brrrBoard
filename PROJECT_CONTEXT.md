@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B1 candidate
+
+Owner GO received. [Execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) records the in-progress correction rejection and history repair. Publication held pending complete B1 verification. No signed release claimed.
+
 ## 2026-12-17 — BR Brain implementation handoff · planning only
 
 [Start here](docs/br-brain-2026-12-17/README.md) · [Execution ledger](docs/br-brain-2026-12-17/PROGRESS.md). Six ordered releases cover verified learning, mixed-language suggestions, self-contained swipe, left-side emoji continuation, Fluid Pro integration and explicit offline Fix. Documentation only. A separate implementation GO is required. On GO follow each batch through verified signed GitHub publication and continue without routine pauses. The inspected baseline is [v1.0.511](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.511) at [e891ddd](https://github.com/Batmancpu/brrrBoard/commit/e891dddcc74e375f05e1e0f7e9a18f5942f62303). Earlier gesture hold notes below are historical. Recheck live state before executing.

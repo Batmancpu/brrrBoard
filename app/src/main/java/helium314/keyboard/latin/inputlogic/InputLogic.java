@@ -1730,6 +1730,21 @@ public final class InputLogic {
     // TODO: on the long term, this method should become private, but it will be
     // difficult.
     // Especially, how do we deal with InputMethodService.onDisplayCompletions?
+    /** Resolve a rejection on the owner thread before the same snapshot is displayed. */
+    public SuggestedWords applyCorrectionRejection(final SuggestedWords words,
+            final SettingsValues values) {
+        if (!words.mWillAutoCorrect || words.isEmpty() || !mCorrectionRejection.hasReceipt()
+                || words.mInputStyle == SuggestedWords.INPUT_STYLE_UPDATE_BATCH) return words;
+        final SuggestedWordInfo correction = words.getInfo(SuggestedWords.INDEX_OF_AUTO_CORRECTION);
+        if (correction == null || !mWordComposer.isComposingWord()) return words;
+        if (mCorrectionRejection.matchesIfEligible(mLatinIME.mayUseTransientCorrectionMemory(values),
+                mWordComposer.getTypedWord(), correction.mWord, mLatinIME.getCurrentInputEditorInfo(),
+                mLatinIME.getCurrentInputConnection(), SystemClock.elapsedRealtime())) {
+            return words.withoutAutoCorrection();
+        }
+        return words;
+    }
+
     public void setSuggestedWords(final SuggestedWords suggestedWords) {
         if (!suggestedWords.isEmpty()) {
             final SuggestedWordInfo suggestedWordInfo;
@@ -2749,7 +2764,8 @@ public final class InputLogic {
         mDictionaryFacilitator.unlearnFromUserHistory(word, ngramContext, timeStampInSeconds, eventType);
         // The next-word cache is keyed only by context: a history rejection
         // otherwise leaves its old ranking (including empty results) alive.
-        if (eventType != Constants.EVENT_BACKSPACE && mSuggest != null) {
+        if (eventType != Constants.EVENT_BACKSPACE && eventType != Constants.EVENT_REJECTION
+                && eventType != Constants.EVENT_REVERT && mSuggest != null) {
             mSuggest.clearNextWordSuggestionsCache();
         }
     }
@@ -3547,7 +3563,7 @@ public final class InputLogic {
 
         // We have a separator between the word and the cursor: we should show
         // predictions.
-        clearTransientCorrectionMemory();
+        clearAdaptiveTouchProof();
         final SettingsValues profileValues = inputTransaction.getSettingsValues();
         boolean restoredInHost = false;
         if (revertConnection == mLatinIME.getCurrentInputConnection()
@@ -4110,7 +4126,7 @@ public final class InputLogic {
                 ? autoCorrectionOrNull.mWord : typedWord;
         boolean rejectRepeatedCorrection = false;
         if (mCorrectionRejection.hasReceipt()) {
-            rejectRepeatedCorrection = mCorrectionRejection.consumeIfEligible(
+            rejectRepeatedCorrection = mCorrectionRejection.matchesIfEligible(
                     mLatinIME.mayUseTransientCorrectionMemory(settingsValues),
                     typedWord, proposedCorrection, mLatinIME.getCurrentInputEditorInfo(),
                     mLatinIME.getCurrentInputConnection(), SystemClock.elapsedRealtime());

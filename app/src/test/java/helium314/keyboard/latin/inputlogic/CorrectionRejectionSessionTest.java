@@ -28,8 +28,8 @@ public class CorrectionRejectionSessionTest {
 
         looper.idleFor(20_000L, TimeUnit.MILLISECONDS);
         long now = SystemClock.elapsedRealtime();
-        assertFalse(session.consumeIfEligible(true, "other", "word", editor, connection, now));
-        assertFalse(session.consumeIfEligible(true, "teh", "their", editor, connection, now));
+        assertFalse(session.matchesIfEligible(true, "other", "word", editor, connection, now));
+        assertFalse(session.matchesIfEligible(true, "teh", "their", editor, connection, now));
         assertTrue(session.hasReceipt());
 
         looper.idleFor(9_999L, TimeUnit.MILLISECONDS);
@@ -49,11 +49,13 @@ public class CorrectionRejectionSessionTest {
         session.reject("wurld", "world", editor, connection, SystemClock.elapsedRealtime());
         looper.idleFor(20_000L, TimeUnit.MILLISECONDS);
 
-        assertFalse(session.consumeIfEligible(true, "teh", "the", editor, connection,
+        assertFalse(session.matchesIfEligible(true, "teh", "the", editor, connection,
                 SystemClock.elapsedRealtime()));
         assertTrue(session.hasReceipt());
-        assertTrue(session.consumeIfEligible(true, "wurld", "world", editor, connection,
+        assertTrue(session.matchesIfEligible(true, "wurld", "world", editor, connection,
                 SystemClock.elapsedRealtime()));
+        assertTrue(session.hasReceipt());
+        looper.idleFor(10_000L, TimeUnit.MILLISECONDS);
         assertFalse(session.hasReceipt());
     }
 
@@ -64,7 +66,7 @@ public class CorrectionRejectionSessionTest {
         session.reject("teh", "the", editor, connection, SystemClock.elapsedRealtime());
         session.reject("wurld", "world", editor, connection, SystemClock.elapsedRealtime());
         assertTrue(session.hasReceipt());
-        assertFalse(session.consumeIfEligible(false, "teh", "the", editor, connection,
+        assertFalse(session.matchesIfEligible(false, "teh", "the", editor, connection,
                 SystemClock.elapsedRealtime()));
         assertFalse(session.hasReceipt());
     }
@@ -76,20 +78,20 @@ public class CorrectionRejectionSessionTest {
         final Object connection = new Object();
 
         session.reject("teh", "the", editor, connection, SystemClock.elapsedRealtime());
-        assertFalse(session.consumeIfEligible(true, "teh", "the", editor, new Object(),
+        assertFalse(session.matchesIfEligible(true, "teh", "the", editor, new Object(),
                 SystemClock.elapsedRealtime()));
         assertFalse(session.hasReceipt());
         looper.idleFor(31_000L, TimeUnit.MILLISECONDS);
         assertFalse(session.hasReceipt());
 
         session.reject("teh", "the", editor, connection, SystemClock.elapsedRealtime());
-        assertTrue(session.consumeIfEligible(true, "teh", "the", editor, connection,
+        assertTrue(session.matchesIfEligible(true, "teh", "the", editor, connection,
                 SystemClock.elapsedRealtime()));
         looper.idleFor(31_000L, TimeUnit.MILLISECONDS);
         assertFalse(session.hasReceipt());
 
         session.reject("teh", "the", editor, connection, SystemClock.elapsedRealtime());
-        assertFalse(session.consumeIfEligible(false, "teh", "the", editor, connection,
+        assertFalse(session.matchesIfEligible(false, "teh", "the", editor, connection,
                 SystemClock.elapsedRealtime())); // Same live gate used by incognito/no-learning.
         assertFalse(session.hasReceipt());
         looper.idleFor(31_000L, TimeUnit.MILLISECONDS);

@@ -31,17 +31,17 @@ final class CorrectionRejectionSession {
     }
 
     /** Applies the live privacy eligibility decision and clears receipts when ineligible. */
-    boolean consumeIfEligible(boolean eligible, String typed, String replacement, Object editor,
+    boolean matchesIfEligible(boolean eligible, String typed, String replacement, Object editor,
             Object connection, long now) {
         if (!eligible) {
             clear();
             return false;
         }
-        return consumeIfMatches(typed, replacement, editor, connection, now);
+        return matches(typed, replacement, editor, connection, now);
     }
 
-    boolean consumeIfMatches(String typed, String replacement, Object editor, Object connection, long now) {
-        final boolean rejected = policy.consumeIfMatches(typed, replacement, editor, connection, now);
+    boolean matches(String typed, String replacement, Object editor, Object connection, long now) {
+        final boolean rejected = policy.matches(typed, replacement, editor, connection, now);
         scheduleExpiry();
         return rejected;
     }
