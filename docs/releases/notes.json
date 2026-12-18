@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Left-side contextual emoji and safer repeat taps",
+  "summary": "Incremental offline dictation and noise controls",
   "changes": [
     {
-      "title": "Contextual emoji on the left",
-      "detail": "Place eligible emoji targets in the physical left suggestion region while preserving literal, correction and explicit actions."
+      "title": "Background transcript merging",
+      "detail": "Merge and format decoded windows on a serialized session worker, keeping only the overlap boundary for incremental joining and preserving the existing transcript rules."
     },
     {
-      "title": "Verified emoji continuation",
-      "detail": "Allow a short sequence of deliberate emoji taps after exact host readback. Preserve emoji graphemes without adding a separating space and suppress learning after unverified insertion."
-    },
-    {
-      "title": "Reviewed conversational phrases",
-      "detail": "Recognize additional English and Roman Hindi idioms while keeping negation and technical discussion protected."
+      "title": "Voice noise options",
+      "detail": "Show brrClean, Android noise suppression and Off as distinct choices, preserving the saved mode. Fluid Speech Pro remains unchanged."
     }
   ]
 }

@@ -111,13 +111,18 @@ internal class PrivateVoiceStreamingPipeline(
         },
     )
     private val pending = ArrayDeque<Pending>() // accessed only on main looper
-    private val recognized = ArrayList<String>() // volatile memory only
-    // Never deduplicate across an unrecoverable audio gap.
-    private val discontinuities = HashSet<Int>()
+    // Merge and formatting run in capture order on one session-owned worker.
+    // The main looper keeps only the latest published snapshot.
+    private val mergeWorker = Executors.newSingleThreadExecutor { work ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            work.run()
+        }, "brrBoard-voice-merge").apply { isDaemon = true }
+    }
+    private val joiner = IncrementalVoiceTranscriptJoiner() // merge worker only
+    private var lastMerged = ""
+    private var breakOverlap = false
     private var incomplete = false
-    private fun mergedText(): String = VoiceTranscriptFormatter.format(
-        if (discontinuities.isEmpty()) VoiceTranscriptJoiner.merge(recognized)
-        else VoiceTranscriptJoiner.merge(recognized, discontinuities))
     private var ended = false
     private var busy = false
     private var activeRaw: ByteArray? = null
@@ -240,7 +245,7 @@ internal class PrivateVoiceStreamingPipeline(
         if (cancelled.get() || busy) return
         if (pending.isEmpty()) {
             if (ended) {
-                val text = mergedText()
+                val text = lastMerged
                 if (incomplete && text.isBlank())
                     complete(Result.failure(IllegalStateException("Offline chunk transcription failed")))
                 else complete(Result.success(text))
@@ -320,18 +325,42 @@ internal class PrivateVoiceStreamingPipeline(
                 // A recoverable per-batch failure must not erase earlier text
                 // or end the mic. Mark the gap, suppress auto-send and keep
                 // decoding later audio. A wholly failed take still errors.
-                discontinuities += recognized.size
+                breakOverlap = true
                 if (!incomplete) {
                     incomplete = true
                     onIncomplete()
                 }
                 lastDecodeRealtimePermille = maxOf(1000L, lastDecodeRealtimePermille)
             } else {
-                recognized += result.getOrNull().orEmpty()
-                val partial = mergedText()
-                if (partial.isNotBlank()) onPartialText(partial)
-                VoiceDenoiseMetrics.streamingChunkComplete(
-                    SystemClock.elapsedRealtime() - activeStarted)
+                val part = result.getOrNull().orEmpty()
+                val gap = breakOverlap
+                breakOverlap = false
+                // Keep busy until this part is merged. A final or later decode
+                // cannot overtake it, and capture remains independent.
+                try {
+                    mergeWorker.execute {
+                        if (cancelled.get()) return@execute
+                        try {
+                            val merged = VoiceTranscriptFormatter.format(joiner.append(part, gap))
+                            handler.post {
+                                if (!cancelled.get()) {
+                                    lastMerged = merged
+                                    if (merged.isNotBlank()) onPartialText(merged)
+                                    VoiceDenoiseMetrics.streamingChunkComplete(
+                                        SystemClock.elapsedRealtime() - activeStarted)
+                                    busy = false
+                                    pump()
+                                }
+                            }
+                        } catch (_: RuntimeException) {
+                            handler.post { complete(Result.failure(
+                                IllegalStateException("Offline transcript merge failed"))) }
+                        }
+                    }
+                } catch (_: RejectedExecutionException) {
+                    complete(Result.failure(IllegalStateException("Offline transcript merge stopped")))
+                }
+                return@transcribe
             }
             busy = false
             pump()
@@ -360,8 +389,11 @@ internal class PrivateVoiceStreamingPipeline(
                 val item = pending.removeFirst()
                 item.pcm.fill(0); item.enhanced?.pcm?.fill(0)
             }
-            recognized.clear()
-            discontinuities.clear()
+            lastMerged = ""
+            breakOverlap = false
+            try { mergeWorker.execute { joiner.clear() } }
+            catch (_: RejectedExecutionException) { /* already closed */ }
+            mergeWorker.shutdown()
             queuedBatches = 0
             VoiceDenoiseMetrics.streamingBacklog(0)
         } finally { engineLease.close() }

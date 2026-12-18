@@ -52,6 +52,7 @@ import helium314.keyboard.latin.voice.VoiceModelChoice
 import helium314.keyboard.latin.voice.FluidProVoiceModelManifest
 import helium314.keyboard.latin.voice.VoiceModelPack
 import helium314.keyboard.latin.voice.VoiceNoiseChoice
+import helium314.keyboard.latin.voice.VoiceNoiseMode
 import helium314.keyboard.latin.voice.VoiceGesturePreferences
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
@@ -330,7 +331,7 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
 internal fun AdvancedVoiceSettingsScreen(onClickBack: () -> Unit) {
     val ctx = LocalContext.current
     val refresh = 0
-    var cleaningEnabled by remember(refresh) { mutableStateOf(VoiceNoiseChoice.isCleaningEnabled(ctx)) }
+    var noiseMode by remember(refresh) { mutableStateOf(VoiceNoiseChoice.selected(ctx)) }
     var adaptiveBatching by remember(refresh) { mutableStateOf(helium314.keyboard.latin.voice.VoiceEndpointPreference.enabled(ctx)) }
     val voicePrefs = ctx.prefs()
     var micDoubleTapSwitch by remember(refresh) { mutableStateOf(VoiceGesturePreferences.isMicDoubleTapSwitchEnabled(ctx)) }
@@ -368,22 +369,16 @@ internal fun AdvancedVoiceSettingsScreen(onClickBack: () -> Unit) {
                     })
                 }
             }
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(SettingsVisuals.groupRadius),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Voice cleaning · brrClean", style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold)
-                        Text("Reduces background noise before transcription. On by default; failed cleaning safely falls back to the original audio.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    SettingsSwitch(checked = cleaningEnabled, onCheckedChange = {
-                        cleaningEnabled = it
-                        VoiceNoiseChoice.setCleaningEnabled(ctx, it)
-                    })
+            Text("Voice noise reduction", style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold)
+            listOf(
+                VoiceNoiseMode.GTCRN to ("brrClean" to "On-device cleaning with original audio fallback."),
+                VoiceNoiseMode.ANDROID to ("Android" to "Use the platform noise suppression effect when available."),
+                VoiceNoiseMode.OFF to ("Off" to "Record without an app-requested noise reduction effect."),
+            ).forEach { (mode, description) ->
+                VoiceModelOption(description.first, description.second, noiseMode == mode) {
+                    noiseMode = mode
+                    VoiceNoiseChoice.select(ctx, mode)
                 }
             }
 

@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain B5 candidate
+
+B4 shipped in [v1.0.523](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.523) from 8aa5d89c04b4e9c4393775ed7d46f5661d596a1b. Both published APK checks passed in [run 50277766045](https://github.com/Batmancpu/brrrBoard/actions/runs/50277766045). B5 moves transcript joining and formatting to a session worker and exposes all saved noise modes. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md).
+
 ## 2026-12-18 — BR Brain B4 candidate
 
 B3 shipped in [v1.0.522](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.522) from 8169d2625840221614631e15f6e7068de6b7d4e6. Both published APK checks passed in [run 50274020785](https://github.com/Batmancpu/brrrBoard/actions/runs/50274020785). B4 moves eligible contextual emoji to the physical left and adds verified short-lived continuation. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md).

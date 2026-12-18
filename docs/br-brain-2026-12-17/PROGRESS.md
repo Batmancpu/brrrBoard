@@ -83,3 +83,9 @@ B3 candidate prepares one generation at a time from a bounded-lifetime dictionar
 [Run 50274020785](https://github.com/Batmancpu/brrrBoard/actions/runs/50274020785) passed all jobs for 8169d2625840221614631e15f6e7068de6b7d4e6, including published APK verification. [v1.0.522](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.522) is stable. ARM64 SHA-256 1d88047fdb9a8cd9ea599650a0853435964a343b885b83cee3f5bb2e34ce4f37; universal 901bbc25b9d8873c7f257500f8690eb3c68d8b335427222420a22ab1a0ba7c79. Physical paired swipe comparison remains unmeasured.
 
 B4 candidate moves eligible emoji targets left, protects non-prediction actions, adds bounded exact-host continuation and delays strip learning until verified insertion. Added idiom and grapheme-spacing tests. CI and publication pending. Full STOP/REPEAT/MIX preference adaptation and physical accessibility acceptance require further verification.
+
+### B4 published · B5 candidate
+
+[Run 50277766045](https://github.com/Batmancpu/brrrBoard/actions/runs/50277766045) passed all jobs for 8aa5d89c04b4e9c4393775ed7d46f5661d596a1b, including both published APK checks. [v1.0.523](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.523) is stable. ARM64 SHA-256 8e926df4f4f9c6259484c757467f42390256127e8df4eea8b6b4bcc9796c7af7; universal 1fce7159505bed231790e716d164a82a77ca73ff80317b2b7127cf00da1ae684. Physical accessibility and learned STOP/REPEAT/MIX behavior remain unverified.
+
+B5 candidate uses a serialized incremental joiner, retains the original joiner as a test oracle and adds deterministic partial/final equivalence tests. The existing recognizer and audio processing remain unchanged. All noise modes are visible in settings. CI and publication pending. Acoustic WER remains unmeasured.
