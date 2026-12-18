@@ -172,8 +172,10 @@ class BundledOfflineMicContractTest(unittest.TestCase):
         self.assertNotIn("enhanceIfNoisy(", recognizer)
         self.assertIn("shouldDenoise(samples: FloatArray)", gate)
         self.assertIn("Voice cleaning · brrClean", voice_settings)
-        self.assertIn("VoiceNoiseChoice.isCleaningEnabled", voice_settings)
-        self.assertIn("VoiceNoiseChoice.setCleaningEnabled", voice_settings)
+        self.assertIn("VoiceNoiseChoice.selected(ctx)", voice_settings)
+        self.assertIn("VoiceNoiseChoice.select(ctx, mode)", voice_settings)
+        for mode in ("GTCRN", "ANDROID", "OFF"):
+            self.assertIn("VoiceNoiseMode." + mode, voice_settings)
         self.assertNotIn("brrClean native GTCRN (isolated process)", dashboard)
         self.assertNotIn("microphone.routedDevice", mic)
         # Both platform effect state and actual native success/fallback counters

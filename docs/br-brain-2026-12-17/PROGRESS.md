@@ -97,3 +97,7 @@ B5 candidate uses a serialized incremental joiner, retains the original joiner a
 ### B5 settings contract repair
 
 [Run 50281326507](https://github.com/Batmancpu/brrrBoard/actions/runs/50281326507) passed builds, unit tests and emulator, but both verify jobs failed the existing voice settings label contract. Restore the brrClean heading while retaining the three explicit noise options. Publication was skipped. New exact-source verification pending.
+
+### B5 noise-mode contract repair
+
+[Run 50284048963](https://github.com/Batmancpu/brrrBoard/actions/runs/50284048963) passed builds, units and emulator. The source-contract test still expected the removed boolean UI calls. Update it to check the actual selected-mode reader, writer and all three options, retaining the offline and packaging checks. Publication skipped; exact-source verification pending.
