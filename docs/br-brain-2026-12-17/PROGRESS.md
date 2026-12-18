@@ -101,3 +101,7 @@ B5 candidate uses a serialized incremental joiner, retains the original joiner a
 ### B5 noise-mode contract repair
 
 [Run 50284048963](https://github.com/Batmancpu/brrrBoard/actions/runs/50284048963) passed builds, units and emulator. The source-contract test still expected the removed boolean UI calls. Update it to check the actual selected-mode reader, writer and all three options, retaining the offline and packaging checks. Publication skipped; exact-source verification pending.
+
+### B5 second voice contract repair
+
+[Run 50286375987](https://github.com/Batmancpu/brrrBoard/actions/runs/50286375987) passed builds and emulator, but both verify jobs retained static assertions for the old merge and settings APIs. Update those assertions to verify the serialized merge and all noise modes. Other capture, fallback, packaging and privacy checks remain in force. Publication skipped.

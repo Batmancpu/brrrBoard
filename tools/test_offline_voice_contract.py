@@ -25,8 +25,10 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertNotIn("getRoutedDevice(", self.production)
         self.assertNotIn("PrivateGtcrnDenoiser", self.production)
         self.assertIn("VoiceCaptureNoiseReduction.attach(context, microphone)", self.production)
-        self.assertIn("VoiceNoiseChoice.isCleaningEnabled", self.settings)
-        self.assertIn("VoiceNoiseChoice.setCleaningEnabled", self.settings)
+        self.assertIn("VoiceNoiseChoice.selected(ctx)", self.settings)
+        self.assertIn("VoiceNoiseChoice.select(ctx, mode)", self.settings)
+        for mode in ("GTCRN", "ANDROID", "OFF"):
+            self.assertIn("VoiceNoiseMode." + mode, self.settings)
         self.assertIn("NoiseSuppressor.isAvailable()", self.effects)
         self.assertIn("NoiseSuppressor.create(recorder.audioSessionId)", self.effects)
 
@@ -53,7 +55,9 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertIn("activeRecovery?.fill(0)", self.pipeline)
         self.assertIn("BrrCleanSpeechProtection.apply", self.child)
         self.assertIn("activeDecode?.cancel()", self.pipeline)
-        self.assertIn("VoiceTranscriptJoiner.merge(recognized)", self.pipeline)
+        self.assertIn("mergeWorker.execute", self.pipeline)
+        self.assertIn("VoiceTranscriptFormatter.format(joiner.append(part, gap))", self.pipeline)
+        self.assertIn("lastMerged = merged", self.pipeline)
         self.assertIn("PARENT_TIMEOUT_MS", self.bridge)
         self.assertIn("BrrCleanWire.CANCEL", self.bridge)
         self.assertIn("BrrCleanWire.CANCEL", self.child)
