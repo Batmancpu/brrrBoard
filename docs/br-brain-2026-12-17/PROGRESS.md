@@ -61,3 +61,7 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 signed run blocked by rotation fixture
 
 [Run 50261709774](https://github.com/Batmancpu/brrrBoard/actions/runs/50261709774) passed both builds and unit suites. The emulator rotation test missed the final portrait tap, so both publication jobs were skipped. The fixture checked orientation before the IME window necessarily settled. Wait for stable rendered geometry after rotation before resolving key coordinates. A temporary work-owned hold protects the next candidate while verifying this repair.
+
+### B1 repaired candidate verified
+
+[Run 50264123000](https://github.com/Batmancpu/brrrBoard/actions/runs/50264123000) passed both builds, both unit variants and Android 15 checks at b9747266e62e0db884b540984fcc94a29f3f452d. Publication was held. Remove the temporary work-owned hold for the signed run; release verification remains pending.
