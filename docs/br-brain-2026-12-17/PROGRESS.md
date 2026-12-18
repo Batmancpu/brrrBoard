@@ -53,3 +53,7 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 device test input repair
 
 [Run 50256514280](https://github.com/Batmancpu/brrrBoard/actions/runs/50256514280) passed builds and unit tests. Emulator failed a rapid tap assertion and a paired baseline layout/readback timeout. Stabilize keyboard layout before touch coordinate capture and dispatch rapid gestures without waiting on editor IPC between touches. This changes the test harness, retaining the assertions and timing measurements. Exact-source verification remains pending. Publication remains held.
+
+### B1 candidate verified
+
+[Run 50259197263](https://github.com/Batmancpu/brrrBoard/actions/runs/50259197263) completed successfully for 08180c70af8a182c3bf8e871fcccf009fb884e5e. Both builds, both unit variants and the Android 15 emulator passed. This was a held candidate, with publication skipped. Remove the temporary hold owned by this work for the fresh signed release run. Publication verification remains pending.
