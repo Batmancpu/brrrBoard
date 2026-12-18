@@ -45,3 +45,7 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 emulator repair and policy coverage
 
 [Run 50251217593](https://github.com/Batmancpu/brrrBoard/actions/runs/50251217593) passed both builds and unit variants, but the emulator protected Backspace drag test observed an edit after Android coalesced MOVE events. Process historical delete movement to preserve drag ownership. Add independent capability policy tests and a synthetic Android editor suite; link the public Brain page to Privacy. New exact-source verification pending. Publication remains held.
+
+### B1 gate repair
+
+[Run 50253749577](https://github.com/Batmancpu/brrrBoard/actions/runs/50253749577) passed both builds and the emulator, including 3 synthetic Brain editor tests. Both verify jobs failed the pre-existing static shell contract because the final expression changed. Restore that expression, check the additional Brain result separately, and add explicit verified acceptance of only the matching rejected pair. Exact-source verification pending.

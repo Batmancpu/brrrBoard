@@ -76,6 +76,21 @@ final class CorrectionRejectionPolicy {
         return false;
     }
 
+    void accept(String typed, String replacement, Object editor, Object connection, long now) {
+        expire(now);
+        for (Iterator<Receipt> iterator = receipts.iterator(); iterator.hasNext();) {
+            Receipt receipt = iterator.next();
+            if (receipt.editor != editor || receipt.connection != connection) {
+                clear();
+                return;
+            }
+            if (receipt.original.equals(typed) && receipt.corrected.equals(replacement)) {
+                iterator.remove();
+                return;
+            }
+        }
+    }
+
     /** Removes receipts that reached their original monotonic deadline. */
     void expire(long now) {
         for (Iterator<Receipt> iterator = receipts.iterator(); iterator.hasNext();) {

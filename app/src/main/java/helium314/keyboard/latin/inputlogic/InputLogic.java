@@ -386,6 +386,13 @@ public final class InputLogic {
                 mLatinIME.getCurrentInputConnection(), SystemClock.elapsedRealtime());
     }
 
+    private void releaseAcceptedCorrection(SettingsValues sv, String original, String corrected) {
+        if (!mLatinIME.mayUseTransientCorrectionMemory(sv)
+                || !CorrectionSessionMemory.isWord(original) || !CorrectionSessionMemory.isWord(corrected)) return;
+        mCorrectionRejection.accept(original, corrected, mLatinIME.getCurrentInputEditorInfo(),
+                mLatinIME.getCurrentInputConnection(), SystemClock.elapsedRealtime());
+    }
+
     private InputTransaction pickCorrectionRecall(SettingsValues sv, SuggestedWordInfo info,
             int shift, String script, LatinIME.UIHandler handler) {
         final InputTransaction tx = new InputTransaction(sv, Event.createSuggestionPickedEvent(info),
@@ -971,6 +978,12 @@ public final class InputLogic {
                     && absoluteRangeMatches(ic,e.start+to.length(),e.start+to.length())
                     && editContextMatches(ic,e.prefix(),to,e.suffix())) {
                 if(e.kind==ContextEditKind.CORRECTION) {
+                    if (redo && from.length() > 1 && to.length() > 1
+                            && from.charAt(from.length() - 1) == to.charAt(to.length() - 1)
+                            && !Character.isLetterOrDigit(to.charAt(to.length() - 1))) {
+                        releaseAcceptedCorrection(tx.getSettingsValues(),
+                                from.substring(0, from.length() - 1), to.substring(0, to.length() - 1));
+                    }
                     clearCorrectionRecall();
                     mLastComposedWord=LastComposedWord.NOT_A_COMPOSED_WORD;
                     if(!redo && to.length()>1 && from.length()>1) {
@@ -1391,7 +1404,9 @@ public final class InputLogic {
         commitChosenWord(settingsValues, suggestion, LastComposedWord.COMMIT_TYPE_MANUAL_PICK,
                 LastComposedWord.NOT_A_SEPARATOR);
         mConnection.endBatchEdit();
-        if(replacement!=null) finishContextEdit(replacement,suggestion,ContextEditKind.REPLACEMENT);
+        if (replacement != null && finishContextEdit(replacement, suggestion, ContextEditKind.REPLACEMENT)) {
+            releaseAcceptedCorrection(settingsValues, replacement.before, suggestion);
+        }
         // Don't allow cancellation of manual pick
         mLastComposedWord.deactivate();
         // Space state must be updated before calling updateShiftState

@@ -46,6 +46,11 @@ final class CorrectionRejectionSession {
         return rejected;
     }
 
+    void accept(String typed, String replacement, Object editor, Object connection, long now) {
+        policy.accept(typed, replacement, editor, connection, now);
+        scheduleExpiry();
+    }
+
     private void scheduleExpiry() {
         handler.removeCallbacks(expiry);
         expiresAtElapsedRealtime = policy.nextExpiryAt();

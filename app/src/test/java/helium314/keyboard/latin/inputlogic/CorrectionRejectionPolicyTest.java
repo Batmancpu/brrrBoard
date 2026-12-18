@@ -33,6 +33,17 @@ public class CorrectionRejectionPolicyTest {
         assertFalse(policy.matches("Teh", "The", editor, connection, 99));
     }
 
+    @Test public void verifiedAcceptanceReleasesOnlyItsPair() {
+        var policy = new CorrectionRejectionPolicy();
+        var editor = new Object();
+        var connection = new Object();
+        policy.reject("fir", "for", editor, connection, 0);
+        policy.reject("kal", "call", editor, connection, 2000);
+        policy.accept("fir", "for", editor, connection, 5000);
+        assertFalse(policy.matches("fir", "for", editor, connection, 6000));
+        assertTrue(policy.matches("kal", "call", editor, connection, 6000));
+    }
+
     @Test public void boundedReceiptsEvictOldest() {
         var policy = new CorrectionRejectionPolicy();
         var editor = new Object();
