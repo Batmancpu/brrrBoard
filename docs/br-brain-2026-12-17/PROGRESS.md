@@ -37,3 +37,7 @@ Next: inspect exact-source CI, repair failures, implement remaining B1 verified-
 ### B1 follow-up candidate
 
 [Run 50246264906](https://github.com/Batmancpu/brrrBoard/actions/runs/50246264906) on 920eefb465feaea9c58e6710c3e2883193a7abdb passed preflight, both builds, both unit variants and emulator; publication skipped by our review hold. This evidence covers the earlier candidate only. Follow-up stages word, swipe and touch credit until a bounded editor readback after a forward edit, and separates the settings status labels. New exact-source CI required. Additional B1 contract and fixture review remains pending.
+
+### B1 verification repair
+
+[Run 50248710987](https://github.com/Batmancpu/brrrBoard/actions/runs/50248710987) on 545380bbf6154a25d998861ffd01970cd8d993be passed builds and emulator, but both unit variants failed five assertions expecting immediate history updates for structured input or a pasted phrase. Update those assertions to require no unverified learning and retain exact text checks. Add canonical 60-family policy fixture coverage. Publication remains held. Replacement CI pending.

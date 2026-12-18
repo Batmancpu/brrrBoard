@@ -318,7 +318,7 @@ class InputLogicTest {
         latinIME.prefs().edit { putBoolean(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, true) }
         chainInput("http://example.net")
         assertEquals("http://example.net", text)
-        assertEquals("http", lastAddedWord)
+        assertEquals("", lastAddedWord) // Structured fragments receive no learning credit.
         assertEquals("example.net", composingText)
     }
 
@@ -481,11 +481,13 @@ class InputLogicTest {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, false) }
         chainInput("bla.")
-        assertEquals("bla", lastAddedWord)
+        assertEquals("bla.", text)
+        assertEquals("", lastAddedWord)
         chainInput("com/")
-        assertEquals("com", lastAddedWord)
+        assertEquals("bla.com/", text)
+        assertEquals("", lastAddedWord)
         chainInput("img.jpg")
-        assertEquals("img", lastAddedWord)
+        assertEquals("", lastAddedWord)
         assertEquals("jpg", composingText)
     }
 
@@ -493,7 +495,8 @@ class InputLogicTest {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("bla.com/img.jpg")
-        assertEquals("bla", lastAddedWord, "text=$text composing=$composingText committed=$connectionTextBeforeComposingText urlDetection=${settingsValues.mUrlDetectionEnabled}")
+        assertEquals("bla.com/img.jpg", text)
+        assertEquals("", lastAddedWord)
         assertEquals("bla.com/img.jpg", composingText)
     }
 
@@ -501,7 +504,8 @@ class InputLogicTest {
         reset()
         latinIME.prefs().edit { putBoolean(Settings.PREF_URL_DETECTION, true) }
         chainInput("http://bla.com/img.jpg")
-        assertEquals("http", lastAddedWord)
+        assertEquals("http://bla.com/img.jpg", text)
+        assertEquals("", lastAddedWord)
         assertEquals("bla.com/img.jpg", composingText)
     }
 
@@ -613,8 +617,8 @@ class InputLogicTest {
 
         reset()
         chainInput("hello ")
-        input("why 🤗 ") // not added because it's not only emoji (input can come from pasting)
-        assertEquals("hello", lastAddedWord)
+        input("why 🤗 ") // A pasted phrase does not confirm the preceding choice or add an emoji.
+        assertEquals("", lastAddedWord)
     }
 
     @Test fun `emoji uses phantom space`() {
