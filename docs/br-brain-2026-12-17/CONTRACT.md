@@ -61,6 +61,8 @@ Adapt or reuse existing snapshots. The stamp must be content-free. Retain editor
 
 ### E. Settings are part of the feature
 
+Apply the matching row of the [settings implementation and upgrade checks](SETTINGS.md) in each batch. Verify both the stored setting and the behavior seen in the live IME.
+
 Use [WorkspaceSettings.kt L31](../../app/src/main/java/helium314/keyboard/settings/WorkspaceSettings.kt#L31), [SettingsNavHost.kt L258](../../app/src/main/java/helium314/keyboard/settings/SettingsNavHost.kt#L258), [SettingsHubs.kt L80](../../app/src/main/java/helium314/keyboard/settings/screens/SettingsHubs.kt#L80), [FocusedSettingsScreens.kt L196](../../app/src/main/java/helium314/keyboard/settings/screens/FocusedSettingsScreens.kt#L196), [BrainDashboardScreen.kt L60](../../app/src/main/java/helium314/keyboard/settings/screens/BrainDashboardScreen.kt#L60), [TextCorrectionScreen.kt L249](../../app/src/main/java/helium314/keyboard/settings/screens/TextCorrectionScreen.kt#L249), [GestureTypingScreen.kt L85](../../app/src/main/java/helium314/keyboard/settings/screens/GestureTypingScreen.kt#L85), [SettingsResetManager.kt L18](../../app/src/main/java/helium314/keyboard/settings/SettingsResetManager.kt#L18). Never put protected information on the ordinary dashboard. Existing protected route and reauthorization remain mandatory. Keep familiar names and use string resources. Provide summary text that describes actual behavior. No fake accuracy number, new setup wizard, generic AI master switch, obsolete five-word option or reset of current preferences.
 
 | Row | Ordinary, short description and link | Actual control owner |

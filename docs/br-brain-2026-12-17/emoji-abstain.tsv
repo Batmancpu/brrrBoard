@@ -1,0 +1,101 @@
+id	category	clause
+N001	negation	I don't want pizza
+N002	negation	That was never funny
+N003	negation	Please skip the cake
+N004	negation	We didn't win
+N005	negation	I'm not celebrating
+N006	negation	No flowers this time
+N007	negation	The answer isn't love
+N008	negation	That's hardly exciting
+N009	negation	He isn't laughing
+N010	negation	There is nothing to congratulate
+N011	danger	There is a fire in the building
+N012	danger	The heart monitor stopped working
+N013	danger	Call for help immediately
+N014	danger	Smoke is coming from the kitchen
+N015	danger	The power cable is burning
+N016	danger	The warning light turned red
+N017	danger	They need an ambulance
+N018	danger	There is a gas leak downstairs
+N019	danger	The bridge has collapsed
+N020	danger	The alarm won't stop ringing
+N021	literal	I need the birthday date field
+N022	literal	The cake needs ten more minutes
+N023	literal	The balloon diameter is five inches
+N024	literal	Please return the gift receipt
+N025	literal	Water the roses before noon
+N026	literal	Chocolate contains cocoa
+N027	literal	Turn left at the coffee shop
+N028	literal	The evening train is full
+N029	literal	The concert schedule changed
+N030	literal	The school bus is parked outside
+N031	instruction	Translate happy birthday into French
+N032	instruction	How do I type a heart symbol
+N033	instruction	Explain the fire emoji
+N034	instruction	What does LOL mean here
+N035	instruction	Search the document for congratulations
+N036	instruction	Spell the word laughter
+N037	instruction	Put thank you inside quotation marks
+N038	instruction	Count the letters in happy
+N039	instruction	Read the sentence about the party
+N040	instruction	What is the plural of kiss
+N041	technical	The fire button sends an event
+N042	technical	Review the birthday parser
+N043	technical	The job returned success code zero
+N044	technical	Set the alarm flag to false
+N045	technical	The star operator matches any value
+N046	technical	Use the smile icon asset
+N047	technical	That field accepts a date
+N048	technical	Open the party service logs
+N049	technical	The last commit removed the animation
+N050	technical	The heart rate chart needs a legend
+N051	serious	We need to cancel the celebration
+N052	serious	The wedding has been postponed
+N053	serious	They lost their home yesterday
+N054	serious	I can't believe the file is missing
+N055	serious	Her test results are delayed
+N056	serious	The refund has still not arrived
+N057	serious	Please respect their privacy
+N058	serious	He asked for a quiet evening
+N059	serious	The ceremony ended early for safety
+N060	serious	I need time to process this news
+N061	roman	mujhe pizza nahi chahiye
+N062	roman	aaj uska janamdin nahi hai
+N063	roman	yeh mazaak nahi tha
+N064	roman	ghar mein aag lag gayi
+N065	roman	kal ka karyakram radd ho gaya
+N066	roman	hasne ki baat nahi hai
+N067	roman	phool mat lana
+N068	roman	mithai ka daam kya hai
+N069	roman	abhi naachne ka man nahi hai
+N070	roman	mujhe bahut dar lag raha hai
+N071	mixed	cake ka order cancel kar do
+N072	mixed	party ki location change ho gayi
+N073	mixed	please abhi joke mat karo
+N074	mixed	birthday wala column blank hai
+N075	mixed	yeh heart ka diagram hai
+N076	mixed	meeting ka link bhej dena
+N077	mixed	fire exit kidhar hai
+N078	mixed	gift ka bill sambhal ke rakhna
+N079	mixed	phone silent pe hai
+N080	mixed	doctor ki report abhi nahi aayi
+N081	neutral	The parcel arrives on Tuesday
+N082	neutral	Can you confirm the address
+N083	neutral	I will be there at six
+N084	neutral	Please leave the door open
+N085	neutral	The library is closed today
+N086	neutral	Send the final invoice
+N087	neutral	There are three chairs in the room
+N088	neutral	We need another extension cable
+N089	neutral	The meeting moved to Friday
+N090	neutral	Which page should I read
+N091	scope	I thought it was funny until I heard what happened
+N092	scope	Happy is the name on the form
+N093	scope	The quote ends with many happy returns
+N094	scope	She asked whether the phrase sounded sarcastic
+N095	scope	We used to laugh about it but now it hurts
+N096	scope	Remove the line about winning
+N097	scope	It says congratulations in the sample file
+N098	scope	The message was marked as spam
+N099	scope	The word love appears in the title
+N100	scope	This is a drill and everyone must stay calm

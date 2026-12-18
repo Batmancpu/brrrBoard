@@ -1,0 +1,61 @@
+id	group	left	target	rival	other_left	literal
+EN01	en	I told	them	then	and	they're
+EN02	en	is it	really	real	keep it	O'Neil
+EN03	en	put it over	there	their	bring	ID_42
+EN04	en	I can	see	sea	the deep	C++
+EN05	en	we will	meet	meat	cook the	v2.1
+EN06	en	turn to the	right	write	she can	UPI_7
+EN07	en	wait for	me	my	where is	iOS
+EN08	en	the door is	closed	close	come	A-17
+EN09	en	I would	like	live	where do they	Wi-Fi
+EN10	en	have a good	night	light	switch on the	OK
+EN11	en	we absolutely	can't	can	yes I	can't
+EN12	en	the price is	too	two	give me	₹5.00
+EN13	en	take a short	break	brake	press the	PDF
+EN14	en	it is	better	butter	melt the	5:30
+EN15	en	the train is	late	later	see you	A/B
+EN16	en	the sky is	blue	blew	the wind	BlueJay
+EN17	en	please slow	down	done	almost	URL_8
+EN18	en	she will	call	fall	leaves	k8s
+EN19	en	they are	waiting	writing	the author is	eBay
+EN20	en	it is very	quiet	quite	that was	abc_DEF
+HI01	hi-Latn	ghar kab	aana	jana	bahar kab	aana
+HI02	hi-Latn	mujhe	nahi	sahi	sab	nahin
+HI03	hi-Latn	abhi mat	jao	lao	chai	mat
+HI04	hi-Latn	kya	baat	raat	kal	baat
+HI05	hi-Latn	subah jaldi	uthna	utna	bas	subah
+HI06	hi-Latn	main aa	raha	rahi	woh aa	raha
+HI07	hi-Latn	sab theek	hai	hain	hum theek	theek
+HI08	hi-Latn	raat ko	sona	hona	aisa hi	sona
+HI09	hi-Latn	paani	piyo	lo	chai	paani
+HI10	hi-Latn	abhi	aao	jao	wahan	abhi
+HI11	hi-Latn	yeh mera	ghar	dar	mujhe laga	yeh
+HI12	hi-Latn	kal milte	hain	hai	woh theek	kal
+HI13	hi-Latn	bahut	accha	baccha	chhota	achha
+HI14	hi-Latn	kahan	ho	jo	tum	kahan
+HI15	hi-Latn	phir se	bolo	kholo	darwaza	phir
+HI16	hi-Latn	sach	mein	main	kal	main
+HI17	hi-Latn	tum kab	aaoge	jaoge	ghar kab	tum
+HI18	hi-Latn	mujhe yaad	aaya	gaya	woh ghar	yaad
+HI19	hi-Latn	kaam ho	gaya	gayi	woh chali	kaam
+HI20	hi-Latn	thoda	ruko	rakho	yahan	thoda
+MX01	mixed	kal call	karna	varna	jaldi reply karo	kal
+MX02	mixed	aaj meeting	hai	hain	do calls	aaj
+MX03	mixed	main	issue	idea	that was my	main
+MX04	mixed	is	baar	bar	open the	is
+MX05	mixed	message bhej	do	to	send it	bhej
+MX06	mixed	train late	hai	hi	kal	late
+MX07	mixed	dinner ke	baad	baat	urgent	dinner
+MX08	mixed	please wait	karo	karna	reply	pls
+MX09	mixed	I will call	kal	kar	check	call
+MX10	mixed	yeh file	kholo	bolo	please	file_02
+MX11	mixed	meeting ka	time	team	our	10:15
+MX12	mixed	reply	nahi	sahi	answer	nhi
+MX13	mixed	haan	bhai	bhari	bag hai	haan
+MX14	mixed	nahi	yaar	yaad	please	yaar
+MX15	mixed	fir we	go	got	we	fir
+MX16	mixed	bas ek	minute	mute	please	bas
+MX17	mixed	phone silent	tha	thi	meeting	silent
+MX18	mixed	online kab	aaoge	jaoge	office kab	online
+MX19	mixed	send kar	diya	diye	files bhej	diya
+MX20	mixed	sorry galti	hui	hai	meeting	sorry

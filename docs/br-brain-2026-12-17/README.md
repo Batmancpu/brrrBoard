@@ -10,6 +10,10 @@
 4. Execute continuously within the active work session. Give concise status at meaningful transitions, including the verified tag, then continue. Do not return a plan or wait for approval between rows. Poll the exact workflow while doing independent inspection, designing fixtures or preparing the next change locally. Never advance main to the next batch during an active release. Fix failures and resume the same row. The overnight target does not override safety, signer or testing.
 5. Follow [the release procedure](RELEASE.md) after **every** row. Record the evidence in [the ledger](PROGRESS.md). Move directly to the next unfinished row. If interrupted, re-read the ledger and reconcile it against GitHub before editing. Resume a pending run before creating another. Do not claim work continues outside an active execution environment.
 
+## Materials included for execution
+
+Read the [settings and upgrade checklist](SETTINGS.md) with the active chapter. Implement its matching row before that batch ships. [Shared tests](FIXTURES.md) explains how to use the [60 repair families](repair-cases.tsv) and [100 emoji abstention cases](emoji-abstain.tsv). Both sets are authored development inputs. Keep them outside the shipped keyboard and use separate unseen families for qualification.
+
 ## Batch map
 
 | Sequence | Deliverable | Core regression to demonstrate |
