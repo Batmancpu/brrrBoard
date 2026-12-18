@@ -15,6 +15,19 @@ final class CorrectionSessionMemory {
         final long created, epoch;
         final Object connection;
         private final char[] original, corrected;
+        private char[][] alternatives;
+        boolean isSwipe() { return alternatives != null; }
+        boolean accepts(CharSequence text) {
+            if (alternatives == null) return originalEquals(text);
+            for (char[] candidate : alternatives) if (same(candidate, text)) return true;
+            return false;
+        }
+        String[] choices() {
+            if (alternatives == null) return new String[] { original() };
+            String[] result = new String[alternatives.length];
+            for (int i = 0; i < result.length; i++) result[i] = new String(alternatives[i]);
+            return result;
+        }
         Receipt(String original, String corrected, int start, long now, long epoch, Object connection) {
             this.start = start; this.end = start + corrected.length();
             created = now; this.epoch = epoch; this.connection = connection;
@@ -33,7 +46,10 @@ final class CorrectionSessionMemory {
             return connection != null && connection == currentConnection && epoch == editorEpoch
                     && now >= created && now - created < TTL;
         }
-        void erase() { Arrays.fill(original,'\0'); Arrays.fill(corrected,'\0'); }
+        void erase() {
+            Arrays.fill(original,'\0'); Arrays.fill(corrected,'\0');
+            if (alternatives != null) for (char[] value : alternatives) Arrays.fill(value, '\0');
+        }
     }
     static boolean isWord(String text) {
         if (text == null || text.isEmpty() || text.length() > MAX_WORD) return false;
@@ -55,6 +71,27 @@ final class CorrectionSessionMemory {
         records.add(new Receipt(original,corrected,start,now,epoch,connection));
         return true;
     }
+    // Accepted swipe alternatives stay in RAM only and share the same exact-range lifetime.
+    boolean rememberSwipe(String winner, java.util.List<String> offered, int start, long now,
+            long epoch, Object connection) {
+        if (!isWord(winner) || offered == null || start < 0
+                || start > Integer.MAX_VALUE - winner.length() || connection == null) return false;
+        java.util.ArrayList<String> valid = new java.util.ArrayList<>(3);
+        for (String word : offered) {
+            if (isWord(word) && !winner.equalsIgnoreCase(word) && !valid.contains(word)) valid.add(word);
+            if (valid.size() == 3) break;
+        }
+        if (valid.isEmpty()) return false;
+        prune(now, epoch, connection);
+        invalidateFrom(start);
+        if (records.size() == MAX_RECORDS) records.remove(0).erase();
+        Receipt receipt = new Receipt(valid.get(0), winner, start, now, epoch, connection);
+        receipt.alternatives = new char[valid.size()][];
+        for (int i = 0; i < valid.size(); i++) receipt.alternatives[i] = valid.get(i).toCharArray();
+        records.add(receipt);
+        return true;
+    }
+
     Receipt find(int start,int end,CharSequence liveWord,long now,long epoch,Object connection) {
         prune(now,epoch,connection);
         for (Receipt r:records) if(r.start==start && r.end==end && r.correctedEquals(liveWord)) return r;

@@ -314,6 +314,7 @@ public final class InputLogic {
     private final CorrectionSessionMemory mRecallMemory = new CorrectionSessionMemory();
     private CorrectionSessionMemory.Receipt mRecallDisplayed;
     private SuggestedWordInfo mRecallCandidate;
+    private final java.util.ArrayList<SuggestedWordInfo> mRecallCandidates = new java.util.ArrayList<>(3);
     private final Runnable mExpireRecall = this::expireCorrectionRecall;
     public void clearCorrectionRecall() {
         mRecallMemory.clear();
@@ -322,7 +323,7 @@ public final class InputLogic {
     }
     private void clearRecallDisplay() {
         if (mRecallCandidate == null) return;
-        mRecallCandidate = null; mRecallDisplayed = null;
+        mRecallCandidate = null; mRecallDisplayed = null; mRecallCandidates.clear();
         boolean containsRecall = false;
         for (int i=0;i<mSuggestedWords.size();i++)
             if (mSuggestedWords.getInfo(i).isKindOf(SuggestedWordInfo.KIND_SESSION_RECALL))
@@ -361,7 +362,7 @@ public final class InputLogic {
         mRecallMemory.invalidateFrom(start);
     }
     public boolean isCorrectionRecallCurrent(SuggestedWordInfo info) {
-        return info == mRecallCandidate && mRecallDisplayed != null
+        return mRecallCandidates.contains(info) && mRecallDisplayed != null
                 && mRecallMemory.contains(mRecallDisplayed,SystemClock.elapsedRealtime(),
                         mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection())
                 && mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues());
@@ -402,7 +403,8 @@ public final class InputLogic {
         final long epoch = mLatinIME.editorGeneration();
         final int cursor = mConnection.getExpectedSelectionStart();
         try {
-            if (info != mRecallCandidate || r == null || !r.originalEquals(info.mWord)
+            if (!mRecallCandidates.contains(info) || r == null || !r.accepts(info.mWord)
+                    || (r.isSwipe() && !mDictionaryFacilitator.allowsContextPrediction(info.mWord))
                     || !mRecallMemory.contains(r,SystemClock.elapsedRealtime(),epoch,ic)
                     || !mLatinIME.mayUseTransientCorrectionMemory(sv) || mConnection.hasSelection()) return tx;
             final TextRange range = mConnection.getWordRangeAtCursor(sv.mSpacingAndPunctuations, script);
@@ -428,18 +430,19 @@ public final class InputLogic {
                     return tx;
                 }
                 // Plain commit only. No dictionary/history or persistent suggestion-span injection.
-                mConnection.commitText(r.original(),1);
+                mConnection.commitText(info.mWord,1);
                 // Treat recall as explicit rejection only after the host confirms the restored
                 // suffix and unchanged editor/connection. This remains transient session memory.
                 try {
-                    final int restoredEnd = r.start + r.original().length();
+                    final int restoredEnd = r.start + info.mWord.length();
                     if (ic == mLatinIME.getCurrentInputConnection()
                             && epoch == mLatinIME.editorGeneration()
                             && mLatinIME.mayUseTransientCorrectionMemory(sv)
                             && mConnection.getExpectedSelectionStart() == restoredEnd
                             && mConnection.getExpectedSelectionEnd() == restoredEnd
-                            && TextUtils.equals(r.original(), ic.getTextBeforeCursor(r.original().length(), 0))) {
-                        rememberRejectedCorrection(sv, r.original(), r.corrected());
+                            && TextUtils.equals(info.mWord, ic.getTextBeforeCursor(info.mWord.length(), 0))
+                            && !r.isSwipe()) {
+                        rememberRejectedCorrection(sv, info.mWord, r.corrected());
                     }
                 } catch (RuntimeException ignored) {
                     // A host that cannot confirm the edit contributes no rejection evidence.
@@ -3547,10 +3550,16 @@ public final class InputLogic {
                     SystemClock.elapsedRealtime(),mLatinIME.editorGeneration(),mLatinIME.getCurrentInputConnection());
             if (recall != null) {
                 mRecallDisplayed = recall;
-                mRecallCandidate = new SuggestedWordInfo(recall.original(),"",SuggestedWords.MAX_SUGGESTIONS,
-                        SuggestedWordInfo.KIND_SESSION_RECALL,Dictionary.DICTIONARY_RESUMED,
-                        SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE);
-                suggestions.add(mRecallCandidate);
+                for (final String choice : recall.choices()) {
+                    if (recall.isSwipe() && !mDictionaryFacilitator.allowsContextPrediction(choice)) continue;
+                    final SuggestedWordInfo candidate = new SuggestedWordInfo(choice,"",SuggestedWords.MAX_SUGGESTIONS,
+                            SuggestedWordInfo.KIND_SESSION_RECALL,Dictionary.DICTIONARY_RESUMED,
+                            SuggestedWordInfo.NOT_AN_INDEX,SuggestedWordInfo.NOT_A_CONFIDENCE);
+                    if (mRecallCandidate == null) mRecallCandidate = candidate;
+                    mRecallCandidates.add(candidate);
+                    suggestions.add(candidate);
+                }
+                if (mRecallCandidate == null) mRecallDisplayed = null;
             }
         }
         int i = 0;
@@ -3558,7 +3567,7 @@ public final class InputLogic {
             for (final String s : span.getSuggestions()) {
                 ++i;
                 if (!TextUtils.equals(s, typedWordString)
-                        && (mRecallDisplayed == null || !mRecallDisplayed.originalEquals(s))) {
+                        && (mRecallDisplayed == null || !mRecallDisplayed.accepts(s))) {
                     suggestions.add(new SuggestedWordInfo(s,
                             "" /* prevWordsContext */, SuggestedWords.MAX_SUGGESTIONS - i,
                             SuggestedWordInfo.KIND_RESUMED, Dictionary.DICTIONARY_RESUMED,
@@ -4419,7 +4428,36 @@ public final class InputLogic {
                 ? captureWordReplacement(chosenWord, "", true) : null;
         final boolean wasAutoCapitalizedForLearning =
                 mWordComposer.wasAutoCapitalized() && !mWordComposer.isMostlyCaps();
+        // Snapshot only actual, eligible swipe alternatives before committing the winner.
+        final java.util.ArrayList<String> swipeAlternatives = new java.util.ArrayList<>(3);
+        if (mWordComposer.isBatchMode() && commitType != LastComposedWord.COMMIT_TYPE_MANUAL_PICK
+                && mLatinIME.mayUseTransientCorrectionMemory(settingsValues)
+                && !mConnection.hasSlowInputConnection()) {
+            for (int i = 0; i < mSuggestedWords.size() && swipeAlternatives.size() < 3; i++) {
+                final SuggestedWordInfo candidate = mSuggestedWords.getInfo(i);
+                if ((candidate.isKindOf(SuggestedWordInfo.KIND_CORRECTION)
+                        || candidate.isKindOf(SuggestedWordInfo.KIND_PREDICTION))
+                        && CorrectionSessionMemory.isWord(candidate.mWord)
+                        && !chosenWord.equalsIgnoreCase(candidate.mWord)
+                        && mDictionaryFacilitator.allowsContextPrediction(candidate.mWord)
+                        && !swipeAlternatives.contains(candidate.mWord)) swipeAlternatives.add(candidate.mWord);
+            }
+        }
         mConnection.commitText(chosenWordWithSuggestions, 1);
+        if (!swipeAlternatives.isEmpty()) {
+            try {
+                final android.view.inputmethod.InputConnection ic = mLatinIME.getCurrentInputConnection();
+                final int end = mConnection.getExpectedSelectionEnd();
+                if (ic != null && end >= chosenWord.length()
+                        && end == mConnection.getExpectedSelectionStart()
+                        && TextUtils.equals(chosenWord, ic.getTextBeforeCursor(chosenWord.length(), 0))
+                        && mLatinIME.mayUseTransientCorrectionMemory(settingsValues)
+                        && mRecallMemory.rememberSwipe(chosenWord, swipeAlternatives, end - chosenWord.length(),
+                                SystemClock.elapsedRealtime(), mLatinIME.editorGeneration(), ic)) {
+                    scheduleRecallExpiry(SystemClock.elapsedRealtime());
+                }
+            } catch (RuntimeException ignored) { /* no receipt for an uncertain host */ }
+        }
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "

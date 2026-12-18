@@ -1,3 +1,7 @@
+## 2026-12-18 — BR Brain swipe recovery follow-up
+
+The sequence preference follow-up shipped in [v1.0.530](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.530). B3 now retains bounded, verified swipe alternatives for exact-word recovery in the current editor session. See the [ledger](docs/br-brain-2026-12-17/PROGRESS.md) for verification status.
+
 ## 2026-12-18 — BR Brain B6 published
 
 B6 shipped in [v1.0.529](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.529), source 7493232d1f30dbdf391006f2ba470dcfe2d6c1b8, with both published APK checks passing in [run 50292321910](https://github.com/Batmancpu/brrrBoard/actions/runs/50292321910). A follow-up addresses the missing bounded emoji sequence adaptation. See the [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) for evidence and remaining limits.

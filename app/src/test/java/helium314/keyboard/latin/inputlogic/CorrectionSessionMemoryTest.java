@@ -30,4 +30,22 @@ public class CorrectionSessionMemoryTest {
         assertFalse(m.remember("1234","1235",0,110,1,c));
         assertFalse(m.remember("x@y","z@y",0,110,1,c));
     }
+    @Test public void swipeAlternativesAreBoundedExactAndNeverCorrectionReceipts() {
+        CorrectionSessionMemory m = new CorrectionSessionMemory();
+        Object connection = new Object();
+        assertTrue(m.rememberSwipe("their", java.util.List.of("there", "they", "these", "those"),
+                12, 100, 3, connection));
+        CorrectionSessionMemory.Receipt r = m.find(12, 17, "their", 101, 3, connection);
+        assertNotNull(r);
+        assertTrue(r.isSwipe());
+        assertArrayEquals(new String[]{"there", "they", "these"}, r.choices());
+        assertTrue(r.accepts("there"));
+        assertFalse(r.accepts("those"));
+        assertNull(m.find(22, 27, "their", 101, 3, connection));
+        assertNull(m.find(12, 17, "their", 101, 4, connection));
+        assertTrue(m.rememberSwipe("their", java.util.List.of("there"), 12, 102, 3, connection));
+        m.invalidateFrom(13);
+        assertNull(m.find(12, 17, "their", 103, 3, connection));
+        assertFalse(m.rememberSwipe("their", java.util.List.of("their", "x@y"), 12, 104, 3, connection));
+    }
 }

@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Refine learned emoji sequences",
+  "summary": "Recover recent swipe alternatives",
   "changes": [
     {
-      "title": "Verified sequence preferences",
-      "detail": "Learn stop, repeat and mixed choices from completed, verified local emoji sequences using bounded encrypted aggregates."
+      "title": "Exact-word recovery",
+      "detail": "Return to a recently accepted swipe word to choose from its eligible alternatives during the current editor session."
     },
     {
-      "title": "Stable emoji targets",
-      "detail": "Respect accessibility timing and preserve the selected target when a learned mixed choice becomes available."
+      "title": "Private and bounded",
+      "detail": "Keep alternatives in short-lived memory, check current word blocks and avoid treating a swipe choice as an autocorrection rejection."
     }
   ]
 }
