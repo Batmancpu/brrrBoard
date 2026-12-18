@@ -93,3 +93,7 @@ B5 candidate uses a serialized incremental joiner, retains the original joiner a
 ### B5 compilation repair
 
 [Run 50280578454](https://github.com/Batmancpu/brrrBoard/actions/runs/50280578454) failed because the offline fallback decoder still referenced the test-only joiner. A separate checkout received HTTP 429 from the model host. Migrate the fallback caller to the incremental implementation and rerun all gates. No release was published.
+
+### B5 settings contract repair
+
+[Run 50281326507](https://github.com/Batmancpu/brrrBoard/actions/runs/50281326507) passed builds, unit tests and emulator, but both verify jobs failed the existing voice settings label contract. Restore the brrClean heading while retaining the three explicit noise options. Publication was skipped. New exact-source verification pending.

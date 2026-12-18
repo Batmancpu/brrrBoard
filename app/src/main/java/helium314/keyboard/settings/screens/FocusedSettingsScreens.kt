@@ -369,7 +369,7 @@ internal fun AdvancedVoiceSettingsScreen(onClickBack: () -> Unit) {
                     })
                 }
             }
-            Text("Voice noise reduction", style = MaterialTheme.typography.titleMedium,
+            Text("Voice cleaning · brrClean", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold)
             listOf(
                 VoiceNoiseMode.GTCRN to ("brrClean" to "On-device cleaning with original audio fallback."),
