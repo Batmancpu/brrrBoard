@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Improve offline recovery and support reports",
+  "summary": "Verify staged swipe models before activation",
   "changes": [
     {
       "title": "Clipboard recovery",
@@ -65,6 +65,10 @@
     {
       "title": "Release safeguards",
       "detail": "Check workflow compatibility with the current main branch before building and signing a release."
+    },
+    {
+      "title": "Staged swipe validation",
+      "detail": "Run a synthetic native swipe decode in a private process before activating a verified model generation. Preserve the previous generation if the probe fails."
     }
   ]
 }

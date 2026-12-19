@@ -24,6 +24,14 @@ public final class UpgradeDeviceTest {
             .edit().putString("setting", "retained").commit());
         verify();
     }
+    @Test public void modelSmoke() {
+        // Exercise real staged native decoding in a separate process on the owned guest.
+        // An invalid path must fail without touching any model generation.
+        assertFalse(helium314.keyboard.latin.brain.FutoStageSmoke.INSTANCE.verify(context(), "../outside"));
+        java.io.File first = helium314.keyboard.latin.brain.FutoModelStore.INSTANCE.prepare(context());
+        assertTrue(first.isDirectory());
+        assertEquals(first, helium314.keyboard.latin.brain.FutoModelStore.INSTANCE.prepare(context()));
+    }
     @Test public void verify() {
         assertEquals("retained", context().getSharedPreferences("upgrade-fixture", Context.MODE_PRIVATE)
             .getString("setting", null));

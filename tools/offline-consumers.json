@@ -107,7 +107,7 @@
         "assets",
         "private_storage"
       ],
-      "sha256": "4dc7c7e786c5a7cd3c01382fe22cb95652e3904ab5356fb7c3b0efcd0f4ba311"
+      "sha256": "3cec60c0fc592c8101006aa03d3b6a7a4c791f26854b676647045a791476aa97"
     },
     "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": {
       "access": [

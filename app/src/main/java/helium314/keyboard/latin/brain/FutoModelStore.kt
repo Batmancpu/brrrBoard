@@ -64,6 +64,8 @@ internal object FutoModelStore {
     } catch (_: IOException) { false }
 
     private val stageName = Regex("""\.stage-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""")
+    private val generationName = Regex("""gen-[0-9a-f]{64}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""")
+    private val smoked = mutableSetOf<String>()
     private val expectedDirectories = expected.flatMap { path ->
         val parts = path.split('/')
         (1 until parts.size).map { parts.take(it).joinToString("/") }
@@ -100,6 +102,17 @@ internal object FutoModelStore {
         } catch (_: Exception) { false }
     }
 
+    /** Resolve only an app-owned model directory for the isolated native probe. */
+    internal fun modelForSmoke(context: Context, name: String): File? = try {
+        val app = context.applicationContext
+        check(Build.VERSION.SDK_INT < 24 ||
+            (app.getSystemService(UserManager::class.java)?.isUserUnlocked == true && !app.isDeviceProtectedStorage))
+        check(stageName.matches(name) || generationName.matches(name))
+        val root = File(app.noBackupFilesDir.canonicalFile, "futo-model-generations").absoluteFile
+        val stage = safeFile(root, name)
+        stage.takeIf { root.canonicalFile == root && it.isDirectory }
+    } catch (_: Exception) { null }
+
     /** Call on the model preparation worker. A process lock serializes staging. */
     @Synchronized fun prepare(context: Context): File {
         val ce = if (Build.VERSION.SDK_INT >= 24) {
@@ -117,7 +130,10 @@ internal object FutoModelStore {
                 root.listFiles()?.filter { stageName.matches(it.name) }
                     ?.forEach { discardStage(root, it) }
                 root.listFiles()?.filter { it.name.startsWith("gen-$generation-") && it.isDirectory }
-                    ?.firstOrNull { valid(it, entries) }?.let { return@use it }
+                    ?.firstOrNull { existing ->
+                        valid(existing, entries) && (existing.name in smoked ||
+                            FutoStageSmoke.verify(ce, existing.name).also { if (it) smoked.add(existing.name) })
+                    }?.let { return@use it }
                 val required = entries.sumOf { it.length } + 16L * 1024 * 1024
                 check(root.usableSpace >= required) { "Insufficient model storage" }
                 val stage = safeFile(root, ".stage-" + UUID.randomUUID())
@@ -146,8 +162,12 @@ internal object FutoModelStore {
                         check(count == entry.length && hex(hash.digest()) == entry.sha256) { "Model verification failed" }
                     }
                     check(valid(stage, entries)) { "Staged model verification failed" }
+                    // Native code runs in a private process. A crash or timeout
+                    // leaves the previous generation untouched.
+                    check(FutoStageSmoke.verify(ce, stage.name)) { "Staged model smoke test failed" }
                     val ready = safeFile(root, "gen-$generation-" + UUID.randomUUID())
                     check(stage.renameTo(ready)) { "Cannot activate model generation" }
+                    smoked.add(ready.name)
                     ready
                 } finally {
                     if (stage.exists()) discardStage(root, stage)

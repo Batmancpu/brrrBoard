@@ -34,4 +34,5 @@ run_probe verify
 adb shell am force-stop com.mangoloads.board.debug
 adb install -r "$candidate"
 run_probe verify
+run_probe modelSmoke
 echo "Synthetic signed-debug upgrade and same-version repair preserved data"
