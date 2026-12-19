@@ -8,8 +8,9 @@
    `^brrBoard_arm64-v8a_1[.]0[.][0-9]+[.]apk$`. Use
    `^brrBoard_universal_1[.]0[.][0-9]+[.]apk$` for universal.
 3. Install Full, open Settings and wait for offline model health to be ready.
-   The large speech model is copied into private storage. Keep enough free space
-   for both the APK and the extracted model.
+   The large speech model is copied into private storage. For v1.0.548,
+   allow about 810 MB for the ARM64 APK and 792 MB for staging, plus Android
+   installation overhead. The universal APK is about 830 MB.
 
 ## Optional lightweight updates
 
@@ -17,7 +18,8 @@ After Full is ready, change the title filter to
 `^brrBoard Lightweight v1[.]0[.][0-9]+$` and the APK filename filter to
 `^brrBoard_light_arm64-v8a_1[.]0[.][0-9]+[.]apk$` on ARM64. Use
 `^brrBoard_light_universal_1[.]0[.][0-9]+[.]apk$` for universal. Keep
-prereleases disabled. The package and signing identity remain unchanged.
+prereleases disabled. The package and signing identity remain unchanged. The v1.0.548
+lightweight APKs are about 81.7 MB ARM64 and 102.2 MB universal.
 
 A skipped or interrupted preparation can leave voice files missing. Open
 Settings for the matching Full download link. If Android declines a

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Improve offline input reliability and recovery",
+  "summary": "Improve offline recovery and support reports",
   "changes": [
     {
       "title": "Clipboard recovery",
@@ -45,6 +45,10 @@
     {
       "title": "Optional lightweight updates",
       "detail": "Offer a separately filtered lightweight track for devices prepared with the matching Full release. Full remains the default."
+    },
+    {
+      "title": "Cancellable diagnostics",
+      "detail": "Prepare support reports locally with cancellation and offer explicit document export when the report exceeds clipboard capacity."
     }
   ]
 }

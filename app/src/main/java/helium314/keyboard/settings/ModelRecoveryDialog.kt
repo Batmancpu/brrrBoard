@@ -12,13 +12,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import helium314.keyboard.latin.utils.SafeDiagnosticCopy
-import helium314.keyboard.latin.utils.TransitionDiagnostics
 import helium314.keyboard.latin.voice.BoardModelRecovery
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Shown only inside Settings. All clipboard and browser actions require a tap. */
 internal object ModelRecoveryDialog {
@@ -91,16 +86,7 @@ internal object ModelRecoveryDialog {
             details.visibility = if (details.visibility == android.view.View.VISIBLE) android.view.View.GONE else android.view.View.VISIBLE
         }
         action("Copy diagnostics") {
-            scope.launch {
-                val report = withContext(Dispatchers.IO) {
-                    runCatching { TransitionDiagnostics.reportText(activity.applicationContext) }.getOrNull()
-                }
-                if (report == null || activity.isFinishing || activity.isDestroyed) {
-                    Toast.makeText(activity, "Diagnostic report unavailable", Toast.LENGTH_SHORT).show()
-                } else if (!SafeDiagnosticCopy.copy(activity, scope, report)) {
-                    Toast.makeText(activity, "Could not copy diagnostics", Toast.LENGTH_SHORT).show()
-                }
-            }
+            helium314.keyboard.latin.utils.DiagnosticReportPresenter.show(activity, scope)
         }.apply { gravity = Gravity.CENTER }
         val scroll = ScrollView(activity).apply { addView(content) }
         dialog = AlertDialog.Builder(activity)

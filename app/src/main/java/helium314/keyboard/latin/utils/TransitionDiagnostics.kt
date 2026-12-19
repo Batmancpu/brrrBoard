@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.utils
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -100,57 +98,60 @@ object TransitionDiagnostics {
         if (trace.isEmpty()) "No recent panel transition captured. Reproduce the issue before opening About."
         else trace.joinToString("\n")
 
+    private inline fun safePart(name: String, block: () -> String): String =
+        try { block() } catch (_: Exception) { "$name=unavailable" }
+
     fun reportText(context: Context): String = buildString {
         appendLine("brrBoard diagnostic report v4")
         appendLine("app=${BuildConfig.VERSION_NAME} android_api=${Build.VERSION.SDK_INT}")
         appendLine("--- rolling performance day (main-process aggregates) ---")
-        appendLine(PerformanceDay.report(context))
-        appendLine("motion_enabled=${KeyboardMotionSpec.enabled()} ios_profile=${KeyboardMotionSpec.isIos27(context)}")
+        appendLine(safePart("performance") { PerformanceDay.report(context) })
+        appendLine(safePart("motion") {
+            "motion_enabled=${KeyboardMotionSpec.enabled()} ios_profile=${KeyboardMotionSpec.isIos27(context)}"
+        })
         appendLine("density=${context.resources.displayMetrics.density} orientation=${context.resources.configuration.orientation}")
-        appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health_unavailable=${it.javaClass.simpleName}" })
+        appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health=unavailable" })
         appendLine("--- swipe decoder, gesture gates, and import diagnostics ---")
         appendLine(runCatching { helium314.keyboard.latin.utils.SwipeDiagnostics.exportReport(context) }
-            .getOrElse { "swipe_diagnostics_unavailable=${it.javaClass.simpleName}" })
+            .getOrElse { "swipe_diagnostics=unavailable" })
         appendLine("Draw gaps are app traversal intervals, NOT physical display FPS.")
         appendLine("Fields: shown/alpha_percent@left,top,width,height; hideS/hideD=native key suppression.")
-        val activeAsr = helium314.keyboard.latin.voice.VoiceModelChoice.active(context)
-        val asrInstall = helium314.keyboard.latin.voice.VoiceModelInstaller.progress(
-            helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
-        appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${asrInstall.state} percent=${asrInstall.percent}")
-        appendLine("voice_fluid_pro_verified=${helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)}")
+        appendLine(safePart("voice_model") {
+            buildString {
+                val activeAsr = helium314.keyboard.latin.voice.VoiceModelChoice.active(context)
+                val asrInstall = helium314.keyboard.latin.voice.VoiceModelInstaller.progress(
+                    helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
+                appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${asrInstall.state} percent=${asrInstall.percent}")
+                appendLine("voice_fluid_pro_verified=${helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)}")
+            }
+        })
         appendLine("--- blur capability and renderer (compositor confirmation is unavailable to public APIs) ---")
         appendLine(runCatching { helium314.keyboard.latin.FrostedGlassHelper.blurDiagnostics(context) }
-            .getOrElse { "blur_diagnostics_unavailable=${it.javaClass.simpleName}" })
+            .getOrElse { "blur_diagnostics=unavailable" })
         appendLine("--- spellchecker (content-free counters) ---")
-        appendLine(helium314.keyboard.latin.spellcheck.SpellCheckerDiagnostics.report())
+        appendLine(safePart("spellchecker") { helium314.keyboard.latin.spellcheck.SpellCheckerDiagnostics.report() })
         appendLine("--- clipboard events (only when an explicit troubleshooting session is active) ---")
-        appendLine(helium314.keyboard.latin.ClipboardIssueDiagnostics.report())
+        appendLine(safePart("clipboard") { helium314.keyboard.latin.ClipboardIssueDiagnostics.report() })
         appendLine("--- latest voice timing (RAM only; -1 = unavailable) ---")
-        val stop = helium314.keyboard.latin.voice.VoiceStopMetrics.snapshot()
-        val voice = helium314.keyboard.latin.voice.VoiceDenoiseMetrics.snapshot()
-        appendLine("voice_startup_ms=${helium314.keyboard.latin.voice.VoiceDenoiseMetrics.lastMicrophoneStartupMs()}")
-        appendLine("stop_to_capture_release_ms=${stop.captureReleaseMs} stop_to_first_drain_partial_ms=${stop.firstDrainPartialMs}")
-        appendLine("stop_to_result_ms=${stop.resultReadyMs} stop_to_commit_dispatch_return_ms=${stop.commitDispatchReturnedMs}")
-        appendLine("voice_chunks=${voice.streamingChunks} last_chunk_ms=${voice.lastChunkLatencyMs} queued_chunks=${voice.queuedChunks}")
-        appendLine("denoise_last_ms=${voice.lastEnhancementMs} enhanced=${voice.enhancedWindows} fallback=${voice.fallbacks}")
-        append(PredictionDiagnostics.report())
-        appendLine(helium314.keyboard.latin.VoiceAudioRecoveryDiagnostics.report())
+        appendLine(safePart("voice_timing") {
+            buildString {
+                val stop = helium314.keyboard.latin.voice.VoiceStopMetrics.snapshot()
+                val voice = helium314.keyboard.latin.voice.VoiceDenoiseMetrics.snapshot()
+                appendLine("voice_startup_ms=${helium314.keyboard.latin.voice.VoiceDenoiseMetrics.lastMicrophoneStartupMs()}")
+                appendLine("stop_to_capture_release_ms=${stop.captureReleaseMs} stop_to_first_drain_partial_ms=${stop.firstDrainPartialMs}")
+                appendLine("stop_to_result_ms=${stop.resultReadyMs} stop_to_commit_dispatch_return_ms=${stop.commitDispatchReturnedMs}")
+                appendLine("voice_chunks=${voice.streamingChunks} last_chunk_ms=${voice.lastChunkLatencyMs} queued_chunks=${voice.queuedChunks}")
+                appendLine("denoise_last_ms=${voice.lastEnhancementMs} enhanced=${voice.enhancedWindows} fallback=${voice.fallbacks}")
+            }
+        })
+        append(safePart("prediction") { PredictionDiagnostics.report() })
+        appendLine(safePart("voice_recovery") { helium314.keyboard.latin.VoiceAudioRecoveryDiagnostics.report() })
         appendLine("--- recent transitions (RAM only) ---")
-        appendLine(traceText())
+        appendLine(safePart("transitions") { traceText() })
         appendLine("--- safe crash and configuration ---")
-        appendLine(DiagnosticExportFormat.crashSummary(SafeCrashReport.copyText(context), System.currentTimeMillis()))
+        appendLine(safePart("crash") {
+            DiagnosticExportFormat.crashSummary(SafeCrashReport.copyText(context), System.currentTimeMillis())
+        })
     }
 
-    internal fun reportClip(text: String): ClipData =
-        // This report is deliberately content-free and bounded. Marking it as
-        // sensitive suppresses Android's system paste affordance on Android 13+,
-        // which made a safe diagnostic copy require a long-press in the next app.
-        // Do not use this helper for user text or clipboard payloads.
-        ClipData.newPlainText("brrBoard support summary", text)
-
-    fun copyReport(context: Context): Boolean {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
-        clipboard.setPrimaryClip(reportClip(reportText(context)))
-        return true
-    }
 }

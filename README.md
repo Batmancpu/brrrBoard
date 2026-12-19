@@ -49,12 +49,14 @@ Tap the mic to start and tap again to finish, or hold it while speaking. brrBoar
 The **Full installation** includes the offline speech model and is safe for a
 fresh install or a skipped update. Select the ARM64 asset on most recent
 Android phones, or the universal asset for other supported architectures.
-The model adds about 728 MB to the APK. Allow additional free space for
-private model preparation. Open Settings and wait for model health to report
+For v1.0.548, Full ARM64 is 809.5 MB and universal is 830.0 MB.
+The model adds about 728 MB. Allow space for the APK and an additional
+792 MB for private model preparation, plus Android installation overhead. Open Settings and wait for model health to report
 ready before switching to the lightweight track.
 
 The separately named **Lightweight update** excludes the large speech weights
-and reuses the verified private copy. It is intended for devices already
+and reuses the verified private copy. In v1.0.548, lightweight ARM64 is
+81.7 MB and universal is 102.2 MB. It is intended for devices already
 prepared with Full. The normal Obtainium channel remains Full. If a lightweight
 install lacks models, Settings offers the matching Full link and an offline
 **Restore from full APK** document picker. The picker verifies the package

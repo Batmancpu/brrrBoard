@@ -41,3 +41,11 @@ functional and 813 s for paired performance, with about 856 s from preflight
 start to shared verdict completion. This run included additional upgrade
 checks and differs in source and cache state. It does not establish the 20%
 target. The independent unsigned size comparison failed and is being retested.
+
+Run [50468394845](https://github.com/Batmancpu/brrrBoard/actions/runs/50468394845)
+passed all gates and all four published-asset checks. Job timestamps give
+906 s from preflight start to shared verdict completion, 336 s functional
+and 848 s paired performance job duration. The independent size experiment
+ran for 677 s concurrently. Publication finished at 09:24:31 UTC.
+Additional full/light builds and different runner load prevent a controlled
+comparison with the historical 818 s median. The 20% target remains unproven.

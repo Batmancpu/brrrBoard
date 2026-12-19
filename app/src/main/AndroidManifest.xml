@@ -59,6 +59,8 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         </service>
 
         <!-- Explicit synthetic model checks stay outside the keyboard process. -->
+        <activity android:name="helium314.keyboard.latin.utils.DiagnosticExportActivity"
+                  android:exported="false" />
         <service android:name="helium314.keyboard.latin.voice.BoardModelSelfTestService"
                  android:process=":brr_model_test"
                  android:exported="false" />

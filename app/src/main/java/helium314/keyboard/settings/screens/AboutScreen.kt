@@ -341,16 +341,7 @@ fun createAboutSettings(context: Context) = listOf(
             name = it.title,
             description = it.description,
             onClick = {
-                scope.launch {
-                    val copied = runCatching {
-                        val report = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                            helium314.keyboard.latin.utils.TransitionDiagnostics.reportText(ctx)
-                        }
-                        helium314.keyboard.latin.utils.SafeDiagnosticCopy.copy(ctx, scope, report)
-                    }.getOrDefault(false)
-                    Toast.makeText(ctx, if (copied) R.string.diagnostic_report_copied
-                        else R.string.diagnostic_report_copy_failed, Toast.LENGTH_SHORT).show()
-                }
+                helium314.keyboard.latin.utils.DiagnosticReportPresenter.show(ctx, scope)
             },
             icon = R.drawable.ic_settings_about_log
         )

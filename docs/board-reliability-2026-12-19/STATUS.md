@@ -193,3 +193,35 @@ device acceptance requires actual device evidence.
   The one-time inventory migration must prove all prior reader bytes and
   access categories unchanged. Both same-version Full assets must verify
   before either lightweight asset can publish.
+- Run 50468394845, SHA 6f5e8981f485c941e1fc21921b858c695182d4c0,
+  attempt 1: preflight passed. It approved the one-time inventory migration
+  after comparing all 70 prior reader files. Full and lightweight builds,
+  both unit lanes, both emulators and the isolated size experiment are running.
+  Publication is gated on shared verification and the same-version Full assets.
+- A follow-up synthetic model-staging test covers truncated/corrupt input,
+  interrupted writes and unknown files. It is committed locally and still
+  needs exact-source Android verification.
+
+- Run 50468394845: the isolated size experiment passed. Downloaded and
+  independently digest-checked its JSON artifact. Results and rejected
+  unverified optimizations are recorded in [APK_SIZE.md](APK_SIZE.md).
+  The one-time experiment marker has been removed to avoid repeating four
+  unsigned builds on routine runs. The remaining paired emulator and release
+  jobs were still running at this checkpoint.
+
+- Run 50468394845, source 6f5e8981f485c941e1fc21921b858c695182d4c0,
+  attempt 1 completed successfully. Both unit lanes, functional and paired
+  performance guests, four package builds, size experiment and shared verdict
+  passed. All four signing and publication jobs verified their downloaded
+  assets. Independent release metadata confirms Full v1.0.548 and
+  light-v1.0.548, with unchanged production identity and permanent signer.
+  Full ARM64 809502251 bytes SHA-256 0903774bb0384001fe66e8f2cb84d185883ffc2b14e2cec98cd98b23e69cb407;
+  universal 830021794 bytes SHA-256 bf9db953d3b5cf7cfb832d6b8bc82218bacdd562ff114bbdd5317e3973c3912f.
+  Light ARM64 81671330 bytes SHA-256 26fc28690f96393c2a36b0c4a0b83b81fd014fc5f54ec54e7be1e5b3f42b79cb;
+  universal 102190873 bytes SHA-256 af028f51b75bc139c74d037f1b180407a0cf579c3d125ede8049e097afc2e3b2.
+  Pinned certificate 5bb8f27e18c9b04fe2d144da4bfe961b031c8e0b11d55938d545b2fe9bbea268.
+- Next candidate adds cancellable local report preparation and explicit
+  document export, isolates contributor exceptions, and tests synthetic
+  interrupted and corrupt model staging. Android tests and publication
+  remain pending on the exact next source. Physical host, power, accessibility,
+  device installer and Obtainium acceptance remain unmeasured.
