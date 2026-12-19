@@ -11,14 +11,8 @@ import android.os.Looper
 import android.os.Process
 import android.os.ResultReceiver
 import android.os.SystemClock
-import com.k2fsa.sherpa.onnx.FeatureConfig
-import com.k2fsa.sherpa.onnx.OfflineModelConfig
-import com.k2fsa.sherpa.onnx.OfflineRecognizer
-import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import helium314.keyboard.latin.brain.FutoModelStore
 import helium314.keyboard.latin.brain.FutoModelSmoke
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Explicit, isolated, bounded model checks. Fixed result codes only cross the process boundary. */
@@ -107,23 +101,6 @@ class BoardModelSelfTestService : Service() {
 
     private fun voice(): Boolean {
         val pack = FluidProVoiceModelManifest.pack
-        val dir = VoiceModelInstaller.modelDir(this, pack)
-        val recognizer = OfflineRecognizer(config = OfflineRecognizerConfig(
-            featConfig = FeatureConfig(sampleRate = 16_000, featureDim = 80),
-            modelConfig = OfflineModelConfig(transducer = OfflineTransducerModelConfig(
-                encoder = File(dir, pack.encoderName).absolutePath,
-                decoder = File(dir, pack.decoderName).absolutePath,
-                joiner = File(dir, pack.joinerName).absolutePath),
-                tokens = File(dir, pack.tokensName).absolutePath, numThreads = 2, modelType = "nemo_transducer")))
-        try {
-            val stream = recognizer.createStream()
-            val samples = FloatArray(16_000)
-            try {
-                stream.acceptWaveform(samples, 16_000)
-                recognizer.decode(stream)
-                val text = recognizer.getResult(stream).text
-                return text.length <= 512 && text.none { it.isISOControl() && !it.isWhitespace() }
-            } finally { samples.fill(0f); stream.release() }
-        } finally { recognizer.release() }
+        return VoiceModelSmoke.test(VoiceModelInstaller.modelDir(this, pack), pack)
     }
 }

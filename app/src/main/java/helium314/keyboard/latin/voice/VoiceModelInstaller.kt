@@ -220,9 +220,24 @@ internal object VoiceModelInstaller {
         }
     }
 
+    /** Resolve only the pinned pack's exact app-owned staging directory. */
+    internal fun stagedForSmoke(context: Context, path: String): File? = try {
+        val pack = FluidProVoiceModelManifest.pack
+        modelDirectories(context, pack).mapNotNull { it.parentFile }.distinct()
+            .map { File(it, ".installing-${pack.id}").absoluteFile }
+            .firstOrNull { stage ->
+                stage.path == path && stage.canonicalFile == stage && stage.isDirectory &&
+                    pack.assets.all { asset ->
+                        val file = File(stage, asset.name)
+                        file.canonicalFile == file.absoluteFile && file.isFile && file.length() == asset.size
+                    }
+            }
+    } catch (_: Exception) { null }
+
     /** Sources are never trusted by name alone. Every byte is checked against the in-app manifest. */
     @Synchronized
     internal fun installVerifiedSource(context: Context, pack: VoiceModelPack,
+        stageProbe: (File) -> Boolean = { VoiceStageProbe.verify(context, pack, it) },
         open: (VoiceModelAsset) -> InputStream): Boolean {
         val destination = modelDir(context, pack)
         val parent = destination.parentFile ?: return false
@@ -233,7 +248,7 @@ internal object VoiceModelInstaller {
             val lockFile = File(parent.canonicalFile, ".writer.lock")
             check(lockFile.canonicalFile == lockFile.absoluteFile)
             java.io.RandomAccessFile(lockFile, "rw").channel.use { channel ->
-                channel.lock().use { installVerifiedSourceLocked(context, pack, destination, open) }
+                channel.lock().use { installVerifiedSourceLocked(context, pack, destination, stageProbe, open) }
             }
         } catch (_: Exception) {
             setProgress(pack, InstallState.FAILED, 0)
@@ -242,7 +257,7 @@ internal object VoiceModelInstaller {
     }
 
     private fun installVerifiedSourceLocked(context: Context, pack: VoiceModelPack,
-        destination: File, open: (VoiceModelAsset) -> InputStream): Boolean {
+        destination: File, stageProbe: (File) -> Boolean, open: (VoiceModelAsset) -> InputStream): Boolean {
         if (verifyInstalled(context, pack)) {
             setProgress(pack, InstallState.READY, 100)
             return true
@@ -290,6 +305,7 @@ internal object VoiceModelInstaller {
                 }
                 completedBytes += asset.size
             }
+            require(stageProbe(stage)) { "Staged voice model smoke test failed" }
             File(stage, ".verified-${pack.id}").writeText("verified v1\n")
             require(clearStagedPack(destination, pack)) { "Unknown or inaccessible model files; preserving them" }
             require(stage.renameTo(destination)) { "Could not activate the offline voice model" }

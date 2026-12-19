@@ -1,86 +1,90 @@
 {
-  "schema": 1,
-  "summary": "Scope contextual footer actions to their presentation",
   "changes": [
     {
-      "title": "Clipboard recovery",
-      "detail": "Reconcile dismissed copies by identity and offer the previous recent text after a verified paste. Add explicit history saving for generated support reports."
+      "detail": "Reconcile dismissed copies by identity and offer the previous recent text after a verified paste. Add explicit history saving for generated support reports.",
+      "title": "Clipboard recovery"
     },
     {
-      "title": "Search suggestions",
-      "detail": "Allow ordinary search suggestions under Contextual visibility, with a setting to respect host hints."
+      "detail": "Allow ordinary search suggestions under Contextual visibility, with a setting to respect host hints.",
+      "title": "Search suggestions"
     },
     {
-      "title": "Offline swipe models",
-      "detail": "Verify the complete pinned swipe model set in durable private storage before use."
+      "detail": "Verify the complete pinned swipe model set in durable private storage before use.",
+      "title": "Offline swipe models"
     },
     {
-      "title": "Support reports",
-      "detail": "Remove device identity, private model hashes and exact crash times from the shared diagnostic summary."
+      "detail": "Remove device identity, private model hashes and exact crash times from the shared diagnostic summary.",
+      "title": "Support reports"
     },
     {
-      "title": "Release checks",
-      "detail": "Reuse release metadata during preflight and verify the packaged swipe manifest."
+      "detail": "Reuse release metadata during preflight and verify the packaged swipe manifest.",
+      "title": "Release checks"
     },
     {
-      "title": "Voice and drafts",
-      "detail": "Hold inferred voice bursts while stable suggestions settle and show draft fixes only when a proposed change is available."
+      "detail": "Hold inferred voice bursts while stable suggestions settle and show draft fixes only when a proposed change is available.",
+      "title": "Voice and drafts"
     },
     {
-      "title": "Credentials and speech",
-      "detail": "Limit credential shortcuts to appropriate fields and verify installed speech model content in the background."
+      "detail": "Limit credential shortcuts to appropriate fields and verify installed speech model content in the background.",
+      "title": "Credentials and speech"
     },
     {
-      "title": "Offline model recovery",
-      "detail": "Check offline models in Settings and restore verified voice data from a matching official Full APK. Full releases remain the default; optional lightweight releases use a separate Obtainium filter."
+      "detail": "Check offline models in Settings and restore verified voice data from a matching official Full APK. Full releases remain the default; optional lightweight releases use a separate Obtainium filter.",
+      "title": "Offline model recovery"
     },
     {
-      "title": "Clipboard and model checks",
-      "detail": "Serialize clipboard capture and expose an isolated offline model self-test with content-free timing diagnostics."
+      "detail": "Serialize clipboard capture and expose an isolated offline model self-test with content-free timing diagnostics.",
+      "title": "Clipboard and model checks"
     },
     {
-      "title": "Clipboard browsing",
-      "detail": "Load clipboard payloads only as needed and preserve encrypted history during app updates."
+      "detail": "Load clipboard payloads only as needed and preserve encrypted history during app updates.",
+      "title": "Clipboard browsing"
     },
     {
-      "title": "Optional lightweight updates",
-      "detail": "Offer a separately filtered lightweight track for devices prepared with the matching Full release. Full remains the default."
+      "detail": "Offer a separately filtered lightweight track for devices prepared with the matching Full release. Full remains the default.",
+      "title": "Optional lightweight updates"
     },
     {
-      "title": "Cancellable diagnostics",
-      "detail": "Prepare support reports locally with cancellation and offer explicit document export when the report exceeds clipboard capacity."
+      "detail": "Prepare support reports locally with cancellation and offer explicit document export when the report exceeds clipboard capacity.",
+      "title": "Cancellable diagnostics"
     },
     {
-      "title": "Diagnostic resilience",
-      "detail": "Bound individual support-report sections and keep other sections available when one fails."
+      "detail": "Bound individual support-report sections and keep other sections available when one fails.",
+      "title": "Diagnostic resilience"
     },
     {
-      "title": "Model staging",
-      "detail": "Serialize private voice-model staging across processes to protect interrupted and concurrent recovery."
+      "detail": "Serialize private voice-model staging across processes to protect interrupted and concurrent recovery.",
+      "title": "Model staging"
     },
     {
-      "title": "Swipe model recovery",
-      "detail": "Clean up only recognized interrupted swipe-model staging directories while preserving unknown files and links."
+      "detail": "Clean up only recognized interrupted swipe-model staging directories while preserving unknown files and links.",
+      "title": "Swipe model recovery"
     },
     {
-      "title": "Release safeguards",
-      "detail": "Check workflow compatibility with the current main branch before building and signing a release."
+      "detail": "Check workflow compatibility with the current main branch before building and signing a release.",
+      "title": "Release safeguards"
     },
     {
-      "title": "Staged swipe validation",
-      "detail": "Run a synthetic native swipe decode in a private process before activating a verified model generation. Preserve the previous generation if the probe fails."
+      "detail": "Run a synthetic native swipe decode in a private process before activating a verified model generation. Preserve the previous generation if the probe fails.",
+      "title": "Staged swipe validation"
     },
     {
-      "title": "Model validation and updates",
-      "detail": "Check native swipe decoding before activating a staged generation. The optional lightweight track requires prepared models and a matching verified Full release."
+      "detail": "Check native swipe decoding before activating a staged generation. The optional lightweight track requires prepared models and a matching verified Full release.",
+      "title": "Model validation and updates"
     },
     {
-      "title": "Build reliability",
-      "detail": "Isolate Gradle configuration caches during paired emulator builds while retaining verified dependency reuse."
+      "detail": "Isolate Gradle configuration caches during paired emulator builds while retaining verified dependency reuse.",
+      "title": "Build reliability"
     },
     {
-      "title": "Contextual controls",
-      "detail": "Ignore stale or expired footer actions after replacement, preventing an old tap or timer from invoking or clearing a newer action."
+      "detail": "Ignore stale or expired footer actions after replacement, preventing an old tap or timer from invoking or clearing a newer action.",
+      "title": "Contextual controls"
+    },
+    {
+      "detail": "On ARM64, verify a synthetic native voice decode in a private process before activating a staged Fluid Speech Pro pack. Failed probes preserve prior data.",
+      "title": "Voice model staging"
     }
-  ]
+  ],
+  "schema": 1,
+  "summary": "Validate staged voice models before activation"
 }

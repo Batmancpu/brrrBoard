@@ -29,6 +29,7 @@ SPECS = {
         "outputs": "English transcript and token metadata",
         "sources": [JAVA + "voice/VoiceModelManifest.kt", JAVA + "voice/VoiceModelInstaller.kt",
                     JAVA + "voice/OfflineVoiceEngine.kt", JAVA + "voice/BoardModelSelfTest.kt",
+                    JAVA + "voice/VoiceModelSmoke.kt", JAVA + "voice/VoiceStageProbe.kt",
                     JAVA + "voice/FullApkModelImport.kt", JAVA + "voice/ArchiveSafety.java",
                     JAVA + "voice/BoardModelRecovery.kt", JAVA + "voice/VoiceModelChoice.kt",
                     JAVA + "voice/BrrBrainStreamService.kt", JAVA + "voice/PrivateVoiceStreamingPipeline.kt",

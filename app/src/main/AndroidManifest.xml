@@ -61,6 +61,10 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <!-- Explicit synthetic model checks stay outside the keyboard process. -->
         <activity android:name="helium314.keyboard.latin.utils.DiagnosticExportActivity"
                   android:exported="false" />
+        <provider android:name="helium314.keyboard.latin.voice.VoiceStageProbeProvider"
+                  android:authorities="${applicationId}.voice-stage-smoke"
+                  android:process=":brr_voice_stage"
+                  android:exported="false" />
         <provider android:name="helium314.keyboard.latin.brain.FutoStageSmokeProvider"
                   android:authorities="${applicationId}.futo-stage-smoke"
                   android:process=":brr_stage_smoke"

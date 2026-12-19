@@ -336,7 +336,7 @@
         "assets",
         "private_storage"
       ],
-      "sha256": "9005d357e9d6fa9084c1156c6dcabdd82452aa96e39707660a2f1c73eb8648e1"
+      "sha256": "e41867227618ff69a0927a7ec2a25a8863907b45001a0ddac9de08b6fd03e1d3"
     },
     "app/src/main/java/helium314/keyboard/latin/voice/VoiceNativeCrashProbe.kt": {
       "access": [

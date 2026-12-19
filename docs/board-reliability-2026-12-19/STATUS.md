@@ -427,3 +427,11 @@ accessibility behavior, matched power/PSS/latency measurements and real
 Obtainium installation remain unverified. The 20–30 MB target and 20%
 comparable CI median improvement are unproven. Current Light ARM64 is
 81,671,330 bytes. No physical acceptance is inferred from emulator success.
+
+## Voice staging candidate
+
+The staged Fluid Pro pack is probed with synthetic silence in a private
+ARM64 process before activation. A bounded failure preserves the previous
+destination. Synthetic tests cover rejection and ordering. The x86_64
+emulator cannot execute the ARM64 voice runtime, so native voice acceptance
+remains unverified on hardware. Exact-source CI and publication are pending.

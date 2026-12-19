@@ -85,4 +85,29 @@ class VoiceModelStagingTest {
         assertFalse(dir.exists())
         assertEquals("preserve", unknown.readText())
     }
+
+    @Test fun failedNativeProbePreservesPriorData() = withPack("test-stage-probe") { context, pack, dir, stage ->
+        dir.mkdirs()
+        val prior = File(dir, "unrecognized").apply { writeText("preserve") }
+        val rejected = VoiceModelInstaller.installVerifiedSource(context, pack, stageProbe = { staged ->
+            assertTrue(File(staged, "encoder.onnx").isFile)
+            assertFalse(File(staged, ".verified-${pack.id}").exists())
+            false
+        }) { ByteArrayInputStream(bytes) }
+        assertFalse(rejected)
+        assertEquals("preserve", prior.readText())
+        assertFalse(stage.exists())
+    }
+
+    @Test fun successfulProbePrecedesActivation() = withPack("test-stage-probe-ok") { context, pack, dir, _ ->
+        var probed = false
+        assertTrue(VoiceModelInstaller.installVerifiedSource(context, pack, stageProbe = { staged ->
+            probed = true
+            assertFalse(dir.exists())
+            assertArrayEquals(bytes, File(staged, "encoder.onnx").readBytes())
+            true
+        }) { ByteArrayInputStream(bytes) })
+        assertTrue(probed)
+        assertTrue(dir.isDirectory)
+    }
 }
