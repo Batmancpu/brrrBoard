@@ -7,6 +7,14 @@ internal object DiagnosticExportFormat {
         if (timestamp <= 0 || timestamp > now) "unknown"
         else ((now - timestamp) / 60_000L).coerceAtMost(525_600L).toString()
 
+    /** Group long numeric counters in generated reports to avoid card-number collisions.
+     * The same formatted value is copied and optionally saved. User text never uses this.
+     */
+    private val longCounter = Regex("(?m)(?<==)[0-9]{13,}(?=\\s|$)")
+    fun groupCounters(report: String): String = longCounter.replace(report) { match ->
+        match.value.chunked(4).joinToString("_")
+    }
+
     private val exception = Regex("exception_[1-4]=[A-Za-z0-9_.$]+")
     private val frame = Regex(" at ((?:helium314\\.keyboard|com\\.mangoloads\\.board|java|android|kotlin)\\.[A-Za-z0-9_.$]+)\\([A-Za-z0-9_.$-]+:[0-9]+\\)")
     private val safeState = Regex("(?:voice_active=[A-Za-z0-9_-]+|voice_(?:fluid_pro|110m|ultra)_verified=(?:true|false)|toolbar_visible_keys=[A-Z0-9_,]*|biometric_permission=(?:granted|missing)|live_state=unavailable)")

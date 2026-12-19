@@ -90,12 +90,14 @@
         "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": "ea6b309bbd26f114f21da59992cb49f9c081c31a39812c0426fa544f768eca82",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt": "db5999d5be7be34ddefc0036129566b6f8327f507ccd816a15f0f0500a6dbd0a",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": "b43c40a64aa4da56ca76b2cadbbfc09cc1b4c06e0e232d2c386ee6b2996dfea6",
+        "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt": "bda6de717254df5ced4cae760845801d446cebcde31ceb62fa01eabe21e0932b",
         "app/src/main/jni/brrfutotrie": "51d9b3c72b2d0c2142cf781049fb528f2690a104d13e59169354bb206b92ee8b"
       },
       "sources": [
         "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java",
+        "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt",
         "app/src/main/jni/brrfutotrie",
         "app/src/main/assets/offline-futo-manifest.json"
       ]
@@ -112,6 +114,7 @@
         "voice"
       ],
       "source_hashes": {
+        "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt": "bda6de717254df5ced4cae760845801d446cebcde31ceb62fa01eabe21e0932b",
         "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt": "10082dc2884014ce83e63e41397b541d66bad1d3c9569b4de3fe7823f03ca1f5",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": "c7c70a55a90b169fcbe0da179b349fcc10a8f0bd46b8d059e6ecf7474e353813",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelManifest.kt": "d327d18ab8bcf574ccf61add39ff3325311982c1662cfcb60970fd6af6ca1096",
@@ -122,6 +125,7 @@
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelManifest.kt",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt",
         "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt",
         "tools/offline-fluid-pro-voice-model.lock",
         "tools/prepare-fluid-pro-voice-pack.sh"
       ]

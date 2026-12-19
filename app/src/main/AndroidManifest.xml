@@ -58,6 +58,11 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
                     android:resource="@xml/spellchecker" />
         </service>
 
+        <!-- Explicit synthetic model checks stay outside the keyboard process. -->
+        <service android:name="helium314.keyboard.latin.voice.BoardModelSelfTestService"
+                 android:process=":brr_model_test"
+                 android:exported="false" />
+
         <!-- Opt-in one-shot native GTCRN smoke test. Separate process keeps
              JNI crashes away from LatinIME. Never exported or auto-started. -->
         <service android:name="helium314.keyboard.latin.voice.GtcrnProbeService"

@@ -33,6 +33,10 @@
     {
       "title": "Offline model recovery",
       "detail": "Check offline models in Settings and restore verified voice data from a matching official Full APK. Full releases remain the default; optional lightweight releases use a separate Obtainium filter."
+    },
+    {
+      "title": "Clipboard and model checks",
+      "detail": "Serialize clipboard capture and expose an isolated offline model self-test with content-free timing diagnostics."
     }
   ]
 }

@@ -31,6 +31,12 @@ class DiagnosticExportFormatTest {
         assertFalse(report.contains("1700000000000"))
     }
 
+    @Test fun longCountersAreGroupedWithoutChangingTheirValue() {
+        val report = DiagnosticExportFormat.groupCounters("count=4111111111111111\nother=42")
+        assertEquals("count=4111_1111_1111_1111\nother=42", report)
+        assertFalse(ClipboardEntityExtractor.excludeFromAutomaticHistory(report))
+    }
+
     @Test fun safeReportStillUsesOrdinaryCredentialFilter() {
         assertTrue(ClipboardEntityExtractor.excludeFromAutomaticHistory("password: synthetic-secret"))
         assertTrue(ClipboardEntityExtractor.excludeFromAutomaticHistory("4111111111111111"))

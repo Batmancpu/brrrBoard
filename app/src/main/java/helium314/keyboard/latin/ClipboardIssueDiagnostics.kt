@@ -27,6 +27,46 @@ object ClipboardIssueDiagnostics {
         IMAGE_THUMBNAIL_FAILED, IMAGE_DESTINATION_UNSUPPORTED, IMAGE_URI_GRANT_FAILED,
         PASTE_COMMIT_ACCEPTED, PASTE_RECEIPT_VERIFIED, PASTE_CONFIRMED, PASTE_PARTIAL, PASTE_DELIVERY_AMBIGUOUS, PASTE_FAILED
     }
+    enum class Stage { COPY_CALLBACK, ADMISSION, STORAGE, BINDING, FIRST_DRAW, PASTE_CONFIRMATION }
+    private val timings = Array(Stage.values().size) { LongArray(3) }
+    @JvmStatic @Synchronized fun timingStart(): Long =
+        if (active && valid(SystemClock.elapsedRealtime())) SystemClock.elapsedRealtimeNanos() else 0L
+
+    @JvmStatic @Synchronized fun timingEnd(stage: Stage, start: Long) {
+        if (start <= 0L || !active || !valid(SystemClock.elapsedRealtime()) || start < started * 1_000_000L) return
+        val millis = ((SystemClock.elapsedRealtimeNanos() - start) / 1_000_000L).coerceIn(0, 600_000)
+        val row = timings[stage.ordinal]
+        if (row[0] >= 100_000) return
+        row[0]++
+        row[1] += millis
+        row[2] = maxOf(row[2], millis)
+    }
+
+    /** Observe one actual draw of a newly bound chip during an explicit session. */
+    @JvmStatic fun firstDraw(view: android.view.View, start: Long) {
+        if (start <= 0L) return
+        val observer = view.viewTreeObserver
+        val listener = object : android.view.ViewTreeObserver.OnDrawListener,
+            android.view.View.OnAttachStateChangeListener {
+            private var done = false
+            private fun remove() {
+                val current = if (observer.isAlive) observer else view.viewTreeObserver
+                if (current.isAlive) current.removeOnDrawListener(this)
+                view.removeOnAttachStateChangeListener(this)
+            }
+            override fun onDraw() {
+                if (done || !view.isShown) return
+                done = true
+                timingEnd(Stage.FIRST_DRAW, start)
+                view.post { remove() } // Android forbids removing an on-draw listener during draw.
+            }
+            override fun onViewAttachedToWindow(v: android.view.View) = Unit
+            override fun onViewDetachedFromWindow(v: android.view.View) { done = true; remove() }
+        }
+        observer.addOnDrawListener(listener)
+        view.addOnAttachStateChangeListener(listener)
+    }
+
     private data class Event(val time: Long, val reason: Reason, val first: Int, val second: Int)
     private const val MAX_EVENTS = 256
     private const val LIFETIME = 20 * 60 * 1000L
@@ -37,6 +77,7 @@ object ClipboardIssueDiagnostics {
     private val expiry = Runnable { clear() }
     @JvmStatic @Synchronized fun start() {
         events.clear()
+        timings.forEach { it.fill(0L) }
         started = SystemClock.elapsedRealtime()
         active = true
         expiryHandler.removeCallbacks(expiry)
@@ -46,6 +87,7 @@ object ClipboardIssueDiagnostics {
     @JvmStatic @Synchronized fun clear() {
         if (active) expiryHandler.removeCallbacks(expiry)
         events.clear()
+        timings.forEach { it.fill(0L) }
         active = false
         started = 0L
     }
@@ -69,6 +111,10 @@ object ClipboardIssueDiagnostics {
             appendLine("version=" + BuildConfig.VERSION_NAME + " api=" + Build.VERSION.SDK_INT)
             appendLine("content-free; elapsed_ms reason numeric_metadata")
             events.forEach { appendLine(it.time.toString() + " " + it.reason.name + " " + it.first + " " + it.second) }
+            Stage.values().forEach { stage ->
+                val row = timings[stage.ordinal]
+                appendLine("timing=" + stage.name + " count=" + row[0] + " total_ms=" + row[1] + " max_ms=" + row[2])
+            }
         }
     }
     fun fixture(long: Boolean): String {

@@ -136,6 +136,27 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     enum class ReportSave { INSERTED, PROMOTED, UNCHANGED, BLOCKED, FAILED }
 
+    /** Serialize admission with clear and verify the encrypted row before reporting success. */
+    @Synchronized internal fun admitText(timestamp: Long, text: String, admission: Long,
+        eligible: () -> Boolean): ReportSave {
+        if (admission != reportAdmission.get() || isDeviceLocked(context) || !eligible() ||
+            ClipboardEntityExtractor.excludeFromAutomaticHistory(text))
+            return ReportSave.BLOCKED
+        return try {
+            val digest = fingerprint(text)
+            val old = cache.firstOrNull { same(it, digest, text) }
+            val oldTime = old?.timeStamp
+            addClip(timestamp, false, text)
+            val saved = cache.firstOrNull { same(it, digest, text) } ?: return ReportSave.FAILED
+            if (readPayload(saved.id) != text) return ReportSave.FAILED
+            when {
+                oldTime == null -> ReportSave.INSERTED
+                saved.timeStamp > oldTime -> ReportSave.PROMOTED
+                else -> ReportSave.UNCHANGED
+            }
+        } catch (_: Exception) { ReportSave.FAILED }
+    }
+
     /** Explicit Settings export only. A label on a system clip never authorizes this. */
     @Synchronized internal fun saveDiagnosticReport(
         text: String, timestamp: Long, admission: Long
@@ -218,7 +239,8 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         cache.add(entry)
         cache.sort()
         dispatchListener { target ->
-            synchronized(this) { cache.indexOf(entry).takeIf { it >= 0 }?.let(target::onClipInserted) }
+            val position = synchronized(this) { cache.indexOf(entry) }
+            if (position >= 0) target.onClipInserted(position)
         }
     }
 
@@ -330,7 +352,8 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         entry.timeStamp = timestamp
         cache.sort()
         dispatchListener { target ->
-            synchronized(this) { cache.indexOf(entry).takeIf { it >= 0 }?.let { target.onClipMoved(index,it) } }
+            val position = synchronized(this) { cache.indexOf(entry) }
+            if (position >= 0) target.onClipMoved(index, position)
         }
     }
 

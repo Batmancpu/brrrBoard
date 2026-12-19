@@ -2,6 +2,7 @@
 
 package helium314.keyboard.latin
 
+import kotlinx.coroutines.channels.Channel
 import android.app.AlertDialog
 import android.Manifest
 import android.content.ClipDescription
@@ -280,7 +281,7 @@ class ClipboardHistoryManager(
                 val userManager = latinIME.getSystemService(UserManager::class.java)
                 if (userManager?.isUserUnlocked != true) return null
             }
-            return ClipboardDao.getInstance(latinIME)?.also {
+            return ClipboardDao.getInstance(latinIME.applicationContext)?.also {
                 cachedClipboardDao = it
             }
         }
@@ -289,6 +290,33 @@ class ClipboardHistoryManager(
     private val processedScreenshotUris = ArrayDeque<String>()
     private val screenshotInFlightUris = mutableSetOf<String>()
     private val screenshotScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private data class TextAdmission(val timestamp: Long, val text: String, val token: Long, val privacy: Long)
+    private val textAdmissions = Channel<TextAdmission>(32)
+    @Volatile private var privacyGeneration = 0L
+
+    private fun startTextAdmissions() {
+        screenshotScope.launch {
+            for (item in textAdmissions) {
+                val eligible = {
+                    item.privacy == privacyGeneration && !isHistoryPrivate() &&
+                        latinIME.mSettings.current.mClipboardHistoryEnabled
+                }
+                val storageStart = ClipboardIssueDiagnostics.timingStart()
+                val result = try {
+                    val dao = clipboardDao
+                    dao?.admitText(item.timestamp, item.text, item.token, eligible)
+                        ?: ClipboardDao.ReportSave.FAILED
+                } catch (_: Exception) { ClipboardDao.ReportSave.FAILED }
+                ClipboardIssueDiagnostics.timingEnd(ClipboardIssueDiagnostics.Stage.STORAGE, storageStart)
+                ClipboardIssueDiagnostics.record(when (result) {
+                    ClipboardDao.ReportSave.INSERTED, ClipboardDao.ReportSave.PROMOTED,
+                    ClipboardDao.ReportSave.UNCHANGED -> ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_SUCCESS
+                    ClipboardDao.ReportSave.BLOCKED -> ClipboardIssueDiagnostics.Reason.PRIVACY_FILTER_REJECTED
+                    ClipboardDao.ReportSave.FAILED -> ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_FAILED
+                })
+            }
+        }
+    }
     private var screenshotScan: Job? = null
     private var screenshotScanPending = false
     private var screenshotRetry: Runnable? = null
@@ -318,6 +346,7 @@ class ClipboardHistoryManager(
     private val recoveryScreenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                privacyGeneration++
                 screenshotProtectedPeriod = true
                 validatedText = null
                 latestImageSuggestion = null
@@ -347,7 +376,7 @@ class ClipboardHistoryManager(
         recoveryReceiverRegistered = true
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(this)
-        clipboardDao // attempt once now; getter retries on later access if still locked
+        startTextAdmissions()
         screenshotScope.launch {
             ClipboardImageVault.migrateExisting(latinIME.applicationContext)
             clipboardDao?.pruneOrphanImages()
@@ -362,6 +391,8 @@ class ClipboardHistoryManager(
 
     fun onDestroy() {
         stopScreenshotWork()
+        privacyGeneration++
+        textAdmissions.cancel()
         screenshotScope.cancel()
         smartSnippets.dispose()
         releaseClipboardAccessory()
@@ -905,6 +936,7 @@ class ClipboardHistoryManager(
     }
 
     override fun onPrimaryClipChanged() {
+        val observed = ClipboardIssueDiagnostics.timingStart()
         queuedPaste = null
         latinIME.invalidateClipboardRepaste()
         ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.COPY_CALLBACK_RECEIVED)
@@ -927,6 +959,7 @@ class ClipboardHistoryManager(
             fetchPrimaryClip(clipChanged = true)
         }
         refreshClipboardSuggestion()
+        ClipboardIssueDiagnostics.timingEnd(ClipboardIssueDiagnostics.Stage.COPY_CALLBACK, observed)
     }
 
     fun updatePrimaryClip() {
@@ -971,6 +1004,7 @@ class ClipboardHistoryManager(
     fun onClipboardPrivacyBoundary() = suppressPrivateClipboardSuggestions()
 
     private fun suppressPrivateClipboardSuggestions() {
+        privacyGeneration++
         queuedPaste = null
         latinIME.clearContextualRepaste()
         if (latinIME.currentInputEditorInfo != null || isDeviceLocked(latinIME)) screenshotProtectedPeriod = true
@@ -1055,6 +1089,7 @@ class ClipboardHistoryManager(
             if (shouldReplaceLatestImageSuggestion(timeStamp, clipChanged)) {
                 latestImageSuggestion = null
             }
+            val admissionStart = ClipboardIssueDiagnostics.timingStart()
             val content = ClipboardPrivacyPolicy.boundedPlainText(clipData) ?: run {
                 val value = if (clipData.itemCount == 1) clipData.getItemAt(0).text else null
                 val reason = if (value != null && !ClipboardTextCapacity.accepts(value))
@@ -1066,12 +1101,10 @@ class ClipboardHistoryManager(
             if (ClipboardIssueDiagnostics.isActive()) ClipboardIssueDiagnostics.record(
                 ClipboardIssueDiagnostics.Reason.TEXT_SIZE_ACCEPTED, content.length, ClipboardTextCapacity.encodedSize(content))
             if (!acceptedOrdinaryText(content,timeStamp) || isHistoryPrivate()) return
-            val dao = clipboardDao ?: run {
-                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.DATABASE_UNAVAILABLE)
-                return
-            }
-            dao.addClip(timeStamp, false, content)
-            ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_SUCCESS)
+            val admission = TextAdmission(timeStamp, content, ClipboardDao.reportAdmissionToken(), privacyGeneration)
+            if (!textAdmissions.trySend(admission).isSuccess)
+                ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_FAILED)
+            ClipboardIssueDiagnostics.timingEnd(ClipboardIssueDiagnostics.Stage.ADMISSION, admissionStart)
         } catch (e: Exception) {
             ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.HISTORY_INSERT_FAILED)
             Log.w("ClipboardHistoryManager", "Failed to fetch primary clip safely (${e.javaClass.simpleName})")
@@ -1713,6 +1746,7 @@ class ClipboardHistoryManager(
         releaseRecentClipboardAccessory()
         classifiedCopy = classification?.takeIf { clip != null }
         val keyboard = latinIME.mKeyboardSwitcher.keyboard ?: return null
+        val bindingStart = ClipboardIssueDiagnostics.timingStart()
         val binding = ClipboardSuggestionBinding.inflate(LayoutInflater.from(latinIME), parent, false)
         val textView = binding.clipboardSuggestionText
         val isImageChip = rich?.mimeType?.startsWith("image/") == true
@@ -1750,6 +1784,8 @@ class ClipboardHistoryManager(
         val colors = latinIME.mSettings.current.mColors
         val root = binding.root
         root.configure(colors, label, isImageChip)
+        ClipboardIssueDiagnostics.timingEnd(ClipboardIssueDiagnostics.Stage.BINDING, bindingStart)
+        ClipboardIssueDiagnostics.firstDraw(root, ClipboardIssueDiagnostics.timingStart())
         root.prefersProminent = decision?.prominent ?: true
         root.isVerificationCode = isOtp
         clipIcon?.let {
@@ -1785,7 +1821,9 @@ class ClipboardHistoryManager(
                     releaseRecentClipboardAccessory()
                 } else {
                     val next = if (queued == null) nextPasteAfter(clip, editorEpoch, connection) else null
+                    val pasteStart = ClipboardIssueDiagnostics.timingStart()
                     val outcome = latinIME.commitClipboardText(clip.content.toString(),editorEpoch,connection)
+                    ClipboardIssueDiagnostics.timingEnd(ClipboardIssueDiagnostics.Stage.PASTE_CONFIRMATION, pasteStart)
                     showPasteOutcome(outcome)
                     if (!outcome.mayHaveDispatched) return@setOnClickListener
                     if (outcome.verified) recordPasteDecision(true)

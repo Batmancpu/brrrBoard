@@ -72,6 +72,19 @@ internal object ModelRecoveryDialog {
             dialog.dismiss()
             recheck()
         }
+        action("Run offline model test") {
+            val progress = AlertDialog.Builder(activity).setTitle("Offline model test")
+                .setMessage("Checking synthetic input in an isolated process.")
+                .setNegativeButton("Cancel", null).show()
+            val cancel = helium314.keyboard.latin.voice.BoardModelSelfTest.start(activity.applicationContext) { result ->
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    progress.dismiss()
+                    AlertDialog.Builder(activity).setTitle("Offline model test").setMessage(result)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                }
+            }
+            progress.setOnDismissListener { cancel() }
+        }
         val details = label("Status · ${health.state.name.lowercase()}. A failed model check can also be caused by storage or runtime availability.")
         details.visibility = android.view.View.GONE
         action("Details") {

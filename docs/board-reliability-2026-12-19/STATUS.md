@@ -109,3 +109,13 @@ device acceptance requires actual device evidence.
 - Resumed the preserved recovery candidate. Added same-version public Full routes, bounded signed-APK data import, model health and Settings repair, independently named optional lightweight assets and paired Full verification. Local Python tests pass. Android compilation and actual recovery remain unverified until exact-source CI completes. Publication remains held.
 - Run 50461727391, SHA 1bf6baf0067bbff55d5812638de7b00908cc4d71, attempt 1: four unsigned distribution builds and functional emulator passed. Both unit lanes failed two storage compatibility tests that assumed size-only verification. Paired performance failed during concurrent Gradle daemon startup. Publication was skipped. Updated the tests to require actual digest verification and isolated the baseline Gradle daemon registry. Added a reviewed model graph gate and per-entry APK inventory; unknown or changed graphs now require a Full release. Android retest pending.
 - Added an isolated synthetic clipboard self-test and boundary regressions, plus unlock handling for model verification. Local Python suite 43 passed. The full/alternative release path remains held pending complete acceptance.
+
+- Run 50462572816, SHA 4f9cbe3854942aa9a62ba28f2bdfc31e35b27ea5, attempt 1:
+  all four distribution builds, both unit lanes, both emulator lanes and
+  shared verdict passed. Publishing intentionally skipped under the hold.
+- Current candidate corrects the missing preflight model-graph invocation,
+  serializes clipboard admission off the UI thread with clear/privacy
+  invalidation, adds stage timing and a bounded isolated model self-test.
+  Adds earlier gesture/Brain evidence mapping. Python suite 43 passed,
+  workflow YAML and graph checks passed locally. The new Android changes
+  still require an exact-source CI run. Graph differences require Full.

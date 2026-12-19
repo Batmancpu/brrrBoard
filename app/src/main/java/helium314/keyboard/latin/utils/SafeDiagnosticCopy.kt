@@ -16,8 +16,9 @@ import kotlinx.coroutines.withContext
 internal object SafeDiagnosticCopy {
     fun copy(context: Context, scope: CoroutineScope, report: String): Boolean {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
+        val publicReport = DiagnosticExportFormat.groupCounters(report)
         val copied = runCatching {
-            clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard support summary", report))
+            clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard support summary", publicReport))
         }.isSuccess
         if (!copied) return false
         // Saving is an explicit action when no eligible live editor is available.
@@ -32,7 +33,7 @@ internal object SafeDiagnosticCopy {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             ClipboardDao.getInstance(context.applicationContext)
-                                ?.saveDiagnosticReport(report, timestamp, admission)
+                                ?.saveDiagnosticReport(publicReport, timestamp, admission)
                                 ?: ClipboardDao.ReportSave.FAILED
                         }.getOrDefault(ClipboardDao.ReportSave.FAILED)
                     }
