@@ -23,7 +23,7 @@
 - Local Python tools/tests baseline 23/23 passed. Submodules initialized and
   FUTO LFS checked out. Android SDK not preinstalled.
 - 10.03: preflight reuses paginated release metadata. Synthetic pagination
-  selector test and existing workflow contract passed. No measured speedup yet.
+  selector test and existing workflow contract passed. Run 50445318265 failed before jobs because the multiline YAML block lacked indentation. Corrected indentation; YAML parsed and 24 Python tests passed. Replacement run pending. No measured speedup yet.
 
 ## Remaining
 
