@@ -59,6 +59,21 @@ class VoiceModelStagingTest {
         } finally { keep.delete() }
     }
 
+    @Test fun competingWriterCannotChangeStaging() = withPack("test-stage-lock") { context, pack, dir, _ ->
+        val parent = requireNotNull(dir.parentFile)
+        parent.mkdirs()
+        java.io.RandomAccessFile(File(parent, ".writer.lock"), "rw").channel.use { channel ->
+            channel.lock().use {
+                assertFalse(VoiceModelInstaller.installVerifiedSource(context, pack) {
+                    error("Source must remain unopened while another writer owns the lock")
+                })
+                assertFalse(dir.exists())
+            }
+        }
+        assertTrue(VoiceModelInstaller.installVerifiedSource(context, pack) { ByteArrayInputStream(bytes) })
+        assertArrayEquals(bytes, File(dir, "encoder.onnx").readBytes())
+    }
+
     @Test fun unknownStagingContentsAreNeverDeleted() = withPack("test-stage-unknown") { context, pack, dir, stage ->
         stage.mkdirs()
         val unknown = File(stage, "unrecognized")

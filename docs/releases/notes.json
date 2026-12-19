@@ -53,6 +53,10 @@
     {
       "title": "Diagnostic resilience",
       "detail": "Bound individual support-report sections and keep other sections available when one fails."
+    },
+    {
+      "title": "Model staging",
+      "detail": "Serialize private voice-model staging across processes to protect interrupted and concurrent recovery."
     }
   ]
 }

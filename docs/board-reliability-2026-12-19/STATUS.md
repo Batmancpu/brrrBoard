@@ -293,3 +293,11 @@ The 20–30 MB download goal and 20% CI median goal remain unproven. The
 host, power, accessibility, ARM64 inference and Obtainium installation remain
 unmeasured. See [timings](CI_TIMINGS.md), [size experiments](APK_SIZE.md) and
 [task evidence](TASK_MATRIX.md).
+
+## Next candidate
+Voice staging now holds a stable private file lock across processes during
+verification, staging and activation. A synthetic lock-conflict test checks
+that no source is opened while another writer owns the lock and that a later
+retry succeeds. The reviewed consumer and model graph fingerprints are
+updated. This changes the reader implementation and requires a Full release.
+Exact-source Android and release verification remain pending.

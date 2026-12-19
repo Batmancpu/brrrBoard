@@ -147,7 +147,7 @@
         "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt": "10082dc2884014ce83e63e41397b541d66bad1d3c9569b4de3fe7823f03ca1f5",
         "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceStreamingPipeline.kt": "a5c249cf230c9b197fd538e9288f931ff2ebb54ca3aaa1a40654784b75f3a775",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelChoice.kt": "38219970d3e9db27cb7ab56807e30c478ad0129117a4d16fea317a7ed1530018",
-        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": "c7c70a55a90b169fcbe0da179b349fcc10a8f0bd46b8d059e6ecf7474e353813",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": "37bfe549efe0001f4e1fe60f75209e2aca72c59c21c51c9a16776744b6659145",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelManifest.kt": "d327d18ab8bcf574ccf61add39ff3325311982c1662cfcb60970fd6af6ca1096",
         "tools/offline-fluid-pro-voice-model.lock": "4653af42bbf16590dfc715b74d825e9485ab8bf43488767eaa7010f11d427dbd",
         "tools/prepare-fluid-pro-voice-pack.sh": "5a3911581a881c149d891713c3a1b04d718476e33bd7b9b8112a95be4e8a668d"

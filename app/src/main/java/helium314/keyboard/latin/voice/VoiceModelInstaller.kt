@@ -224,13 +224,31 @@ internal object VoiceModelInstaller {
     @Synchronized
     internal fun installVerifiedSource(context: Context, pack: VoiceModelPack,
         open: (VoiceModelAsset) -> InputStream): Boolean {
+        val destination = modelDir(context, pack)
+        val parent = destination.parentFile ?: return false
+        if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) return false
+        // A JVM monitor only protects this process. Keep the lock file stable
+        // and serialize staging and activation with every process using this store.
+        return try {
+            val lockFile = File(parent.canonicalFile, ".writer.lock")
+            check(lockFile.canonicalFile == lockFile.absoluteFile)
+            java.io.RandomAccessFile(lockFile, "rw").channel.use { channel ->
+                channel.lock().use { installVerifiedSourceLocked(context, pack, destination, open) }
+            }
+        } catch (_: Exception) {
+            setProgress(pack, InstallState.FAILED, 0)
+            false
+        }
+    }
+
+    private fun installVerifiedSourceLocked(context: Context, pack: VoiceModelPack,
+        destination: File, open: (VoiceModelAsset) -> InputStream): Boolean {
         if (verifyInstalled(context, pack)) {
             setProgress(pack, InstallState.READY, 100)
             return true
         }
         setProgress(pack, InstallState.INSTALLING, 0)
 
-        val destination = modelDir(context, pack)
         val parent = requireNotNull(destination.parentFile)
         if (!parent.exists() && !parent.mkdirs()) {
             setProgress(pack, InstallState.FAILED, 0)
