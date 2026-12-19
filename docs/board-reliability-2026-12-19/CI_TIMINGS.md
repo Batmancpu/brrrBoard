@@ -19,3 +19,12 @@ remains the critical path. Run 563 took 1,021 s to the gate and 77 runner
 minutes. Run 562 failed on a shared Gradle configuration keystore; 563 and
 564 passed after isolating versioned caches. These results do not establish
 the requested 20% improvement against comparable historical workload.
+
+## Run 566
+
+[50517376047](https://github.com/Batmancpu/brrrBoard/actions/runs/50517376047)
+passed all required gates and four published-asset checks. Gate time was
+743 s, functional 485 s and paired performance 695 s. The run used 70 rounded
+runner minutes and 1,834,845,639 artifact bytes. The gate was 9% below the
+historical 818 s median, with different workload and cache conditions.
+Repeated comparable trials are still needed to establish the 20% target.

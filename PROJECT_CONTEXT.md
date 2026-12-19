@@ -783,3 +783,10 @@ the verified Full/Light v1.0.564 releases, isolated native swipe staging,
 CI cache isolation and remaining acceptance gaps. Physical measurements and
 the 20–30 MB target remain unproven. Footer taps and expiry now use a unique
 presentation token and monotonic deadline.
+
+## 2026-12-19 — Verified voice staging and distribution
+
+[STATUS](docs/board-reliability-2026-12-19/STATUS.md) records the verified
+Full/Light v1.0.566 release, isolated pre-activation probes, cache isolation
+and remaining hardware and performance evidence. The ARM64 voice probe is
+implemented and compiled; its native execution remains unmeasured on hardware.

@@ -1,6 +1,6 @@
 # Execution ledger
 
-**Current checkpoint** — v1.0.564 Full and Light published and verified.
+**Current checkpoint** — v1.0.566 Full and Light published and verified.
 The directive remains open for the acceptance gaps recorded below.
 
 [Directive](README.md) · [Task matrix](TASK_MATRIX.md). Owner GO received. The historical publication hold and subsequent release
@@ -446,3 +446,29 @@ ARM64 809502251 bytes SHA-256 e44ce951c1248aed6f4f0d982212bf0ec833d9410c3179626d
 Universal 830021794 bytes SHA-256 11c4fa3a51ae09ef8c21c7f4ef4e1a24f16b58be03477b6c722e8b773ee0bd76.
 Light was held because the reader graph changed. ARM64 native voice
 execution remains unverified on physical hardware.
+
+## Verified paired release v1.0.566
+
+[Run 50517376047](https://github.com/Batmancpu/brrrBoard/actions/runs/50517376047)
+passed both unit lanes, functional and paired performance emulators, all
+four builds, shared verdict and all four publication verification jobs.
+Source 5d362956288426082b3b3126b0c5a3556d1e3433.
+
+[Full](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.566) and
+[Light](https://github.com/Batmancpu/brrrBoard/releases/tag/light-v1.0.566)
+use the pinned production certificate
+5bb8f27e18c9b04fe2d144da4bfe961b031c8e0b11d55938d545b2fe9bbea268.
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| Full ARM64 | 809502251 | 2df0e2d7a1d96aa0b2449ddb51f35a7b7bccb82dea21ee5037a809d003508ce5 |
+| Full universal | 830021794 | eef4493b7cb923d184361fd171386d2fd3ebea7c10b9b7058a47ba77d0177a61 |
+| Light ARM64 | 81671330 | 8b440be4c44f40f5e8a9d8b135792ea6c650c4982ff0e6be5faafd28ab7966c3 |
+| Light universal | 102190873 | db1d5000b3186ff476d01be334e1d55be9de00490ce387cb3099c6c7b38ac787 |
+
+Full is the default and recovery route. Light requires the matching prepared
+model graph. The staged voice probe is enabled for ARM64, with synthetic
+failure and activation-order tests passing in CI. Its native execution on
+physical ARM64 remains unverified. The directive remains open for exhaustive
+interruption and historical upgrade paths, host/accessibility acceptance,
+physical performance measurements and the unproven size and CI targets.

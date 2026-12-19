@@ -181,7 +181,7 @@ Remaining evidence: Native startup, dynamic resources and installed-space measur
 
 [Directive](08.md) · offline_model_graph.py, verify_offline_consumers.py, FutoModelStore, VoiceModelInstaller
 
-Remaining evidence: Swipe staging now uses an isolated native probe on the emulator. Voice pre-activation, crash injection and every activation boundary remain open.
+Remaining evidence: Swipe staging now uses an isolated native probe on the emulator. Voice pre-activation is implemented for ARM64. Native ARM64 execution, crash injection and every activation boundary remain open.
 
 | Task | State |
 |---|---|
@@ -268,7 +268,7 @@ Remaining evidence: Full device matrix, process-death and accessibility acceptan
 
 [Directive](10.md) · CI_TIMINGS.md, build-emulator-inputs.sh, verify_ci_verdict.py
 
-Remaining evidence: the 20% goal remains unproven. Run 50511661513 passed both emulator lanes and all four release verifications. The paired performance lane remains critical. See CI_TIMINGS.md.
+Remaining evidence: the 20% goal remains unproven. Run 50517376047 passed both emulator lanes and all four release verifications. The paired performance lane remains critical. See CI_TIMINGS.md.
 
 | Task | State |
 |---|---|
