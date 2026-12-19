@@ -435,3 +435,14 @@ ARM64 process before activation. A bounded failure preserves the previous
 destination. Synthetic tests cover rejection and ordering. The x86_64
 emulator cannot execute the ARM64 voice runtime, so native voice acceptance
 remains unverified on hardware. Exact-source CI and publication are pending.
+
+## Verified Full v1.0.565
+
+[Run 50514692184](https://github.com/Batmancpu/brrrBoard/actions/runs/50514692184)
+passed both unit and emulator lanes, both Full builds and shared verdict.
+Both Full assets were downloaded and verified in
+[v1.0.565](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.565).
+ARM64 809502251 bytes SHA-256 e44ce951c1248aed6f4f0d982212bf0ec833d9410c3179626d6ed9646018b70f.
+Universal 830021794 bytes SHA-256 11c4fa3a51ae09ef8c21c7f4ef4e1a24f16b58be03477b6c722e8b773ee0bd76.
+Light was held because the reader graph changed. ARM64 native voice
+execution remains unverified on physical hardware.

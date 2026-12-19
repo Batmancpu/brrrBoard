@@ -83,8 +83,12 @@
     {
       "detail": "On ARM64, verify a synthetic native voice decode in a private process before activating a staged Fluid Speech Pro pack. Failed probes preserve prior data.",
       "title": "Voice model staging"
+    },
+    {
+      "title": "Distribution",
+      "detail": "Publish the matching optional lightweight track alongside the verified Full package when the offline model graph is unchanged."
     }
   ],
   "schema": 1,
-  "summary": "Validate staged voice models before activation"
+  "summary": "Verify staged voice models and paired updates"
 }

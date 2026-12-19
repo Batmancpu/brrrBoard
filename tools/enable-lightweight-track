@@ -6,3 +6,6 @@ assets. The normal Obtainium channel remains Full.
 Full v1.0.561 verified from source 80e9ba9ba963f7e04671a0fc104ff72eaeda8716. Its staged swipe reader and
 native probe are covered by the functional emulator. The next release may
 publish Light only when the graph is unchanged and both Full assets verify.
+
+Full v1.0.565 verified from b5f99ee1594c7ef509274b00726ea2e35fa1820a. The next release may publish Light
+when the model graph is unchanged and both matching Full assets verify.
