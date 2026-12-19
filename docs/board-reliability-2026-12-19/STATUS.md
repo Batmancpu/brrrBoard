@@ -97,3 +97,11 @@ device acceptance requires actual device evidence.
   after compilation and SDK preparation finish. All test cases and paired
   measurements remain mandatory. Compare a successful replacement run before
   accepting a speed claim.
+- Chapter 10 replacement runs 50451376519 and 50451679249 passed both emulator
+  lanes, both unit lanes and both builds. Publication was held. Measured gate
+  log spans ~799 and ~693 s against the five-run historical median of 818 s.
+  The 20% goal remains unproven. See CI_TIMINGS.md for caveats and failures.
+- Added an exact-attempt shared verdict that checks every required matrix job
+  by name, source, run, attempt and conclusion before signing. Its synthetic
+  tests cover missing, duplicate, skipped, failed and stale jobs. The next
+  run verifies the live API response and release gates.

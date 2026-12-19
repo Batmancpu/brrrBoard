@@ -11,11 +11,11 @@ RELEASE = WORKFLOWS / "obtainium-release.yml"
 class CiWorkflowContractTest(unittest.TestCase):
     def setUp(self):
         self.text = RELEASE.read_text()
-        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|build|publish|build_universal|publish_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|build|publish|build_universal|publish_universal):\n|\Z)", self.text))
+        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal):\n|\Z)", self.text))
 
     def test_single_entrypoint(self):
         self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, {RELEASE.name})
-        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "build", "publish", "build_universal", "publish_universal"})
+        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "shared_verdict", "build", "publish", "build_universal", "publish_universal"})
         for obsolete in ( "Waiting for exact-commit debug CI", "actions/runs?per_page"):
             self.assertNotIn(obsolete, self.text)
 
@@ -29,15 +29,16 @@ class CiWorkflowContractTest(unittest.TestCase):
         for name in ("verify", "emulator", "build", "build_universal"):
             self.assertIn("needs: preflight", self.jobs[name])
         publish = self.jobs["publish"]
-        for needle in ("needs: [preflight, verify, emulator, build]", "github.ref == 'refs/heads/main'", "needs.verify.result == 'success'", "needs.build.result == 'success'"):
+        for needle in ("needs: [preflight, verify, emulator, shared_verdict, build]", "github.ref == 'refs/heads/main'", "needs.verify.result == 'success'", "needs.build.result == 'success'"):
             self.assertIn(needle, publish)
 
         secondary = self.jobs["publish_universal"]
-        self.assertIn("needs: [preflight, verify, emulator, build_universal]", secondary)
+        self.assertIn("needs: [preflight, verify, emulator, shared_verdict, build_universal]", secondary)
         self.assertIn("needs.build_universal.result == 'success'", secondary)
         self.assertNotIn("needs.build.result", secondary)
         for job in (publish, secondary):
             self.assertIn("needs.emulator.result == 'success'", job)
+            self.assertIn("needs.shared_verdict.result == 'success'", job)
             self.assertIn("needs.preflight.outputs.publication_held == 'false'", job)
         self.assertIn("tools/release-review-hold.txt", self.jobs["preflight"])
         self.assertIn("run-android15-gesture-ci.sh", self.jobs["emulator"])

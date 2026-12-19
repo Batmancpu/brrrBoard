@@ -340,6 +340,29 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  shared_verdict:
+    needs: [preflight, verify, emulator]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate every required shared job in this attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/attempt-jobs.json"
+          python3 tools/verify_ci_verdict.py "$RUNNER_TEMP/attempt-jobs.json" "$NEEDS_JSON" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+
   build:
     needs: preflight
     if: needs.preflight.outputs.product_changed == 'true'
@@ -480,8 +503,8 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [preflight, verify, emulator, build]
-    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.emulator.result == 'success' && needs.preflight.outputs.publication_held == 'false' && needs.build.result == 'success'
+    needs: [preflight, verify, emulator, shared_verdict, build]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.emulator.result == 'success' && needs.shared_verdict.result == 'success' && needs.preflight.outputs.publication_held == 'false' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -741,8 +764,8 @@ jobs:
     steps: *variant_build_steps
 
   publish_universal:
-    needs: [preflight, verify, emulator, build_universal]
-    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.emulator.result == 'success' && needs.preflight.outputs.publication_held == 'false' && needs.build_universal.result == 'success'
+    needs: [preflight, verify, emulator, shared_verdict, build_universal]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.product_changed == 'true' && needs.verify.result == 'success' && needs.emulator.result == 'success' && needs.shared_verdict.result == 'success' && needs.preflight.outputs.publication_held == 'false' && needs.build_universal.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
