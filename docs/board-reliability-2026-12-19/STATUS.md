@@ -347,3 +347,8 @@ cover every interruption boundary or voice-model preactivation.
   outcomes, avoids killing an idle service process during rebinding, waits
   for the bounded native warmup in the gesture test, and records full unit
   failure stacks. Exact-source verification is pending.
+- Run 50499858899 reproduced a Robolectric null service callback and
+  timed out the device service probe. Full stacks identified the callback
+  source. The replacement uses a private provider with bounded binder calls
+  and an isolated watchdog, avoiding main-loop service callbacks. Native
+  verification and publication remain pending.
