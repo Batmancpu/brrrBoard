@@ -242,6 +242,7 @@ android {
                 // Bound retained Robolectric sandboxes across the full suite.
                 it.maxHeapSize = "1536m"
                 it.forkEvery = 50
+                it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
             }
         }
     }

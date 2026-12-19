@@ -112,7 +112,7 @@
         "app/src/main/java/helium314/keyboard/latin/brain/BrSuggestionBrain.java": "590d826905d3dc2cadb53a36b16379c7ba1e3b0b42165c5347024d3e83c329f1",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoModelSmoke.kt": "136ca6f5eb17fc4ab1317a4ba0b8f962dbc15dd3f524de0d1c88762aee111128",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": "50757fa15b3bad0fbd453319c0bbfb85ec4972086a8c924afaa787e31f628337",
-        "app/src/main/java/helium314/keyboard/latin/brain/FutoStageSmoke.kt": "7aea41656e8e7379db70a38a0f077c57f256142d2bf7fd8187a465f6aeb10d2c",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoStageSmoke.kt": "b93e8af2c9e4e6702418cbfafa6c452dd4a2a8b14d930cc86a900f4eba96ad0e",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt": "db5999d5be7be34ddefc0036129566b6f8327f507ccd816a15f0f0500a6dbd0a",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": "b43c40a64aa4da56ca76b2cadbbfc09cc1b4c06e0e232d2c386ee6b2996dfea6",
         "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt": "3e1326c45d2a097efe43838652d38f273163b6e00b78485e1cb0f9564687b2bd",

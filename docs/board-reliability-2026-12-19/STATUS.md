@@ -340,3 +340,10 @@ functional emulator exercises a real staged decode and rejects an unsafe
 probe path after the signed-debug upgrade. Exact-source CI and publication
 must establish the result before this checkpoint is accepted. This does not
 cover every interruption boundary or voice-model preactivation.
+
+- Run 50490772031 failed the shared verdict. Both unit lanes reported four
+  Robolectric setup failures and the functional lane did not reach swipe
+  readiness. No APK was published. The candidate now logs bounded probe
+  outcomes, avoids killing an idle service process during rebinding, waits
+  for the bounded native warmup in the gesture test, and records full unit
+  failure stacks. Exact-source verification is pending.

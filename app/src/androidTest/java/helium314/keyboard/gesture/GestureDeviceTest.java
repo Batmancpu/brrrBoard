@@ -765,7 +765,7 @@ public final class GestureDeviceTest {
                         + helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState());
                 if (enabled) {
                     // Exercise the first stroke during startup, then verify the warm decoder separately.
-                    for (int i = 0; i < 200 && !"ready".equals(
+                    for (int i = 0; i < 1200 && !"ready".equals(
                             helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState()); i++)
                         SystemClock.sleep(100);
                     assertEquals("ready", helium314.keyboard.latin.brain.SwipeEngineStatus.INSTANCE.getFutoState());

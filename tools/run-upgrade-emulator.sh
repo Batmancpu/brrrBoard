@@ -18,6 +18,8 @@ run_probe() {
   result=$(adb shell am instrument -w -r -e class "$suite#$1" "$runner" | tr -d '\r')
   if ! grep -Eq '^OK [(]1 test[)]' <<< "$result" || grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' <<< "$result"; then
     echo "Synthetic upgrade probe failed: $1" >&2
+    printf "%s\n" "$result" >&2
+    adb logcat -d -s FutoStageSmoke:W >&2 || true
     exit 1
   fi
 }

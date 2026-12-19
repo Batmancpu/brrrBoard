@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import android.util.Log
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -21,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object FutoStageSmoke {
     private const val REQUEST = 1
     private const val RESULT = 2
+    private const val TAG = "FutoStageSmoke"
 
     fun verify(context: Context, name: String): Boolean {
         if (Looper.myLooper() == Looper.getMainLooper()) return false
@@ -48,14 +50,23 @@ internal object FutoStageSmoke {
                     Messenger(binder).send(request)
                 } catch (_: Exception) { finish(false) }
             }
-            override fun onServiceDisconnected(component: ComponentName) = finish(false)
+            override fun onServiceDisconnected(component: ComponentName) {
+                Log.w(TAG, "probe_disconnected")
+                finish(false)
+            }
             override fun onBindingDied(component: ComponentName) = finish(false)
             override fun onNullBinding(component: ComponentName) = finish(false)
         }
         var bound = false
         return try {
             bound = app.bindService(Intent(app, FutoStageSmokeService::class.java), connection, Context.BIND_AUTO_CREATE)
-            if (!bound || !latch.await(75, TimeUnit.SECONDS)) false else success.get()
+            if (!bound) {
+                Log.w(TAG, "bind_failed")
+                false
+            } else if (!latch.await(75, TimeUnit.SECONDS)) {
+                Log.w(TAG, "probe_timeout")
+                false
+            } else success.get()
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             false
@@ -81,9 +92,18 @@ internal object FutoStageSmoke {
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             val ok = try {
                 val root = FutoModelStore.modelForSmoke(context, name)
-                root != null && FutoModelSmoke.test(root)
-            } catch (_: Throwable) { false }
+                if (root == null) {
+                    Log.w(TAG, "invalid_model_directory")
+                    false
+                } else FutoModelSmoke.test(root).also {
+                    if (!it) Log.w(TAG, "native_decode_rejected")
+                }
+            } catch (error: Throwable) {
+                Log.w(TAG, "native_probe_failed_" + error.javaClass.simpleName)
+                false
+            }
             main.removeCallbacks(watchdog)
+            started.set(false)
             runCatching { reply.send(Message.obtain(null, RESULT, if (ok) 1 else 0)) }
         }, "brrBoard-staged-model-probe").apply { isDaemon = true; start() }
     }
@@ -103,6 +123,6 @@ class FutoStageSmokeService : Service() {
     override fun onBind(intent: Intent?): IBinder = messenger.binder
     override fun onDestroy() {
         super.onDestroy()
-        Process.killProcess(Process.myPid())
+        if (started.get()) Process.killProcess(Process.myPid())
     }
 }
