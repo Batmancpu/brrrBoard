@@ -17,6 +17,10 @@ import helium314.keyboard.compat.isDeviceLocked
 import helium314.keyboard.latin.ClipboardImageHistoryClip
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardTextCapacity
+import helium314.keyboard.latin.ClipboardEntityExtractor
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.utils.prefs
+import java.util.concurrent.atomic.AtomicLong
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import java.io.File
@@ -121,13 +125,39 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
         clearOldClips()
         val digest=fingerprint(text)
         val existingIndex = cache.indexOfFirst { same(it,digest,text) }
-        if (existingIndex >= 0 && cache[existingIndex].timeStamp == timestamp)
+        if (existingIndex >= 0 && cache[existingIndex].timeStamp >= timestamp)
             return // nothing to do
         if (existingIndex >= 0) {
             updateTimestampAt(existingIndex, timestamp)
             return
         }
         insertNewEntry(timestamp, pinned, text)
+    }
+
+    enum class ReportSave { INSERTED, PROMOTED, UNCHANGED, BLOCKED, FAILED }
+
+    /** Explicit Settings export only. A label on a system clip never authorizes this. */
+    @Synchronized internal fun saveDiagnosticReport(
+        text: String, timestamp: Long, admission: Long
+    ): ReportSave {
+        val prefs = context.prefs()
+        if (admission != reportAdmission.get() || isDeviceLocked(context) ||
+            !prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, Defaults.PREF_ENABLE_CLIPBOARD_HISTORY) ||
+            prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE) ||
+            ClipboardEntityExtractor.excludeFromAutomaticHistory(text)) return ReportSave.BLOCKED
+        return try {
+            val digest = fingerprint(text)
+            val previous = cache.firstOrNull { same(it, digest, text) }
+            val oldTime = previous?.timeStamp
+            addClip(timestamp, false, text)
+            val saved = cache.firstOrNull { same(it, digest, text) } ?: return ReportSave.FAILED
+            if (readPayload(saved.id) != text) return ReportSave.FAILED
+            when {
+                oldTime == null -> ReportSave.INSERTED
+                saved.timeStamp > oldTime -> ReportSave.PROMOTED
+                else -> ReportSave.UNCHANGED
+            }
+        } catch (_: Exception) { ReportSave.FAILED }
     }
 
     /** Provider reads are off the DAO lock. Cleanup is deferred until all
@@ -310,6 +340,40 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     @Synchronized fun get(id: Long) = cache.firstOrNull { it.id == id }?.let { materialize(it) }
 
+    /** Short-lived references for deliberate recent-paste ordering. No payload is retained. */
+    internal data class RecentTextReference(val id: Long, val timestamp: Long, val token: Any)
+
+    @Synchronized internal fun previousRecentText(
+        primary: String, timestamp: Long, now: Long
+    ): RecentTextReference? {
+        val digest = fingerprint(primary)
+        val current = cache.firstOrNull { !it.image && it.timeStamp == timestamp && same(it, digest, primary) }
+            ?: return null
+        val previous = cache.asSequence()
+            .filter { !it.image && !it.isPinned && it !== current &&
+                it.timeStamp in (now - 180_000L)..timestamp &&
+                (it.timeStamp < timestamp || it.id < current.id) }
+            .sortedWith(compareByDescending<IndexEntry> { it.timeStamp }.thenByDescending { it.id })
+            .take(16)
+            .firstOrNull { entry ->
+                runCatching {
+                    val text = readPayload(entry.id)
+                    text != primary && !ClipboardEntityExtractor.excludeFromAutomaticHistory(text)
+                }.getOrDefault(false)
+            } ?: return null
+        return RecentTextReference(previous.id, previous.timeStamp, previous)
+    }
+
+    @Synchronized internal fun readRecentText(reference: RecentTextReference): String? {
+        val entry = cache.firstOrNull {
+            it === reference.token && it.id == reference.id && it.timeStamp == reference.timestamp &&
+                !it.image && !it.isPinned
+        } ?: return null
+        if (isDeviceLocked(context)) return null
+        return runCatching { readPayload(entry.id) }
+            .getOrNull()?.takeUnless { ClipboardEntityExtractor.excludeFromAutomaticHistory(it) }
+    }
+
     /** Object identity changes when a deleted row id is reused. No payload or digest is exposed. */
     @Synchronized internal fun snippetSourceToken(id: Long): Any? =
         cache.firstOrNull { it.id == id && it.isPinned && !it.image }
@@ -432,6 +496,7 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     @Synchronized fun clearNonPinned() {
+        reportAdmission.incrementAndGet()
         imageAdmissionEpoch++
         val entriesToRemove = cache.filter { !it.isPinned }
         if (entriesToRemove.isEmpty())
@@ -455,6 +520,7 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     @Synchronized fun clear() {
+        reportAdmission.incrementAndGet()
         imageAdmissionEpoch++
         if (count() == 0) return
         val entriesToRemove = cache.toList()
@@ -532,6 +598,8 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     }
 
     companion object {
+        private val reportAdmission = AtomicLong()
+        internal fun reportAdmissionToken(): Long = reportAdmission.get()
         private const val TAG = "ClipboardDao"
 
         private const val TABLE = "CLIPBOARD"

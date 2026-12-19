@@ -24,7 +24,6 @@ object TransitionDiagnostics {
         MORPH_INTERRUPTED, MORPH_GEOMETRY_RETARGET, MORPH_LAYOUT_FALLBACK, MORPH_BUDGET_FALLBACK,
         MORPH_SOURCE_UNAVAILABLE, MORPH_POLICY_DISABLED, MORPH_START_REJECTED, MORPH_NO_TRACKS }
     private const val CAPACITY = 96
-    private const val MAX_REPORT_CHARS = 128 * 1024
     private const val WINDOW_MS = 650L
     private const val MAX_FRAMES = 48
     private val trace = ArrayDeque<String>(CAPACITY)
@@ -104,14 +103,13 @@ object TransitionDiagnostics {
     fun reportText(context: Context): String = buildString {
         appendLine("brrBoard diagnostic report v4")
         appendLine("app=${BuildConfig.VERSION_NAME} android_api=${Build.VERSION.SDK_INT}")
-        appendLine("device=${Build.MANUFACTURER.take(64)} ${Build.MODEL.take(64)}")
         appendLine("--- rolling performance day (main-process aggregates) ---")
         appendLine(PerformanceDay.report(context))
         appendLine("motion_enabled=${KeyboardMotionSpec.enabled()} ios_profile=${KeyboardMotionSpec.isIos27(context)}")
         appendLine("density=${context.resources.displayMetrics.density} orientation=${context.resources.configuration.orientation}")
         appendLine(runCatching { CompatibilityDiagnostics.report(context) }.getOrElse { "detailed_health_unavailable=${it.javaClass.simpleName}" })
         appendLine("--- swipe decoder, gesture gates, and import diagnostics ---")
-        appendLine(runCatching { helium314.keyboard.latin.utils.SwipeDiagnostics.report(context) }
+        appendLine(runCatching { helium314.keyboard.latin.utils.SwipeDiagnostics.exportReport(context) }
             .getOrElse { "swipe_diagnostics_unavailable=${it.javaClass.simpleName}" })
         appendLine("Draw gaps are app traversal intervals, NOT physical display FPS.")
         appendLine("Fields: shown/alpha_percent@left,top,width,height; hideS/hideD=native key suppression.")
@@ -140,15 +138,15 @@ object TransitionDiagnostics {
         appendLine("--- recent transitions (RAM only) ---")
         appendLine(traceText())
         appendLine("--- safe crash and configuration ---")
-        appendLine(SafeCrashReport.copyText(context))
-    }.take(MAX_REPORT_CHARS)
+        appendLine(DiagnosticExportFormat.crashSummary(SafeCrashReport.copyText(context), System.currentTimeMillis()))
+    }
 
     internal fun reportClip(text: String): ClipData =
         // This report is deliberately content-free and bounded. Marking it as
         // sensitive suppresses Android's system paste affordance on Android 13+,
         // which made a safe diagnostic copy require a long-press in the next app.
         // Do not use this helper for user text or clipboard payloads.
-        ClipData.newPlainText("brrBoard diagnostic report", text)
+        ClipData.newPlainText("brrBoard support summary", text)
 
     fun copyReport(context: Context): Boolean {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false

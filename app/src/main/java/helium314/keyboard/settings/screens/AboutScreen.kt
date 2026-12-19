@@ -102,19 +102,17 @@ fun AboutScreen(
                                 val report = kotlinx.coroutines.withContext(Dispatchers.IO) {
                                     helium314.keyboard.latin.utils.PerformanceDay.report(context)
                                 }
-                                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                    ?: error("Clipboard unavailable")
-                                clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard 24-hour performance", report))
-                                true
+                                helium314.keyboard.latin.utils.SafeDiagnosticCopy.copy(context, scope, report)
                             }.getOrDefault(false)
                             Toast.makeText(context, if (copied) R.string.diagnostic_report_copied
                                 else R.string.diagnostic_report_copy_failed, Toast.LENGTH_SHORT).show()
                         }
                     }, icon = R.drawable.ic_settings_about_log)
                 Preference(name = "Copy safe crash report", description = "Code frames and crash type only", onClick = {
-                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                        ClipData.newPlainText("brrBoard safe crash report", SafeCrashReport.copyText(context)))
-                    Toast.makeText(context, "Safe report copied", Toast.LENGTH_SHORT).show()
+                    val report = helium314.keyboard.latin.utils.DiagnosticExportFormat.crashSummary(
+                        SafeCrashReport.copyText(context), System.currentTimeMillis())
+                    val copied = helium314.keyboard.latin.utils.SafeDiagnosticCopy.copy(context, scope, report)
+                    Toast.makeText(context, if (copied) "Safe report copied" else "Clipboard copy failed", Toast.LENGTH_SHORT).show()
                 })
             }
         }
@@ -332,9 +330,7 @@ fun createAboutSettings(context: Context) = listOf(
                         val report = kotlinx.coroutines.withContext(Dispatchers.IO) {
                             helium314.keyboard.latin.utils.TransitionDiagnostics.reportText(ctx)
                         }
-                        val clipboard = ctx.getSystemService(ClipboardManager::class.java) ?: error("Clipboard unavailable")
-                        clipboard.setPrimaryClip(helium314.keyboard.latin.utils.TransitionDiagnostics.reportClip(report))
-                        true
+                        helium314.keyboard.latin.utils.SafeDiagnosticCopy.copy(ctx, scope, report)
                     }.getOrDefault(false)
                     Toast.makeText(ctx, if (copied) R.string.diagnostic_report_copied
                         else R.string.diagnostic_report_copy_failed, Toast.LENGTH_SHORT).show()

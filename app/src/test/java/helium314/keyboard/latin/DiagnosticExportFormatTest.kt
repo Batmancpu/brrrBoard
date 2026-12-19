@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.latin
+
+import helium314.keyboard.latin.utils.DiagnosticExportFormat
+import org.junit.Assert.*
+import org.junit.Test
+
+class DiagnosticExportFormatTest {
+    @Test fun agesRejectFutureAndBoundOldValues() {
+        assertEquals("2", DiagnosticExportFormat.ageMinutes(1000, 121000))
+        assertEquals("unknown", DiagnosticExportFormat.ageMinutes(2000, 1000))
+        assertEquals("525600", DiagnosticExportFormat.ageMinutes(1, Long.MAX_VALUE))
+    }
+
+    @Test fun crashExportOmitsIdentityAndUntrustedLines() {
+        val report = DiagnosticExportFormat.crashSummary("""
+            timestamp_ms=1700000000000
+            device=private_device
+            thread=private_thread
+            exception_1=java.lang.IllegalStateException
+             at java.lang.Thread.run(Thread.java:1)
+            private arbitrary message
+            current_safe_state
+            voice_active=fluid
+            private_key=secret
+        """.trimIndent(), 1700000060000)
+        assertTrue(report.contains("crash_age_minutes=1"))
+        assertTrue(report.contains("exception_1=java.lang.IllegalStateException"))
+        assertTrue(report.contains("voice_active=fluid"))
+        assertFalse(report.contains("private"))
+        assertFalse(report.contains("1700000000000"))
+    }
+
+    @Test fun safeReportStillUsesOrdinaryCredentialFilter() {
+        assertTrue(ClipboardEntityExtractor.excludeFromAutomaticHistory("password: synthetic-secret"))
+        assertTrue(ClipboardEntityExtractor.excludeFromAutomaticHistory("4111111111111111"))
+        assertFalse(ClipboardEntityExtractor.excludeFromAutomaticHistory("brrBoard diagnostic report\nexit_age_minutes=2"))
+    }
+}

@@ -117,3 +117,11 @@ Always use the original three-slot ordinary prediction strip; five-word scrollin
 
 ## Single Android IME entry and Dictate shortcut — owner GO 2026-12-12
 Expose one brrBoard input-method entry to Android, keep the internal language catalogue and existing enabled/selected/per-app language data, dictionaries, learning and swipe. Do not re-register internal language subtypes or let obsolete platform subtype callbacks override internal selection. Idle mic double tap targets the enabled upstream Dictate voice IME directly, not the full Dictate keyboard, another provider or system picker; unavailable target shows a brief message. Preserve offline single tap, recording and protected-editor restrictions, explicit Android picker elsewhere, signer and release checks.
+
+## Offline model and distribution review
+
+Before changing model bytes, support files or a consumer interface, follow
+[Offline model updates](docs/OFFLINE_MODEL_UPDATES.md). Record affected readers,
+supported starting generations, payload decision, skipped-update proof,
+rollback, recovery and measured size. Unknown compatibility requires a complete
+compatible payload or a held release. Preserve the original signer and user data.

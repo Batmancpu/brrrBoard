@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "summary": "Prepare reliability and distribution verification",
+  "summary": "Improve clipboard and offline input reliability",
   "changes": [
-    {
-      "title": "Release verification",
-      "detail": "Reuse paginated release metadata during preflight and test release selection across pages."
-    }
+    {"title": "Clipboard recovery", "detail": "Reconcile dismissed copies by identity and offer the previous recent text after a verified paste. Add explicit history saving for generated support reports."},
+    {"title": "Search suggestions", "detail": "Allow ordinary search suggestions under Contextual visibility, with a setting to respect host hints."},
+    {"title": "Offline swipe models", "detail": "Verify the complete pinned swipe model set in durable private storage before use."},
+    {"title": "Support reports", "detail": "Remove device identity, private model hashes and exact crash times from the shared diagnostic summary."},
+    {"title": "Release checks", "detail": "Reuse release metadata during preflight and verify the packaged swipe manifest."}
   ]
 }

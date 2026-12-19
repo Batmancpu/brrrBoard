@@ -18,7 +18,7 @@ fun ClipboardIssueDiagnosticsScreen(onClickBack: () -> Unit) {
     fun copy(text: String, sensitive: Boolean) {
         val copied = runCatching {
             val clipboard = context.getSystemService(ClipboardManager::class.java) ?: error("Unavailable")
-            clipboard.setPrimaryClip(if (sensitive) TransitionDiagnostics.reportClip(text)
+            clipboard.setPrimaryClip(if (sensitive) ClipData.newPlainText("brrBoard diagnostic report", text)
                 else ClipData.newPlainText("Synthetic clipboard test", text))
         }.isSuccess
         Toast.makeText(context, if (copied) "Copied" else "Clipboard copy failed", Toast.LENGTH_SHORT).show()

@@ -3,6 +3,13 @@ package helium314.keyboard.latin.settings;
 import org.junit.Test;
 import static org.junit.Assert.*;
 public class PredictionAvailabilityPolicyTest {
+    @org.junit.Test public void searchOverrideRespectsProtectionAndChoice() {
+        assertTrue(PredictionAvailabilityPolicy.searchOverride(true, true, false));
+        assertFalse(PredictionAvailabilityPolicy.searchOverride(true, true, true));
+        assertFalse(PredictionAvailabilityPolicy.searchOverride(false, true, false));
+        assertFalse(PredictionAvailabilityPolicy.searchOverride(true, false, false));
+        assertFalse(PredictionAvailabilityPolicy.dictionaryEligible(false, false, false, true));
+    }
     @Test public void noSuggestionsHintCanBeOverriddenOnlyForEligibleNonPrivateEditors() {
         assertTrue(PredictionAvailabilityPolicy.dictionaryEligible(false,true,false,true));
         assertTrue(PredictionAvailabilityPolicy.dictionaryEligible(false,true,true,false));

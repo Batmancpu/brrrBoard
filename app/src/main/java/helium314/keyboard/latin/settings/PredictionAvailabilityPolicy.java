@@ -8,6 +8,10 @@ public final class PredictionAvailabilityPolicy {
             boolean hostAllowsWords, boolean alwaysShowOverride) {
         return !protectedEditor && userEnabled && (hostAllowsWords || alwaysShowOverride);
     }
+    /** Search display can honor host hints independently of ordinary prose. */
+    public static boolean searchOverride(boolean mayOverride, boolean search, boolean respectHost) {
+        return mayOverride && search && !respectHost;
+    }
     public static boolean reserveOrdinaryHeader(boolean protectedEditor, boolean ordinaryEditor,
             boolean explicitlyHidden) {
         return !protectedEditor && ordinaryEditor && !explicitlyHidden;

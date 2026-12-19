@@ -14,6 +14,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.settings.dialogs.ListPickerDialog
 import helium314.keyboard.settings.preferences.Preference
+import helium314.keyboard.settings.preferences.SwitchPreference
 
 internal enum class CorrectionPreset(val label: String, val threshold: Float?) {
     OFF("Off", null), GENTLE("Gentle", .185f), BALANCED("Balanced", .067f), STRONG("Strong", -1f), CUSTOM("Custom", null);
@@ -65,6 +66,10 @@ internal fun SuggestionVisibilityControl() {
     var open by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Preference(name = "Suggestion visibility", description = current.label, onClick = { open = true })
+        if (current == SuggestionVisibility.CONTEXTUAL) {
+            SwitchPreference(name = "Respect search suggestion hints", key = Settings.PREF_RESPECT_SEARCH_HINTS,
+                default = false, description = "When off, ordinary search fields can show word suggestions even if the host hides them. Protected fields stay excluded.")
+        }
     }
     if (open) ListPickerDialog(onDismissRequest = { open = false }, items = SuggestionVisibility.entries,
         selectedItem = current, title = { Text("Suggestion visibility") }, getItemName = { it.label },

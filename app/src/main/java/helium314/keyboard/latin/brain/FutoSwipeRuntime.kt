@@ -10,7 +10,6 @@ import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.SwipeTestSession
 import org.futo.ml.inference.SwipeDecoder
 import java.io.File
-import java.io.IOException
 import java.util.Locale
 import java.util.WeakHashMap
 import kotlin.math.abs
@@ -151,30 +150,14 @@ internal class FutoSwipeRuntime {
         }
     }
 
-    private fun installModels(context:Context):Models {
-        val root=File(context.cacheDir,CACHE_DIR)
-        val encoder=copy(context,"honorable_sturgeon/model_fp32.pte",root)
-        copy(context,"honorable_sturgeon/metadata.json",root)
-        val decoder=copy(context,"magic_macaw/model_fp32.pte",root)
-        copy(context,"magic_macaw/metadata.json",root)
-        val lm=copy(context,"chosen_planarian/context_lm.pte",root)
-        copy(context,"chosen_planarian/metadata.json",root)
-        val vocab=copy(context,"chosen_planarian/vocab.txt",root)
-        copy(context,"scoring.json",root)
-        return Models(encoder.absolutePath,decoder.absolutePath,lm.absolutePath,vocab.absolutePath)
-    }
-
-    private fun copy(context:Context,path:String,root:File):File {
-        val target=File(root,path)
-        if(target.isFile&&target.length()>0)return target
-        val parent=target.parentFile?:throw IOException("FUTO model path unavailable")
-        if(!parent.exists()&&!parent.mkdirs())throw IOException("Could not create FUTO model cache")
-        val temp=File(target.absolutePath+".tmp");temp.delete()
-        context.assets.open("$ASSET_ROOT/$path").use{input->temp.outputStream().use{input.copyTo(it)}}
-        if(temp.length()==0L){temp.delete();throw IOException("Packaged FUTO model is empty")}
-        if(target.exists()&&!target.delete()){temp.delete();throw IOException("Could not replace FUTO model")}
-        if(!temp.renameTo(target)){temp.delete();throw IOException("Could not publish FUTO model")}
-        return target
+    private fun installModels(context: Context): Models {
+        val root = FutoModelStore.prepare(context)
+        return Models(
+            File(root, "honorable_sturgeon/model_fp32.pte").absolutePath,
+            File(root, "magic_macaw/model_fp32.pte").absolutePath,
+            File(root, "chosen_planarian/context_lm.pte").absolutePath,
+            File(root, "chosen_planarian/vocab.txt").absolutePath,
+        )
     }
 
     private fun layout(keyboard:Keyboard):Layout? {
@@ -201,8 +184,6 @@ internal class FutoSwipeRuntime {
 
     private companion object {
         const val TAG="FutoSwipeRuntime"
-        const val ASSET_ROOT="futo-swipe"
-        const val CACHE_DIR="futo-swipe-models-planarian"
         const val TOP_K=4
         const val BEAM_WIDTH=300
         const val MAX_POINTS=2048

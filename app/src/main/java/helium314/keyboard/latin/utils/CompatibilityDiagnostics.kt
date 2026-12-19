@@ -63,7 +63,7 @@ internal object CompatibilityDiagnostics {
         if (Build.VERSION.SDK_INT >= 30 && am != null) {
             runCatching {
                 am.getHistoricalProcessExitReasons(context.packageName, 0, 12).forEach {
-                    appendLine("exit_timestamp_ms=${it.timestamp} reason=${it.reason} status=${it.status} importance=${it.importance} pss_kib=${it.pss} rss_kib=${it.rss}")
+                    appendLine("exit_age_minutes=${DiagnosticExportFormat.ageMinutes(it.timestamp, System.currentTimeMillis())} reason=${it.reason} status=${it.status} importance=${it.importance} pss_kib=${it.pss} rss_kib=${it.rss}")
                 }
             }.onFailure { appendLine("exit_history_unavailable") }
         } else appendLine("exit_history_unsupported")

@@ -188,6 +188,27 @@ internal object SwipeDiagnostics {
         }
     }
 
+    /** Allowlisted public export. Imported file hashes and exception messages stay local. */
+    fun exportReport(context: Context): String = buildString {
+        val prefs = context.protectedPrefs()
+        val settings = context.prefs()
+        appendLine("swipe_diagnostics_v1")
+        appendLine("primary_abi=" + (Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"))
+        appendLine("gesture_enabled=" + settings.getBoolean(Settings.PREF_GESTURE_INPUT, true))
+        appendLine("trail_enabled=" + settings.getBoolean(Settings.PREF_GESTURE_PREVIEW_TRAIL, true))
+        appendLine("selected_engine=" + if (settings.getBoolean(Settings.PREF_USE_GOOGLE_SWIPE_ENGINE, false)) "google" else "futo")
+        appendLine("native_loaded=" + JniUtils.sHaveGestureLib)
+        appendLine("native_core_loaded=" + JniUtils.sLoadedNativeCore)
+        val file = File(DeviceProtectedUtils.getFilesDir(context) ?: context.filesDir, JniUtils.JNI_LIB_IMPORT_FILE_NAME)
+        appendLine("import_present=" + file.isFile)
+        appendLine("import_bytes=" + if (file.isFile) file.length() else 0)
+        appendLine("import_checksum_recorded=" + !prefs.getString(PREF_IMPORT_SHA, null).isNullOrBlank())
+        appendLine("import_error_recorded=" + !prefs.getString(PREF_IMPORT_ERROR, null).isNullOrBlank())
+        appendLine("futo_error_recorded=" + !prefs.getString(PREF_FUTO_ERROR, null).isNullOrBlank())
+        appendLine("futo_decode_error_recorded=" + !prefs.getString(PREF_FUTO_DECODE_ERROR, null).isNullOrBlank())
+        appendLine("futo_decode_candidates=" + futoSuccesses + " futo_decode_empty=" + futoEmpty)
+    }
+
     fun report(context: Context): String = buildString {
         // Initialize native loading before snapshotting active files: startup can restore a backup.
         val nativeLoaded = JniUtils.sHaveGestureLib

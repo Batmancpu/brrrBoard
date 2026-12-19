@@ -765,3 +765,13 @@ Published original-signed [v1.0.470](https://github.com/Batmancpu/brrrBoard/rele
 Delivered: comprehensive bounded local diagnostics across builds (including blur capability/window/render layer/fallback and app permission states, swipe engine/import state, spellchecker, voice/recovery, clipboard and safe crash state); clipboard report no longer suppresses Android's paste chip; suggestion-header visibility is reported independently of swipe eligibility; ordinary action-key long-press offers incognito rather than Emoji/Clipboard, preserves applicable previous/next keys and routes through existing secure-editor policy; bottom-left Emoji hold no longer toggles incognito while its shortcut arc remains. Existing v1.0.468 voice recovery, clipboard reliability, spelling and black fallback work is retained. No voice model weights are bundled in this release.
 
 Physical OPPO/Vivo, Telegram paste-chip, WhatsApp GIF swipe, blur compositor appearance, and dictionary-popup acceptance were not available to test here. The report can expose Android's blur capability and window state, but the OEM compositor's actual visual result remains unknowable through Android's public APIs. Capture the new report after reproducing any remaining device-specific issue; it includes content-free swipe and blur state for follow-up.
+
+## 2026-12-19 reliability implementation candidate
+
+Owner GO for the complete directive. The canonical execution ledger is
+[STATUS](docs/board-reliability-2026-12-19/STATUS.md). Candidate changes include
+identity-scoped clipboard dismissal, same-editor recent-paste references,
+safe diagnostic export and explicit history saving, contextual search
+suggestions, and verified durable FUTO generations. Publication is held until
+the complete compatibility and recovery gates pass. See the ledger for exact
+CI evidence and outstanding work.

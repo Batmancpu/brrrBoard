@@ -79,6 +79,7 @@ class ClipboardHistoryManager(
     fun beginSmartSnippetEditor(editor: EditorInfo?, restarting: Boolean) = smartSnippets.beginEditor(editor,restarting)
     fun resumeSmartSnippetEditor(editor: EditorInfo?) = smartSnippets.resumeEditor(editor)
     fun onWindowHidden() {
+        queuedPaste = null
         smartSnippets.windowHidden()
         validatedText = null
         stopScreenshotWork()
@@ -904,6 +905,7 @@ class ClipboardHistoryManager(
     }
 
     override fun onPrimaryClipChanged() {
+        queuedPaste = null
         latinIME.invalidateClipboardRepaste()
         ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.COPY_CALLBACK_RECEIVED)
         validatedText = null
@@ -918,7 +920,6 @@ class ClipboardHistoryManager(
             suppressPrivateClipboardSuggestions()
             return // Do not even inspect the OS clipboard or ownership receipt in private mode.
         }
-        dontShowCurrentSuggestion = false
         val owned = ownedPrimaryClip
         if (owned != null && currentClipReceipt() != owned) ownedPrimaryClip = null
         // Make sure we read clipboard history content only if history settings is set.
@@ -970,6 +971,7 @@ class ClipboardHistoryManager(
     fun onClipboardPrivacyBoundary() = suppressPrivateClipboardSuggestions()
 
     private fun suppressPrivateClipboardSuggestions() {
+        queuedPaste = null
         latinIME.clearContextualRepaste()
         if (latinIME.currentInputEditorInfo != null || isDeviceLocked(latinIME)) screenshotProtectedPeriod = true
         smartSnippets.privacyBoundary()
@@ -1462,14 +1464,16 @@ class ClipboardHistoryManager(
         ) : RecentClip(timeStamp)
     }
 
+    private var dismissedClipTimestamp: Long = 0L
+    private var dismissedClipIdentity: String? = null
+
     private fun isClipDismissed(clip: RecentClip): Boolean {
-        return dismissedClipTimestamp != 0L && clip.timeStamp <= dismissedClipTimestamp &&
+        return dismissedClipTimestamp != 0L && clip.timeStamp == dismissedClipTimestamp &&
             recentClipIdentity(clip) == dismissedClipIdentity
     }
 
     private fun markClipDismissed(clip: RecentClip) {
         ClipboardIssueDiagnostics.record(ClipboardIssueDiagnostics.Reason.SUGGESTION_DISMISSED)
-        dontShowCurrentSuggestion = true
         dismissedClipTimestamp = clip.timeStamp
         dismissedClipIdentity = recentClipIdentity(clip)
     }
@@ -1531,8 +1535,6 @@ class ClipboardHistoryManager(
         val prior = latestImageSuggestion
         if (prior != null && prior.timeStamp >= clip.timeStamp) return
         latestImageSuggestion = clip
-        if (clip.timeStamp > dismissedClipTimestamp && (validatedText?.timeStamp ?: 0L) <= clip.timeStamp)
-            dontShowCurrentSuggestion = false
     }
 
     private fun shouldReplaceLatestImageSuggestion(timeStamp: Long, clipChanged: Boolean): Boolean {
@@ -1607,18 +1609,64 @@ class ClipboardHistoryManager(
         return RichPaste(recent.uri, recent.mimeType, recent.timeStamp)
     }
 
+    private data class QueuedPaste(
+        val reference: ClipboardDao.RecentTextReference,
+        val primary: OwnedClip,
+        val epoch: Long,
+        val connection: android.view.inputmethod.InputConnection,
+        val deadline: Long,
+    )
+    private var queuedPaste: QueuedPaste? = null
+
+    private fun queuedText(): RecentClip.Text? {
+        val queue = queuedPaste ?: return null
+        if (isHistoryPrivate() || !latinIME.isInputViewShown ||
+            latinIME.editorGeneration() != queue.epoch ||
+            latinIME.currentInputConnection !== queue.connection ||
+            SmartPastePolicy.destination(latinIME.currentInputEditorInfo) != SmartPastePolicy.Destination.GENERAL ||
+            SystemClock.elapsedRealtime() >= queue.deadline ||
+            currentClipReceipt() != queue.primary) {
+            queuedPaste = null
+            return null
+        }
+        val text = clipboardDao?.readRecentText(queue.reference)
+        if (text == null) {
+            queuedPaste = null
+            return null
+        }
+        return RecentClip.Text(text, queue.reference.timestamp)
+    }
+
+    private fun nextPasteAfter(
+        clip: RecentClip.Text, epoch: Long, connection: android.view.inputmethod.InputConnection
+    ): QueuedPaste? {
+        if (!latinIME.mSettings.current.mClipboardHistoryEnabled ||
+            SmartPastePolicy.destination(latinIME.currentInputEditorInfo) != SmartPastePolicy.Destination.GENERAL)
+            return null
+        val primary = currentClipReceipt() ?: return null
+        if (primary.timestamp != clip.timeStamp) return null
+        val now = System.currentTimeMillis()
+        val reference = clipboardDao?.previousRecentText(clip.content.toString(), clip.timeStamp, now) ?: return null
+        val deadline = RecentPastePolicy.deadline(reference.timestamp, now,
+            SystemClock.elapsedRealtime(), RECENT_TIME_MILLIS) ?: return null
+        return QueuedPaste(reference, primary, epoch, connection, deadline)
+    }
+
     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
         if (parent != null) getSmartSnippetView(editorInfo,parent)?.let { return it }
         if (chromePrivate() || !latinIME.mSettings.current.mSuggestClipboardContent ||
-            dontShowCurrentSuggestion || parent == null) {
+            parent == null) {
             releaseRecentClipboardAccessory()
             return null
         }
         val dest = SmartPastePolicy.destination(editorInfo)
         val screenshot = if (dest == SmartPastePolicy.Destination.GENERAL) recentScreenshotPaste(editorInfo) else null
         val copiedImage = if (dest == SmartPastePolicy.Destination.GENERAL) recentRichPaste(editorInfo) else null
-        val newestImage = listOfNotNull(screenshot,copiedImage).maxByOrNull { it.timestamp }
-        val recentText = recentTextClip(editorInfo)
+        val newestImage = listOfNotNull(screenshot,copiedImage)
+            .filterNot { isClipDismissed(RecentClip.Image(it.uri, it.mimeType, "Image", it.timestamp)) }
+            .maxByOrNull { it.timestamp }
+        val queued = queuedText()
+        val recentText = queued ?: recentTextClip(editorInfo)
         val classification = recentText?.let { text ->
             classifiedCopy?.takeIf { it.clip == text } ?: ClassifiedCopy(text,
                 if (dest == SmartPastePolicy.Destination.OTP)
@@ -1717,7 +1765,7 @@ class ClipboardHistoryManager(
                 ClipboardPrivacyPolicy.isPrivateEditor(latinIME.currentInputEditorInfo,
                     latinIME.mSettings.current.mIncognitoModeEnabled) ||
                 latinIME.currentInputConnection !== connection ||
-                (if (clip != null) currentTextSuggestionChanged(clip)
+                (if (clip != null) (if (queued != null) queuedText() != clip else currentTextSuggestionChanged(clip))
                 else (if (rich?.isScreenshot == true) recentScreenshotPaste(latinIME.currentInputEditorInfo)
                       else recentRichPaste(latinIME.currentInputEditorInfo)) != rich)) {
                 if (clipboardSuggestionView === root) releaseRecentClipboardAccessory()
@@ -1728,7 +1776,6 @@ class ClipboardHistoryManager(
                 if (isOtp) {
                     if (!latinIME.insertCopiedVerificationCode(insertion ?: return@setOnClickListener, editorEpoch, connection)) return@setOnClickListener
                     otpBlockedThrough = maxOf(otpBlockedThrough, clip.timeStamp)
-                    dontShowCurrentSuggestion = true
                     releaseRecentClipboardAccessory()
                 } else if (decision != null && decision.destination != SmartPastePolicy.Destination.GENERAL &&
                     decision.destination != SmartPastePolicy.Destination.SEARCH) {
@@ -1737,16 +1784,18 @@ class ClipboardHistoryManager(
                     markClipDismissed(clip)
                     releaseRecentClipboardAccessory()
                 } else {
+                    val next = if (queued == null) nextPasteAfter(clip, editorEpoch, connection) else null
                     val outcome = latinIME.commitClipboardText(clip.content.toString(),editorEpoch,connection)
                     showPasteOutcome(outcome)
                     if (!outcome.mayHaveDispatched) return@setOnClickListener
                     if (outcome.verified) recordPasteDecision(true)
-                    markClipDismissed(clip)
+                    queuedPaste = if (RecentPastePolicy.advance(outcome) && queued == null) next else null
+                    if (queued == null) markClipDismissed(clip)
                     releaseRecentClipboardAccessory()
                 }
             } else if (rich != null) {
                 if (!latinIME.commitKlipyContent(rich.uri, label.toString(), rich.mimeType)) return@setOnClickListener
-                dontShowCurrentSuggestion = true
+                markClipDismissed(RecentClip.Image(rich.uri, rich.mimeType, "Image", rich.timestamp))
                 releaseRecentClipboardAccessory()
             }
             AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(
@@ -1966,12 +2015,13 @@ class ClipboardHistoryManager(
         val dismissPaste: () -> Boolean = {
             if (clipboardSuggestionView !== root || !root.isShown || root.retired) false
             else {
+                if (queued != null) queuedPaste = null
                 if (isOtp && clip != null) {
                     otpBlockedThrough = maxOf(otpBlockedThrough, clip.timeStamp)
-                    dontShowCurrentSuggestion = true
                 } else {
                     recordPasteDecision(false)
-                    if (clip != null) markClipDismissed(clip) else dontShowCurrentSuggestion = true
+                    if (clip != null) markClipDismissed(clip)
+                    else if (rich != null) markClipDismissed(RecentClip.Image(rich.uri, rich.mimeType, "Image", rich.timestamp))
                 }
                 removeClipboardSuggestion()
                 true
@@ -2083,8 +2133,6 @@ class ClipboardHistoryManager(
             activeDecision?.candidate?.kind != SmartPastePolicy.Kind.OTP) recentTextClip(latinIME.currentInputEditorInfo) else null
         if (clip != null) {
             markClipDismissed(clip)
-        } else {
-            dontShowCurrentSuggestion = true
         }
         val csv = clipboardSuggestionView ?: return
         val wasVisible = csv.isShown
@@ -2112,9 +2160,6 @@ class ClipboardHistoryManager(
             "DCIM/Screenshots/",
             "Screenshots/"
         )
-        private var dontShowCurrentSuggestion: Boolean = false
-        private var dismissedClipTimestamp: Long = 0L
-        private var dismissedClipIdentity: String? = null
         const val RECENT_TIME_MILLIS = 3 * 60 * 1000L // 3 minutes (for clipboard suggestions)
 
         fun decodeImageHistoryClip(text: String) = ClipboardImageHistoryClip.decode(text)

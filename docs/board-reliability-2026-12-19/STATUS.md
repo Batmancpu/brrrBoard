@@ -31,3 +31,18 @@ All product, model, recovery, migration, performance and final acceptance
 checkpoints remain open until verified. Next inspect clipboard and report paths.
 Track exact candidate SHA and CI attempts here as work proceeds. Physical
 device acceptance requires actual device evidence.
+
+## Candidate after baseline
+
+- Replacement baseline run 50445428237, SHA
+  `a0cfd0920d2adc94d3f22742b0cb457c086866ff`, attempt 1. Preflight, both
+  verification variants and both builds passed; emulator completion pending.
+  Publication remains held.
+- 01–04 candidate: safe report summary, explicit history-save action,
+  identity-scoped dismissal, bounded two-item paste within the same live editor,
+  contextual search override. No physical acceptance. Added focused unit tests.
+- 08 candidate: signed FUTO manifest and immutable verified private generations,
+  packaging verification and model-update guide. Existing Fluid Pro delivery
+  unchanged. Other graph consumers and full recovery distribution remain open.
+- Next run Android verification for this candidate. A successful baseline run
+  does not cover these changes. Further work remains in 05–11 and 09R.

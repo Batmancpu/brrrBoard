@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "contract": "futo-swipe-jni-v1",
+  "source_revision": "f5ebe55c609c1050c227d383ccc4afacf32a03c4",
+  "runtime_revision": "be4362cf82022e613cd34ff95d579c8502eaad8e",
+  "license": "Apache-2.0",
+  "format": "executorch-pte",
+  "inputs": "normalized keyboard coordinates and token context",
+  "outputs": "ranked word candidates",
+  "files": [
+    {
+      "path": "honorable_sturgeon/model_fp32.pte",
+      "length": 2649856,
+      "sha256": "725242bab5d14345e96ff214e8de2bfbc1f962c232d320df9c24cb82ffd1fbaf"
+    },
+    {
+      "path": "honorable_sturgeon/metadata.json",
+      "length": 2110,
+      "sha256": "d2c5aecd89d97e21125046eb1f311b5aed1bdb5805e97316bba70b13f1c7be2c"
+    },
+    {
+      "path": "magic_macaw/model_fp32.pte",
+      "length": 1247468,
+      "sha256": "01eaf16ac4bc0f1ed0698c240807f0e95e6d427bcf6de04983ffc50736744d85"
+    },
+    {
+      "path": "magic_macaw/metadata.json",
+      "length": 1683,
+      "sha256": "65ffc8890de41782eb3322aa96f31df24463ea434a200d3ce84aad4fe7c28a11"
+    },
+    {
+      "path": "chosen_planarian/context_lm.pte",
+      "length": 6247616,
+      "sha256": "30aee96265c6f3831ea2536363796bc625b1fe4607e108edaadf936e82da3d3e"
+    },
+    {
+      "path": "chosen_planarian/metadata.json",
+      "length": 59,
+      "sha256": "2bc6484979b21bb783baae48c37f5f9e86dc5bb6eb3068ea64e3313f3d0b3257"
+    },
+    {
+      "path": "chosen_planarian/vocab.txt",
+      "length": 284965,
+      "sha256": "a7db66376783b5a23ee3d4a2aaa8f2499fd9b35f975e92bcb248664c2cf6ebd1"
+    },
+    {
+      "path": "scoring.json",
+      "length": 1563,
+      "sha256": "3b595f4b4b36a7a5f4da6554c5bbe77041965ee35a8ebb5e0df451218a21c7d9"
+    }
+  ]
+}
