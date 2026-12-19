@@ -779,7 +779,7 @@ CI evidence and outstanding work.
 ## 2026-12-19 — Reliability and distribution checkpoint
 
 The [execution ledger](docs/board-reliability-2026-12-19/STATUS.md) records
-the verified Full/Light v1.0.563 releases, isolated native swipe staging,
+the verified Full/Light v1.0.564 releases, isolated native swipe staging,
 CI cache isolation and remaining acceptance gaps. Physical measurements and
-the 20–30 MB target remain unproven. The next candidate scopes footer taps
-and expiry to a unique presentation.
+the 20–30 MB target remain unproven. Footer taps and expiry now use a unique
+presentation token and monotonic deadline.

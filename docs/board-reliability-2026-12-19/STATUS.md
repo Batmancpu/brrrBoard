@@ -1,7 +1,10 @@
 # Execution ledger
 
-[Directive](README.md) · [Task matrix](TASK_MATRIX.md). Owner GO received. Publication held by this assignment using
-`tools/release-review-hold.txt`. Do not publish partial work.
+**Current checkpoint** — v1.0.564 Full and Light published and verified.
+The directive remains open for the acceptance gaps recorded below.
+
+[Directive](README.md) · [Task matrix](TASK_MATRIX.md). Owner GO received. The historical publication hold and subsequent release
+checkpoints are recorded below.
 
 ## Baseline 00 and 10
 
@@ -391,3 +394,36 @@ Footer action taps and delayed expiry now carry a unique presentation token
 and monotonic deadline. Replaced, detached or expired controls cannot invoke
 the current callback. Focused policy tests cover replacement and expiry.
 Exact-source verification remains pending.
+
+## Verified paired release v1.0.564
+
+[Run 50511661513](https://github.com/Batmancpu/brrrBoard/actions/runs/50511661513)
+passed both unit lanes, functional and paired performance emulators, all
+four builds, shared verdict and all four published-asset verifications.
+Source 668ce063954044fb7f0c35f7884f74719e5dfb46. Footer actions now validate their presentation token and
+monotonic deadline before invocation or expiry. Focused tests cover
+replacement and expiration.
+
+[Full](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.564) and
+[Light](https://github.com/Batmancpu/brrrBoard/releases/tag/light-v1.0.564)
+retain the pinned production signer
+5bb8f27e18c9b04fe2d144da4bfe961b031c8e0b11d55938d545b2fe9bbea268.
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| Full ARM64 | 809502251 | 7011fe1e4d33a3139c9922845f49c961930376b56ce4f9b960a815bbb89a49fc |
+| Full universal | 830021794 | acb5caf0b06d4d6cd4e77fa67ba8912447f66e15aed09f37dfd32d58105adf32 |
+| Light ARM64 | 81671330 | 3fe630373cb4dc600c4e6bfaf3e72c6c424ac36f20472993352218befae563a0 |
+| Light universal | 102190873 | 0ab671af8616705447733942d3087c7e6143bb4850da5f056f987eb718db795d |
+
+## Outstanding acceptance
+
+Full remains the safe default for fresh and skipped installations. Light
+requires a prepared matching graph. The isolated native probe verifies staged
+swipe decoding on the x86_64 guest. Voice staging has digest verification;
+native pre-activation proof on supported ARM64 remains open. Exhaustive
+interruption boundaries, historical package skip paths, physical host and
+accessibility behavior, matched power/PSS/latency measurements and real
+Obtainium installation remain unverified. The 20–30 MB target and 20%
+comparable CI median improvement are unproven. Current Light ARM64 is
+81,671,330 bytes. No physical acceptance is inferred from emulator success.
