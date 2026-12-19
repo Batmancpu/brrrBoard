@@ -64,9 +64,12 @@ class VoiceModelStagingTest {
         parent.mkdirs()
         java.io.RandomAccessFile(File(parent, ".writer.lock"), "rw").channel.use { channel ->
             channel.lock().use {
+                var opened = false
                 assertFalse(VoiceModelInstaller.installVerifiedSource(context, pack) {
-                    error("Source must remain unopened while another writer owns the lock")
+                    opened = true
+                    ByteArrayInputStream(bytes)
                 })
+                assertFalse(opened)
                 assertFalse(dir.exists())
             }
         }
