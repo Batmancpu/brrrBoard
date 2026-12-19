@@ -271,6 +271,11 @@ jobs:
 
   emulator:
     needs: preflight
+    name: emulator (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [functional, performance]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -287,18 +292,8 @@ jobs:
           java-version: '21'
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
-      - name: Stage pinned native dependencies
-        run: |
-          bash tools/fetch-board-sherpa-onnx.sh
-          bash tools/fetch-board-gtcrn.sh
-          bash tools/fetch-board-brrclean.sh
-          bash tools/fetch-board-voice-endpoints.sh
-      - name: Assemble isolated debug and instrumentation APKs
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal
-          python3 tools/verify_futo_swipe_packaging.py "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)" universal
-      - name: Check out the exact signed-release source for a test-only comparison
+      - name: Check out the pinned comparison source
+        if: matrix.suite == 'performance'
         uses: actions/checkout@v4
         with:
           ref: eb7ad33d7c8eaef14d2adcf20ff13f0899673acb
@@ -306,28 +301,20 @@ jobs:
           persist-credentials: false
           submodules: recursive
           lfs: true
-      - name: Assemble the pinned baseline debug APK without publication
-        working-directory: gesture-baseline
-        run: |
-          bash tools/fetch-board-sherpa-onnx.sh
-          bash tools/fetch-board-gtcrn.sh
-          bash tools/fetch-board-brrclean.sh
-          bash tools/fetch-board-voice-endpoints.sh
-          chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug -PdistributionAbi=universal
-          python3 tools/verify_futo_swipe_packaging.py "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)" universal
+      - name: Build isolated test inputs
+        run: bash tools/build-emulator-inputs.sh "${{ matrix.suite }}"
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Android 15 actual IME gestures
-        run: bash tools/run-android15-gesture-ci.sh
+        run: bash tools/run-android15-gesture-ci.sh "${{ matrix.suite }}"
       - name: Upload synthetic gesture evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: brrBoard-gesture-evidence-${{ github.run_attempt }}
+          name: brrBoard-gesture-evidence-${{ matrix.suite }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/gesture-evidence/
           if-no-files-found: warn
           retention-days: 7

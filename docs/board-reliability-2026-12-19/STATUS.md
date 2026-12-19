@@ -52,3 +52,17 @@ device acceptance requires actual device evidence.
 - Additional candidate work covers inferred voice burst stability, explicit draft
   fix ownership, credential shortcut eligibility and full background verification
   of installed speech assets. Android verification pending.
+- Exact-source run 50447434286 (a5abb09dc355365668485aebc1b7f98c99ed7aa0)
+  verifies both Android unit lanes and ARM64 build. Emulator and universal
+  build were still running at this checkpoint. Publication held.
+- Priority adjustment received. Uncommitted recovery and full-distribution
+  candidate preserved in local stash `Preserve checkpoint: full recovery and
+  distribution candidate before chapter 10 priority`. Resume only after
+  Chapter 10 reliability and timing evidence. Chapter 10 experiment splits
+  functional and performance into fresh guests, builds the pinned reference
+  and candidate concurrently on the performance runner, reuses identical
+  hash-checked native inputs within the runner and keeps debug APKs local.
+  No performance improvement has been established yet.
+- Run 50447434286 completed successfully for all verification, build and
+  emulator jobs. Both publication jobs were intentionally skipped by the
+  existing hold. This is the unsplit baseline for the Chapter 10 experiment.

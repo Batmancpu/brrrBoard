@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Test-only APKs stay on this runner. No debug artifacts are uploaded.
+set -euo pipefail
+suite="${1:?functional or performance}"
+baseline=eb7ad33d7c8eaef14d2adcf20ff13f0899673acb
+[[ "$suite" == functional || "$suite" == performance ]]
+chmod +x gradlew
+bash tools/fetch-board-sherpa-onnx.sh
+bash tools/fetch-board-gtcrn.sh
+bash tools/fetch-board-brrclean.sh
+bash tools/fetch-board-voice-endpoints.sh
+if [[ "$suite" == functional ]]; then
+  ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal
+else
+  test "$(git -C gesture-baseline rev-parse HEAD)" = "$baseline"
+  # Reuse only outputs of identical pinned fetch scripts on this same runner.
+  # A changed script must independently fetch and verify its own inputs.
+  scripts=(tools/fetch-board-sherpa-onnx.sh tools/fetch-board-gtcrn.sh tools/fetch-board-brrclean.sh tools/fetch-board-voice-endpoints.sh)
+  same=true
+  for script in "${scripts[@]}"; do cmp -s "$script" "gesture-baseline/$script" || same=false; done
+  if [[ "$same" == true ]]; then
+    files=(app/libs/sherpa-onnx-2.0.2.jar
+      app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so
+      app/src/main/jniLibs/arm64-v8a/libonnxruntime.so
+      app/src/main/assets/voice/gtcrn_simple.onnx
+      app/src/main/assets/voice/brrclean_gtcrn.weights
+      app/src/main/assets/voice/silero_vad_v6_2_3.onnx
+      app/src/main/assets/voice/smart-turn-v3.2-cpu.onnx)
+    while IFS= read -r -d '' file; do files+=("$file"); done < <(
+      find app/src/main/jni/voiceendpoint/ort_headers -type f -print0)
+    receipt="$(mktemp)"
+    trap 'rm -f "$receipt"' EXIT
+    sha256sum "${files[@]}" > "$receipt"
+    for file in "${files[@]}"; do
+      mkdir -p "gesture-baseline/$(dirname "$file")"
+      cp "$file" "gesture-baseline/$file"
+    done
+    (cd gesture-baseline && sha256sum -c "$receipt")
+  else
+    (cd gesture-baseline
+      for script in "${scripts[@]}"; do bash "$script"; done)
+  fi
+  # Both packages must share the ephemeral test signer for instrumentation.
+  # Create it once before either Gradle process can race its creation.
+  mkdir -p "$HOME/.android"
+  if [[ ! -f "$HOME/.android/debug.keystore" ]]; then
+    keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android \
+      -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+      -dname 'CN=Android Debug,O=Android,C=US'
+  fi
+  logdir="${RUNNER_TEMP:?}/emulator-build-logs"
+  mkdir -p "$logdir"
+  ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal >"$logdir/candidate.txt" 2>&1 &
+  candidate=$!
+  (cd gesture-baseline && chmod +x gradlew &&
+    ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug -PdistributionAbi=universal) >"$logdir/baseline.txt" 2>&1 &
+  reference=$!
+  candidate_result=0; baseline_result=0
+  wait "$candidate" || candidate_result=$?
+  wait "$reference" || baseline_result=$?
+  cat "$logdir/candidate.txt" "$logdir/baseline.txt"
+  test "$candidate_result" = 0 && test "$baseline_result" = 0
+  # The historical APK predates the current manifest. Verify its model bytes
+  # against its own checked-out LFS files instead of imposing the new schema.
+  python3 - "$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)" <<'PYVERIFY'
+import hashlib, json
+from pathlib import Path
+from zipfile import ZipFile
+manifest = json.loads(Path("app/src/main/assets/offline-futo-manifest.json").read_text())
+with ZipFile(__import__("sys").argv[1]) as apk:
+    for entry in manifest["files"]:
+        path = entry["path"]
+        source = Path("gesture-baseline/app/src/main/assets/futo-swipe") / path
+        if hashlib.sha256(apk.read("assets/futo-swipe/" + path)).digest() != hashlib.sha256(source.read_bytes()).digest():
+            raise SystemExit("Baseline swipe asset mismatch: " + path)
+    for abi in ("armeabi-v7a", "arm64-v8a", "x86", "x86_64"):
+        with apk.open(f"lib/{abi}/libswipe_jni.so") as lib:
+            if lib.read(4) != b"\x7fELF":
+                raise SystemExit("Invalid baseline JNI: " + abi)
+PYVERIFY
+fi
+python3 tools/verify_futo_swipe_packaging.py "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)" universal
