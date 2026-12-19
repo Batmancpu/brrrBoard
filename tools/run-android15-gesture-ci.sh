@@ -10,13 +10,7 @@ suite="${1:?functional or performance}"
 out="$RUNNER_TEMP/gesture-evidence"
 mkdir -p "$out"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-packages=()
-[[ -x "$ANDROID_HOME/platform-tools/adb" ]] || packages+=('platform-tools')
-[[ -x "$ANDROID_HOME/emulator/emulator" ]] || packages+=('emulator')
-[[ -f "$ANDROID_HOME/platforms/android-35/android.jar" ]] || packages+=('platforms;android-35')
-[[ -f "$ANDROID_HOME/system-images/android-35/default/x86_64/system.img" ]] ||
-  packages+=('system-images;android-35;default;x86_64')
-if (( ${#packages[@]} )); then sdkmanager --install "${packages[@]}"; fi
+bash tools/prepare-emulator-sdk.sh
 [[ -r /dev/kvm && -w /dev/kvm ]] || { echo 'KVM unavailable' >&2; exit 1; }
 export ANDROID_SERIAL=emulator-5554
 if adb devices | grep -Eq '^emulator-5554[[:space:]]'; then

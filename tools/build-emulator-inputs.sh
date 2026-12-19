@@ -76,16 +76,29 @@ else
   python3 tools/prepare_emulator_baseline_seed.py
   logdir="${RUNNER_TEMP:?}/emulator-build-logs"
   mkdir -p "$logdir"
-  ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal >"$logdir/candidate.txt" 2>&1 &
+  # Install guest components while compilation runs. No emulator is booted
+  # until both builds and this SDK preparation have completed.
+  test -f "$ANDROID_HOME/platforms/android-36/android.jar" || {
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36'
+  }
+  bash tools/prepare-emulator-sdk.sh >"$logdir/sdk.txt" 2>&1 &
+  sdk=$!
+  printf 'CPU count: '; nproc
+  free -m
+  ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1800m -XX:MaxMetaspaceSize=384m -XX:+UseG1GC" \
+    -Pkotlin.compiler.execution.strategy=in-process --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal >"$logdir/candidate.txt" 2>&1 &
   candidate=$!
   (cd gesture-baseline && chmod +x gradlew &&
-    ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug -x :app:prepareBrrPersonalDictionary -PdistributionAbi=universal) >"$logdir/baseline.txt" 2>&1 &
+    ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1800m -XX:MaxMetaspaceSize=384m -XX:+UseG1GC" \
+      -Pkotlin.compiler.execution.strategy=in-process --stacktrace :app:assembleDebug -x :app:prepareBrrPersonalDictionary -PdistributionAbi=universal) >"$logdir/baseline.txt" 2>&1 &
   reference=$!
   candidate_result=0; baseline_result=0
   wait "$candidate" || candidate_result=$?
   wait "$reference" || baseline_result=$?
-  cat "$logdir/candidate.txt" "$logdir/baseline.txt"
-  test "$candidate_result" = 0 && test "$baseline_result" = 0
+  sdk_result=0
+  wait "$sdk" || sdk_result=$?
+  cat "$logdir/candidate.txt" "$logdir/baseline.txt" "$logdir/sdk.txt"
+  test "$candidate_result" = 0 && test "$baseline_result" = 0 && test "$sdk_result" = 0
   # The historical APK predates the current manifest. Verify its model bytes
   # against its own checked-out LFS files instead of imposing the new schema.
   python3 - "$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)" <<'PYVERIFY'

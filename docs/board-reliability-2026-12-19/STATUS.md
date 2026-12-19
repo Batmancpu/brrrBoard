@@ -87,3 +87,13 @@ device acceptance requires actual device evidence.
   Historical comparison builds generate the historical seed with their own
   rules from the same verified corpus. Local reproduction matched exactly.
   Replacement run is required before accepting the optimization.
+- Run 50449868164 completed: paired performance and both production builds and
+  unit lanes passed; functional failed on the PHINC HTTP 429 above. Its
+  performance job log span was approximately 859 s, including two concurrent
+  builds. Historical pre-publication gate wall times were 881, 746, 843, 818,
+  729 s (median 818 s); no improvement is established by this failed run.
+- Further experiment limits each concurrent Gradle build to one worker and
+  bounded heap, prepares the guest SDK during compilation, and boots only
+  after compilation and SDK preparation finish. All test cases and paired
+  measurements remain mandatory. Compare a successful replacement run before
+  accepting a speed claim.
