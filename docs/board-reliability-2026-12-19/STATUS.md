@@ -301,3 +301,8 @@ that no source is opened while another writer owns the lock and that a later
 retry succeeds. The reviewed consumer and model graph fingerprints are
 updated. This changes the reader implementation and requires a Full release.
 Exact-source Android and release verification remain pending.
+
+- Run 553 failed preflight because the graph also fingerprints the consumer
+  inventory itself. The replacement updates that dependent fingerprint.
+  No build or publication was authorized. The next exact-source run must
+  validate the entire graph and the strengthened lock-conflict test.

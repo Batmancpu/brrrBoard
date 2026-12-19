@@ -46,7 +46,7 @@
       "outputs": "Release compatibility review boundary",
       "pins": [],
       "source_hashes": {
-        "tools/offline-consumers.json": "9173f3d87a066f180df1a893cd2fad455655a0525b1bc63a4c0a6325a5ec258b",
+        "tools/offline-consumers.json": "0cd41bee23d6a173e259604ccb614be744a21cf4340c5c47ad97689ebbf7e05a",
         "tools/verify_offline_consumers.py": "d25d425fcb8694a0477d3f04b3bc57f7861b951314bdc61fbf846daf637c0d90"
       },
       "sources": [
