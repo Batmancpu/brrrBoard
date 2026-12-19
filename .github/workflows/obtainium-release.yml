@@ -127,18 +127,23 @@ jobs:
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Verify MangoLoads identity resources and motion contract
+        if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_mangoloads_brand.py' -v
       - name: Verify workflow security and unit-test gate contract
+        if: matrix.compatibility == 'false'
         run: |
           python3 -m unittest discover -s tools/tests -p 'test_ci_workflow_contract.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_preflight_release_selection.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_futo_model_manifest.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_wait_for_gesture_ui.py' -v
       - name: Verify per-app correction evidence privacy reset
+        if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_app_profile_privacy_contract.py' -v
       - name: Reject known private-content diagnostic logs
+        if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_private_log_contract.py' -v
       - name: Validate premium Settings navigation and resource contract
+        if: matrix.compatibility == 'false'
         run: python3 tools/check_premium_settings_contract.py
       - name: Validate bundled Version History catalog
         run: |
@@ -149,6 +154,11 @@ jobs:
           java-version: '21'
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
+      - name: Restore pinned public build archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/brr-pinned-downloads
+          key: brr-public-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-board-sherpa-onnx.sh', 'tools/fetch-board-voice-endpoints.sh', 'tools/fetch_pinned_archive.py') }}
       - name: Fetch pinned private ASR native runtime
         run: bash tools/fetch-board-sherpa-onnx.sh
       - name: Stage pinned GTCRN enhancement model inside every APK
@@ -160,11 +170,13 @@ jobs:
       - name: Verify lightweight ASR packaging allowlist
         run: python3 -m unittest discover -s tools -p 'test_voice_model_packaging.py' -v
       - name: Execute pinned speech endpoint models on CPU
+        if: matrix.compatibility == 'false'
         run: |
           python3 -m venv "$RUNNER_TEMP/voice-model-smoke"
           "$RUNNER_TEMP/voice-model-smoke/bin/pip" install --disable-pip-version-check onnxruntime==1.28.0 'numpy<3'
           "$RUNNER_TEMP/voice-model-smoke/bin/python" tools/test_voice_endpoint_models.py
       - name: Verify native GTCRN against pinned model on host
+        if: matrix.compatibility == 'false'
         run: |
           g++ -std=c++17 -O2 -I app/src/main/jni/brrclean \
             tools/test_brrclean_native.cpp app/src/main/jni/brrclean/gtcrn.cpp \
@@ -301,6 +313,11 @@ jobs:
           persist-credentials: false
           submodules: recursive
           lfs: true
+      - name: Restore pinned public build archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/brr-pinned-downloads
+          key: brr-public-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-board-sherpa-onnx.sh', 'tools/fetch-board-voice-endpoints.sh', 'tools/fetch_pinned_archive.py') }}
       - name: Build isolated test inputs
         run: bash tools/build-emulator-inputs.sh "${{ matrix.suite }}"
       - name: Enable emulator acceleration
@@ -346,6 +363,11 @@ jobs:
           java-version: '21'
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
+      - name: Restore pinned public build archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/brr-pinned-downloads
+          key: brr-public-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-board-sherpa-onnx.sh', 'tools/fetch-board-voice-endpoints.sh', 'tools/fetch_pinned_archive.py') }}
       - name: Fetch pinned private ASR native runtime
         run: bash tools/fetch-board-sherpa-onnx.sh
       - name: Stage pinned GTCRN enhancement model inside every APK

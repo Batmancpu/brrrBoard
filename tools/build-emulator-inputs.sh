@@ -17,7 +17,23 @@ else
   # A changed script must independently fetch and verify its own inputs.
   scripts=(tools/fetch-board-sherpa-onnx.sh tools/fetch-board-gtcrn.sh tools/fetch-board-brrclean.sh tools/fetch-board-voice-endpoints.sh)
   same=true
-  for script in "${scripts[@]}"; do cmp -s "$script" "gesture-baseline/$script" || same=false; done
+  for script in "${scripts[@]}"; do
+    if cmp -s "$script" "gesture-baseline/$script"; then continue; fi
+    # The cache-aware fetchers retain the historical pins and extraction rules.
+    # Accept only these reviewed script pairs. Any edit falls back to independent
+    # fetching and verification by the historical script.
+    case "$script" in
+      tools/fetch-board-sherpa-onnx.sh)
+        old=87a4d46f828b01b55e1f49775f340c06a5f41380937f0e14ba1027af605deaca
+        new=0c58d906a436177d218f167c8c88b9b61ab1a151a5483095c7101fbde5ef4538 ;;
+      tools/fetch-board-voice-endpoints.sh)
+        old=5b02ee9866b7f36a39fcfbbdb5a7d988be552141e1bc450a0a264bba89186d1e
+        new=c5994ae6bf9de3f282a7280e81505dc9735b897d8a6e49018b3bae7ad300e7fa ;;
+      *) same=false; continue ;;
+    esac
+    [[ "$(sha256sum "gesture-baseline/$script" | cut -d' ' -f1)" == "$old" &&
+       "$(sha256sum "$script" | cut -d' ' -f1)" == "$new" ]] || same=false
+  done
   if [[ "$same" == true ]]; then
     files=(app/libs/sherpa-onnx-2.0.2.jar
       app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so
@@ -40,6 +56,13 @@ else
     (cd gesture-baseline
       for script in "${scripts[@]}"; do bash "$script"; done)
   fi
+  # Gradle otherwise races two SDK Manager NDK installations in the same
+  # SDK .temp directory. Install once before launching either build.
+  ndk="${ANDROID_HOME:?}/ndk/28.0.13004108"
+  if [[ ! -f "$ndk/source.properties" ]]; then
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.0.13004108'
+  fi
+  grep -Eq '^Pkg.Revision *= *28\.0\.13004108' "$ndk/source.properties"
   # Both packages must share the ephemeral test signer for instrumentation.
   # Create it once before either Gradle process can race its creation.
   mkdir -p "$HOME/.android"

@@ -66,3 +66,12 @@ device acceptance requires actual device evidence.
 - Run 50447434286 completed successfully for all verification, build and
   emulator jobs. Both publication jobs were intentionally skipped by the
   existing hold. This is the unsplit baseline for the Chapter 10 experiment.
+- Experiment 50448754811: functional emulator, both unit lanes and both
+  builds passed. Performance emulator failed before testing. Parallel Gradle
+  processes both attempted to install NDK 28 into the same SDK temporary
+  directory (FileAlreadyExistsException). Fixed by installing and checking
+  the pinned NDK once before starting either Gradle process.
+- Additional CI candidate consolidates source-only and host smoke checks in
+  one compatibility lane, caches public pinned archives with SHA-256 verification
+  on every restore, and records run timing via a tested report tool. Replacement
+  run required. No timing benefit or release is claimed yet.

@@ -16,7 +16,7 @@ fetch https://raw.githubusercontent.com/snakers4/silero-vad/5cd7945676eb32225748
 fetch https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81/smart-turn-v3.2-cpu.onnx "$ROOT/app/src/main/assets/voice/smart-turn-v3.2-cpu.onnx" 2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f 8679182
 fetch https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip "$TMP/ort.zip" 01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d 33765715
 mkdir -p "$ROOT/app/src/main/jni/voiceendpoint/ort_headers"
-unzip -q "$TMP/ort.zip" 'headers/*' -d "$TMP/ort"
+unzip -q "$ORT_ARCHIVE" 'headers/*' -d "$TMP/ort"
 cp -R "$TMP/ort/headers/." "$ROOT/app/src/main/jni/voiceendpoint/ort_headers/"
 test -s "$ROOT/app/src/main/jni/voiceendpoint/ort_headers/onnxruntime_c_api.h"
 readelf --dyn-syms --wide "$ROOT/app/src/main/jniLibs/arm64-v8a/libonnxruntime.so" > "$TMP/symbols"
