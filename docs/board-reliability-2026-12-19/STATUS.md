@@ -232,3 +232,11 @@ device acceptance requires actual device evidence.
   authorize publication. The replacement test now exercises the actual safe
   clipboard copy path with a Robolectric Activity. Other active jobs are
   allowed to finish. Replacement verification remains pending.
+
+- Run 50473211572, source 10988ab625770cb955b74be2aafb2ef402018d8a:
+  unit lane failure exposed Robolectric's zero default free-space statistics
+  in the new staging fixture. The fixture now registers available space for
+  its private directory. The test worker also exhausted its heap later in
+  the suite; bound sandbox lifetime with periodic worker forks and an
+  explicit heap limit. All assertions remain enabled. Replacement run
+  required to confirm both fixes.

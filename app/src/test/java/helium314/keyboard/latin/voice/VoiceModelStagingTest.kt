@@ -11,6 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowStatFs
 
 @RunWith(RobolectricTestRunner::class)
 class VoiceModelStagingTest {
@@ -21,12 +22,18 @@ class VoiceModelStagingTest {
     private fun withPack(id: String, test: (Context, VoiceModelPack, File, File) -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val pack = VoiceModelPack(id, "unused", listOf(VoiceModelAsset("encoder.onnx", bytes.size.toLong(), hash)))
-        val dir = File(context.noBackupFilesDir, pack.modelDir)
+        val dir = VoiceModelInstaller.modelDir(context, pack)
         val de = File(context.createDeviceProtectedStorageContext().noBackupFilesDir, pack.modelDir)
         val stage = File(requireNotNull(dir.parentFile), ".installing-$id")
         dir.deleteRecursively(); de.deleteRecursively(); stage.deleteRecursively()
+        val parent = requireNotNull(dir.parentFile)
+        // Robolectric defaults to zero available blocks. Model staging checks real free space.
+        ShadowStatFs.registerStats(parent, 1_000_000, 900_000, 900_000)
         try { test(context, pack, dir, stage) }
-        finally { dir.deleteRecursively(); de.deleteRecursively(); stage.deleteRecursively() }
+        finally {
+            ShadowStatFs.unregisterStats(parent)
+            dir.deleteRecursively(); de.deleteRecursively(); stage.deleteRecursively()
+        }
     }
 
     @Test fun truncatedAndCorruptInputsNeverActivate() = withPack("test-stage-corrupt") { context, pack, dir, stage ->

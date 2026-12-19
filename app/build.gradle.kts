@@ -239,6 +239,9 @@ android {
                     "https://maven-central.storage-download.googleapis.com/maven2",
                 )
                 it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+                // Bound retained Robolectric sandboxes across the full suite.
+                it.maxHeapSize = "1536m"
+                it.forkEvery = 50
             }
         }
     }
