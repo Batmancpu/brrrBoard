@@ -306,3 +306,14 @@ Exact-source Android and release verification remain pending.
   inventory itself. The replacement updates that dependent fingerprint.
   No build or publication was authorized. The next exact-source run must
   validate the entire graph and the strengthened lock-conflict test.
+
+- Run 50483253913, source dd1dd59905c27002d306d5b707fb935ff084bf94,
+  passed both unit and emulator lanes, both Full builds and the shared
+  verdict. Full v1.0.555 published and verified from GitHub. ARM64
+  809502251 bytes SHA-256 e8880eaf463f97d686852aaceefcb69740a9ba640e0ec919c94569f56dc3668d;
+  universal 830021794 bytes SHA-256 f983b9edb3ce33c9c3f13992244eda6b4ff7368bc8e581c5310a95df3febc922.
+  The changed model reader graph deliberately held Light publication.
+- Next candidate safely removes recognized abandoned FUTO staging trees under
+  the writer lock. Unknown entries and links preserve the entire tree.
+  Synthetic tests cover valid, unknown, linked and out-of-root stages.
+  Consumer and graph fingerprints refreshed together. This requires Full.

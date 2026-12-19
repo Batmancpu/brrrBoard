@@ -46,7 +46,7 @@
       "outputs": "Release compatibility review boundary",
       "pins": [],
       "source_hashes": {
-        "tools/offline-consumers.json": "0cd41bee23d6a173e259604ccb614be744a21cf4340c5c47ad97689ebbf7e05a",
+        "tools/offline-consumers.json": "c86295440ed7be69218c702559d60744f595a405abd8eecf7c41e731be31eaf2",
         "tools/verify_offline_consumers.py": "d25d425fcb8694a0477d3f04b3bc57f7861b951314bdc61fbf846daf637c0d90"
       },
       "sources": [
@@ -110,7 +110,7 @@
         "app/src/main/assets/offline-futo-manifest.json": "00bbbbcf1ff7873a0ad63189a1120865ba41d4923906353c6c62d452edf72168",
         "app/src/main/java/helium314/keyboard/latin/brain/BrHybridRankingPolicy.java": "9883fb4ea9c3d1958df7860b8127c49ac4169cdadcdb1440f3254e0ec984b928",
         "app/src/main/java/helium314/keyboard/latin/brain/BrSuggestionBrain.java": "590d826905d3dc2cadb53a36b16379c7ba1e3b0b42165c5347024d3e83c329f1",
-        "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": "ea6b309bbd26f114f21da59992cb49f9c081c31a39812c0426fa544f768eca82",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": "765130fedad6aa5b1bcbd5ed66c0c5baca2d70181dbe183fddcafaae01dd89b5",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt": "db5999d5be7be34ddefc0036129566b6f8327f507ccd816a15f0f0500a6dbd0a",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": "b43c40a64aa4da56ca76b2cadbbfc09cc1b4c06e0e232d2c386ee6b2996dfea6",
         "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt": "bda6de717254df5ced4cae760845801d446cebcde31ceb62fa01eabe21e0932b",

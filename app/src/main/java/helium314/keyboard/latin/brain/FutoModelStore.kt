@@ -63,6 +63,43 @@ internal object FutoModelStore {
         }
     } catch (_: IOException) { false }
 
+    private val stageName = Regex("""\.stage-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""")
+    private val expectedDirectories = expected.flatMap { path ->
+        val parts = path.split('/')
+        (1 until parts.size).map { parts.take(it).joinToString("/") }
+    }.toSet()
+
+    /** Called under the writer lock. Validate the entire tree before deleting
+     * anything. Unknown entries and symbolic links are preserved for review. */
+    internal fun discardStage(root: File, stage: File): Boolean {
+        return try {
+            val canonicalRoot = root.canonicalFile
+            check(stage.parentFile?.absoluteFile == canonicalRoot && stageName.matches(stage.name))
+            check(stage.canonicalFile == stage.absoluteFile)
+            if (!stage.exists()) return true
+            check(stage.isDirectory)
+            val files = mutableListOf<File>()
+            val directories = mutableListOf<File>()
+            fun inspect(dir: File, prefix: String) {
+                val children = dir.listFiles() ?: throw IOException("Cannot inspect staging")
+                for (child in children) {
+                    check(child.canonicalFile == child.absoluteFile)
+                    val relative = if (prefix.isEmpty()) child.name else "$prefix/${child.name}"
+                    when {
+                        relative in expected && child.isFile -> files.add(child)
+                        relative in expectedDirectories && child.isDirectory -> {
+                            inspect(child, relative)
+                            directories.add(child)
+                        }
+                        else -> throw IOException("Unknown staging entry")
+                    }
+                }
+            }
+            inspect(stage, "")
+            files.all { it.delete() } && directories.all { it.delete() } && stage.delete()
+        } catch (_: Exception) { false }
+    }
+
     /** Call on the model preparation worker. A process lock serializes staging. */
     @Synchronized fun prepare(context: Context): File {
         val ce = if (Build.VERSION.SDK_INT >= 24) {
@@ -75,6 +112,10 @@ internal object FutoModelStore {
         val lockFile = safeFile(root, "writer.lock")
         return java.io.RandomAccessFile(lockFile, "rw").channel.use { channel ->
             channel.lock().use {
+                // A process may have died before its finally block. Only remove
+                // recognized staging trees while holding the same writer lock.
+                root.listFiles()?.filter { stageName.matches(it.name) }
+                    ?.forEach { discardStage(root, it) }
                 root.listFiles()?.filter { it.name.startsWith("gen-$generation-") && it.isDirectory }
                     ?.firstOrNull { valid(it, entries) }?.let { return@use it }
                 val required = entries.sumOf { it.length } + 16L * 1024 * 1024
@@ -109,8 +150,7 @@ internal object FutoModelStore {
                     check(stage.renameTo(ready)) { "Cannot activate model generation" }
                     ready
                 } finally {
-                    // Only this invocation's private staging directory is removed.
-                    if (stage.exists()) stage.deleteRecursively()
+                    if (stage.exists()) discardStage(root, stage)
                 }
             }
         }
