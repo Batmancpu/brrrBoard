@@ -83,7 +83,7 @@ jobs:
           shipped_changes="$(sed '/^app\/src\/test\//d; /^app\/src\/androidTest\//d' <<< "$changed_files")"
           product_changed=false
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ||
-             grep -Eq '^(app/|buildSrc/|gradle/|tools/make-emoji-keys/|tools/fetch-board-|tools/prepare-fluid-pro-voice-pack\.sh$|tools/offline-fluid-pro-voice-model\.lock$|tools/fluid_pro_release_policy\.py$|tools/verify-bundled-fluid-pro-voice-model\.sh$|tools/voice/smoke_fluid_pro\.py$|tools/audit_public_apk\.py$|tools/verify_clean_dictionary_assets\.py$|tools/clean_dictionary_assets\.json$|tools/verify-(voice-model|gtcrn|brrclean|voice-endpoints)-packaging\.sh$|tools/ci_release_artifact\.py$|tools/(offline_model_graph\.py|offline-model-graph\.json|generate_board_recovery_record\.py|verify_board_recovery_record\.py|apk_entry_report\.py|enable-lightweight-track)$|\.github/workflows/|\.github/actions/|\.gitmodules$|build.gradle.kts$|settings.gradle(\.kts)?$|gradle.properties$|gradlew(\.bat)?$)' <<< "$shipped_changes"; then
+             grep -Eq '^(app/|buildSrc/|gradle/|tools/make-emoji-keys/|tools/fetch-board-|tools/prepare-fluid-pro-voice-pack\.sh$|tools/offline-fluid-pro-voice-model\.lock$|tools/fluid_pro_release_policy\.py$|tools/verify-bundled-fluid-pro-voice-model\.sh$|tools/voice/smoke_fluid_pro\.py$|tools/audit_public_apk\.py$|tools/verify_clean_dictionary_assets\.py$|tools/clean_dictionary_assets\.json$|tools/verify-(voice-model|gtcrn|brrclean|voice-endpoints)-packaging\.sh$|tools/ci_release_artifact\.py$|tools/(offline_model_graph\.py|offline-model-graph\.json|offline-consumers\.json|verify_offline_consumers\.py|generate_board_recovery_record\.py|verify_board_recovery_record\.py|apk_entry_report\.py|enable-lightweight-track)$|\.github/workflows/|\.github/actions/|\.gitmodules$|build.gradle.kts$|settings.gradle(\.kts)?$|gradle.properties$|gradlew(\.bat)?$)' <<< "$shipped_changes"; then
             product_changed=true
           else
             echo "No shipped application or release infrastructure inputs changed; signing/publication will be skipped."
@@ -118,6 +118,7 @@ jobs:
           else
             echo "size_experiment=false" >> "$GITHUB_OUTPUT"
           fi
+          python3 tools/verify_offline_consumers.py
           python3 tools/offline_model_graph.py --base "$release_base" > "$RUNNER_TEMP/model-graph-review.json"
           cat "$RUNNER_TEMP/model-graph-review.json"
           if [[ -f tools/enable-lightweight-track ]] &&

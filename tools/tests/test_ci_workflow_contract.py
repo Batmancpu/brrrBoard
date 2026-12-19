@@ -9,6 +9,13 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 RELEASE = WORKFLOWS / "obtainium-release.yml"
 
 class CiWorkflowContractTest(unittest.TestCase):
+    def test_required_runner_scripts_are_tracked(self):
+        import subprocess
+        required = ["tools/run-upgrade-emulator.sh", "tools/run-size-experiment.sh",
+                    "tools/build-emulator-inputs.sh", "tools/run-android15-gesture-ci.sh"]
+        subprocess.run(["git", "ls-files", "--error-unmatch", *required], cwd=ROOT,
+                       check=True, stdout=subprocess.DEVNULL)
+
     def setUp(self):
         self.text = RELEASE.read_text()
         self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n|\Z)", self.text))

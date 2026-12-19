@@ -1,0 +1,232 @@
+{
+  "consumers": {
+    "app/src/main/java/helium314/keyboard/event/BnKhiproCombiner.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/KlipyPalettesView.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/BrrSmartEmojiEngine.java": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiDescribeCustomAliases.java": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiDescribeEngine.java": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/SupportedEmojis.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardBuilder.kt": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/EmojiParser.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/LocaleKeyboardInfos.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/KeyboardRecordedAudioSource.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/RichInputMethodSubtype.kt": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/VaultGestureStore.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/AdaptiveTouchStore.java": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/BrContextLmExperiment.java": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/BrOfflineContext.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": [
+      "assets",
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": [
+      "native_loading"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/PersonalLearningVault.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/SmartPasteLearning.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/brain/SwipeCorrectionLearner.java": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/database/ClipboardImageVault.kt": [
+      "cache",
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/dictionary/BrrPersonalDictionary.java": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/dictionary/EnglishApostropheLexicon.kt": [
+      "assets",
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/settings/AppProfileStore.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/settings/TextReplacementStore.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/settings/TextTemplateStore.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/snippets/SmartSnippetStore.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/stickers/StickerUtils.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/suggestions/MoreSuggestions.java": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/DictionaryInfoUtils.kt": [
+      "assets",
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/DictionaryUtils.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/JniUtils.java": [
+      "native_loading"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/LayoutUtils.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/NoBackupStorageMigration.java": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/PerformanceVault.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/SafeCrashReport.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/SubtypeUtils.kt": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/utils/SwipeTestSession.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/AndroidVoiceRecoveryStoreFactory.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/BoardModelRecovery.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainStreamService.kt": [
+      "assets",
+      "native_loading"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanNative.kt": [
+      "native_loading"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanVoiceService.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/EncryptedVoiceTranscriptStore.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/FullApkModelImport.kt": [
+      "assets",
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/GtcrnProbeService.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceCacheCleanup.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt": [
+      "assets",
+      "native_loading"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/RecoveredTranscriptRepository.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": [
+      "assets",
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/VoiceNativeCrashProbe.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/latin/voice/VoiceSessionCrashTrail.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/FilePicker.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/SearchScreen.kt": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/SettingsActivity.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/WelcomeWizard.kt": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/dialogs/LayoutEditDialog.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/dialogs/NewDictionaryDialog.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/preferences/GestureLibraryImport.kt": [
+      "cache"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt": [
+      "resource_ids"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/screens/ProtectedPrivacyScreen.kt": [
+      "private_storage"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/screens/VersionHistoryCatalog.kt": [
+      "assets"
+    ],
+    "app/src/main/java/helium314/keyboard/settings/screens/gesturedata/GestureDataScreen.kt": [
+      "assets"
+    ],
+    "app/src/main/jni/jni_common.cpp": [
+      "native_loading"
+    ],
+    "app/src/main/jni/voiceendpoint/turn_jni.cpp": [
+      "native_loading"
+    ]
+  },
+  "schema": 1,
+  "scope": "tracked application sources, all processes and ABIs",
+  "storage_policy": {
+    "assets": "signed APK or verified private copy",
+    "cache": "reproducible only",
+    "native_loading": "signed APK native libraries only",
+    "private_storage": "durable models or separately protected user data",
+    "raw_resources": "signed APK",
+    "resource_ids": "signed APK resources"
+  }
+}

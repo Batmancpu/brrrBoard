@@ -112,8 +112,16 @@ else
   wait "$reference" || baseline_result=$?
   sdk_result=0
   wait "$sdk" || sdk_result=$?
-  cat "$logdir/candidate.txt" "$logdir/baseline.txt" "$logdir/sdk.txt"
-  test "$candidate_result" = 0 && test "$baseline_result" = 0 && test "$sdk_result" = 0
+  if [[ "$candidate_result" != 0 || "$baseline_result" != 0 || "$sdk_result" != 0 ]]; then
+    cat "$logdir/candidate.txt" "$logdir/baseline.txt" "$logdir/sdk.txt"
+    exit 1
+  fi
+  # Native compiler warnings can span megabytes. Preserve full causal logs on
+  # failure while keeping successful workflow logs readable and inexpensive.
+  for log in candidate baseline sdk; do
+    echo "=== $log ==="
+    grep -E 'BUILD SUCCESSFUL|actionable tasks|already installed|SDK preparation' "$logdir/$log.txt" | tail -n 8 || true
+  done
   # The historical APK predates the current manifest. Verify its model bytes
   # against its own checked-out LFS files instead of imposing the new schema.
   python3 - "$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)" <<'PYVERIFY'

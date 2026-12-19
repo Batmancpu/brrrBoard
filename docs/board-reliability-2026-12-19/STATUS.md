@@ -146,3 +146,14 @@ device acceptance requires actual device evidence.
   until this Full graph is published. The unsigned size experiment cannot
   enter the release artifact path. The new upgrade and trace changes require
   this next run's validation.
+
+- Run 50465559516, SHA f4a94523059f2929bae57954c5b3cb74b6af9889,
+  attempt 1: source verification and size experiment failed before Android
+  testing because two new shell scripts were ignored by Git. The release
+  verdict cannot pass. Both scripts are now tracked, with a regression check
+  for required tracked runner scripts. Existing runs were left intact.
+- Expanded the reviewed reader graph and added a conservative source inventory
+  for asset, native and storage access. Graph changes require a Full update.
+  Reduced successful native-build log output while retaining full failure logs.
+  Local Python suite 45 passed. Next exact-source run must verify the upgrade
+  probe, size experiment, full signing and publication.

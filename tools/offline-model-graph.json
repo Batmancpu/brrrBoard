@@ -11,10 +11,13 @@
         "audio"
       ],
       "source_hashes": {
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainBlockAssembler.kt": "a19e0c147a1aed0dca26ed8c840c9cdf29bc78f93ff397fe7e3403db0cd91e90",
         "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt": "0b505db8ac840567cb15bdb56679d0c944458958ce1dceec4d8704dba0319b6c",
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanVoiceService.kt": "f837efd215a35bcb879dd147b03771c0dcaf0e909d449810699252f9797e2b3e",
         "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt": "b2d1ec9e6fb1efe224f96120fb32f1a2bf63042a31c46e40e7da3b2d72957520",
         "app/src/main/java/helium314/keyboard/latin/voice/PrivatePcmBuffer.kt": "803c2909e4810293ff02e19c06df226d102b6dcd12aa30a889452e7c6efb9089",
         "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt": "0d6e314584de46274561d2708eee5ba419cf959774e73ef0e9d0d9aea3545e63",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceCaptureNoiseReduction.kt": "312abca68b8e9433b38fa51f58513850073c70bbcbbcdf2dad73d0093c538eba",
         "app/src/main/jni/brrclean": "656b32c8d9f610f9e710e4f831c42e41b4e2f80792fbf254f8271349cf14d120",
         "app/src/main/jni/voiceendpoint": "1060187a6f174be51b18b10df06f7e36eb97360fc7011a82328c7ca2161a5ec3",
         "tools/fetch-board-brrclean.sh": "38a392a0dc6acb55a5513d9d3af04b7a7442a60be4d20f5a382bd68022a877f8",
@@ -26,11 +29,29 @@
         "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt",
         "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt",
         "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanVoiceService.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceCaptureNoiseReduction.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainBlockAssembler.kt",
         "tools/fetch-board-gtcrn.sh",
         "tools/fetch-board-brrclean.sh",
         "tools/fetch-board-voice-endpoints.sh",
         "app/src/main/jni/voiceendpoint",
         "app/src/main/jni/brrclean"
+      ]
+    },
+    "consumer_inventory": {
+      "dependencies": [],
+      "id": "offline-consumers-v1",
+      "inputs": "Reviewed application asset and storage access inventory",
+      "outputs": "Release compatibility review boundary",
+      "pins": [],
+      "source_hashes": {
+        "tools/offline-consumers.json": "ea3ef00dde8f8d0aea758c5dee53869228794cb8910f7353d69d845103508256",
+        "tools/verify_offline_consumers.py": "695379b6b4eefa0ea41dd3725943cd0f950dce6e0ac7a913f0e6a69d84bd9232"
+      },
+      "sources": [
+        "tools/offline-consumers.json",
+        "tools/verify_offline_consumers.py"
       ]
     },
     "context": {
@@ -87,6 +108,8 @@
       ],
       "source_hashes": {
         "app/src/main/assets/offline-futo-manifest.json": "00bbbbcf1ff7873a0ad63189a1120865ba41d4923906353c6c62d452edf72168",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrHybridRankingPolicy.java": "9883fb4ea9c3d1958df7860b8127c49ac4169cdadcdb1440f3254e0ec984b928",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrSuggestionBrain.java": "590d826905d3dc2cadb53a36b16379c7ba1e3b0b42165c5347024d3e83c329f1",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": "ea6b309bbd26f114f21da59992cb49f9c081c31a39812c0426fa544f768eca82",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt": "db5999d5be7be34ddefc0036129566b6f8327f507ccd816a15f0f0500a6dbd0a",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": "b43c40a64aa4da56ca76b2cadbbfc09cc1b4c06e0e232d2c386ee6b2996dfea6",
@@ -98,6 +121,8 @@
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt",
         "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java",
         "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrSuggestionBrain.java",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrHybridRankingPolicy.java",
         "app/src/main/jni/brrfutotrie",
         "app/src/main/assets/offline-futo-manifest.json"
       ]
@@ -114,8 +139,14 @@
         "voice"
       ],
       "source_hashes": {
+        "app/src/main/java/helium314/keyboard/latin/voice/ArchiveSafety.java": "63f2bb6d9d36703cdddc674e53e37cbd55769b655d9514db3075df9ce84fc397",
+        "app/src/main/java/helium314/keyboard/latin/voice/BoardModelRecovery.kt": "6090971bb6c3144d0137c8170a43f0bcf13f8305fb60d79271d1f30de00417ce",
         "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt": "bda6de717254df5ced4cae760845801d446cebcde31ceb62fa01eabe21e0932b",
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainStreamService.kt": "6a3cda9a8e98ebdfa44eecf3c43981f195268efa95ce61b4de5ee9458061ce6a",
+        "app/src/main/java/helium314/keyboard/latin/voice/FullApkModelImport.kt": "be355dfca1923166258d95940ab7b86f185f77fb2291b2d81c566f6ec06b4bfa",
         "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt": "10082dc2884014ce83e63e41397b541d66bad1d3c9569b4de3fe7823f03ca1f5",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceStreamingPipeline.kt": "a5c249cf230c9b197fd538e9288f931ff2ebb54ca3aaa1a40654784b75f3a775",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelChoice.kt": "38219970d3e9db27cb7ab56807e30c478ad0129117a4d16fea317a7ed1530018",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": "c7c70a55a90b169fcbe0da179b349fcc10a8f0bd46b8d059e6ecf7474e353813",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelManifest.kt": "d327d18ab8bcf574ccf61add39ff3325311982c1662cfcb60970fd6af6ca1096",
         "tools/offline-fluid-pro-voice-model.lock": "4653af42bbf16590dfc715b74d825e9485ab8bf43488767eaa7010f11d427dbd",
@@ -126,6 +157,12 @@
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt",
         "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt",
         "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/FullApkModelImport.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/ArchiveSafety.java",
+        "app/src/main/java/helium314/keyboard/latin/voice/BoardModelRecovery.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelChoice.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainStreamService.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceStreamingPipeline.kt",
         "tools/offline-fluid-pro-voice-model.lock",
         "tools/prepare-fluid-pro-voice-pack.sh"
       ]
