@@ -365,7 +365,29 @@ Universal 830021794 bytes SHA-256 f92d9d11a90be16384c994ea0d28d8c695c581681470d5
 Light was held because the reader graph changed. The next release retains
 the exact graph and requests the separately filtered, paired Full/Light track.
 
-- Run 50507600881 failed its paired performance build while initializing the
-  shared Gradle configuration-cache keystore. No release was authorized.
-  Separate per-build versioned caches while sharing dependency downloads and
-  the Gradle wrapper. The replacement must pass all exact-source gates.
+## Verified paired release v1.0.563
+
+[Run 50508652754](https://github.com/Batmancpu/brrrBoard/actions/runs/50508652754)
+passed both unit lanes, functional and paired performance emulators, all
+four builds, the shared verdict and four publication verification jobs.
+[Full](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.563) and
+[Light](https://github.com/Batmancpu/brrrBoard/releases/tag/light-v1.0.563)
+are bound to 2f930b7ef5012b32323fa8b5e40d3b5dee51b432.
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| Full ARM64 | 809502251 | 0b375c74295d7138e199a6f988aa50c6308b53b563a2fac723747df42817e789 |
+| Full universal | 830021794 | 7656a64c31f1f2ba73ecc46dd7ca273dbee734e1b93df8abdc9e7524ca3570b6 |
+| Light ARM64 | 81671330 | d5c435e4992983b7cbf412ea9390124c81d175a4d7a866324212b3cc090cd313 |
+| Light universal | 102190873 | d05b4975f4bb09dbb63b195d564bf102b64630c172712a1b0e3b1f8769a81ab5 |
+
+Full is the default for fresh installs and recovery. Light requires the
+prepared matching model graph. All four assets use the pinned production
+certificate. The earlier Full-only v1.0.561 remains available.
+
+## Context action ownership candidate
+
+Footer action taps and delayed expiry now carry a unique presentation token
+and monotonic deadline. Replaced, detached or expired controls cannot invoke
+the current callback. Focused policy tests cover replacement and expiry.
+Exact-source verification remains pending.

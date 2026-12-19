@@ -156,9 +156,9 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
     private var cancelDictationActionId: Int? = null
     private val clearVoiceError = Runnable { clearDictationError() }
     private val clearMicDiscardRunnable = Runnable { clearMicDiscardFeedback() }
-    private val clearContextActionRunnable = Runnable { clearContextAction() }
     private var contextActionOwner: Any? = null
-    private var contextActionCallback: (() -> Unit)? = null
+    private var contextActionToken: Any? = null
+    private var contextActionTimeout: Runnable? = null
     private var selected = -1
     private var tracking = false
     private var downX = 0f
@@ -1221,7 +1221,10 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         if (!isShown) return
         contextActionOwner = owner
         refreshPrivateGestureAvailability()
-        contextActionCallback = callback
+        val token = Any()
+        val duration = FooterContextActionPolicy.durationMs(durationMs)
+        val deadline = android.os.SystemClock.uptimeMillis() + duration
+        contextActionToken = token
         val colors = Settings.getValues().mColors
         val dark = KeyboardTheme.isDarkThemeActive(context)
         val chip = contextAction
@@ -1235,10 +1238,11 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             dp(18).toFloat(),
             ColorUtils.setAlphaComponent(colors.get(ColorType.KEY_ICON), 32))
         chip.setOnClickListener { view ->
+            if (!isShown || !FooterContextActionPolicy.canInvoke(token, contextActionToken,
+                    android.os.SystemClock.uptimeMillis(), deadline)) return@setOnClickListener
             feedback(view)
-            val onSelected = contextActionCallback
             clearContextAction(owner)
-            onSelected?.invoke()
+            callback()
         }
         voiceError.visibility = GONE
         chip.visibility = VISIBLE
@@ -1257,15 +1261,20 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             chip.scaleX = 1f
             chip.scaleY = 1f
         }
-        postDelayed(clearContextActionRunnable, FooterContextActionPolicy.durationMs(durationMs))
+        val timeout = Runnable {
+            if (contextActionToken === token) clearContextAction(owner)
+        }
+        contextActionTimeout = timeout
+        postDelayed(timeout, duration)
     }
 
     /** Only the original operation can revoke its action after mode changes. */
     fun clearContextAction(owner: Any? = null) {
         if (!FooterContextActionPolicy.mayClear(owner, contextActionOwner)) return
-        removeCallbacks(clearContextActionRunnable)
+        contextActionTimeout?.let { removeCallbacks(it) }
+        contextActionTimeout = null
         contextActionOwner = null
-        contextActionCallback = null
+        contextActionToken = null
         val chip = contextAction
         chip.setOnClickListener(null)
         chip.animate().cancel()

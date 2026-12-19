@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Validate staged swipe models before activation",
+  "summary": "Scope contextual footer actions to their presentation",
   "changes": [
     {
       "title": "Clipboard recovery",
@@ -77,6 +77,10 @@
     {
       "title": "Build reliability",
       "detail": "Isolate Gradle configuration caches during paired emulator builds while retaining verified dependency reuse."
+    },
+    {
+      "title": "Contextual controls",
+      "detail": "Ignore stale or expired footer actions after replacement, preventing an old tap or timer from invoking or clearing a newer action."
     }
   ]
 }
