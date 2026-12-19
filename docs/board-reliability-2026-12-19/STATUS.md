@@ -75,3 +75,7 @@ device acceptance requires actual device evidence.
   one compatibility lane, caches public pinned archives with SHA-256 verification
   on every restore, and records run timing via a tested report tool. Replacement
   run required. No timing benefit or release is claimed yet.
+- Run 50449639070 failed all native-staging lanes. The cache refactor left
+  the old ORT fetch line while changing the unzip variable. Corrected the
+  assignment and added a regression contract for assignment before use.
+  No emulator assertions ran in this failed attempt.

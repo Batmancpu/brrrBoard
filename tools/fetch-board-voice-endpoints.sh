@@ -14,7 +14,7 @@ fetch() {
 }
 fetch https://raw.githubusercontent.com/snakers4/silero-vad/5cd7945676eb32225748052e2e6a0580e4686a08/src/silero_vad/data/silero_vad.onnx "$ROOT/app/src/main/assets/voice/silero_vad_v6_2_3.onnx" 1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3 2327524
 fetch https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81/smart-turn-v3.2-cpu.onnx "$ROOT/app/src/main/assets/voice/smart-turn-v3.2-cpu.onnx" 2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f 8679182
-fetch https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip "$TMP/ort.zip" 01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d 33765715
+ORT_ARCHIVE="$(python3 "$ROOT/tools/fetch_pinned_archive.py" https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.2/onnxruntime-android-1.28.2.zip 01518867f78241138b6aa25925802e843a4fa9085af8d303d49e35bbb52aff4d 33765715)"
 mkdir -p "$ROOT/app/src/main/jni/voiceendpoint/ort_headers"
 unzip -q "$ORT_ARCHIVE" 'headers/*' -d "$TMP/ort"
 cp -R "$TMP/ort/headers/." "$ROOT/app/src/main/jni/voiceendpoint/ort_headers/"

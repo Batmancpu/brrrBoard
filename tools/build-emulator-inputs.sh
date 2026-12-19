@@ -28,7 +28,7 @@ else
         new=0c58d906a436177d218f167c8c88b9b61ab1a151a5483095c7101fbde5ef4538 ;;
       tools/fetch-board-voice-endpoints.sh)
         old=5b02ee9866b7f36a39fcfbbdb5a7d988be552141e1bc450a0a264bba89186d1e
-        new=c5994ae6bf9de3f282a7280e81505dc9735b897d8a6e49018b3bae7ad300e7fa ;;
+        new=80a9a12c0151623b0bbd419e73a2140ab64571b63f89e44f06a4b665126946e6 ;;
       *) same=false; continue ;;
     esac
     [[ "$(sha256sum "gesture-baseline/$script" | cut -d' ' -f1)" == "$old" &&
