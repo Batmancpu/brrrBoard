@@ -329,3 +329,38 @@ Exact-source Android and release verification remain pending.
   before preflight and signing. This prevents the late GitHub workflow
   permission failure observed on run 551. Five synthetic tests cover the
   comparison and unavailable API. Local Python suite 52 passed.
+
+## Verified v1.0.557 checkpoint
+
+[Run 50487271651](https://github.com/Batmancpu/brrrBoard/actions/runs/50487271651)
+passed preflight, both compatibility suites, functional and paired performance
+emulators, all four builds and the shared verdict. All four publication jobs
+downloaded and verified the released assets against the production signer.
+The size experiment was not requested and was skipped.
+
+[Full v1.0.557](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.557)
+and [Light v1.0.557](https://github.com/Batmancpu/brrrBoard/releases/tag/light-v1.0.557)
+are public and bound to source 9fa401446025b9e99e9b9d40583fb5d53086a494.
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| Full ARM64 | 809502251 | 4b27e0c34036256b12651f8c59fd18ba1162451d3a923bab6a4832b02d48b843 |
+| Full universal | 830021794 | 25a429d5f23b26e437832edb3f3a3dc147387b95c5d37da0dc5c0d5dc0fa0975 |
+| Light ARM64 | 81671330 | bbbff234ce4608c9bef99285dac1cb594d7c7a602a7234589d9f3601783a8549 |
+| Light universal | 102190873 | 00a2811675a28b622d24d7090e706e70190b23bc58df057b301b40c3f2cab2b2 |
+
+The production certificate SHA-256 remains
+5bb8f27e18c9b04fe2d144da4bfe961b031c8e0b11d55938d545b2fe9bbea268.
+Use Full for fresh installs and recovery. Light requires verified prepared
+models. The source comparison and paired Full verification protect the
+lightweight track.
+
+## Remaining acceptance
+
+The directive is still open. In particular, staged native smoke testing before
+pointer activation (08.14), exhaustive interruption and multi-process testing
+(08.18), historical installed-package skip paths (09.10), physical performance
+and host/accessibility acceptance remain outstanding. Graph-level skip tests
+cover policy only. The 20–30 MB target and 20% comparable CI median improvement
+are unproven. The smallest verified shipped APK is 81,671,330 bytes. No
+physical ARM64, OEM host, power or Obtainium installation was verified here.

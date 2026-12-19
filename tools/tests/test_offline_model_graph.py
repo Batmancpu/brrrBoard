@@ -62,3 +62,33 @@ class GraphTest(unittest.TestCase):
                 current["consumers"]["source.kt"]["sha256"] = hashlib.sha256(b"changed").hexdigest()
                 (root / "tools/offline-consumers.json").write_text(json.dumps(current))
                 self.assertFalse(graph.reviewed_inventory_migration("base", old, new))
+
+    def test_skipped_release_graphs_require_cumulative_compatibility(self):
+        # Model two independent changes separated by routine releases. Compare
+        # every forward pair, including devices that missed both changes.
+        releases = [copy.deepcopy(self.old)]
+        releases.append(copy.deepcopy(releases[-1]))
+        first = copy.deepcopy(releases[-1])
+        first["pins"]["weights"] = ["v2", "def"]
+        first["nodes"]["model"]["id"] = "m2"
+        releases.extend([first, copy.deepcopy(first)])
+        second = copy.deepcopy(releases[-1])
+        second["pins"]["weights"] = ["v3", "ghi"]
+        second["nodes"]["model"]["id"] = "m3"
+        releases.extend([second, copy.deepcopy(second)])
+        for index, old in enumerate(releases):
+            for target in releases[index + 1:]:
+                with self.subTest(source=index, target=target["pins"]["weights"]):
+                    graph.validate_transition(old, target)
+                    changed = old["pins"]["weights"] != target["pins"]["weights"]
+                    self.assertEqual(graph.affected(old, target),
+                                     ["feature", "model"] if changed else [])
+        # An installation with no reviewed graph must use the full route.
+        self.assertEqual(graph.affected(None, releases[-1]),
+                         ["feature", "model", "runtime"])
+
+    def test_skipped_consumer_only_change_blocks_lightweight(self):
+        changed = copy.deepcopy(self.old)
+        changed["nodes"]["model"]["source_hashes"] = {"reader.kt": "new"}
+        graph.validate_transition(self.old, changed)
+        self.assertEqual(graph.affected(self.old, changed), ["feature", "model"])

@@ -92,3 +92,15 @@ groups would duplicate the isolated candidate build and would not shorten this
 run's performance critical path. Keep the functional group together until
 measurements justify another guest. The two emulator jobs remain isolated,
 and the performance guest retains reversed baseline/candidate pairs.
+
+## Run 557
+
+[50487271651](https://github.com/Batmancpu/brrrBoard/actions/runs/50487271651)
+passed both unit and emulator lanes, all four builds and all four published
+asset checks. The gate took 955 s from first job start. Functional took
+429 s and paired performance took 919 s. Full ARM64/universal builds took
+314/377 s and Light ARM64/universal builds took 339/409 s. The complete run
+used 71 rounded runner minutes and produced 1,836,198,234 artifact bytes.
+The performance lane remains the critical path. The gate is slower than the
+historical 818 s median, and differing test scope and runner load prevent a
+controlled speedup claim. Retain all checks and the isolated paired workload.
