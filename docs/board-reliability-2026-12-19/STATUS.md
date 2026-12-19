@@ -364,3 +364,8 @@ ARM64 809502251 bytes SHA-256 d78a55236e783c9267e4582f316976a0e418a7fe2a6dd1ebf5
 Universal 830021794 bytes SHA-256 f92d9d11a90be16384c994ea0d28d8c695c581681470d546c5b274098a3611d5.
 Light was held because the reader graph changed. The next release retains
 the exact graph and requests the separately filtered, paired Full/Light track.
+
+- Run 50507600881 failed its paired performance build while initializing the
+  shared Gradle configuration-cache keystore. No release was authorized.
+  Separate per-build versioned caches while sharing dependency downloads and
+  the Gradle wrapper. The replacement must pass all exact-source gates.

@@ -94,12 +94,12 @@ else
   # --no-daemon still launches a single-use daemon. Separate registries
   # prevent concurrent builds from shutting down each other's daemon.
   baseline_home="$RUNNER_TEMP/gradle-baseline-home"
-  mkdir -p "$baseline_home" "${GRADLE_USER_HOME:-$HOME/.gradle}"
   primary_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-  for shared in caches wrapper; do
-    mkdir -p "$primary_home/$shared"
-    ln -s "$primary_home/$shared" "$baseline_home/$shared"
-  done
+  # Versioned Gradle caches include the configuration-cache keystore.
+  # Keep those private to each build while sharing downloaded dependencies.
+  mkdir -p "$baseline_home/caches" "$primary_home/caches/modules-2" "$primary_home/wrapper"
+  ln -s "$primary_home/caches/modules-2" "$baseline_home/caches/modules-2"
+  ln -s "$primary_home/wrapper" "$baseline_home/wrapper"
   if [[ -d "$primary_home/init.d" ]]; then
     ln -s "$primary_home/init.d" "$baseline_home/init.d"
   fi

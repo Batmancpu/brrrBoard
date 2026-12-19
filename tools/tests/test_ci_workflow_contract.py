@@ -133,3 +133,10 @@ class CiWorkflowContractTest(unittest.TestCase):
         for needle in ("last_run >= GITHUB_RUN_NUMBER", "Refusing to overwrite an existing tag", "publish=false", "gh release upload", '--target "$GITHUB_SHA"'):
             self.assertIn(needle, publish)
         self.assertNotIn("--clobber", publish)
+
+    def test_parallel_gradle_builds_do_not_share_configuration_keystore(self):
+        builds = (ROOT / "tools/build-emulator-inputs.sh").read_text()
+        self.assertIn('"$baseline_home/caches/modules-2"', builds)
+        self.assertIn('"$baseline_home/wrapper"', builds)
+        self.assertNotIn('for shared in caches wrapper', builds)
+        self.assertIn('GRADLE_USER_HOME="$baseline_home"', builds)

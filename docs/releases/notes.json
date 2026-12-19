@@ -73,6 +73,10 @@
     {
       "title": "Model validation and updates",
       "detail": "Check native swipe decoding before activating a staged generation. The optional lightweight track requires prepared models and a matching verified Full release."
+    },
+    {
+      "title": "Build reliability",
+      "detail": "Isolate Gradle configuration caches during paired emulator builds while retaining verified dependency reuse."
     }
   ]
 }
