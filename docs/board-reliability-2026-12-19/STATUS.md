@@ -256,3 +256,40 @@ device acceptance requires actual device evidence.
   These changes require exact-source CI. The existing runs remain intact.
   The unit-test step also has a 20-minute failure timeout to prevent a
   stalled worker from blocking the release queue indefinitely.
+
+## Verified publication checkpoint
+
+[Run 50477758051](https://github.com/Batmancpu/brrrBoard/actions/runs/50477758051),
+source fc9551b63d358d2202836f42a986b0fcb3fbbad9, attempt 1 passed both
+unit lanes, both emulator lanes, all four builds and the shared verdict.
+The four publishing jobs verified downloaded bytes and the pinned production
+certificate. Release metadata independently confirms the following assets.
+
+| Asset | Bytes | SHA-256 |
+|---|---:|---|
+| Full ARM64 | 809502251 | e89ca612f9ddefec58522decfad7203b6cdef3bcdebbd8a1b577cb4247f32b1c |
+| Full universal | 830021794 | 429e4f73d96087520b53a3b2ae70ca7d427ae608a92cac70eec4c3c9951fbb74 |
+| Light ARM64 | 81671330 | 7f79c58466efe02ffe3b273c8936e02677bc2f43314a1091a31d9cb827bd6b5d |
+| Light universal | 102190873 | 06029d5927293a23883a3b991d296fc4251d4d7da03e80963e823e4a50c9d2cc |
+
+[Full v1.0.552](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.552) and
+[Light v1.0.552](https://github.com/Batmancpu/brrrBoard/releases/tag/light-v1.0.552)
+use certificate 5bb8f27e18c9b04fe2d144da4bfe961b031c8e0b11d55938d545b2fe9bbea268.
+Full remains the default Obtainium channel. Light requires a prepared Full
+installation and has an independently verified same-version Full recovery
+route. See [Obtainium instructions](../OBTAINIUM.md).
+
+Run 551 passed both unit and emulator lanes but its release creation returned
+403. The target was behind a subsequent main change to the workflow. GitHub's
+release API requires workflow write authorization when the target changes
+workflow files relative to the default branch. The current-head run 552
+published successfully with the existing signing boundary. Avoid changing
+workflow files while a release targeting the prior source is active.
+Run 550's second unit lane stalled until its job timeout; 551 and 552 passed
+after the fixture and worker-lifetime corrections.
+
+The 20–30 MB download goal and 20% CI median goal remain unproven. The
+81.7 MB lightweight ARM64 is the smallest verified shipped variant. Physical
+host, power, accessibility, ARM64 inference and Obtainium installation remain
+unmeasured. See [timings](CI_TIMINGS.md), [size experiments](APK_SIZE.md) and
+[task evidence](TASK_MATRIX.md).

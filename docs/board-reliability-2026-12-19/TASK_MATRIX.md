@@ -268,7 +268,7 @@ Remaining evidence: Full device matrix, process-death and accessibility acceptan
 
 [Directive](10.md) · CI_TIMINGS.md, build-emulator-inputs.sh, verify_ci_verdict.py
 
-Remaining evidence: 20% improvement remains unproven. Run 50468394845 passed both emulator lanes and all four release verifications; controlled repeated timing and further partition measurements remain open.
+Remaining evidence: the 20% goal remains unproven. Run 50477758051 passed both emulator lanes and all four release verifications. Timing shows the short Brain and upgrade groups do not justify duplicating the isolated build. See CI_TIMINGS.md.
 
 | Task | State |
 |---|---|
@@ -280,15 +280,15 @@ Remaining evidence: 20% improvement remains unproven. Run 50468394845 passed bot
 | 10.06 | Verified |
 | 10.07 | Verified |
 | 10.08 | Verified |
-| 10.09 | Open |
-| 10.10 | Open |
+| 10.09 | Candidate |
+| 10.10 | Candidate |
 | 10.11 | Verified |
 | 10.12 | Verified |
 | 10.13 | Verified |
 | 10.14 | Verified |
 | 10.15 | Verified |
-| 10.16 | Open |
-| 10.17 | Open |
-| 10.18 | Open |
+| 10.16 | Verified |
+| 10.17 | Verified |
+| 10.18 | Verified |
 | 10.19 | Open |
-| 10.20 | Open |
+| 10.20 | Verified |
