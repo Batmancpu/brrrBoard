@@ -34,3 +34,10 @@ signer and verified native inputs. Debug APKs remain on the runner. Guest
 SDK preparation overlaps compilation, and measurement starts after both
 builds finish. Public archive cache entries are verified on restore. The
 historical seed is generated from its own rules against the pinned corpus.
+
+Run [50466052841](https://github.com/Batmancpu/brrrBoard/actions/runs/50466052841)
+passed both emulator lanes and the shared gate. Log spans were 470 s for
+functional and 813 s for paired performance, with about 856 s from preflight
+start to shared verdict completion. This run included additional upgrade
+checks and differs in source and cache state. It does not establish the 20%
+target. The independent unsigned size comparison failed and is being retested.

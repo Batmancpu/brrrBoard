@@ -1,6 +1,6 @@
 # Execution ledger
 
-[Directive](README.md). Owner GO received. Publication held by this assignment using
+[Directive](README.md) · [Task matrix](TASK_MATRIX.md). Owner GO received. Publication held by this assignment using
 `tools/release-review-hold.txt`. Do not publish partial work.
 
 ## Baseline 00 and 10
@@ -157,3 +157,39 @@ device acceptance requires actual device evidence.
   Reduced successful native-build log output while retaining full failure logs.
   Local Python suite 45 passed. Next exact-source run must verify the upgrade
   probe, size experiment, full signing and publication.
+- Run 50465559516 completed with shared verdict failure. Both APK builds,
+  the paired performance emulator and one unit lane passed. The other unit
+  lane and size experiment failed because ignored scripts were absent.
+  No releases were published by that run.
+- Replacement 50466052841, SHA 7121f3294d0bb61d9f28b3c9dc4404b841eada00,
+  attempt 1: preflight, both unit lanes and both Full builds passed.
+  Functional, performance and unsigned size experiment remain in progress.
+- Next checkpoint adds source fingerprints to the consumer inventory and
+  checks the one-time inventory-format migration against every reader at the
+  exact published source. Only unchanged reader bytes and unchanged access
+  policy qualify for reuse. A changed reader or model still requires Full.
+  Added external-speech pause matrix tests and the 183-task evidence index.
+  Python suite 46 passed. No release is claimed for this checkpoint.
+
+- Run 50466052841, SHA 7121f3294d0bb61d9f28b3c9dc4404b841eada00,
+  attempt 1 passed both unit lanes, both emulator lanes, both Full builds,
+  shared verdict, and both signing/publishing/download-verification jobs.
+  Full [v1.0.547](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.547)
+  independently confirmed through release metadata, source and published digests.
+  ARM64 809502251 bytes SHA-256
+  0a5989ae70c6a9736224a227091efdfcf21b10ff630ef4ccb66cd710600541d7;
+  universal 830021794 bytes SHA-256
+  a14e36d5e6629789287378062e3b295b759f55b37aa6a51977a72940c2789c6e.
+  The workflow verified the permanent pinned certificate after download.
+  Functional guest also passed signed-debug version 1 → 2 and same-version
+  repair with an encrypted synthetic clipboard row and a preference.
+- The separate unsigned size experiment built all four modes successfully
+  but its inventory comparison failed. The overall workflow therefore
+  concluded failure despite the verified Full releases. The replacement
+  comparison excludes only the two named generated ART profile files from
+  model-byte equality and reports all remaining changed names. This is a
+  hypothesis pending the next run, not a proven cause.
+- Next candidate enables the opt-in lightweight build against Full v1.0.547.
+  The one-time inventory migration must prove all prior reader bytes and
+  access categories unchanged. Both same-version Full assets must verify
+  before either lightweight asset can publish.

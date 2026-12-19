@@ -36,3 +36,29 @@ class GraphTest(unittest.TestCase):
         new["nodes"]["model"]["dependencies"].append("missing")
         with self.assertRaises(ValueError):
             graph.validate_graph(new)
+
+    def test_inventory_migration_requires_exact_published_reader_bytes(self):
+        import hashlib
+        import json
+        import tempfile
+        from unittest.mock import patch
+        old = copy.deepcopy(self.old)
+        old["nodes"]["consumer_inventory"] = {"id": "i1", "dependencies": [], "pins": [], "source_hashes": {"list": "old"}}
+        new = copy.deepcopy(old)
+        new["nodes"]["consumer_inventory"]["source_hashes"] = {"list": "new"}
+        previous = {"schema": 1, "consumers": {"source.kt": ["assets"]}}
+        current = {"schema": 1, "consumers": {"source.kt": {
+            "access": ["assets"], "sha256": hashlib.sha256(b"reader").hexdigest()}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir()
+            (root / "tools/offline-consumers.json").write_text(json.dumps(current))
+            def show(command, **kwargs):
+                if command[-1].endswith("offline-consumers.json"):
+                    return json.dumps(previous)
+                return b"reader"
+            with patch.object(graph, "ROOT", root), patch.object(graph.subprocess, "check_output", side_effect=show):
+                self.assertTrue(graph.reviewed_inventory_migration("base", old, new))
+                current["consumers"]["source.kt"]["sha256"] = hashlib.sha256(b"changed").hexdigest()
+                (root / "tools/offline-consumers.json").write_text(json.dumps(current))
+                self.assertFalse(graph.reviewed_inventory_migration("base", old, new))

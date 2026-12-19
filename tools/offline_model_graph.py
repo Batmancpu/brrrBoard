@@ -136,6 +136,37 @@ def affected(old, new):
         changed = expanded
 
 
+def reviewed_inventory_migration(base, old, new):
+    """Prove a list-to-hashed-inventory migration leaves every reader unchanged.
+
+    The original inventory records paths and access categories. Compare each
+    current fingerprint with the exact published source before permitting
+    reuse. Any other inventory or runtime change remains a full update.
+    """
+    if not old or affected(old, new) != ["consumer_inventory"]:
+        return False
+    try:
+        previous = json.loads(subprocess.check_output(
+            ["git", "show", base + ":tools/offline-consumers.json"], cwd=ROOT, text=True))
+        current = json.loads((ROOT / "tools/offline-consumers.json").read_text())
+        if {k: v for k, v in previous.items() if k != "consumers"} != {
+                k: v for k, v in current.items() if k != "consumers"}:
+            return False
+        before, after = previous["consumers"], current["consumers"]
+        if before.keys() != after.keys():
+            return False
+        for path, access in before.items():
+            if not isinstance(access, list) or after[path]["access"] != access:
+                return False
+            raw = subprocess.check_output(["git", "show", base + ":" + path], cwd=ROOT)
+            digest = hashlib.sha256(raw.decode("utf-8", errors="replace").encode()).hexdigest()
+            if digest != after[path]["sha256"]:
+                return False
+        return True
+    except (KeyError, ValueError, TypeError, subprocess.CalledProcessError):
+        return False
+
+
 def validate_transition(old, new):
     if not old or old.get("schema") != 1:
         return
@@ -174,5 +205,7 @@ if __name__ == "__main__":
             old = json.loads(result.stdout) if result.returncode == 0 else None
             validate_transition(old, now)
             changed = affected(old, now)
+            inventory_only = reviewed_inventory_migration(a.base, old, now)
             print(json.dumps({"baseline_reviewed": old is not None, "affected": changed,
-                              "lightweight_approved": old is not None and not changed}, sort_keys=True))
+                              "reviewed_inventory_migration": inventory_only,
+                              "lightweight_approved": old is not None and (not changed or inventory_only)}, sort_keys=True))

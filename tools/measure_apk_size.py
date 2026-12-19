@@ -7,6 +7,10 @@ from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
+# ART profiles are generated from the compiled DEX and necessarily change
+# with R8. They are not offline model data. Everything else stays byte-exact.
+GENERATED_PROFILES = {"assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm"}
+
 def inventory(path):
     immutable = {}
     sizes = Counter()
@@ -16,6 +20,7 @@ def inventory(path):
                 continue
             name = info.filename
             category = ("native" if name.startswith("lib/") else
+                        "profile" if name in GENERATED_PROFILES else
                         "assets" if name.startswith("assets/") else
                         "dex" if name.endswith(".dex") else "resources")
             sizes[category + "_compressed"] += info.compress_size
@@ -38,7 +43,10 @@ def compare(paths):
         if reference is None:
             reference = immutable
         elif immutable != reference:
-            raise ValueError("Native or asset content changed in " + label)
+            changed = sorted(name for name in set(immutable) | set(reference)
+                             if immutable.get(name) != reference.get(name))
+            raise ValueError("Native or model asset content changed in " + label +
+                             ": " + ", ".join(changed[:50]))
         result[label] = summary
     return result
 

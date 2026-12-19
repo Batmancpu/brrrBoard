@@ -5,6 +5,7 @@ This is a conservative source inventory, not a proof of runtime reachability.
 A changed inventory requires review alongside the model graph.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -30,7 +31,9 @@ def inventory():
         text = (ROOT / name).read_text(errors="replace")
         matches = sorted(key for key, pattern in RULES.items() if re.search(pattern, text))
         if matches:
-            entries[name] = matches
+            # Changes inside an existing reader can alter its input contract
+            # without changing its filenames or the kinds of API it calls.
+            entries[name] = {"access": matches, "sha256": hashlib.sha256(text.encode()).hexdigest()}
     return {"schema": 1, "scope": "tracked application sources, all processes and ABIs",
             "storage_policy": {"assets": "signed APK or verified private copy",
                 "raw_resources": "signed APK", "cache": "reproducible only",

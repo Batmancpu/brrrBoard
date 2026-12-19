@@ -1,223 +1,433 @@
 {
   "consumers": {
-    "app/src/main/java/helium314/keyboard/event/BnKhiproCombiner.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/KlipyPalettesView.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/emoji/BrrSmartEmojiEngine.java": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiDescribeCustomAliases.java": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiDescribeEngine.java": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/emoji/SupportedEmojis.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardBuilder.kt": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/EmojiParser.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/LocaleKeyboardInfos.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/KeyboardRecordedAudioSource.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/RichInputMethodSubtype.kt": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/VaultGestureStore.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/AdaptiveTouchStore.java": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/BrContextLmExperiment.java": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/BrOfflineContext.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": [
-      "assets",
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": [
-      "native_loading"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/PersonalLearningVault.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/SmartPasteLearning.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/brain/SwipeCorrectionLearner.java": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/database/ClipboardImageVault.kt": [
-      "cache",
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/dictionary/BrrPersonalDictionary.java": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/dictionary/EnglishApostropheLexicon.kt": [
-      "assets",
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/settings/AppProfileStore.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/settings/TextReplacementStore.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/settings/TextTemplateStore.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/snippets/SmartSnippetStore.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/stickers/StickerUtils.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/suggestions/MoreSuggestions.java": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/DictionaryInfoUtils.kt": [
-      "assets",
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/DictionaryUtils.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/JniUtils.java": [
-      "native_loading"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/LayoutUtils.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/NoBackupStorageMigration.java": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/PerformanceVault.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/SafeCrashReport.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/SubtypeUtils.kt": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/utils/SwipeTestSession.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/AndroidVoiceRecoveryStoreFactory.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/BoardModelRecovery.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainStreamService.kt": [
-      "assets",
-      "native_loading"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanNative.kt": [
-      "native_loading"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanVoiceService.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/EncryptedVoiceTranscriptStore.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/FullApkModelImport.kt": [
-      "assets",
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/GtcrnProbeService.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceCacheCleanup.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt": [
-      "assets",
-      "native_loading"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/RecoveredTranscriptRepository.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": [
-      "assets",
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/VoiceNativeCrashProbe.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/latin/voice/VoiceSessionCrashTrail.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/FilePicker.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/SearchScreen.kt": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/SettingsActivity.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/WelcomeWizard.kt": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/dialogs/LayoutEditDialog.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/dialogs/NewDictionaryDialog.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/preferences/GestureLibraryImport.kt": [
-      "cache"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt": [
-      "resource_ids"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/screens/ProtectedPrivacyScreen.kt": [
-      "private_storage"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/screens/VersionHistoryCatalog.kt": [
-      "assets"
-    ],
-    "app/src/main/java/helium314/keyboard/settings/screens/gesturedata/GestureDataScreen.kt": [
-      "assets"
-    ],
-    "app/src/main/jni/jni_common.cpp": [
-      "native_loading"
-    ],
-    "app/src/main/jni/voiceendpoint/turn_jni.cpp": [
-      "native_loading"
-    ]
+    "app/src/main/java/helium314/keyboard/event/BnKhiproCombiner.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "da3f41e29e64f2d4ca4b588f2c1531d31aa0e8fa9f7b8a87b3ad09e816b36913"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/KlipyPalettesView.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "3cd75ffff23de950f243098ba006b0bac530ffd3d40b45d8292005762a7f52b3"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/BrrSmartEmojiEngine.java": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "8c8ca9d2f1a896036e129c891b4288c2e0ccfdb48256389ae14558b3299ce74f"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiDescribeCustomAliases.java": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "672d93db83d0d83440df769969617c59f8c91bfc09fb2799d13b53ffaee6bc07"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiDescribeEngine.java": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "15072391b19514dea85f6bf71b0a12a860090569e3f947c6067adf62a85878c9"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/EmojiPalettesView.java": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "f870872ce5d4f6f5279d9f1536dfe02038fefde7f9ced9131ee224417ebd7f0b"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/emoji/SupportedEmojis.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "617384ec9592cd0da85f40957f040f8e07f84b05e6ad25bf503eac61f3d5a48f"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/internal/KeyboardBuilder.kt": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "6ec35427d70b5ae3b19ae0335336409c21e86397e0f75b6d535f85a8e2146dab"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/EmojiParser.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "68674065cd22c38d48e1040da95273745fdb719b2fa0f98017c8676488d5eb4f"
+    },
+    "app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/LocaleKeyboardInfos.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "718d254ac58cf170442e9e404706c5b17ae30f1e1337049c22878f0db0eb7a8c"
+    },
+    "app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "ce872e32587c55cba51b7926a2e07272580aea0d779b8effd041da194c0d563c"
+    },
+    "app/src/main/java/helium314/keyboard/latin/KeyboardRecordedAudioSource.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "afdc4606963f82b2add32713b84d7f6a45f54eb531c04c70d12f0d5bea181110"
+    },
+    "app/src/main/java/helium314/keyboard/latin/RichInputMethodSubtype.kt": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "bbd9bba8b9c5d3aff7e402f8f6c89f68deed07173e7efbb5d1a9f75497825d55"
+    },
+    "app/src/main/java/helium314/keyboard/latin/VaultGestureStore.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "7340b18ff320f16400ec1c27b9ed6dfbac0cbff682fa44a458db50de5b534dc0"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/AdaptiveTouchStore.java": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "1d4a795ddea5f75cac52e4d4bfa2a80d5655e2bd2962d64a3dd2d4b4a2662ee8"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/BrContextLmExperiment.java": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "4545b2778a2ca8bd248605f1121e4a2bcf8cef9fa0461b29723ff68f73e3425e"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/BrOfflineContext.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "cdbee17cfdbc5e04eba871a51628106328eb6479582b20f1788b2f70cc056006"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": {
+      "access": [
+        "assets",
+        "private_storage"
+      ],
+      "sha256": "b71d051a117a2bb4b26aa73f2e5be204e965737942ca6d18d5c28778a62f863a"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": {
+      "access": [
+        "native_loading"
+      ],
+      "sha256": "38abb901658f159b83dff26cfdb98c9b46dfd7c078d8287479b6c281d692dcc8"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/PersonalLearningVault.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "ddd57a93c31889ae4ff11965f1ed726727f6429c17a0545ffea9eb0f5c901aff"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/SmartPasteLearning.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "6f5dbed9c55a84fa60a1d265f125d006a8a75b84366eb6ae1b61c13cb5713472"
+    },
+    "app/src/main/java/helium314/keyboard/latin/brain/SwipeCorrectionLearner.java": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "42899ee5e6c24337bb0b9cb4fdc88d729d215fe3671c40282c0e7609e68a0084"
+    },
+    "app/src/main/java/helium314/keyboard/latin/database/ClipboardDao.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "aae2806f195541e8cba0fec571033aebeb1cd734465d200228104318fb7ee1d3"
+    },
+    "app/src/main/java/helium314/keyboard/latin/database/ClipboardImageVault.kt": {
+      "access": [
+        "cache",
+        "private_storage"
+      ],
+      "sha256": "0776bf885c447a8609654b67cfd41097e0d54d84b3acdeba4766f62d0fd5e051"
+    },
+    "app/src/main/java/helium314/keyboard/latin/dictionary/BrrPersonalDictionary.java": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "c783f97e43fe5f7f32db7673083776640671056566514d75861850baa75b1e76"
+    },
+    "app/src/main/java/helium314/keyboard/latin/dictionary/EnglishApostropheLexicon.kt": {
+      "access": [
+        "assets",
+        "cache"
+      ],
+      "sha256": "e891f93e63ac6e70f268d9619f10fbce358c2019cfa2e6e363675ac3e273a094"
+    },
+    "app/src/main/java/helium314/keyboard/latin/settings/AppProfileStore.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "c75e83c9363cb0eb3b3d26f23486ffe9dd94cc5b6f48aea79f53c891d09a2437"
+    },
+    "app/src/main/java/helium314/keyboard/latin/settings/TextReplacementStore.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "9c0ad32ac61c49626c03b78eefa18054ae600ad64306e3239705a385409e22ff"
+    },
+    "app/src/main/java/helium314/keyboard/latin/settings/TextTemplateStore.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "760deb943864becbdd75cf6bf9999b432427234b9d6bb200be1984015cfdd220"
+    },
+    "app/src/main/java/helium314/keyboard/latin/snippets/SmartSnippetStore.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "1fbae7c194c8aff839a65fcaae291decf7a9d59d908781086893ee80b19967cf"
+    },
+    "app/src/main/java/helium314/keyboard/latin/stickers/StickerUtils.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "5a869ec905bb342d2f9a104540edeca098cdaf643f645713a915a874f2e3d7b6"
+    },
+    "app/src/main/java/helium314/keyboard/latin/suggestions/MoreSuggestions.java": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "063d6631e7c87f55f046ba46f26f218e5611bb54df9027d423c2e4aa7f702c08"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/DictionaryInfoUtils.kt": {
+      "access": [
+        "assets",
+        "cache"
+      ],
+      "sha256": "65726e1464e3ac25281a0f160da2896e56fa29f0f4b7e9c28b619b3f92905980"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/DictionaryUtils.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "ee2ef8b5f88687c463d7bb43db4e380fca9c0e1ca7455832ac6e9fff1a5768b3"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/JniUtils.java": {
+      "access": [
+        "native_loading"
+      ],
+      "sha256": "9a54dcc01fa0c8585ec22008096a60e5c85d0a1705bd478b71e31716ed4f5ad3"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/LayoutUtils.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "0ae65aae888dabcc5842dc3adc6a0281b8742520dc90fb6bdbcad374b0a752be"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/NoBackupStorageMigration.java": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "e97130318a3a724028281758255c65bd46dd100f9a017197f185a0f6dc4a06a3"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/PerformanceVault.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "f2293f938588e109a6b916192871982aeeac815fa91376117d12e702e5def53a"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/SafeCrashReport.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "ff68f691bbbf2184b0950ee6d6c81f9eb9d1e250f0b65b106dd2478dd0b05b9a"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/SubtypeUtils.kt": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "0ea16e6a46e01daf37235d8a57e0fa54c49198baa967024343000b6d51baf20b"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/SwipeTestSession.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "299008b2fd798c5206bd0ba1054d83906e46d559c00868ee179f9c530bca41ab"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/AndroidVoiceRecoveryStoreFactory.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "e4b7c1ad91950112d88a1b0abc35f8895af6afaa72b7086b5bfe08894ee366d7"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/BoardModelRecovery.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "4046a3e9713879cfce8367c2b962eafad51730d480ca8a3edeaa7b0ab1f82622"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainStreamService.kt": {
+      "access": [
+        "assets",
+        "native_loading"
+      ],
+      "sha256": "32a44bac533ac333c4346bc6cb09cc53352ab05948e1c4f3e8dbb71520aaffe8"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanNative.kt": {
+      "access": [
+        "native_loading"
+      ],
+      "sha256": "4b69b8bf2b7ba9152e9ace9b5a6d5021d885b7b6dacccbc3a07f841db8ed8966"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "83f88ddb1d48034f954a5275e7b2648ed6bfcceda7c09e86139321c62f24e919"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanVoiceService.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "b16b85745f020b62fa8b1cc8cb3808e4bbddd520f9120424d2b188ef95bd7b58"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/EncryptedVoiceTranscriptStore.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "d1b3963e1977e7da9343081dfd951790e4e1429511e616349c45417ce40b4319"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/FullApkModelImport.kt": {
+      "access": [
+        "assets",
+        "private_storage"
+      ],
+      "sha256": "4a2e9b5e44b1e83f4e8c60999a22028cdc829f0875e2166ac9c7bb3cb71673b9"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/GtcrnProbeService.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "cfed043cef73e42dd9fedf5b68e4aa9afc50470ae7f47dbe240af3c6298cfa25"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "b36fb2b457de7b5244d545daca7558252a8014327138c77890593e3d2ce97bb3"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceCacheCleanup.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "3ad027034237e2946816f6c60ce0d926592b883a116d6c85b7fb5341a5036641"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt": {
+      "access": [
+        "assets",
+        "native_loading"
+      ],
+      "sha256": "88d4c21323ed53b2c04ac318fb0ac76da10e4c5949b1da3694df5165c9658a67"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/RecoveredTranscriptRepository.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "bdd884ff35bbb011fec78002cb0d3eecb704a37b898bcf04b51657f5dae97006"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": {
+      "access": [
+        "assets",
+        "private_storage"
+      ],
+      "sha256": "9decefed99ff656c128b0126818cac803ca8a2539bb83a1e6fb6cf2339fc4a92"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/VoiceNativeCrashProbe.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "b2f617dcb6c3ab57f4c36e3109873db17d5b01434ccb3c8a65d1ef438218ed45"
+    },
+    "app/src/main/java/helium314/keyboard/latin/voice/VoiceSessionCrashTrail.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "d66d7af7c3ad296d23e2b4404db24db96cbeb01ea5fa99f9175007bf171fc3a1"
+    },
+    "app/src/main/java/helium314/keyboard/settings/FilePicker.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "e0bf74f4e33fbb9185ed93cb0043ffc57a6a5cb4f3cc09a6911c60a3f96534da"
+    },
+    "app/src/main/java/helium314/keyboard/settings/SearchScreen.kt": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "3e6e8b55dc8396f7b026024b8eba7d0310f13e8d3a17da70a9e033fc83f43d45"
+    },
+    "app/src/main/java/helium314/keyboard/settings/SettingsActivity.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "17777409c3bad9eca30047d4e71a4b893c20a6679f03a9c584bfc1723b3fa89e"
+    },
+    "app/src/main/java/helium314/keyboard/settings/WelcomeWizard.kt": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "a48e2ecbf89129340b6a55741c02e8328f8c1de686b221571c6fc995af9bbc56"
+    },
+    "app/src/main/java/helium314/keyboard/settings/dialogs/LayoutEditDialog.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "63e4c5690f81c5b6c78571aefefb8eb95e61f76b47f41f7caff4425045dfe5c0"
+    },
+    "app/src/main/java/helium314/keyboard/settings/dialogs/NewDictionaryDialog.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "5e524325150a1e2840954deb366aea76ceba0bad482d246c181b8ae2dedff416"
+    },
+    "app/src/main/java/helium314/keyboard/settings/preferences/GestureLibraryImport.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "efa8a1e2088ad98fa65e88e95ab44b404fddb7006ccf9c5537f97aad9eb8a321"
+    },
+    "app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt": {
+      "access": [
+        "resource_ids"
+      ],
+      "sha256": "4ce2ef1949eb306f6ac54c6f791ea0957c2d64e39c0069514ed652fb93556f8f"
+    },
+    "app/src/main/java/helium314/keyboard/settings/screens/ProtectedPrivacyScreen.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "938428009ca953dc12e227708ff49ea3db26dbc54446c958aa273fa0519a1d62"
+    },
+    "app/src/main/java/helium314/keyboard/settings/screens/VersionHistoryCatalog.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "cdab994342fac0dece57961103871029d92192b0481e41bf37301f8f969b1bb2"
+    },
+    "app/src/main/java/helium314/keyboard/settings/screens/gesturedata/GestureDataScreen.kt": {
+      "access": [
+        "assets"
+      ],
+      "sha256": "d47d82a2b0ca68c15cce7cdf335b36e3823957a61c945adaaeedb81bd2d408f1"
+    },
+    "app/src/main/jni/jni_common.cpp": {
+      "access": [
+        "native_loading"
+      ],
+      "sha256": "6f841653db22b5bbf38870da54fd1e22c70cb340a32a0267e2f65047f91dcc25"
+    },
+    "app/src/main/jni/voiceendpoint/turn_jni.cpp": {
+      "access": [
+        "native_loading"
+      ],
+      "sha256": "1a2103602abe5f3474685ff8eb9fe7aa2cb38e2da06ddff79f6b6e72e6660ab4"
+    }
   },
   "schema": 1,
   "scope": "tracked application sources, all processes and ABIs",

@@ -20,3 +20,12 @@ class SizeExperimentTest(unittest.TestCase):
             self.assertEqual(len(measure.compare([("base", paths[0]), ("r8", paths[1])])), 2)
             with self.assertRaises(ValueError):
                 measure.compare([("base", paths[0]), ("bad", paths[2])])
+
+    def test_generated_art_profile_can_follow_dex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / (str(i) + ".apk") for i in range(2)]
+            for i, path in enumerate(paths):
+                with ZipFile(path, "w") as apk:
+                    apk.writestr("assets/dexopt/baseline.prof", str(i))
+                    apk.writestr("assets/model.pte", b"same model")
+            self.assertEqual(len(measure.compare([("base", paths[0]), ("r8", paths[1])])), 2)

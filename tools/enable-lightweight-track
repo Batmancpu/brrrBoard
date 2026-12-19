@@ -1,2 +1,4 @@
-Enable the separately named, opt-in lightweight release track only after both
-same-version full production assets have been published and verified.
+Enable the opt-in lightweight track after verified Full publication.
+Full v1.0.547 is the first compatible graph baseline. Each lightweight release
+still requires exact graph review and independently verified same-version Full
+assets. The normal Obtainium channel remains Full.

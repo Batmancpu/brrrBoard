@@ -84,4 +84,25 @@ public final class ChatGptVoiceSuggestionStabilityTest {
         p.beginBoardDictation(); p.resetEditor(); assertFalse(p.isBoardActive());
         assertFalse(p.endBoardDictation());
     }
+
+    @Test public void pauseMatrixWithAndWithoutComposingSpans() {
+        for (boolean composing : new boolean[]{false, true}) {
+            for (long pause : new long[]{250, 500, 1200, 2000, 4000, 8000}) {
+                p.resetEditor();
+                p.anchor(0, 0, true);
+                p.noteUnexpectedSelection(0, 0, 1, 1, true, composing, 1000);
+                p.noteUnexpectedSelection(1, 1, 2, 2, true, composing, 1100);
+                p.noteUnexpectedSelection(2, 2, 3, 3, true, composing, 1200);
+                long quiet = composing ? 1200 : 2400;
+                assertEquals("composing=" + composing + " pause=" + pause,
+                        pause < quiet, p.shouldSuppress(1200 + pause));
+                if (pause >= quiet) {
+                    assertTrue(p.settleHostEdit(1200 + pause));
+                    assertFalse(p.settleHostEdit(1201 + pause));
+                }
+                p.noteLocal(MANUAL, 1201 + pause);
+                assertFalse(p.shouldSuppress(1201 + pause));
+            }
+        }
+    }
 }
