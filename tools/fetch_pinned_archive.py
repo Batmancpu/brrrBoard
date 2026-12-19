@@ -28,7 +28,7 @@ def fetch(url, digest, size, root):
         staging = Path(temp.name)
     try:
         subprocess.run(["curl", "--fail", "--location", "--silent", "--show-error",
-                        "--retry", "3", "--connect-timeout", "30", "--max-filesize", "250000000", "--output", str(staging), url], check=True)
+                        "--retry", "5", "--retry-max-time", "180", "--connect-timeout", "30", "--max-filesize", "250000000", "--output", str(staging), url], check=True)
         if not valid(staging, digest, size):
             raise ValueError("Downloaded archive failed pinned verification")
         os.replace(staging, target)

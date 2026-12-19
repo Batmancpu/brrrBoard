@@ -214,10 +214,14 @@ jobs:
       - name: Additional deterministic seed generator contract
         run: python3 -m unittest discover -s tools/tests -p 'test_prepare_brrpersonal.py' -v
       - name: Validate deterministic brrPersonal seed generator (B16A)
+        if: matrix.compatibility == 'false'
         shell: bash
         run: |
           set -euo pipefail
           python3 -m unittest discover -s tools -p 'test_prepare_brrpersonal.py' -v
+          python3 tools/verify_brrpersonal_seed.py
+          python3 tools/prepare_brrpersonal.py "$RUNNER_TEMP/brrPersonal-regenerated.tsv"             app/src/main/assets/brrPersonal_rules.tsv app/src/main/assets/brrPersonal_social.tsv             app/src/main/assets/brrPersonal_english_valid_only.tsv
+          cmp "$RUNNER_TEMP/brrPersonal-regenerated.tsv" app/src/main/assets/brrPersonal.tsv
       - name: Verify offline-only mic routing and optional-model packaging contract
         run: python3 -m unittest discover -s tools -p 'test_bundled_voice_contract.py' -v
       - name: Verify private offline voice processing and stable mic routing

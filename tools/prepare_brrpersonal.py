@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import csv
 import io
+import hashlib
+import os
 import re
 import sys
-import time
-import urllib.request
 from collections import Counter
 from pathlib import Path
 from typing import Iterable
 
 PHINC_REVISION = "44b5471df75e508b9d6fcdbcc93df04bb1e84056"
+PHINC_SHA256 = "325ba383cd6d73e0c3128885e2a79133e612ec03d18c8b55506d0b4b12ec68ed"
+PHINC_BYTES = 2125039
 PHINC_URL = (
     "https://huggingface.co/datasets/LingoIITGN/PHINC/resolve/"
     + PHINC_REVISION + "/PHINC.csv"
@@ -69,20 +71,16 @@ def find_columns(headers: list[str]) -> tuple[str, str]:
     return hinglish, english
 
 def download_csv() -> str:
-    request = urllib.request.Request(
-        PHINC_URL,
-        headers={"User-Agent": "brrBoard-brrPersonal-build/1"},
-    )
-    last_error: Exception | None = None
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                return response.read().decode("utf-8-sig")
-        except Exception as error:
-            last_error = error
-            if attempt < 2:
-                time.sleep(2 ** (attempt + 1))
-    raise RuntimeError("Could not download pinned PHINC source") from last_error
+    # CI can provide a pre-fetched file. Both paths verify the same pinned bytes.
+    from fetch_pinned_archive import fetch
+    import tempfile
+    path = Path(os.environ["BRR_PHINC_FILE"]) if "BRR_PHINC_FILE" in os.environ else fetch(
+        PHINC_URL, PHINC_SHA256, PHINC_BYTES,
+        Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir())) / "brr-pinned-downloads")
+    payload = path.read_bytes()
+    if len(payload) != PHINC_BYTES or hashlib.sha256(payload).hexdigest() != PHINC_SHA256:
+        raise ValueError("Pinned PHINC checksum mismatch")
+    return payload.decode("utf-8-sig")
 
 def read_rules(path: Path) -> dict[str, str]:
     rules: dict[str, str] = {}

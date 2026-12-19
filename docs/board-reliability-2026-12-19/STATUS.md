@@ -79,3 +79,11 @@ device acceptance requires actual device evidence.
   the old ORT fetch line while changing the unzip variable. Corrected the
   assignment and added a regression contract for assignment before use.
   No emulator assertions ran in this failed attempt.
+- Run 50449868164: paired performance, both production builds and both unit
+  lanes passed. Functional emulator failed before tests because the Gradle
+  seed task hit HTTP 429 fetching PHINC. Added a reviewed, hash-locked
+  58,686-byte deterministic seed to source. Builds verify it locally; one
+  CI lane regenerates it against the pinned SHA-256 corpus and compares bytes.
+  Historical comparison builds generate the historical seed with their own
+  rules from the same verified corpus. Local reproduction matched exactly.
+  Replacement run is required before accepting the optimization.

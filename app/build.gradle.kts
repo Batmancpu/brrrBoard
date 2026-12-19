@@ -432,17 +432,15 @@ tasks.matching {
 }
 
 
-// Build a reproducible, offline-at-runtime brrPersonal lexicon from the pinned PHINC corpus.
+// Builds consume a reviewed deterministic seed. Regeneration is independently
+// checked in CI, so concurrent Gradle tasks never race a corpus download.
 val prepareBrrPersonalDictionary = tasks.register<Exec>("prepareBrrPersonalDictionary") {
-    val generator = rootProject.file("tools/prepare_brrpersonal.py")
-    val rules = file("src/main/assets/brrPersonal_rules.tsv")
-    val reviewedSocial = file("src/main/assets/brrPersonal_social.tsv")
-    val reviewedEnglish = file("src/main/assets/brrPersonal_english_valid_only.tsv")
-    val generatedAsset = file("src/main/assets/brrPersonal.tsv")
-    inputs.files(generator, rules, reviewedSocial, reviewedEnglish)
-    outputs.file(generatedAsset)
-    commandLine("python3", generator.absolutePath, generatedAsset.absolutePath,
-        rules.absolutePath, reviewedSocial.absolutePath, reviewedEnglish.absolutePath)
+    val verifier = rootProject.file("tools/verify_brrpersonal_seed.py")
+    inputs.files(verifier, rootProject.file("tools/prepare_brrpersonal.py"),
+        rootProject.file("tools/brrpersonal_seed.lock.json"),
+        file("src/main/assets/brrPersonal.tsv"), file("src/main/assets/brrPersonal_rules.tsv"),
+        file("src/main/assets/brrPersonal_social.tsv"), file("src/main/assets/brrPersonal_english_valid_only.tsv"))
+    commandLine("python3", verifier.absolutePath)
 }
 
 tasks.named("preBuild").configure {

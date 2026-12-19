@@ -1,0 +1,3 @@
+
+# The seed has an intentionally empty third TSV column.
+app/src/main/assets/brrPersonal.tsv whitespace=-blank-at-eol

@@ -1,0 +1,10 @@
+{
+  "generator_sha256": "ccf5529350a6b147628851ba13f2f1971614694c013dadf93b9a899aa267ebaa",
+  "inputs": {
+    "brrPersonal_english_valid_only.tsv": "27efc1a6fd2bcb3bd5b3a6870e614d97058395057d007a5cd9f3f996246ed20b",
+    "brrPersonal_rules.tsv": "3e906ad4ba5bc42b941214b228b0b94c0fc90b5c9674d3fc430c5a41569b474b",
+    "brrPersonal_social.tsv": "f785a0876d90d81596f5155e7841bac3b5b062091a2501a001fdb5499325ef73"
+  },
+  "schema": 1,
+  "seed_sha256": "2af35dd5d9f4396ab91ca1b0f9aa17d3fe710010acfb4b529184cd6d145b8dd1"
+}

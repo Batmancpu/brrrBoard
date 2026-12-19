@@ -71,12 +71,15 @@ else
       -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
       -dname 'CN=Android Debug,O=Android,C=US'
   fi
+  # Historical Gradle generated this seed by downloading PHINC. Generate it
+  # once from the verified corpus and the historical rules before its build.
+  python3 tools/prepare_emulator_baseline_seed.py
   logdir="${RUNNER_TEMP:?}/emulator-build-logs"
   mkdir -p "$logdir"
   ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal >"$logdir/candidate.txt" 2>&1 &
   candidate=$!
   (cd gesture-baseline && chmod +x gradlew &&
-    ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug -PdistributionAbi=universal) >"$logdir/baseline.txt" 2>&1 &
+    ./gradlew --no-daemon --max-workers=2 --stacktrace :app:assembleDebug -x :app:prepareBrrPersonalDictionary -PdistributionAbi=universal) >"$logdir/baseline.txt" 2>&1 &
   reference=$!
   candidate_result=0; baseline_result=0
   wait "$candidate" || candidate_result=$?
