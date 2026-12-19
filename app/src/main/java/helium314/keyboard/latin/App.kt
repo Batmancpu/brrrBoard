@@ -2,6 +2,12 @@
 package helium314.keyboard.latin
 
 import android.app.Application
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Process
 import android.os.Build
 import android.os.StrictMode
 import helium314.keyboard.keyboard.emoji.SupportedEmojis
@@ -58,10 +64,34 @@ class App : Application() {
 
         // Only the main process verifies and provisions model data. Isolated
         // audio processes must never race the model writer.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName() == packageName) {
-            scope.launch(Dispatchers.IO) {
-                helium314.keyboard.latin.voice.BoardModelRecovery.check(this@App)
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) getProcessName() else
+            getSystemService(ActivityManager::class.java)?.runningAppProcesses
+                ?.firstOrNull { it.pid == Process.myPid() }?.processName
+        if (processName == packageName) {
+            fun checkModels() {
+                scope.launch(Dispatchers.IO) {
+                    helium314.keyboard.latin.voice.BoardModelRecovery.check(this@App)
+                }
             }
+            val users = getSystemService(android.os.UserManager::class.java)
+            if (users?.isUserUnlocked != true) {
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (intent.action == Intent.ACTION_USER_UNLOCKED) {
+                            unregisterReceiver(this)
+                            checkModels()
+                        }
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 33)
+                    registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_UNLOCKED), Context.RECEIVER_NOT_EXPORTED)
+                else @Suppress("DEPRECATION") registerReceiver(receiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+                // Unlock may have occurred between the first check and registration.
+                if (users?.isUserUnlocked == true) {
+                    runCatching { unregisterReceiver(receiver) }
+                    checkModels()
+                }
+            } else checkModels()
         }
 
         RichInputMethodManager.init(this)

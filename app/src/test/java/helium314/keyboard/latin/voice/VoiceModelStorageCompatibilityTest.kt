@@ -13,13 +13,17 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class VoiceModelStorageCompatibilityTest {
+    private val bytes = byteArrayOf(1, 2, 3, 4)
+    private val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        .joinToString("") { "%02x".format(it.toInt() and 255) }
+
     @Test
     fun verifiedModelInCredentialStorageRemainsDiscoverableAfterStorageDefaultChanges() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val pack = VoiceModelPack(
             id = "test-pack-ce-fallback",
             assetDir = "unused",
-            assets = listOf(VoiceModelAsset("encoder.onnx", 4L, "unused")),
+            assets = listOf(VoiceModelAsset("encoder.onnx", 4L, hash)),
         )
         val credentialDir = File(context.noBackupFilesDir, pack.modelDir)
         val deviceDir = File(context.createDeviceProtectedStorageContext().noBackupFilesDir, pack.modelDir)
@@ -30,6 +34,8 @@ class VoiceModelStorageCompatibilityTest {
         File(credentialDir, "encoder.onnx").writeBytes(byteArrayOf(1, 2, 3, 4))
 
         try {
+            assertFalse(VoiceModelInstaller.isInstalled(context, pack))
+            assertTrue(VoiceModelInstaller.verifyInstalled(context, pack))
             assertTrue(VoiceModelInstaller.isInstalled(context, pack))
             assertEquals(credentialDir.absolutePath,
                 VoiceModelInstaller.modelDir(context, pack).absolutePath)
@@ -37,6 +43,21 @@ class VoiceModelStorageCompatibilityTest {
             credentialDir.deleteRecursively()
             deviceDir.deleteRecursively()
         }
+    }
+
+    @Test fun sameLengthCorruptionCannotBecomeVerified() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pack = VoiceModelPack("test-corrupt", "unused", listOf(VoiceModelAsset("encoder.onnx", 4L, hash)))
+        val dir = File(context.noBackupFilesDir, pack.modelDir)
+        try {
+            dir.mkdirs()
+            File(dir, ".verified-${pack.id}").writeText("verified v1")
+            File(dir, "encoder.onnx").writeBytes(bytes)
+            assertTrue(VoiceModelInstaller.verifyInstalled(context, pack))
+            File(dir, "encoder.onnx").writeBytes(byteArrayOf(4, 3, 2, 1))
+            assertFalse(VoiceModelInstaller.verifyInstalled(context, pack))
+            assertFalse(VoiceModelInstaller.isInstalled(context, pack))
+        } finally { dir.deleteRecursively() }
     }
 
     @Test fun fluidProManifestPinsExactSizeAndUniqueMigrationId() {
@@ -50,8 +71,8 @@ class VoiceModelStorageCompatibilityTest {
 
     @Test fun retireLegacyRequiresReplacement() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val legacy = VoiceModelPack("test-legacy-retire","unused",listOf(VoiceModelAsset("encoder.onnx",4L,"unused")))
-        val ultra = VoiceModelPack("test-ultra-retire","unused",listOf(VoiceModelAsset("encoder.onnx",4L,"unused")))
+        val legacy = VoiceModelPack("test-legacy-retire","unused",listOf(VoiceModelAsset("encoder.onnx",4L,hash)))
+        val ultra = VoiceModelPack("test-ultra-retire","unused",listOf(VoiceModelAsset("encoder.onnx",4L,hash)))
         val oldDirs = listOf(File(context.applicationContext.noBackupFilesDir,legacy.modelDir),
             File(context.createDeviceProtectedStorageContext().noBackupFilesDir,legacy.modelDir)).distinct()
         val replacement = File(context.applicationContext.noBackupFilesDir,ultra.modelDir)
@@ -68,6 +89,7 @@ class VoiceModelStorageCompatibilityTest {
             assertFalse(VoiceModelInstaller.retireLegacyAfterReplacement(context,ultra,legacy))
             assertTrue(oldDirs.all { it.exists() })
             stage(replacement,ultra)
+            assertTrue(VoiceModelInstaller.verifyInstalled(context,ultra))
             assertTrue(VoiceModelInstaller.retireLegacyAfterReplacement(context,ultra,legacy))
             assertTrue(oldDirs.none { it.exists() })
             assertTrue(VoiceModelInstaller.isInstalled(context,ultra))

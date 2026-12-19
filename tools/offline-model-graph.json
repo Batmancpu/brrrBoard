@@ -1,0 +1,235 @@
+{
+  "nodes": {
+    "audio": {
+      "dependencies": [
+        "voice_runtime"
+      ],
+      "id": "audio-endpoints-v1",
+      "inputs": "16 kHz mono PCM; VAD and bounded endpoint windows",
+      "outputs": "Speech activity, endpoint and enhanced PCM",
+      "pins": [
+        "audio"
+      ],
+      "source_hashes": {
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt": "0b505db8ac840567cb15bdb56679d0c944458958ce1dceec4d8704dba0319b6c",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt": "b2d1ec9e6fb1efe224f96120fb32f1a2bf63042a31c46e40e7da3b2d72957520",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivatePcmBuffer.kt": "803c2909e4810293ff02e19c06df226d102b6dcd12aa30a889452e7c6efb9089",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt": "0d6e314584de46274561d2708eee5ba419cf959774e73ef0e9d0d9aea3545e63",
+        "app/src/main/jni/brrclean": "656b32c8d9f610f9e710e4f831c42e41b4e2f80792fbf254f8271349cf14d120",
+        "app/src/main/jni/voiceendpoint": "1060187a6f174be51b18b10df06f7e36eb97360fc7011a82328c7ca2161a5ec3",
+        "tools/fetch-board-brrclean.sh": "38a392a0dc6acb55a5513d9d3af04b7a7442a60be4d20f5a382bd68022a877f8",
+        "tools/fetch-board-gtcrn.sh": "0122b762eccc14407761d74decb90cdf4868ef30bef8e72b64e5210dca56c6db",
+        "tools/fetch-board-voice-endpoints.sh": "509ee2eb23064698ac63399a874c8abec87027943117af312360c1c612f02f89"
+      },
+      "sources": [
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivatePcmBuffer.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceEndpointDetector.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/PrivateGtcrnDenoiser.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/BrrCleanSpeechProtection.kt",
+        "tools/fetch-board-gtcrn.sh",
+        "tools/fetch-board-brrclean.sh",
+        "tools/fetch-board-voice-endpoints.sh",
+        "app/src/main/jni/voiceendpoint",
+        "app/src/main/jni/brrclean"
+      ]
+    },
+    "context": {
+      "dependencies": [],
+      "id": "brr-context-1",
+      "inputs": "Bounded English and Roman Hindi token context",
+      "outputs": "Ranked contextual candidates",
+      "pins": [],
+      "source_hashes": {
+        "app/src/main/assets/contextlm/production.tsv": "c9dd29143c6bd0925a49e6405d8eb29c4cc5fe314a47579b2726a12e04439394",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrContextLmInt8.java": "2be4628fdbf80926fe45e6fd1f09354edfc1753132cdadaffb4a34db935c2512",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrOfflineContext.kt": "152f890ca1a16d08145efccfeeadcbf54d3ce7b5f36468f1d83a5bf1176d4afc"
+      },
+      "sources": [
+        "app/src/main/java/helium314/keyboard/latin/brain/BrOfflineContext.kt",
+        "app/src/main/java/helium314/keyboard/latin/brain/BrContextLmInt8.java",
+        "app/src/main/assets/contextlm/production.tsv"
+      ]
+    },
+    "dictionary": {
+      "dependencies": [],
+      "id": "bundled-dictionaries-v1",
+      "inputs": "Locale and prefix; English, British English and Roman Hindi",
+      "outputs": "Dictionary candidates with basic offline fallback",
+      "pins": [],
+      "source_hashes": {
+        "app/src/main/assets/brrPersonal.tsv": "64810da965cfbe34e3b1ab6f17852125e538cd8c5045473be87b0560031e47a3",
+        "app/src/main/assets/brrPersonal_rules.tsv": "ba191709215ad9f5c0918408987dee23773db6f88bfff40ce4ac226d1d46be49",
+        "app/src/main/assets/dicts/main_en-GB.dict": "9f65a64e3c8f431553fd1fec896fd0f646574737718e17edf529d4028463d6ae",
+        "app/src/main/assets/dicts/main_en-US.dict": "2dbd008f6fb6ba7b6c7e02ad23d84c3cdd3adf707f30a2cfc08a3c32ac687704",
+        "app/src/main/java/com/android/inputmethod/latin/BinaryDictionary.java": "3f999a05c6748700f3bf533cc8aa2737a7cafa719cc0ba6bfa7d3a1e84afcfa3",
+        "app/src/main/java/helium314/keyboard/latin/DictionaryFacilitator.java": "b3657e4b34aa6558818669f7324acc8bbc8d12c78a6a1025af98e92e1d1d5722",
+        "app/src/main/java/helium314/keyboard/latin/dictionary/ReadOnlyBinaryDictionary.java": "e52f298bb3b9879e79174fd037abb6ab894b423856a96f445efe8929d282bdb4",
+        "tools/clean_dictionary_assets.json": "6e641e20e3a9ee36c89b74b2793e5e4f5de3a7a1856ac585ac235eab5830f67d"
+      },
+      "sources": [
+        "app/src/main/java/com/android/inputmethod/latin/BinaryDictionary.java",
+        "app/src/main/java/helium314/keyboard/latin/dictionary/ReadOnlyBinaryDictionary.java",
+        "app/src/main/java/helium314/keyboard/latin/DictionaryFacilitator.java",
+        "tools/clean_dictionary_assets.json",
+        "app/src/main/assets/dicts/main_en-US.dict",
+        "app/src/main/assets/dicts/main_en-GB.dict",
+        "app/src/main/assets/brrPersonal.tsv",
+        "app/src/main/assets/brrPersonal_rules.tsv"
+      ]
+    },
+    "futo": {
+      "dependencies": [],
+      "id": "futo-swipe-jni-v1",
+      "inputs": "Normalized keyboard coordinates and token context, as defined by JNI",
+      "outputs": "Ranked word candidates",
+      "pins": [
+        "futo"
+      ],
+      "source_hashes": {
+        "app/src/main/assets/offline-futo-manifest.json": "00bbbbcf1ff7873a0ad63189a1120865ba41d4923906353c6c62d452edf72168",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt": "ea6b309bbd26f114f21da59992cb49f9c081c31a39812c0426fa544f768eca82",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt": "db5999d5be7be34ddefc0036129566b6f8327f507ccd816a15f0f0500a6dbd0a",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java": "b43c40a64aa4da56ca76b2cadbbfc09cc1b4c06e0e232d2c386ee6b2996dfea6",
+        "app/src/main/jni/brrfutotrie": "51d9b3c72b2d0c2142cf781049fb528f2690a104d13e59169354bb206b92ee8b"
+      },
+      "sources": [
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoModelStore.kt",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeRuntime.kt",
+        "app/src/main/java/helium314/keyboard/latin/brain/FutoSwipeTrie.java",
+        "app/src/main/jni/brrfutotrie",
+        "app/src/main/assets/offline-futo-manifest.json"
+      ]
+    },
+    "voice": {
+      "dependencies": [
+        "voice_runtime",
+        "audio"
+      ],
+      "id": "fluid-speech-pro-int8-v1",
+      "inputs": "16 kHz PCM, 80-dimensional features; Sherpa TDT encoder, decoder and joiner",
+      "outputs": "English transcript and token metadata",
+      "pins": [
+        "voice"
+      ],
+      "source_hashes": {
+        "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt": "10082dc2884014ce83e63e41397b541d66bad1d3c9569b4de3fe7823f03ca1f5",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": "c7c70a55a90b169fcbe0da179b349fcc10a8f0bd46b8d059e6ecf7474e353813",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelManifest.kt": "d327d18ab8bcf574ccf61add39ff3325311982c1662cfcb60970fd6af6ca1096",
+        "tools/offline-fluid-pro-voice-model.lock": "4653af42bbf16590dfc715b74d825e9485ab8bf43488767eaa7010f11d427dbd",
+        "tools/prepare-fluid-pro-voice-pack.sh": "5a3911581a881c149d891713c3a1b04d718476e33bd7b9b8112a95be4e8a668d"
+      },
+      "sources": [
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelManifest.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt",
+        "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt",
+        "tools/offline-fluid-pro-voice-model.lock",
+        "tools/prepare-fluid-pro-voice-pack.sh"
+      ]
+    },
+    "voice_runtime": {
+      "dependencies": [],
+      "id": "sherpa-runtime-v1",
+      "inputs": "Pinned Sherpa ONNX native ABI and TDT tensors",
+      "outputs": "Native recognition results",
+      "pins": [
+        "runtime"
+      ],
+      "source_hashes": {
+        "tools/fetch-board-sherpa-onnx.sh": "10fe7750b8c228c72898b7584bc9ad90c5590bb53f86441a6f4ea67a32fca429",
+        "tools/fetch-board-voice-endpoints.sh": "509ee2eb23064698ac63399a874c8abec87027943117af312360c1c612f02f89",
+        "tools/fetch_pinned_archive.py": "7e2b718e23a240dc5910d89fd6d91a4dc7f7603e672be01ee0462c67e5224a2a"
+      },
+      "sources": [
+        "tools/fetch-board-sherpa-onnx.sh",
+        "tools/fetch-board-voice-endpoints.sh",
+        "tools/fetch_pinned_archive.py"
+      ]
+    }
+  },
+  "pins": {
+    "audio": [
+      "0122b762eccc14407761d74decb90cdf4868ef30bef8e72b64e5210dca56c6db",
+      "38a392a0dc6acb55a5513d9d3af04b7a7442a60be4d20f5a382bd68022a877f8",
+      "509ee2eb23064698ac63399a874c8abec87027943117af312360c1c612f02f89"
+    ],
+    "futo": {
+      "contract": "futo-swipe-jni-v1",
+      "files": [
+        {
+          "length": 2649856,
+          "path": "honorable_sturgeon/model_fp32.pte",
+          "sha256": "725242bab5d14345e96ff214e8de2bfbc1f962c232d320df9c24cb82ffd1fbaf"
+        },
+        {
+          "length": 2110,
+          "path": "honorable_sturgeon/metadata.json",
+          "sha256": "d2c5aecd89d97e21125046eb1f311b5aed1bdb5805e97316bba70b13f1c7be2c"
+        },
+        {
+          "length": 1247468,
+          "path": "magic_macaw/model_fp32.pte",
+          "sha256": "01eaf16ac4bc0f1ed0698c240807f0e95e6d427bcf6de04983ffc50736744d85"
+        },
+        {
+          "length": 1683,
+          "path": "magic_macaw/metadata.json",
+          "sha256": "65ffc8890de41782eb3322aa96f31df24463ea434a200d3ce84aad4fe7c28a11"
+        },
+        {
+          "length": 6247616,
+          "path": "chosen_planarian/context_lm.pte",
+          "sha256": "30aee96265c6f3831ea2536363796bc625b1fe4607e108edaadf936e82da3d3e"
+        },
+        {
+          "length": 59,
+          "path": "chosen_planarian/metadata.json",
+          "sha256": "2bc6484979b21bb783baae48c37f5f9e86dc5bb6eb3068ea64e3313f3d0b3257"
+        },
+        {
+          "length": 284965,
+          "path": "chosen_planarian/vocab.txt",
+          "sha256": "a7db66376783b5a23ee3d4a2aaa8f2499fd9b35f975e92bcb248664c2cf6ebd1"
+        },
+        {
+          "length": 1563,
+          "path": "scoring.json",
+          "sha256": "3b595f4b4b36a7a5f4da6554c5bbe77041965ee35a8ebb5e0df451218a21c7d9"
+        }
+      ],
+      "format": "executorch-pte",
+      "inputs": "normalized keyboard coordinates and token context",
+      "license": "Apache-2.0",
+      "outputs": "ranked word candidates",
+      "runtime_revision": "be4362cf82022e613cd34ff95d579c8502eaad8e",
+      "schema": 1,
+      "source_revision": "f5ebe55c609c1050c227d383ccc4afacf32a03c4"
+    },
+    "runtime": [
+      "10fe7750b8c228c72898b7584bc9ad90c5590bb53f86441a6f4ea67a32fca429",
+      "509ee2eb23064698ac63399a874c8abec87027943117af312360c1c612f02f89"
+    ],
+    "voice": [
+      [
+        "encoder.onnx",
+        "674000326",
+        "fe24c491cea76d0ebc51895677366bf302a5175c4210c397788da91790681878"
+      ],
+      [
+        "decoder.onnx",
+        "47234001",
+        "d13b4731d9c85f95cdd7a19bf1ccd1c9ed287a9f5830cdb365cd1db8ca699687"
+      ],
+      [
+        "joiner.onnx",
+        "6549306",
+        "021aabcc9c2ab64cbe7ad8611640d84ccd4b69a89f70f06a047a92c8e675acf3"
+      ],
+      [
+        "tokens.txt",
+        "93939",
+        "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+      ]
+    ]
+  },
+  "schema": 1
+}

@@ -125,3 +125,11 @@ Before changing model bytes, support files or a consumer interface, follow
 supported starting generations, payload decision, skipped-update proof,
 rollback, recovery and measured size. Unknown compatibility requires a complete
 compatible payload or a held release. Preserve the original signer and user data.
+
+## Offline model changes
+
+Follow [the offline model review](docs/OFFLINE_MODEL_REVIEW.md) for changes to
+models, metadata, native interfaces or readers. Review the graph, supported
+starting inventories, skipped updates, rollback, smoke tests and package sizes
+before refreshing fingerprints. Keep Full as the default when compatibility
+is unknown.

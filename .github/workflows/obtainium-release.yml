@@ -498,6 +498,21 @@ jobs:
           grep -Eq 'android:allowBackup\(0x[0-9a-f]+\)=\(type 0x12\)0x0$' <<< "$manifest"
           grep -Eq 'android:fullBackupContent\(0x[0-9a-f]+\)=\(type 0x12\)0x0$' <<< "$manifest"
           unzip -p "$apk" assets/version_history.json | python3 -c 'import json,os,sys; r=json.load(sys.stdin)["releases"]; assert len(r)>=2 and r[0]["version"]=="1.0."+os.environ["GITHUB_RUN_NUMBER"] and r[0]["commit"]==os.environ["GITHUB_SHA"]'
+      - name: Inventory unsigned APK entries
+        shell: bash
+        run: |
+          set -euo pipefail
+          unsigned=(app/build/outputs/apk/obtainium/*.apk)
+          test "${#unsigned[@]}" -eq 1
+          python3 tools/apk_entry_report.py --apk "${unsigned[0]}" --variant "$APK_VARIANT" \
+            --mode "$BUNDLE_MODE" --revision "$GITHUB_SHA" --output "$RUNNER_TEMP/apk-entry-report.json"
+          gzip -n "$RUNNER_TEMP/apk-entry-report.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brr-apk-inventory-${{ env.BUNDLE_MODE }}-${{ env.APK_VARIANT }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/apk-entry-report.json.gz
+          if-no-files-found: error
+          retention-days: 14
       - name: Bind artifact to source and run
         id: bundle
         shell: bash

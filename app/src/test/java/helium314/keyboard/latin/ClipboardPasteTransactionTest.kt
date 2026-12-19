@@ -52,4 +52,18 @@ class ClipboardPasteTransactionTest {
         assertEquals(ClipboardPasteTransaction.Outcome.ACCEPTED_UNVERIFIED,ClipboardPasteTransaction.execute("hello",host))
         assertEquals(1,host.commits)
     }
+    @Test fun directAndChunkBoundariesPreserveExactUnicode() {
+        for (length in listOf(4096, 4097, 399999, 400000, 400001)) {
+            val host = Host()
+            val text = "x".repeat(length)
+            val outcome = ClipboardPasteTransaction.execute(text, host)
+            assertTrue("length=$length", outcome.verified)
+            assertEquals(text, host.inserted.toString())
+            assertEquals(0, host.batches)
+        }
+        val text = ("a👨‍👩‍👧‍👦e\u0301\r\n").repeat(40000)
+        val host = Host()
+        assertTrue(ClipboardPasteTransaction.execute(text, host).verified)
+        assertEquals(text, host.inserted.toString())
+    }
 }

@@ -88,8 +88,20 @@ else
   ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1800m -XX:MaxMetaspaceSize=384m -XX:+UseG1GC" \
     -Pkotlin.compiler.execution.strategy=in-process --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal >"$logdir/candidate.txt" 2>&1 &
   candidate=$!
+  # --no-daemon still launches a single-use daemon. Separate registries
+  # prevent concurrent builds from shutting down each other's daemon.
+  baseline_home="$RUNNER_TEMP/gradle-baseline-home"
+  mkdir -p "$baseline_home" "${GRADLE_USER_HOME:-$HOME/.gradle}"
+  primary_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+  for shared in caches wrapper; do
+    mkdir -p "$primary_home/$shared"
+    ln -s "$primary_home/$shared" "$baseline_home/$shared"
+  done
+  if [[ -d "$primary_home/init.d" ]]; then
+    ln -s "$primary_home/init.d" "$baseline_home/init.d"
+  fi
   (cd gesture-baseline && chmod +x gradlew &&
-    ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1800m -XX:MaxMetaspaceSize=384m -XX:+UseG1GC" \
+    GRADLE_USER_HOME="$baseline_home" ./gradlew --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx1800m -XX:MaxMetaspaceSize=384m -XX:+UseG1GC" \
       -Pkotlin.compiler.execution.strategy=in-process --stacktrace :app:assembleDebug -x :app:prepareBrrPersonalDictionary -PdistributionAbi=universal) >"$logdir/baseline.txt" 2>&1 &
   reference=$!
   candidate_result=0; baseline_result=0
