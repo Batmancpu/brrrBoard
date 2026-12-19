@@ -210,6 +210,7 @@ jobs:
           "$RUNNER_TEMP/brrclean-host-smoke" app/src/main/assets/voice/brrclean_gtcrn.weights
       - name: Run full Android unit suite
         id: unit_tests
+        timeout-minutes: 20
         shell: bash
         run: |
           set -euo pipefail

@@ -49,6 +49,10 @@
     {
       "title": "Cancellable diagnostics",
       "detail": "Prepare support reports locally with cancellation and offer explicit document export when the report exceeds clipboard capacity."
+    },
+    {
+      "title": "Diagnostic resilience",
+      "detail": "Bound individual support-report sections and keep other sections available when one fails."
     }
   ]
 }

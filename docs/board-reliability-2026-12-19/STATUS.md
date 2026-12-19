@@ -240,3 +240,19 @@ device acceptance requires actual device evidence.
   the suite; bound sandbox lifetime with periodic worker forks and an
   explicit heap limit. All assertions remain enabled. Replacement run
   required to confirm both fixes.
+
+- Run 50472743644 failed both unit lanes at test compilation due to a stale
+  copyReport reference. Both emulator lanes and all package builds passed.
+- Run 50473211572 passed both emulator lanes and all four builds. Its
+  compatible unit lane failed on synthetic staging assertions and later
+  reported JVM heap exhaustion; the other lane remains in progress beyond
+  normal duration. No release is authorized. Replacement source
+  08739c6be1aedc6890de3c242e3ea1871ad77893 registers Robolectric free-space
+  statistics and limits test-worker lifetime and heap. Run 50474852436 is
+  queued behind the active run.
+- Next candidate bounds individual diagnostic contributors and the overall
+  report budget, with synthetic failure and timeout tests. Deletion boundary
+  processing now fails closed if a platform iterator does not advance.
+  These changes require exact-source CI. The existing runs remain intact.
+  The unit-test step also has a 20-minute failure timeout to prevent a
+  stalled worker from blocking the release queue indefinitely.

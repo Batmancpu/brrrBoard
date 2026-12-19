@@ -43,14 +43,15 @@ public final class DeleteWordBoundary {
         chars.setText(left);
         int end = left.length();
         int start = chars.preceding(end);
-        if (start == BreakIterator.DONE) return -1;
+        if (start == BreakIterator.DONE || start >= end) return -1;
         // A trailing pictograph is a unit of its own, including its modifiers and ZWJ.
         if (isSymbol(left, start, end)) return start == 0 && !startsAtDocumentStart ? -1 : start;
         // Include trailing spaces and punctuation with the preceding word.
         while (start > 0 && !isWord(left, start, end)) {
             end = start;
             start = chars.preceding(end);
-            if (start == BreakIterator.DONE) return -1;
+            // Fail closed if a platform iterator ever fails to advance.
+            if (start == BreakIterator.DONE || start >= end) return -1;
             if (isSymbol(left, start, end)) return start == 0 && !startsAtDocumentStart ? -1 : start;
         }
         if (!isWord(left, start, end)) return startsAtDocumentStart ? 0 : -1;
