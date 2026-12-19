@@ -41,6 +41,8 @@ def verify(apk, variant="universal"):
         raise ValueError("Unknown distribution ABI")
     abis = ("arm64-v8a",) if variant == "arm64-v8a" else ABIS
     with ZipFile(apk) as archive:
+        if "assets/futo-swipe/animations/swipe_demo_computer.gif" in archive.namelist():
+            raise ValueError("FUTO demo animation must not be shipped")
         if archive.read("assets/offline-futo-manifest.json") != MANIFEST.read_bytes():
             raise ValueError("Packaged FUTO manifest differs")
         for entry in manifest():

@@ -1,10 +1,29 @@
 # Install and update brrBoard in Obtainium
 
-Once the first APK appears under [GitHub Releases](https://github.com/Batmancpu/brrrBoard/releases):
+## Full installation and normal updates
 
-1. In Obtainium, tap **Add App** and enter `https://github.com/Batmancpu/brrrBoard`.
-2. Set **Filter Release Titles by Regular Expression** to `^(brr+Board Obtainium|BRR board fluid pro engine$)`. Leave prereleases disabled. A one-time full compatibility release uses a different GitHub display title; install its signed APK directly once if the filter excludes it, then resume ordinary updates. The package ID and signer are unchanged.
-3. Tap **Add**, then **Install**. For later builds, refresh in Obtainium and tap **Update**.
+1. In Obtainium, add `https://github.com/Batmancpu/brrrBoard`.
+2. Set the release title filter to `^(brr+Board Obtainium|BRR board fluid pro engine$)`.
+   Leave prereleases disabled. On ARM64, filter APK filenames with
+   `^brrBoard_arm64-v8a_1[.]0[.][0-9]+[.]apk$`. Use
+   `^brrBoard_universal_1[.]0[.][0-9]+[.]apk$` for universal.
+3. Install Full, open Settings and wait for offline model health to be ready.
+   The large speech model is copied into private storage. Keep enough free space
+   for both the APK and the extracted model.
+
+## Optional lightweight updates
+
+After Full is ready, change the title filter to
+`^brrBoard Lightweight v1[.]0[.][0-9]+$` and the APK filename filter to
+`^brrBoard_light_arm64-v8a_1[.]0[.][0-9]+[.]apk$` on ARM64. Use
+`^brrBoard_light_universal_1[.]0[.][0-9]+[.]apk$` for universal. Keep
+prereleases disabled. The package and signing identity remain unchanged.
+
+A skipped or interrupted preparation can leave voice files missing. Open
+Settings for the matching Full download link. If Android declines a
+same-version reinstall, select the downloaded Full APK under **Restore from
+full APK**. This imports only verified model data. Keep the keyboard installed
+and do not clear its data. The next higher Full release can also update it.
 
 The current package ID is **`com.mangoloads.board`**. It can install alongside former `com.orion.frostkeys.brrrboard` APKs, but it **cannot** update the former package in place. To migrate, export a local ZIP from the old keyboard's Settings → Backup and restore, install the current brrBoard, restore the ZIP there, verify personal settings/words and any compatible gesture library, and enable the new keyboard in Android settings. Keep the older app until the restored setup works. Backup ZIPs are **unencrypted** and can contain sensitive words or Clipboard history.
 

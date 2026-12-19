@@ -28,22 +28,25 @@ internal object VoiceModelInstaller {
         private set
     private val progressByModel = ConcurrentHashMap<String, Progress>()
     private val invalidPacks = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val verifiedDirectories = ConcurrentHashMap<String, File>()
 
     fun modelDir(context: Context): File = modelDir(context, FluidProVoiceModelManifest.pack)
     fun modelDir(context: Context, pack: VoiceModelPack): File {
+        verifiedDirectories[pack.id]?.let { if (isInstalledAt(it, pack)) return it }
         val directories = modelDirectories(context, pack)
-        return directories.firstOrNull { isInstalledAt(it, pack) } ?: directories.first()
+        return directories.firstOrNull { isInstalledAt(it, pack) } ?: directories.last()
     }
 
     fun isInstalled(context: Context): Boolean = isInstalled(context, FluidProVoiceModelManifest.pack)
 
     fun isInstalled(context: Context, pack: VoiceModelPack): Boolean {
-        return pack.id !in invalidPacks && modelDirectories(context, pack).any { isInstalledAt(it, pack) }
+        val directory = verifiedDirectories[pack.id] ?: return false
+        return pack.id !in invalidPacks && isInstalledAt(directory, pack)
     }
 
     /** Full verification runs on the provisioning worker, never on a key press. */
     @Synchronized fun verifyInstalled(context: Context, pack: VoiceModelPack): Boolean {
-        val verified = modelDirectories(context, pack).any { dir ->
+        val directory = modelDirectories(context, pack).firstOrNull { dir ->
             isInstalledAt(dir, pack) && pack.assets.all { asset ->
                 runCatching {
                     val file = File(dir, asset.name)
@@ -61,8 +64,14 @@ internal object VoiceModelInstaller {
                 }.getOrDefault(false)
             }
         }
-        if (verified) invalidPacks.remove(pack.id) else invalidPacks.add(pack.id)
-        return verified
+        if (directory != null) {
+            verifiedDirectories[pack.id] = directory
+            invalidPacks.remove(pack.id)
+        } else {
+            verifiedDirectories.remove(pack.id)
+            invalidPacks.add(pack.id)
+        }
+        return directory != null
     }
 
     private fun isInstalledAt(dir: File, pack: VoiceModelPack): Boolean {
@@ -206,6 +215,19 @@ internal object VoiceModelInstaller {
             return false
         }
 
+        return installVerifiedSource(context, pack) { asset ->
+            appContext.assets.open("${pack.assetDir}/${asset.name}")
+        }
+    }
+
+    /** Sources are never trusted by name alone. Every byte is checked against the in-app manifest. */
+    @Synchronized
+    internal fun installVerifiedSource(context: Context, pack: VoiceModelPack,
+        open: (VoiceModelAsset) -> InputStream): Boolean {
+        if (verifyInstalled(context, pack)) {
+            setProgress(pack, InstallState.READY, 100)
+            return true
+        }
         setProgress(pack, InstallState.INSTALLING, 0)
 
         val destination = modelDir(context, pack)
@@ -236,10 +258,10 @@ internal object VoiceModelInstaller {
             var completedBytes = 0L
             for (asset in pack.assets) {
                 val file = File(stage, asset.name)
-                appContext.assets.open("${pack.assetDir}/${asset.name}").use { input ->
+                open(asset).use { input ->
                     FileOutputStream(file).use { output ->
                         val digest = MessageDigest.getInstance("SHA-256")
-                        val transferred = copyAndDigest(input, output, digest) { currentBytes ->
+                        val transferred = copyAndDigest(input, output, digest, asset.size) { currentBytes ->
                             setProgress(pack, InstallState.INSTALLING,
                                 (((completedBytes + currentBytes) * 100L) / totalBytes).toInt().coerceIn(0, 99))
                         }
@@ -271,6 +293,7 @@ internal object VoiceModelInstaller {
     private fun setProgress(pack: VoiceModelPack, state: InstallState, percent: Int) {
         val safePercent = percent.coerceIn(0, 100)
         progressByModel[pack.id] = Progress(state, safePercent)
+        BoardModelRecovery.progress(safePercent)
         if (pack.id == FluidProVoiceModelManifest.ID) {
             installState = state
             installPercent = safePercent
@@ -278,13 +301,14 @@ internal object VoiceModelInstaller {
     }
 
     private fun copyAndDigest(input: InputStream, output: FileOutputStream,
-        digest: MessageDigest, progress: (Long) -> Unit): Long {
+        digest: MessageDigest, limit: Long, progress: (Long) -> Unit): Long {
         val buffer = ByteArray(32 * 1024)
         var bytes = 0L
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
             if (count == 0) continue
+            require(bytes + count <= limit) { "Model length exceeded" }
             digest.update(buffer, 0, count)
             output.write(buffer, 0, count)
             bytes += count

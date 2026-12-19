@@ -166,7 +166,10 @@ android {
                     "main_ro.dict",
                     "main_ru.dict",
                     "main_sv.dict",
-                    "main_tr.dict"
+                    "main_tr.dict",
+                    // The FUTO demo animation is documentation. Runtime model
+                    // files and their license notices remain packaged.
+                    "swipe_demo_computer.gif"
                 )
             }
             if (variant.buildType == "debug") {

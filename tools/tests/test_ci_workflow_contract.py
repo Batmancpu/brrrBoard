@@ -11,11 +11,11 @@ RELEASE = WORKFLOWS / "obtainium-release.yml"
 class CiWorkflowContractTest(unittest.TestCase):
     def setUp(self):
         self.text = RELEASE.read_text()
-        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal):\n|\Z)", self.text))
+        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n|\Z)", self.text))
 
     def test_single_entrypoint(self):
         self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, {RELEASE.name})
-        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "shared_verdict", "build", "publish", "build_universal", "publish_universal"})
+        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "shared_verdict", "build", "publish", "build_universal", "publish_universal", "build_light_arm64", "build_light_universal", "publish_light_arm64", "publish_light_universal"})
         for obsolete in ( "Waiting for exact-commit debug CI", "actions/runs?per_page"):
             self.assertNotIn(obsolete, self.text)
 

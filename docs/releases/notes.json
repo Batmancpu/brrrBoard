@@ -29,6 +29,10 @@
     {
       "title": "Credentials and speech",
       "detail": "Limit credential shortcuts to appropriate fields and verify installed speech model content in the background."
+    },
+    {
+      "title": "Offline model recovery",
+      "detail": "Check offline models in Settings and restore verified voice data from a matching official Full APK. Full releases remain the default; optional lightweight releases use a separate Obtainium filter."
     }
   ]
 }

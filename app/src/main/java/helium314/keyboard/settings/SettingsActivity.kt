@@ -8,6 +8,10 @@ import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import kotlinx.coroutines.withContext
+import helium314.keyboard.latin.voice.FullApkModelImport
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -47,6 +51,12 @@ import helium314.keyboard.latin.utils.upgradeToolbarPrefs
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.NewDictionaryDialog
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import helium314.keyboard.latin.voice.BoardModelRecovery
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -67,11 +77,29 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     private val cachedDictionaryFile by lazy { File(this.cacheDir.path + File.separator + "temp_dict") }
     private val crashReportFiles = MutableStateFlow<List<File>>(emptyList())
     private var paused = true
+    private val recoveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var recoveryPresented = false
+    private val fullApkPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) recoveryScope.launch {
+            Toast.makeText(this@SettingsActivity, "Checking the selected full APK", Toast.LENGTH_LONG).show()
+            val restored = withContext(Dispatchers.IO) {
+                runCatching { FullApkModelImport.restore(applicationContext, uri) }.getOrDefault(false)
+            }
+            Toast.makeText(this@SettingsActivity, if (restored) "Voice model restored" else
+                "Could not restore. Check the APK, available space and version.", Toast.LENGTH_LONG).show()
+            checkModelRecovery(force = true, openDetails = true)
+        }
+    }
+
+    internal fun selectFullApk() {
+        fullApkPicker.launch(arrayOf("application/vnd.android.package-archive"))
+    }
     internal val necessaryPermissions by lazy { NecessaryPermissionsCoordinator(this) }
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        recoveryPresented = savedInstanceState?.getBoolean("recoveryPresented") ?: false
         // Register the activity-result launcher after Context attachment and before STARTED.
         necessaryPermissions
         upgradeToolbarPrefs(prefs)
@@ -189,6 +217,32 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         super.onResume()
         paused = false
         necessaryPermissions.onResume()
+        checkModelRecovery()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("recoveryPresented", recoveryPresented)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        recoveryScope.cancel()
+        super.onDestroy()
+    }
+
+    internal fun checkModelRecovery(force: Boolean = false, openDetails: Boolean = false) {
+        recoveryScope.launch {
+            val health = BoardModelRecovery.check(applicationContext, force)
+            if (paused || isFinishing || isDestroyed) return@launch
+            val needsAttention = health.state == BoardModelRecovery.State.MISSING ||
+                health.state == BoardModelRecovery.State.FAILED
+            if (openDetails || (needsAttention && !recoveryPresented)) {
+                recoveryPresented = true
+                ModelRecoveryDialog.show(this@SettingsActivity, recoveryScope, health) {
+                    checkModelRecovery(force = true, openDetails = true)
+                }
+            }
+        }
     }
 
     fun setForceTheme(theme: String?, night: Boolean?) {

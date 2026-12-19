@@ -26,6 +26,9 @@ on:
         default: false
 permissions:
   contents: read
+env:
+  RELEASE_TRACK: full
+  ASSET_PREFIX: brrBoard
 # Preserve explicit model requests and production order; jobs inside a run
 # execute in parallel. GitHub supports up to 100 pending runs in this queue.
 concurrency:
@@ -44,6 +47,7 @@ jobs:
       bundle_fluid_pro: ${{ steps.scope.outputs.bundle_fluid_pro }}
       model_mode: ${{ steps.scope.outputs.model_mode }}
       bootstrap_fluid_pro: ${{ steps.scope.outputs.bootstrap_fluid_pro }}
+      lightweight_enabled: ${{ steps.scope.outputs.lightweight_enabled }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,7 +92,9 @@ jobs:
             echo "::error::Update cumulative release notes against the last published source."
             exit 1
           fi
-          bundle_fluid_pro=false
+          # The established automatic channel must also serve fresh and skipped
+          # installations. A size-only update cannot establish local readiness.
+          bundle_fluid_pro=true
           bootstrap_fluid_pro=false
           # The owner-authorized migration is consumed only by the immutable bootstrap release.
           # A rerun of its own tag must still verify the identical bundled artifact mode.
@@ -98,6 +104,7 @@ jobs:
           elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$REQUEST_FLUID_PRO" == true ]]; then
             bundle_fluid_pro=true
           fi
+          # Current full distribution is independent of the historical bootstrap.
           # Yashthetic 69 was consumed by v1.0.378; never reactivate.
           model_mode=unbundled
           if [[ "$bundle_fluid_pro" == true ]]; then model_mode=fluid_pro; fi
@@ -105,6 +112,11 @@ jobs:
           echo "product_changed=$product_changed" >> "$GITHUB_OUTPUT"
           echo "bundle_fluid_pro=$bundle_fluid_pro" >> "$GITHUB_OUTPUT"
           echo "model_mode=$model_mode" >> "$GITHUB_OUTPUT"
+          if [[ -f tools/enable-lightweight-track ]]; then
+            echo "lightweight_enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "lightweight_enabled=false" >> "$GITHUB_OUTPUT"
+          fi
 
   verify:
     needs: preflight
@@ -136,6 +148,8 @@ jobs:
           python3 -m unittest discover -s tools/tests -p 'test_preflight_release_selection.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_futo_model_manifest.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_wait_for_gesture_ui.py' -v
+          python3 -m unittest discover -s tools/tests -p 'test_board_recovery_record.py' -v
+          python3 -m unittest discover -s tools/tests -p 'test_lightweight_release_contract.py' -v
       - name: Verify per-app correction evidence privacy reset
         if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_app_profile_privacy_contract.py' -v
@@ -403,16 +417,19 @@ jobs:
         run: bash tools/fetch-board-brrclean.sh
       - name: Fetch and verify adaptive voice models
         run: bash tools/fetch-board-voice-endpoints.sh
-      - name: Stage pinned Fluid Pro only for bootstrap or explicit re-bundling
-        if: needs.preflight.outputs.bundle_fluid_pro == 'true'
+      - name: Stage pinned Fluid Pro for the full production channel
+        if: env.BUNDLE_MODE == 'fluid_pro'
         run: bash tools/prepare-fluid-pro-voice-pack.sh
       - name: Execute Fluid Pro with pinned Sherpa-ONNX CPU runtime
-        if: needs.preflight.outputs.bundle_fluid_pro == 'true'
+        if: env.BUNDLE_MODE == 'fluid_pro'
         run: |
           python3 -m venv "$RUNNER_TEMP/fluid-pro-smoke"
           "$RUNNER_TEMP/fluid-pro-smoke/bin/pip" install --disable-pip-version-check sherpa-onnx==2.0.2 'numpy<3'
           command -v espeak-ng >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng)
           "$RUNNER_TEMP/fluid-pro-smoke/bin/python" tools/voice/smoke_fluid_pro.py app/src/main/assets/voice-model/fluid-speech-pro-int8
+      - name: Generate public full recovery record
+        run: |
+          python3 tools/generate_board_recovery_record.py --build "$GITHUB_RUN_NUMBER" --revision "$GITHUB_SHA" --output app/src/main/assets/board-recovery.json
       - name: Assemble offline Version History from signed GitHub releases
         shell: bash
         env:
@@ -469,6 +486,7 @@ jobs:
           python3 tools/verify_clean_dictionary_assets.py "$apk"
           python3 tools/dictionary/verify_context.py --apk "$apk"
           python3 tools/verify_futo_swipe_packaging.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
           python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
           badging="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -Fx "application-label:'brrBoard'" <<< "$badging"
@@ -492,7 +510,7 @@ jobs:
           cp "${unsigned[0]}" "$bundle/unsigned.apk"
           cp "$RUNNER_TEMP/brrBoard-release-notes.md" "$bundle/release-notes.md"
           python3 tools/ci_release_artifact.py create "$bundle" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$BUNDLE_MODE" "$APK_VARIANT"
-          echo "artifact_name=brr-release-input-$APK_VARIANT-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=brr-release-input-$BUNDLE_MODE-$APK_VARIANT-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -541,7 +559,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="v1.0.$GITHUB_RUN_NUMBER"
-          name="brrBoard_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
+          if [[ "$RELEASE_TRACK" == light ]]; then tag="light-$tag"; fi
+          name="${ASSET_PREFIX}_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           prior="$(jq -c --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | first // empty' "$RUNNER_TEMP/releases.json")"
           last_run="$(jq -r '.[][] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$")))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium ") or startswith("brrBoard v1.0."))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$")) | split(".") | last' "$RUNNER_TEMP/releases.json" | sort -n | tail -n 1)"
@@ -551,18 +570,46 @@ jobs:
             exit 1
           fi
           if [[ -n "$prior" ]]; then
-            jq -e --arg sha "$GITHUB_SHA" --arg marker "<!-- brrboard-distribution-v1 mode=$BUNDLE_MODE -->" --arg version "1.0.$GITHUB_RUN_NUMBER" '.draft == false and .prerelease == false and .target_commitish == $sha and (.body | contains($marker)) and ([.assets[] | select(.name | endswith(".apk")) | select(.name != ("brrBoard_arm64-v8a_"+$version+".apk") and .name != ("brrBoard_universal_"+$version+".apk"))] | length == 0)' <<< "$prior" >/dev/null
+            jq -e --arg sha "$GITHUB_SHA" --arg marker "<!-- brrboard-distribution-v1 mode=$BUNDLE_MODE -->" --arg version "1.0.$GITHUB_RUN_NUMBER" --arg prefix "$ASSET_PREFIX" '.draft == false and .prerelease == false and .target_commitish == $sha and (.body | contains($marker)) and ([.assets[] | select(.name | endswith(".apk")) | select(.name != ($prefix+"_arm64-v8a_"+$version+".apk") and .name != ($prefix+"_universal_"+$version+".apk"))] | length == 0)' <<< "$prior" >/dev/null
             test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
             if jq -e --arg name "$name" 'any(.assets[]?; .name == $name and (.digest // "" | test("^sha256:[a-f0-9]{64}$")))' <<< "$prior" >/dev/null; then
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             jq -e --arg name "$name" 'all(.assets[]?; .name != $name)' <<< "$prior" >/dev/null
-          elif (( last_run >= GITHUB_RUN_NUMBER )) || git show-ref --verify --quiet "refs/tags/$tag"; then
+          elif { [[ "$RELEASE_TRACK" == full ]] && (( last_run >= GITHUB_RUN_NUMBER )); } || git show-ref --verify --quiet "refs/tags/$tag"; then
             echo "::error::Refusing to overwrite an existing tag"
             exit 1
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Independently verify the paired full recovery APK
+        if: steps.guard.outputs.publish == 'true' && env.RELEASE_TRACK == 'light'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_CERT: ${{ vars.OBTAINIUM_CERT_SHA256 || secrets.OBTAINIUM_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v1.0.$GITHUB_RUN_NUMBER"
+          name="brrBoard_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/full-pair.json"
+          jq -e --arg sha "$GITHUB_SHA" --arg name "$name" '
+            .draft == false and .prerelease == false and .target_commitish == $sha and
+            (.body | contains("<!-- brrboard-distribution-v1 mode=fluid_pro -->")) and
+            ([.assets[] | select(.name == $name and (.digest // "" | test("^sha256:[a-f0-9]{64}$")))] | length == 1)
+          ' "$RUNNER_TEMP/full-pair.json" >/dev/null
+          test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$GITHUB_SHA"
+          expected="$(jq -er --arg name "$name" '.assets[] | select(.name == $name) | .digest' "$RUNNER_TEMP/full-pair.json")"
+          mkdir "$RUNNER_TEMP/full-pair"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir "$RUNNER_TEMP/full-pair"
+          apk="$RUNNER_TEMP/full-pair/$name"
+          test "sha256:$(sha256sum "$apk" | cut -d' ' -f1)" = "$expected"
+          sdk_tools="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)")"
+          cert="$("$sdk_tools/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)"
+          [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ && "$cert" == "$EXPECTED_CERT" ]]
+          bash tools/verify-voice-model-packaging.sh "$apk" fluid_pro
+          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
       - uses: actions/download-artifact@v4
         if: steps.guard.outputs.publish == 'true'
         with:
@@ -612,7 +659,7 @@ jobs:
           test -s "${unsigned[0]}"
           unzip -p "${unsigned[0]}" assets/version_history.json | python3 -c 'import json,os,sys; assert json.load(sys.stdin)["releases"][0]["version"] == "1.0." + os.environ["GITHUB_RUN_NUMBER"]'
           "$sdk_tools/zipalign" -P 16 -f 4 "${unsigned[0]}" "$work/aligned.apk"
-          apk="$RUNNER_TEMP/brrBoard_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
+          apk="$RUNNER_TEMP/${ASSET_PREFIX}_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
           "$sdk_tools/apksigner" sign --ks "$work/signing.p12" --ks-key-alias brrrboard \
             --ks-pass env:KEYSTORE_PASSWORD --out "$apk" "$work/aligned.apk"
           "$sdk_tools/zipalign" -c -P 16 4 "$apk"
@@ -639,6 +686,7 @@ jobs:
           python3 tools/verify_clean_dictionary_assets.py "$apk"
           python3 tools/dictionary/verify_context.py --apk "$apk"
           python3 tools/verify_futo_swipe_packaging.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
           python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
           badging="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -Fx "application-label:'brrBoard'" <<< "$badging"
@@ -660,7 +708,7 @@ jobs:
           set -euo pipefail
           version="1.0.$GITHUB_RUN_NUMBER"
           model_note='No ASR model weights in this update; retains the previously installed verified private Fluid Pro model.'
-          release_title="brrBoard v$version"
+          release_title="brrBoard Obtainium v$version"
           if [[ "$BUNDLE_MODE" == fluid_pro ]]; then
             model_note='Includes SHA-256-verified Fluid Speech Pro by FluidVoice, optimized INT8 compute, for offline dictation. No legacy Parakeet ASR weights.'
           fi
@@ -669,6 +717,10 @@ jobs:
             release_title='BRR board fluid pro engine'
           fi
           tag="v$version"
+          if [[ "$RELEASE_TRACK" == light ]]; then
+            tag="light-$tag"
+            release_title="brrBoard Lightweight v$version"
+          fi
           name="$(basename "$APK")"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # Publication jobs share a mutex; only previously absent names are uploaded.
@@ -679,8 +731,10 @@ jobs:
             if [[ "$BOOTSTRAP_FLUID_PRO" == true ]]; then
               printf '\n%s\n' '<!-- brrboard-fluid-pro-bootstrap-v1 -->' >> "$notes"
             fi
+            latest=--latest
+            if [[ "$RELEASE_TRACK" == light ]]; then latest=--latest=false; fi
             gh release create "$tag" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "$release_title" --latest --notes-file "$notes"
+              --title "$release_title" "$latest" --notes-file "$notes"
           fi
       - name: Verify published APK from GitHub
         shell: bash
@@ -690,8 +744,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="v1.0.$GITHUB_RUN_NUMBER"
+          if [[ "$RELEASE_TRACK" == light ]]; then tag="light-$tag"; fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/published.json"
-          name="brrBoard_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
+          name="${ASSET_PREFIX}_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"
           jq -e --arg sha "$GITHUB_SHA" --arg name "$name" '.draft == false and .prerelease == false and .target_commitish == $sha and ([.assets[] | select(.name == $name)] | length == 1)' "$RUNNER_TEMP/published.json" >/dev/null
           expected="$(jq -er --arg name "$name" '.assets[] | select(.name == $name) | .digest' "$RUNNER_TEMP/published.json")"
           [[ "$expected" =~ ^sha256:[a-f0-9]{64}$ ]]
@@ -724,6 +779,7 @@ jobs:
           python3 tools/verify_clean_dictionary_assets.py "$apk"
           python3 tools/dictionary/verify_context.py --apk "$apk"
           python3 tools/verify_futo_swipe_packaging.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
           python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
           badging="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -Fx "application-label:'brrBoard'" <<< "$badging"
@@ -780,4 +836,74 @@ jobs:
       APK_VARIANT: universal
       BUILD_ARTIFACT: ${{ needs.build_universal.outputs.artifact_name }}
       BUILD_ATTEMPT: ${{ needs.build_universal.outputs.attempt }}
+    steps: *variant_publish_steps
+
+  build_light_arm64:
+    needs: preflight
+    if: needs.preflight.outputs.product_changed == 'true' && needs.preflight.outputs.lightweight_enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      artifact_name: ${{ steps.bundle.outputs.artifact_name }}
+      attempt: ${{ steps.bundle.outputs.attempt }}
+    env:
+      BUNDLE_MODE: unbundled
+      SPECIAL_EDITION: "false"
+      APK_VARIANT: arm64-v8a
+    steps: *variant_build_steps
+
+  build_light_universal:
+    needs: preflight
+    if: needs.preflight.outputs.product_changed == 'true' && needs.preflight.outputs.lightweight_enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      artifact_name: ${{ steps.bundle.outputs.artifact_name }}
+      attempt: ${{ steps.bundle.outputs.attempt }}
+    env:
+      BUNDLE_MODE: unbundled
+      SPECIAL_EDITION: "false"
+      APK_VARIANT: universal
+    steps: *variant_build_steps
+
+  publish_light_arm64:
+    needs: [preflight, verify, emulator, shared_verdict, publish, publish_universal, build_light_arm64]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.lightweight_enabled == 'true' && needs.publish.result == 'success' && needs.publish_universal.result == 'success' && needs.shared_verdict.result == 'success' && needs.build_light_arm64.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: brrboard-publish-${{ github.run_id }}
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      RELEASE_TRACK: light
+      ASSET_PREFIX: brrBoard_light
+      BUNDLE_MODE: unbundled
+      BOOTSTRAP_FLUID_PRO: "false"
+      APK_VARIANT: arm64-v8a
+      BUILD_ARTIFACT: ${{ needs.build_light_arm64.outputs.artifact_name }}
+      BUILD_ATTEMPT: ${{ needs.build_light_arm64.outputs.attempt }}
+    steps: *variant_publish_steps
+
+  publish_light_universal:
+    needs: [preflight, verify, emulator, shared_verdict, publish, publish_universal, build_light_universal]
+    if: github.ref == 'refs/heads/main' && needs.preflight.outputs.lightweight_enabled == 'true' && needs.publish.result == 'success' && needs.publish_universal.result == 'success' && needs.shared_verdict.result == 'success' && needs.build_light_universal.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: brrboard-publish-${{ github.run_id }}
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      RELEASE_TRACK: light
+      ASSET_PREFIX: brrBoard_light
+      BUNDLE_MODE: unbundled
+      BOOTSTRAP_FLUID_PRO: "false"
+      APK_VARIANT: universal
+      BUILD_ARTIFACT: ${{ needs.build_light_universal.outputs.artifact_name }}
+      BUILD_ATTEMPT: ${{ needs.build_light_universal.outputs.attempt }}
     steps: *variant_publish_steps

@@ -7,7 +7,7 @@
 
 **100% on-device typing. Zero internet permission.** brrBoard predicts your next word, learns from corrections, and can transcribe English speech on your phone. No account, ads, or keyboard telemetry. You can check the permission yourself in the [Android manifest](app/src/main/AndroidManifest.xml).
 
-[**Download the signed Android APK ↓**](https://github.com/Batmancpu/brrrBoard/releases/latest/download/brrBoard.apk) · [Update with Obtainium](docs/OBTAINIUM.md) · [Privacy policy](PRIVACY_POLICY.md)
+[**Get the signed Full APK ↓**](https://github.com/Batmancpu/brrrBoard/releases/latest) · [Update with Obtainium](docs/OBTAINIUM.md) · [Privacy policy](PRIVACY_POLICY.md)
 
 ## English, Hinglish, and the way you type
 
@@ -46,14 +46,23 @@ Tap the mic to start and tap again to finish, or hold it while speaking. brrBoar
 
 **brrClean** handles background noise locally. **Silero VAD** detects speech, and **Smart Turn** helps the keyboard decide whether a pause ends a phrase. If an app loses your dictation, a recovery card can offer it again for up to one minute in eligible fields with clipboard history enabled. That copy lives in memory.
 
-Voice requires an installed model. Standard APK updates reuse the verified model already on your phone.
+The **Full installation** includes the offline speech model and is safe for a
+fresh install or a skipped update. Select the ARM64 asset on most recent
+Android phones, or the universal asset for other supported architectures.
+The model adds about 728 MB to the APK. Allow additional free space for
+private model preparation. Open Settings and wait for model health to report
+ready before switching to the lightweight track.
 
-<details>
-<summary>Get the offline speech model</summary>
+The separately named **Lightweight update** excludes the large speech weights
+and reuses the verified private copy. It is intended for devices already
+prepared with Full. The normal Obtainium channel remains Full. If a lightweight
+install lacks models, Settings offers the matching Full link and an offline
+**Restore from full APK** document picker. The picker verifies the package
+signer and pinned model bytes without installing or executing the selected APK.
+Keep brrBoard installed to preserve your data. brrBoard never downloads models
+or requests internet permission.
 
-On a fresh installation, find **BRR board fluid pro engine** in [signed releases](https://github.com/Batmancpu/brrrBoard/releases). Install its APK, open brrBoard and let **Voice** finish preparing the model, then install the latest signed APK over it. If you already use a newer version without the model, a newer explicitly model-inclusive release is required; do not uninstall or clear data to force a downgrade. The keyboard never downloads speech weights. The Obtainium title filter must also allow the special bootstrap title (see [Obtainium setup](docs/OBTAINIUM.md)).
-
-</details>
+[View Full and lightweight releases](https://github.com/Batmancpu/brrrBoard/releases)
 
 ## A clipboard that remembers where you need something
 

@@ -20,8 +20,13 @@ internal object VoiceModelChoice {
     }
 
     fun noteInitializationFailure(pack: VoiceModelPack) {
-        if (pack.id == FluidProVoiceModelManifest.ID) fluidFailedThisProcess = true
+        if (pack.id == FluidProVoiceModelManifest.ID) {
+            fluidFailedThisProcess = true
+            BoardModelRecovery.voiceRuntimeFailure()
+        }
     }
+
+    fun retryFluid() { fluidFailedThisProcess = false }
 
     fun select(context: Context, pack: VoiceModelPack): Boolean {
         if (pack.id != FluidProVoiceModelManifest.ID || !VoiceModelInstaller.isInstalled(context, pack)) return false

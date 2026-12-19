@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,6 +94,21 @@ fun AboutScreen(
         footer = {
             if (section == "diagnostics") {
                 val context = LocalContext.current
+                val modelHealth by helium314.keyboard.latin.voice.BoardModelRecovery.health.collectAsState()
+                Preference(name = "Offline model health",
+                    description = when (modelHealth.state) {
+                        helium314.keyboard.latin.voice.BoardModelRecovery.State.CHECKING -> "Checking offline models"
+                        helium314.keyboard.latin.voice.BoardModelRecovery.State.PREPARING -> "Preparing models · ${modelHealth.percent}%"
+                        helium314.keyboard.latin.voice.BoardModelRecovery.State.READY -> "Offline models ready"
+                        else -> "Check voice and swipe models or restore from a full APK"
+                    },
+                    onClick = {
+                        var current: android.content.Context = context
+                        while (current is android.content.ContextWrapper && current !is helium314.keyboard.settings.SettingsActivity)
+                            current = current.baseContext
+                        (current as? helium314.keyboard.settings.SettingsActivity)
+                            ?.checkModelRecovery(openDetails = true)
+                    })
                 val scope = rememberCoroutineScope()
                 Preference(name = "Copy 24-hour performance report",
                     description = "Local CPU, key dispatch, model loads, reuse and memory-release decisions; no app names or text",

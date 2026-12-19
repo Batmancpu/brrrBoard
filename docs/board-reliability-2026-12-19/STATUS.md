@@ -105,3 +105,5 @@ device acceptance requires actual device evidence.
   by name, source, run, attempt and conclusion before signing. Its synthetic
   tests cover missing, duplicate, skipped, failed and stale jobs. The next
   run verifies the live API response and release gates.
+- Chapter 10 exact-source run 50454112132, SHA da36d15c169520def3c80f396db1f662b696599f, attempt 1 passed preflight, both builds, both unit variants, both emulator lanes and the shared verdict. Publication was held. Median timing improvement remains approximately 9% across two measured split runs; the 20% goal is unproven.
+- Resumed the preserved recovery candidate. Added same-version public Full routes, bounded signed-APK data import, model health and Settings repair, independently named optional lightweight assets and paired Full verification. Local Python tests pass. Android compilation and actual recovery remain unverified until exact-source CI completes. Publication remains held.

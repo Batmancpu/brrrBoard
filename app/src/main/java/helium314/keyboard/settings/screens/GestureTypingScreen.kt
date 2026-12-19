@@ -2,8 +2,6 @@
 package helium314.keyboard.settings.screens
 
 import android.content.Context
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.widget.Toast
 import helium314.keyboard.settings.preferences.GestureImportException
@@ -58,6 +56,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.brain.SwipeCorrectionLearner
 import helium314.keyboard.latin.utils.ChecksumCalculator
 import helium314.keyboard.latin.utils.JniUtils
+import helium314.keyboard.latin.utils.SafeDiagnosticCopy
 import helium314.keyboard.latin.utils.SwipeDiagnostics
 import helium314.keyboard.latin.utils.SwipeTestSession
 import helium314.keyboard.latin.utils.Log
@@ -238,13 +237,11 @@ fun GestureLibrarySetupGuide(showDiagnostics: Boolean = true, compact: Boolean =
                 )
                 Button(
                     onClick = {
-                        val report = SwipeDiagnostics.report(context)
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        if (clipboard != null) {
-                            clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard swipe diagnostics", report))
-                            Toast.makeText(context, "Swipe diagnostics copied", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
+                        importScope.launch {
+                            val report = withContext(Dispatchers.IO) { SwipeDiagnostics.exportReport(context.applicationContext) }
+                            val activity = context.getActivity()
+                            if (activity == null || !SafeDiagnosticCopy.copy(activity, importScope, report))
+                                Toast.makeText(context, "Could not access clipboard", Toast.LENGTH_LONG).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

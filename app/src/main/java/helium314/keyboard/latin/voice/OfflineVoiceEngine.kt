@@ -221,6 +221,7 @@ internal class OfflineVoiceEngine(
             throw failure
         }
         return created.also {
+            if (modelPack.id == FluidProVoiceModelManifest.ID) BoardModelRecovery.voiceRuntimeSuccess()
             recognizer = it
             lastUsedAt = SystemClock.elapsedRealtime()
             PerformanceDay.voiceLoad(lastUsedAt - loadStarted)
