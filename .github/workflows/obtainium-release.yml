@@ -61,9 +61,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/preflight-releases.json"
           bootstrap_tag="$(python3 tools/fluid_pro_release_policy.py "$RUNNER_TEMP/preflight-releases.json")"
-          last_signed_tag="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$"))) and (.digest // "" | startswith("sha256:"))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium ") or startswith("brrBoard v1.0."))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))' \
-            | grep -Fvx "v1.0.$GITHUB_RUN_NUMBER" | sort -V | tail -n 1)"
+          last_signed_tag="$(jq -r '
+.[][] | select(.draft == false and .prerelease == false and any(.assets[]?; (.name == "brrBoard.apk" or (.name | test("^brrBoard_(arm64-v8a|universal)_1[.]0[.][0-9]+[.]apk$"))) and (.digest // "" | startswith("sha256:"))) and ((.name // "" | (startswith("brrBoard Obtainium ") or startswith("brrrBoard Obtainium ") or startswith("brrBoard v1.0."))) or (.body // "" | contains("<!-- brrboard-compatibility-edition-20261128 -->")) or ((.name // "") == "BRR board fluid pro engine" and (.body // "" | contains("<!-- brrboard-fluid-pro-bootstrap-v1 -->"))))) | .tag_name | select(test("^v1\\.0\\.[0-9]+$"))
+          ' "$RUNNER_TEMP/preflight-releases.json" | grep -Fvx "v1.0.$GITHUB_RUN_NUMBER" | sort -V | tail -n 1)"
           test -n "$last_signed_tag"
           release_base="$(git rev-parse --verify "refs/tags/$last_signed_tag^{commit}")"
           git merge-base --is-ancestor "$release_base" "$GITHUB_SHA"
@@ -131,6 +131,7 @@ jobs:
       - name: Verify workflow security and unit-test gate contract
         run: |
           python3 -m unittest discover -s tools/tests -p 'test_ci_workflow_contract.py' -v
+          python3 -m unittest discover -s tools/tests -p 'test_preflight_release_selection.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_wait_for_gesture_ui.py' -v
       - name: Verify per-app correction evidence privacy reset
         run: python3 -m unittest discover -s tools/tests -p 'test_app_profile_privacy_contract.py' -v

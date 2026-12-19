@@ -1,14 +1,10 @@
 {
   "schema": 1,
-  "summary": "Refine verified recovery and dictation",
+  "summary": "Prepare reliability and distribution verification",
   "changes": [
     {
-      "title": "Undo swipe recovery",
-      "detail": "Offer Undo after the host confirms a delayed swipe alternative replacement."
-    },
-    {
-      "title": "Refresh after dictation",
-      "detail": "Request current suggestions only after complete board dictation has settled in the same eligible editor."
+      "title": "Release verification",
+      "detail": "Reuse paginated release metadata during preflight and test release selection across pages."
     }
   ]
 }

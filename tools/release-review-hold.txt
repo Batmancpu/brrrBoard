@@ -1,0 +1,3 @@
+Owner-authorized reliability and distribution implementation, 2026-12-19.
+Hold publication while the required recovery and compatibility gates are incomplete.
+Remove only as part of the final verified release candidate for this assignment.

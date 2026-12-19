@@ -1,16 +1,33 @@
 # Execution ledger
 
-[Directive](README.md) · Documentation only. Implementation pending separate GO. First task 00.01.
+[Directive](README.md). Owner GO received. Publication held by this assignment using
+`tools/release-review-hold.txt`. Do not publish partial work.
 
-| Area | Initial state | First task |
-|---|---|---|
-| Baseline and workflow measurement | Pending | 00.01, 10.01 |
-| Clipboard | Pending | 01.01 |
-| Predictions, voice, controls | Pending | 04.01 |
-| Performance | Pending | 06.01 |
-| Packaging and dependencies | Pending | 07.01 |
-| Update routing and repair | Pending | 09.01, R01 |
-| Parallel CI validation | Pending | 10.01 |
-| Final verification | Pending | R01–R15 in 11.md |
+## Baseline 00 and 10
 
-Prefix recovery entries with 09R and final gates with 11 to separate their IDs. Record each completed range, exact product SHA, commands, failing or passing evidence, outstanding issues, next task and active workflow ID/attempt. Keep observations, code, CI, published assets and device acceptance separate. Mark a task verified only with evidence. Record last known good fallback, dependency changes and recovery target per distribution mode. Never copy private data into this file.
+- Parent `75ca586b05cbae406fa7c76831a5a2a8635f19c1`, clean main. Latest signed
+  v1.0.532 source `e392b10b4a2a1c6c027793893fc941a3129a83ac`, run
+  50301979272 attempt 1 successful; five most recent runs completed successfully.
+- Downloaded both assets. ARM64 85,496,941 bytes SHA-256
+  `655ed025a6902f7f86025c020729bdefe30c0b11b95d793b1a54898d974780a7`.
+  Universal 106,016,484 bytes SHA-256
+  `9118df1bf1c45278fb15d90e0f66cd48a19bebca31b05b7366dc0269ecbb7e43`.
+  Both verified with Android apksig v2/v3, signer SHA-256
+  `5bb8f27e18c9b04fe2d144da4bfe961b031c8e0b11d55938d545b2fe9bbea268`.
+  aapt2 reports package com.mangoloads.board, versionCode 532, ARM64 and
+  four-ABI universal respectively. No INTERNET permission in badging.
+- Runs 50301979272, 50299017879, 50295725356, 50292321910, 50289289461
+  have emulator job durations 700, 789, 818, 719, 856 seconds. Build ARM64
+  258, 250, 309, 358, 281 seconds. Universal 362, 381, 417, 368, 439.
+  Job duration includes setup; detailed phase and queue comparison remains open.
+- Local Python tools/tests baseline 23/23 passed. Submodules initialized and
+  FUTO LFS checked out. Android SDK not preinstalled.
+- 10.03: preflight reuses paginated release metadata. Synthetic pagination
+  selector test and existing workflow contract passed. No measured speedup yet.
+
+## Remaining
+
+All product, model, recovery, migration, performance and final acceptance
+checkpoints remain open until verified. Next inspect clipboard and report paths.
+Track exact candidate SHA and CI attempts here as work proceeds. Physical
+device acceptance requires actual device evidence.
