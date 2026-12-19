@@ -119,3 +119,30 @@ device acceptance requires actual device evidence.
   Adds earlier gesture/Brain evidence mapping. Python suite 43 passed,
   workflow YAML and graph checks passed locally. The new Android changes
   still require an exact-source CI run. Graph differences require Full.
+- Candidate 72b9624d3c5f2d573a9bc8acfdca9a10cd2e3c7d is running as
+  50463918068, attempt 1. Preflight passed; publication held. Its graph
+  changed, so lightweight builds are intentionally skipped.
+- Next candidate adds an actual signed-debug version 1 → 2 replacement and
+  same-version repair probe on the isolated functional guest, preserving a
+  synthetic encrypted clipboard row and preferences. It also changes clipboard
+  browsing to use metadata-only snapshots and defers resolving existing row
+  fingerprints until needed. Local Python suite passed; Android verification
+  remains pending. No physical installation or timing claim is made.
+- Run 50463918068: both Full builds, both Android unit lanes and functional
+  emulator passed. Paired performance still running at this checkpoint.
+- Additional candidate adds debug-only numeric trace spans around dispatch,
+  editor IPC, suggestion generation and clipboard binding. A separate
+  one-time unsigned size experiment measures baseline, R8, resources and
+  native compression independently, requiring identical model/native bytes.
+  Experimental APKs are never published. Local Python suite 44 passed.
+  The experiment and replacement tests require their own exact-source run.
+
+- Run 50463918068, SHA 72b9624d3c5f2d573a9bc8acfdca9a10cd2e3c7d,
+  attempt 1 passed both Full builds, both unit lanes, functional and paired
+  performance emulators and shared verdict. Publishing was held.
+- The owner-authorized compatible Full transition is now enabled for the
+  next exact-source run. The release gate still requires all mandatory
+  verification and permanent signing. No lightweight asset is authorized
+  until this Full graph is published. The unsigned size experiment cannot
+  enter the release artifact path. The new upgrade and trace changes require
+  this next run's validation.

@@ -10,7 +10,10 @@ bash tools/fetch-board-gtcrn.sh
 bash tools/fetch-board-brrclean.sh
 bash tools/fetch-board-voice-endpoints.sh
 if [[ "$suite" == functional ]]; then
-  ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal
+  ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal -PdebugUpgradeVersion=1
+  mkdir -p "${RUNNER_TEMP:?}/brr-upgrade"
+  cp "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)" "$RUNNER_TEMP/brr-upgrade/previous.apk"
+  ./gradlew --no-daemon --stacktrace :app:assembleDebug -PdistributionAbi=universal -PdebugUpgradeVersion=2
 else
   test "$(git -C gesture-baseline rev-parse HEAD)" = "$baseline"
   # Reuse only outputs of identical pinned fetch scripts on this same runner.

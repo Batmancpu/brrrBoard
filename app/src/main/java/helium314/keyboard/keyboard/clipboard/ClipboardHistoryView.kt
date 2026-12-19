@@ -1154,14 +1154,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val manager = clipboardHistoryManager
         // ID-only snapshot: a clip arriving or being pinned during the animation
         // invalidates consent, rather than silently deleting newly arrived data.
-        val unpinnedIds = (0 until manager.getHistorySize()).mapNotNull { index ->
-            manager.getHistoryEntry(index)?.takeIf { !it.isPinned }?.id
-        }
+        val unpinnedIds = manager.browseHistoryIndex().filterNot { it.isPinned }.map { it.id }
         if (unpinnedIds.isEmpty()) return
         getLatinIme()?.requestClipboardClearConfirmation(keyboard, Runnable {
-            val nowIds = (0 until manager.getHistorySize()).mapNotNull { index ->
-                manager.getHistoryEntry(index)?.takeIf { !it.isPinned }?.id
-            }
+            val nowIds = manager.browseHistoryIndex().filterNot { it.isPinned }.map { it.id }
             if (unpinnedIds == nowIds && !searchMode && clipboardHistoryManager === manager &&
                 !manager.isHistoryReadOnly()) {
                 // Existing implementation preserves pinned clips and clears only

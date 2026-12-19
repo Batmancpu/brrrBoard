@@ -59,6 +59,11 @@ android {
     val distributionAbis = if (distributionAbi == "arm64-v8a") listOf("arm64-v8a")
         else listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     val obtainiumBuild = providers.gradleProperty("obtainiumBuild").map(String::toInt)
+    // Hosted upgrade tests use two strictly increasing debug versions only.
+    val sizeExperiment = providers.gradleProperty("sizeExperiment").orElse("none").get()
+    require(sizeExperiment in setOf("none", "r8", "resources", "native"))
+    val debugUpgradeVersion = providers.gradleProperty("debugUpgradeVersion").map(String::toInt)
+    require(!debugUpgradeVersion.isPresent || debugUpgradeVersion.get() in 1..2)
     val persistentDebugKeystore = rootProject.file(".github/debug.keystore")
 
     if (persistentDebugKeystore.isFile) {
@@ -110,7 +115,8 @@ android {
             // installed for safe local-backup migration; no update-in-place.
             manifestPlaceholders["stickerProviderAuthority"] =
                 "${defaultConfig.applicationId}.stickercontentprovider"
-            isMinifyEnabled = false
+            isMinifyEnabled = sizeExperiment == "r8" || sizeExperiment == "resources"
+            isShrinkResources = sizeExperiment == "resources"
         }
         create("nouserlib") { // same as release, but does not allow the user to provide a library
             isMinifyEnabled = true
@@ -179,6 +185,10 @@ android {
                 variant.proguardFiles.add(project.layout.buildDirectory.file(project.buildFile.parent + "/proguard-rules.pro"))
             }
             variant.outputs.forEach { output ->
+                if (variant.buildType == "debug" && debugUpgradeVersion.isPresent) {
+                    output.versionCode.set(debugUpgradeVersion)
+                    output.versionName.set(debugUpgradeVersion.map { "upgrade-test-$it" })
+                }
                 if (variant.buildType == "obtainium") {
                     output.versionCode.set(obtainiumBuild.orElse(1))
                     output.versionName.set(obtainiumBuild.orElse(1).map { "1.0.$it" })
@@ -205,7 +215,7 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = sizeExperiment == "native"
             pickFirsts.add("**/libsharpyuv.so")
             pickFirsts.add("**/libwebp.so")
             pickFirsts.add("**/libwebpcodec_jni.so")

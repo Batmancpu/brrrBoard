@@ -37,6 +37,10 @@
     {
       "title": "Clipboard and model checks",
       "detail": "Serialize clipboard capture and expose an isolated offline model self-test with content-free timing diagnostics."
+    },
+    {
+      "title": "Clipboard browsing",
+      "detail": "Load clipboard payloads only as needed and preserve encrypted history during app updates."
     }
   ]
 }

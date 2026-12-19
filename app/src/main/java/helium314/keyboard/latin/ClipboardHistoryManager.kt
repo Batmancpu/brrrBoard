@@ -1414,6 +1414,9 @@ class ClipboardHistoryManager(
         recoveryRepository.clear()
     }
 
+    fun browseHistoryIndex(): List<ClipboardDao.BrowseEntry> =
+        if (canBrowseHistory()) clipboardDao?.browseIndex().orEmpty() else emptyList()
+
     fun searchHistoryIds(query: String): List<Long> = if(canBrowseHistory()) clipboardDao?.searchIds(query).orEmpty() else emptyList()
     fun hasUnpinnedHistory() = canEditHistory() && clipboardDao?.hasUnpinned()==true
 

@@ -48,6 +48,7 @@ jobs:
       model_mode: ${{ steps.scope.outputs.model_mode }}
       bootstrap_fluid_pro: ${{ steps.scope.outputs.bootstrap_fluid_pro }}
       lightweight_enabled: ${{ steps.scope.outputs.lightweight_enabled }}
+      size_experiment: ${{ steps.scope.outputs.size_experiment }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,6 +113,11 @@ jobs:
           echo "product_changed=$product_changed" >> "$GITHUB_OUTPUT"
           echo "bundle_fluid_pro=$bundle_fluid_pro" >> "$GITHUB_OUTPUT"
           echo "model_mode=$model_mode" >> "$GITHUB_OUTPUT"
+          if [[ -f tools/size-experiment-request ]]; then
+            echo "size_experiment=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "size_experiment=false" >> "$GITHUB_OUTPUT"
+          fi
           python3 tools/offline_model_graph.py --base "$release_base" > "$RUNNER_TEMP/model-graph-review.json"
           cat "$RUNNER_TEMP/model-graph-review.json"
           if [[ -f tools/enable-lightweight-track ]] &&
@@ -927,3 +933,41 @@ jobs:
       BUILD_ARTIFACT: ${{ needs.build_light_universal.outputs.artifact_name }}
       BUILD_ATTEMPT: ${{ needs.build_light_universal.outputs.attempt }}
     steps: *variant_publish_steps
+
+  size_experiment:
+    needs: preflight
+    if: needs.preflight.outputs.product_changed == 'true' && needs.preflight.outputs.size_experiment == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: recursive
+          lfs: true
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/brr-pinned-downloads
+          key: brr-public-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-board-sherpa-onnx.sh', 'tools/fetch-board-voice-endpoints.sh', 'tools/fetch_pinned_archive.py') }}
+      - name: Stage verified runtime inputs
+        run: |
+          bash tools/fetch-board-sherpa-onnx.sh
+          bash tools/fetch-board-gtcrn.sh
+          bash tools/fetch-board-brrclean.sh
+          bash tools/fetch-board-voice-endpoints.sh
+      - name: Measure isolated unsigned variants
+        run: |
+          chmod +x gradlew
+          bash tools/run-size-experiment.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brrBoard-size-experiment-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/brr-size-experiment/size.json
+          if-no-files-found: error
+          retention-days: 7

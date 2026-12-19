@@ -320,6 +320,16 @@ public class KeyboardView extends View {
 
     @Override
     protected void onMeasure(final int widthMeasureSpec, final int heightMeasureSpec) {
+        final boolean trace = helium314.keyboard.latin.brain.BoardPerfTrace.begin(
+                helium314.keyboard.latin.brain.BoardPerfTrace.LAYOUT);
+        try {
+            measureKeyboard(widthMeasureSpec, heightMeasureSpec);
+        } finally {
+            helium314.keyboard.latin.brain.BoardPerfTrace.end(trace);
+        }
+    }
+
+    private void measureKeyboard(final int widthMeasureSpec, final int heightMeasureSpec) {
         final Keyboard keyboard = getKeyboard();
         if (keyboard == null) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);

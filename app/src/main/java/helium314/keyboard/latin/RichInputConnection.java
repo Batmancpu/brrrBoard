@@ -598,10 +598,14 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         }
         final long startTime = SystemClock.uptimeMillis();
         CharSequence result = null;
+        final boolean traceIpc = helium314.keyboard.latin.brain.BoardPerfTrace.begin(
+                helium314.keyboard.latin.brain.BoardPerfTrace.EDITOR_IPC);
         try {
             result = mIC.getTextBeforeCursor(n, flags);
         } catch (Exception e) {
             Log.w(TAG, "Exception in getTextBeforeCursor", e);
+        } finally {
+            helium314.keyboard.latin.brain.BoardPerfTrace.end(traceIpc);
         }
         detectLaggyConnection(operation, timeout, startTime);
 

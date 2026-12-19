@@ -63,14 +63,25 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
     private var payloadWritesBlocked = false
 
     // No history-wide plaintext list. HMAC is process-local, never stored on disk.
-    private class IndexEntry(val id: Long,var timeStamp: Long,var isPinned: Boolean,
-                             val image: Boolean,val digest: ByteArray): Comparable<IndexEntry> {
+    // Existing rows are indexed without decrypting their payloads. Resolve the
+    // process-local fingerprint and kind only when an operation needs them.
+    private inner class IndexEntry(val id: Long,var timeStamp: Long,var isPinned: Boolean,
+                                  private var kind: Boolean? = null,
+                                  private var fingerprintBytes: ByteArray? = null): Comparable<IndexEntry> {
+        private fun resolve() {
+            if (kind != null && fingerprintBytes != null) return
+            val text = readPayload(id)
+            kind = ClipboardImageHistoryClip.hasImageHistoryPrefix(text)
+            fingerprintBytes = fingerprint(text)
+        }
+        val image: Boolean get() { resolve(); return requireNotNull(kind) }
+        val digest: ByteArray get() { resolve(); return requireNotNull(fingerprintBytes) }
         override fun compareTo(other: IndexEntry): Int {
             val pin=other.isPinned.compareTo(isPinned)
             if(pin==0) return other.timeStamp.compareTo(timeStamp)
             return if(Settings.getValues()?.mClipboardHistoryPinnedFirst==false) -pin else pin
         }
-        fun copyEntry()=IndexEntry(id,timeStamp,isPinned,image,digest)
+        fun copyEntry()=IndexEntry(id,timeStamp,isPinned,kind,fingerprintBytes)
     }
     private val digestKey=SecretKeySpec(ByteArray(32).also { SecureRandom().nextBytes(it) },"HmacSHA256")
     private fun fingerprint(text: String): ByteArray {
@@ -114,7 +125,7 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
             null,null,null,null,null).use {
             while(it.moveToNext()) {
                 val id=it.getLong(0)
-                add(index(id,it.getLong(1),it.getInt(2)!=0,readPayload(id)))
+                add(IndexEntry(id,it.getLong(1),it.getInt(2)!=0))
             }
         }
         sort()
@@ -403,6 +414,12 @@ class ClipboardDao private constructor(private val db: Database, context: Contex
 
     @Synchronized internal fun readSnippetSource(id: Long, token: Any): ClipboardHistoryEntry? =
         cache.firstOrNull { it === token && it.id == id && it.isPinned && !it.image }?.let { materialize(it) }
+
+    data class BrowseEntry(val id: Long, val isPinned: Boolean)
+
+    /** Stable metadata snapshot for the first clipboard frame. */
+    @Synchronized fun browseIndex(): List<BrowseEntry> =
+        cache.map { BrowseEntry(it.id, it.isPinned) }
 
     @Synchronized fun count() = cache.size
 

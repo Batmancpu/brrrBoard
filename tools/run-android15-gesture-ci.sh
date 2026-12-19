@@ -39,6 +39,9 @@ if [[ "$suite" == functional ]]; then
     brain=0
     bash tools/run-gesture-emulator.sh || gestures=$?
     bash tools/run-brain-emulator.sh || brain=$?
+    upgrade=0
+    bash tools/run-upgrade-emulator.sh || upgrade=$?
+    test "$upgrade" = 0
     printf 'gesture status=%s; brain status=%s\n' "$gestures" "$brain"
     test "$brain" = 0
     test "$gestures" = 0

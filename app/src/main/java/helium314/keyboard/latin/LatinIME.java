@@ -3293,9 +3293,16 @@ public class LatinIME extends InputMethodService implements
         final long transactionStarted = measureKeyLatency
                 ? helium314.keyboard.latin.brain.BrainPerformanceMetrics.begin() : 0L;
         final boolean settleEmojiSequence = beforeEmojiSequenceText(event.getCodePoint(), event.getKeyCode(), event.isFunctionalKeyEvent());
-        final InputTransaction completeInputTransaction = mInputLogic.onCodeInput(mSettings.getCurrent(), event,
-                mKeyboardSwitcher.getKeyboardShiftMode(),
-                mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
+        final boolean traceDispatch = helium314.keyboard.latin.brain.BoardPerfTrace.begin(
+                helium314.keyboard.latin.brain.BoardPerfTrace.KEY_DISPATCH);
+        final InputTransaction completeInputTransaction;
+        try {
+            completeInputTransaction = mInputLogic.onCodeInput(mSettings.getCurrent(), event,
+                    mKeyboardSwitcher.getKeyboardShiftMode(),
+                    mKeyboardSwitcher.getCurrentKeyboardScript(), mHandler);
+        } finally {
+            helium314.keyboard.latin.brain.BoardPerfTrace.end(traceDispatch);
+        }
         if (settleEmojiSequence) afterEmojiSequenceText(event.getCodePoint());
         if (transactionStarted > 0) {
             helium314.keyboard.latin.brain.BrainPerformanceMetrics.end(

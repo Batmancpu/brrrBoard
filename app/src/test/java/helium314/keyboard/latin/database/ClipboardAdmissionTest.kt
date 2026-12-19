@@ -20,6 +20,8 @@ class ClipboardAdmissionTest {
         val text = "Synthetic paragraph 🙂\r\n".repeat(3000)
         assertEquals(ClipboardDao.ReportSave.INSERTED, dao.admitText(100, text, token) { true })
         assertEquals(text, dao.getAt(0)?.text)
+        assertEquals(dao.getAt(0)?.id, dao.browseIndex().single().id)
+        assertFalse(dao.browseIndex().single().isPinned)
         assertEquals(ClipboardDao.ReportSave.UNCHANGED, dao.admitText(100, text, token) { true })
         assertEquals(ClipboardDao.ReportSave.PROMOTED, dao.admitText(200, text, token) { true })
         assertEquals(ClipboardDao.ReportSave.BLOCKED, dao.admitText(300, "private", token) { false })

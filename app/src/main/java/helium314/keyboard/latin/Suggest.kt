@@ -99,6 +99,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             else -> BrainPerformanceMetrics.Stage.TYPING
         }
         val started = if (measurable) BrainPerformanceMetrics.begin() else 0L
+        val trace = helium314.keyboard.latin.brain.BoardPerfTrace.begin(
+            helium314.keyboard.latin.brain.BoardPerfTrace.SUGGESTIONS)
         try {
             val result = if (wordComposer.isBatchMode) {
                 getSuggestedWordsForBatchInput(wordComposer, ngramContext, keyboard,
@@ -112,6 +114,7 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
             if (measurable) BrainPerformanceMetrics.recordSuggestionBatch(result.size())
             return result
         } finally {
+            helium314.keyboard.latin.brain.BoardPerfTrace.end(trace)
             if (measurable) BrainPerformanceMetrics.end(stage, started)
         }
     }

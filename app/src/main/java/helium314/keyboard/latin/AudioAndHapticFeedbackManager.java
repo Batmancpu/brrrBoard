@@ -216,6 +216,16 @@ public final class AudioAndHapticFeedbackManager {
     }
 
     public void performHapticFeedback(final View viewToPerformHapticFeedbackOn, final HapticEvent hapticEvent) {
+        final boolean trace = helium314.keyboard.latin.brain.BoardPerfTrace.begin(
+                helium314.keyboard.latin.brain.BoardPerfTrace.HAPTIC);
+        try {
+            performHapticFeedbackInternal(viewToPerformHapticFeedbackOn, hapticEvent);
+        } finally {
+            helium314.keyboard.latin.brain.BoardPerfTrace.end(trace);
+        }
+    }
+
+    private void performHapticFeedbackInternal(final View viewToPerformHapticFeedbackOn, final HapticEvent hapticEvent) {
         // DND permits only the explicit privacy/destructive confirmations
         // routed through vibratePrivacyPattern. Key presses, repeats and
         // gesture ticks stay silent even when that option is enabled.

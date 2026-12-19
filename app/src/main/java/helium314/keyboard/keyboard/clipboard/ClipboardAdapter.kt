@@ -85,7 +85,7 @@ class ClipboardAdapter(
             pinnedHistoryIds = emptySet()
             showClearAction = false
         } else {
-            val entries = (0 until manager.getHistorySize()).mapNotNull(manager::getHistoryEntry)
+            val entries = manager.browseHistoryIndex()
             historyIds = entries.map { it.id }
             pinnedHistoryIds = entries.asSequence().filter { it.isPinned }.map { it.id }.toSet()
             showClearAction = filterQuery.isEmpty() && manager.hasUnpinnedHistory()
@@ -226,7 +226,11 @@ class ClipboardAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        if (holder is ViewHolder) holder.setContent(getItem(position))
+        val trace = helium314.keyboard.latin.brain.BoardPerfTrace.begin(
+            helium314.keyboard.latin.brain.BoardPerfTrace.CLIPBOARD_BIND)
+        try {
+            if (holder is ViewHolder) holder.setContent(getItem(position))
+        } finally { helium314.keyboard.latin.brain.BoardPerfTrace.end(trace) }
     }
 
     override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
