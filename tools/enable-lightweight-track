@@ -2,3 +2,7 @@ Enable the opt-in lightweight track after verified Full publication.
 Full v1.0.547 is the first compatible graph baseline. Each lightweight release
 still requires exact graph review and independently verified same-version Full
 assets. The normal Obtainium channel remains Full.
+
+Full v1.0.561 verified from source 80e9ba9ba963f7e04671a0fc104ff72eaeda8716. Its staged swipe reader and
+native probe are covered by the functional emulator. The next release may
+publish Light only when the graph is unchanged and both Full assets verify.

@@ -352,3 +352,15 @@ cover every interruption boundary or voice-model preactivation.
   source. The replacement uses a private provider with bounded binder calls
   and an isolated watchdog, avoiding main-loop service callbacks. Native
   verification and publication remain pending.
+
+## Verified staged model checkpoint
+
+[Run 50505280574](https://github.com/Batmancpu/brrrBoard/actions/runs/50505280574)
+passed both unit lanes, both emulator lanes, both Full builds and the shared
+verdict. The synthetic upgrade probe exercised real isolated staged swipe
+inference and rejected an invalid path. Both signed Full assets were
+independently downloaded and verified in [v1.0.561](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.561).
+ARM64 809502251 bytes SHA-256 d78a55236e783c9267e4582f316976a0e418a7fe2a6dd1ebf515395cb7bf34b2.
+Universal 830021794 bytes SHA-256 f92d9d11a90be16384c994ea0d28d8c695c581681470d546c5b274098a3611d5.
+Light was held because the reader graph changed. The next release retains
+the exact graph and requests the separately filtered, paired Full/Light track.

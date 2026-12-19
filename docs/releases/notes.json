@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Verify staged swipe models before activation",
+  "summary": "Validate staged swipe models before activation",
   "changes": [
     {
       "title": "Clipboard recovery",
@@ -69,6 +69,10 @@
     {
       "title": "Staged swipe validation",
       "detail": "Run a synthetic native swipe decode in a private process before activating a verified model generation. Preserve the previous generation if the probe fails."
+    },
+    {
+      "title": "Model validation and updates",
+      "detail": "Check native swipe decoding before activating a staged generation. The optional lightweight track requires prepared models and a matching verified Full release."
     }
   ]
 }
