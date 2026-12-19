@@ -27,6 +27,7 @@ internal object VoiceModelInstaller {
     @Volatile var installPercent = 0
         private set
     private val progressByModel = ConcurrentHashMap<String, Progress>()
+    private val invalidPacks = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     fun modelDir(context: Context): File = modelDir(context, FluidProVoiceModelManifest.pack)
     fun modelDir(context: Context, pack: VoiceModelPack): File {
@@ -37,7 +38,31 @@ internal object VoiceModelInstaller {
     fun isInstalled(context: Context): Boolean = isInstalled(context, FluidProVoiceModelManifest.pack)
 
     fun isInstalled(context: Context, pack: VoiceModelPack): Boolean {
-        return modelDirectories(context, pack).any { isInstalledAt(it, pack) }
+        return pack.id !in invalidPacks && modelDirectories(context, pack).any { isInstalledAt(it, pack) }
+    }
+
+    /** Full verification runs on the provisioning worker, never on a key press. */
+    @Synchronized fun verifyInstalled(context: Context, pack: VoiceModelPack): Boolean {
+        val verified = modelDirectories(context, pack).any { dir ->
+            isInstalledAt(dir, pack) && pack.assets.all { asset ->
+                runCatching {
+                    val file = File(dir, asset.name)
+                    if (file.canonicalFile != file.absoluteFile) return@runCatching false
+                    val hash = MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            hash.update(buffer, 0, n)
+                        }
+                    }
+                    hex(hash.digest()) == asset.sha256
+                }.getOrDefault(false)
+            }
+        }
+        if (verified) invalidPacks.remove(pack.id) else invalidPacks.add(pack.id)
+        return verified
     }
 
     private fun isInstalledAt(dir: File, pack: VoiceModelPack): Boolean {
@@ -228,7 +253,8 @@ internal object VoiceModelInstaller {
             File(stage, ".verified-${pack.id}").writeText("verified v1\n")
             require(clearStagedPack(destination, pack)) { "Unknown or inaccessible model files; preserving them" }
             require(stage.renameTo(destination)) { "Could not activate the offline voice model" }
-            val ready = isInstalled(context, pack)
+            invalidPacks.remove(pack.id)
+            val ready = verifyInstalled(context, pack)
             setProgress(pack, if (ready) InstallState.READY else InstallState.FAILED, if (ready) 100 else 0)
             return ready
         } catch (_: Exception) {

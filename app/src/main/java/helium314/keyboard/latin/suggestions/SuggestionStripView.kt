@@ -297,6 +297,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private data class PinnedSlotBounds(val tag: Any, val left: Float, val right: Float)
     private val pinnedSlotBounds = HashMap<Int, PinnedSlotBounds>()
     private val accessPointTriggerBtn: ImageButton = findViewById(R.id.access_point_trigger_btn)
+    private enum class AccessAction { HIDDEN, FIX, MENU, BACK }
+    private data class AccessBinding(val action: AccessAction, val epoch: Long, val deadline: Long)
+    private var accessBinding = AccessBinding(AccessAction.HIDDEN, -1L, 0L)
+    private val expireDraftFix = Runnable {
+        if (accessBinding.action == AccessAction.FIX) {
+            accessBinding = AccessBinding(AccessAction.HIDDEN, -1L, 0L)
+            accessPointTriggerBtn.visibility = GONE
+        }
+    }
     private val toolbarExpandKey: ImageButton? = null
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
@@ -1693,8 +1702,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onClick(view: View) {
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, this, HapticEvent.KEY_PRESS)
-        if (view.id == R.id.access_point_trigger_btn && view.isVisible) {
-            LatinIME.getInstance()?.requestDraftFix()
+        if (view.id == R.id.access_point_trigger_btn && accessBinding.action == AccessAction.FIX) {
+            val ime = LatinIME.getInstance()
+            if (view.isVisible && ime != null && accessBinding.epoch == ime.editorGeneration() &&
+                android.os.SystemClock.elapsedRealtime() < accessBinding.deadline && ime.canShowDraftFix()) {
+                ime.requestDraftFix()
+            }
             return
         }
         if (view.id == R.id.access_point_trigger_btn) {
@@ -1954,6 +1967,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     private fun updateSuggestionContainersVisibility(showSuggestions: Boolean) {
         accessPointTriggerBtn.visibility = GONE
+        accessBinding = AccessBinding(AccessAction.HIDDEN, -1L, 0L)
+        removeCallbacks(expireDraftFix)
         val compactHeader = shouldCollapseUnusedStrip()
         if (lastCompactHeader != compactHeader) {
             lastCompactHeader = compactHeader
@@ -2014,13 +2029,16 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun updateDraftFixButton(compactHeader: Boolean) {
         val ime = LatinIME.getInstance() ?: return
         if (compactHeader || layoutDirection == View.LAYOUT_DIRECTION_RTL ||
-            !Settings.getValues().mShowDraftFix || !ime.canRequestDraftFix() || shouldShowSuggestionContent() ||
+            !Settings.getValues().mShowDraftFix || !ime.canShowDraftFix() || shouldShowSuggestionContent() ||
             isExternalSuggestionVisible || clipboardAccessory?.hasLiveChrome == true ||
             editorAccessory?.hasLiveChrome == true || toolbarContainer.isVisible ||
             isPinnedToolbarDragActive || isAccessPointMenuShowing()) return
         val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_board_draft_fix)
             ?.mutate() ?: return
         accessPointTriggerBtn.setImageDrawable(drawable)
+        accessBinding = AccessBinding(AccessAction.FIX, ime.editorGeneration(),
+            android.os.SystemClock.elapsedRealtime() + 30_000L)
+        postDelayed(expireDraftFix, 30_000L)
         accessPointTriggerBtn.contentDescription = context.getString(R.string.brr_draft_fix_title)
         applyAlphabetIconTint(accessPointTriggerBtn, Settings.getValues().mColors)
         applySuggestionStripButtonIconSizing(accessPointTriggerBtn)
@@ -2342,6 +2360,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         // Toolbar access remains in the footer long-press shortcuts.
         // Do not displace predictions with an extra top-right icon.
         accessPointTriggerBtn.visibility = GONE
+        accessBinding = AccessBinding(AccessAction.HIDDEN, -1L, 0L)
+        removeCallbacks(expireDraftFix)
         val drawable = androidx.core.content.ContextCompat.getDrawable(
             context, R.drawable.ic_board_toolbar)?.mutate() ?: return
         accessPointTriggerBtn.setImageDrawable(drawable)

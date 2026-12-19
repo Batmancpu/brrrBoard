@@ -466,7 +466,18 @@ public final class InputLogic {
     public boolean canRequestDraftFix() {
         return android.os.Build.VERSION.SDK_INT >= 31
                 && !mWordComposer.isComposingWord() && !mConnection.hasSlowInputConnection()
-                && mLatinIME.isInputViewShown() && mLatinIME.mayUseTransientCorrectionMemory(Settings.getValues());
+                && mLatinIME.isInputViewShown() && mLatinIME.mayUseContextualEditing()
+                && Settings.getValues().mInputAttributes.mBrContext.getField()
+                    == helium314.keyboard.latin.brain.BrContextPolicy.Field.GENERAL;
+    }
+
+    /** The trailing button needs a plausible change in already cached prose. */
+    public boolean canShowDraftFix() {
+        if (!canRequestDraftFix() || mConnection.getExpectedSelectionStart() < 0
+                || mConnection.getExpectedSelectionStart() != mConnection.getExpectedSelectionEnd()) return false;
+        final String suffix = mLatinIME.cachedSmartPasteSuffix();
+        return suffix != null && suffix.length() <= DraftFixPolicy.MAX_CHARS
+                && DraftFixPolicy.INSTANCE.propose(suffix) != null;
     }
     /** Stack-local snapshot for one explicit mutation; never serialize or log. */
     public static final class ContextEditCapture {

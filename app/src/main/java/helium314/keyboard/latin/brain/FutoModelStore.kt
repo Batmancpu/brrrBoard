@@ -67,7 +67,7 @@ internal object FutoModelStore {
     @Synchronized fun prepare(context: Context): File {
         val ce = if (Build.VERSION.SDK_INT >= 24) {
             check(context.getSystemService(UserManager::class.java)?.isUserUnlocked == true) { "Storage locked" }
-            context.createCredentialProtectedStorageContext()
+            context.applicationContext.also { check(!it.isDeviceProtectedStorage) { "Credential storage unavailable" } }
         } else context
         val (generation, entries) = manifest(context)
         val root = File(ce.noBackupFilesDir.canonicalFile, "futo-model-generations").absoluteFile

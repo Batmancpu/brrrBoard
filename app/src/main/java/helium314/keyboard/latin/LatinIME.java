@@ -319,7 +319,11 @@ public class LatinIME extends InputMethodService implements
                 && !mOfflineDictation.isForegroundActive() && !mSuggestionOrigin.isBoardActive()
                 && mInputLogic.canRequestDraftFix();
     }
-    public void requestDraftFix() { mTextTools.requestFix(); }
+    public boolean canShowDraftFix() {
+        return canRequestDraftFix() && mInputLogic.canShowDraftFix() && !mInlineProviderViewActive
+                && !mClipboardHistoryManager.hasActiveSmartPaste() && !suppressWordSuggestions();
+    }
+    public void requestDraftFix() { if (canShowDraftFix()) mTextTools.requestFix(); }
 
     private static final class ContextualRepaste {
         final long epoch,deadline,voiceId;
@@ -2646,7 +2650,7 @@ public class LatinIME extends InputMethodService implements
                     oldSelStart, newSelStart, oldSelEnd, newSelEnd, composingSpanStart, composingSpanEnd);
             if (expected) {
                 mSuggestionOrigin.noteExpectedSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd);
-            } else if (mayUseTransientCorrectionMemory(selectionSettings)
+            } else if (mayObserveExternalSpeech(selectionSettings)
                     && !selectionSettings.isApplicationSpecifiedCompletionsOn()) {
                 // Only a bounded end-caret observation; no host text is retained.
                 final CharSequence after = newSelStart == newSelEnd && newSelEnd >= 0
@@ -3738,6 +3742,19 @@ public class LatinIME extends InputMethodService implements
                 && !mSuggestionOrigin.isBoardActive();
     }
 
+    /** End-caret metadata can be observed without enabling personalized learning. */
+    private boolean mayObserveExternalSpeech(final SettingsValues values) {
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        return values != null && editor != null && getCurrentInputConnection() != null
+                && values.mInputAttributes.mIsGeneralTextInput && !values.mIncognitoModeEnabled
+                && !values.mInputAttributes.mIsPasswordField && !values.mInputAttributes.mVaultPrivateEditor
+                && !values.mInputAttributes.mBrContext.isSensitive()
+                && !ClipboardPrivacyPolicy.isPrivateEditor(editor, false)
+                && !WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editor)
+                && !SecureAppsPolicy.isSecure(KtxKt.prefs(this), editor.packageName)
+                && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
     /** Additional learning/recall must never bypass the protected editor policy. */
     public boolean mayUseTransientCorrectionMemory(final SettingsValues values) {
         final EditorInfo editor = getCurrentInputEditorInfo();
@@ -4145,8 +4162,7 @@ public class LatinIME extends InputMethodService implements
         if (editor == null) return false;
         final BrContextPolicy.Field field = BrContextPolicy.classify(editor).getField();
         if (field != BrContextPolicy.Field.PASSWORD) {
-            return (field == BrContextPolicy.Field.EMAIL || field == BrContextPolicy.Field.USERNAME)
-                    && !privateFieldAccessoriesBlocked(editor);
+            return CredentialShortcutPolicy.eligible(editor) && !privateFieldAccessoriesBlocked(editor);
         }
         // Password fields set automatic incognito for typing. An explicit
         // launcher action has no access to editor text.
@@ -4157,6 +4173,18 @@ public class LatinIME extends InputMethodService implements
                 && !AppProfileStore.get(this, editor.packageName).privateMode(
                         prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE))
                 && !helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+    }
+
+    /** Footer launcher uses the same credential policy as the provider accessory. */
+    public boolean canOfferProtonPass() {
+        return isInputViewShown() && !mOfflineDictation.isForegroundActive()
+                && isCredentialShortcutEditor(getCurrentInputEditorInfo());
+    }
+
+    public boolean openProtonPassFromFooter() {
+        if (!canOfferProtonPass()) return false;
+        final Intent target = PasswordManagerAction.launchIntent(this);
+        return target != null && PasswordManagerAction.open(this, target);
     }
 
     private boolean showPersonalOrProtonAccessory(final EditorInfo editor) {

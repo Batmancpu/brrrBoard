@@ -13,12 +13,13 @@ public final class ChatGptVoiceSuggestionStability {
     private boolean atEnd;
     private boolean hostComposition;
     private long lastLocal = -1L, lastHost = -1L, holdUntil;
+    private int hostBurst;
     private static final java.util.concurrent.atomic.AtomicLong hostEdits = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong deferred = new java.util.concurrent.atomic.AtomicLong();
 
     public void resetEditor() {
         origin = Origin.NONE; boardActive = false; caret = -1; atEnd = false; hostComposition = false;
-        lastLocal = -1L; lastHost = -1L; holdUntil = 0L;
+        lastLocal = -1L; lastHost = -1L; holdUntil = 0L; hostBurst = 0;
     }
     public Origin origin() { return origin; }
     public boolean isBoardActive() { return boardActive; }
@@ -30,7 +31,7 @@ public final class ChatGptVoiceSuggestionStability {
     public void noteLocal(Origin local, long now) {
         if (local != Origin.MANUAL && local != Origin.SWIPE && local != Origin.CLIPBOARD
                 && local != Origin.CURSOR) throw new IllegalArgumentException("local origin");
-        origin = local; lastLocal = now; lastHost = -1L; holdUntil = 0L; hostComposition = false;
+        origin = local; lastLocal = now; lastHost = -1L; holdUntil = 0L; hostComposition = false; hostBurst = 0;
         if (local == Origin.CURSOR) atEnd = false;
     }
     public void noteExpectedSelection(int oldStart, int oldEnd, int newStart, int newEnd) {
@@ -66,12 +67,13 @@ public final class ChatGptVoiceSuggestionStability {
         boolean replacement = origin == Origin.EXTERNAL_DICTATION && now < holdUntil && oldAtEnd && verifiedEnd
                 && hostComposing && newStart == newEnd && newEnd >= 0;
         if (!append && !replacement) {
-            origin = Origin.CURSOR; holdUntil = 0L; lastHost = -1L; hostComposition = false; return origin;
+            origin = Origin.CURSOR; holdUntil = 0L; lastHost = -1L; hostComposition = false; hostBurst = 0; return origin;
         }
         boolean repeated = lastHost >= 0 && now >= lastHost && now-lastHost <= STREAM_GAP_MS;
         // Repeated composing updates are only evidence, not proof of speech.
         // An idle gap always releases inferred ownership, including replacements.
-        origin = repeated && (hostComposing || hostComposition)
+        hostBurst = repeated ? Math.min(8, hostBurst + 1) : 1;
+        origin = repeated && (hostComposing || hostComposition || hostBurst >= 3)
                 ? Origin.EXTERNAL_DICTATION : Origin.HOST_EDIT;
         hostComposition = hostComposing;
         lastHost = now; holdUntil = now + recoveryDelayMillis(); hostEdits.incrementAndGet();
@@ -82,11 +84,14 @@ public final class ChatGptVoiceSuggestionStability {
                 || ((origin == Origin.EXTERNAL_DICTATION || origin == Origin.HOST_EDIT) && now < holdUntil);
     }
     public long recoveryDelayMillis() {
+        // A host without composing spans needs three consecutive end edits.
+        // The bounded quiet period can cover short speech pauses.
+        if (origin == Origin.EXTERNAL_DICTATION && !hostComposition && hostBurst >= 3) return 2400L;
         return origin == Origin.EXTERNAL_DICTATION ? STREAM_GAP_MS : SETTLE_MS;
     }
     public boolean settleHostEdit(long now) {
         if ((origin != Origin.HOST_EDIT && origin != Origin.EXTERNAL_DICTATION) || now < holdUntil) return false;
-        origin = Origin.NONE; hostComposition = false; lastHost = -1L; holdUntil = 0L; return true;
+        origin = Origin.NONE; hostComposition = false; lastHost = -1L; holdUntil = 0L; hostBurst = 0; return true;
     }
     public static void recordDeferredSuggestion() { deferred.incrementAndGet(); }
     public static Snapshot snapshot() { return new Snapshot(hostEdits.get(), deferred.get()); }

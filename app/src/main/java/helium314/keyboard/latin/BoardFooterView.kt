@@ -658,10 +658,7 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             } else false
         }
         passwordManagerButton.setOnClickListener {
-            if (!Settings.getValues().mInputAttributes.mIsPasswordField) return@setOnClickListener
-            cachedPasswordManagerIntent?.let { target ->
-                if (PasswordManagerAction.open(context, target)) feedback(it)
-            }
+            if (LatinIME.getInstance()?.openProtonPassFromFooter() == true) feedback(it)
         }
         // Touch-exploration double-taps activate an accessibility click, not the
         // IME-switch gesture. The dedicated accessibility switch action stays below.
@@ -975,20 +972,23 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
         // Layout 2 is a browser; retain Stop/Cancel while real dictation is active.
         requestedMicVisible = show && (toolbarActive || (showMicrophone &&
             (!compactClipboard || dictationActive || dictationProcessing)))
-        microphone.visibility = if (requestedMicVisible && snippetNavigationOwner == null) VISIBLE else INVISIBLE
-        reconcileMicPulse()
-        // Do not add a password icon on ordinary text, email, incognito, etc.
-        // Password fields naturally hide the mic, so reuse precisely that slot.
-        val passwordField = Settings.getValues().mInputAttributes.mIsPasswordField
-        if (passwordField && !showMicrophone) {
+        val ime = LatinIME.getInstance()
+        val credentialTarget = show && !toolbarActive && !dictationActive && !dictationProcessing &&
+            snippetNavigationOwner == null && ime?.canOfferProtonPass() == true
+        if (credentialTarget) {
             val now = android.os.SystemClock.uptimeMillis()
             if (passwordIntentCheckedAt == 0L || now - passwordIntentCheckedAt > 5_000L) {
                 cachedPasswordManagerIntent = PasswordManagerAction.launchIntent(context)
                 passwordIntentCheckedAt = now
             }
+        } else {
+            cachedPasswordManagerIntent = null
+            passwordIntentCheckedAt = 0L
         }
-        passwordManagerButton.visibility = if (passwordField && !showMicrophone &&
-            cachedPasswordManagerIntent != null) VISIBLE else GONE
+        val showProton = credentialTarget && cachedPasswordManagerIntent != null
+        microphone.visibility = if (requestedMicVisible && snippetNavigationOwner == null && !showProton) VISIBLE else INVISIBLE
+        reconcileMicPulse()
+        passwordManagerButton.visibility = if (showProton) VISIBLE else GONE
         if (passwordManagerButton.imageTintList != tint) passwordManagerButton.imageTintList = tint
     }
 

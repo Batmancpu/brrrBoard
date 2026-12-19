@@ -46,3 +46,9 @@ device acceptance requires actual device evidence.
   unchanged. Other graph consumers and full recovery distribution remain open.
 - Next run Android verification for this candidate. A successful baseline run
   does not cover these changes. Further work remains in 05–11 and 09R.
+- Candidate 534fdad70a39091680db76c1eb61b7945eb82b10 run 50446651841 failed
+  Android compilation because a credential-storage context API is not public.
+  Replaced it with the public application context and a device-storage guard.
+- Additional candidate work covers inferred voice burst stability, explicit draft
+  fix ownership, credential shortcut eligibility and full background verification
+  of installed speech assets. Android verification pending.

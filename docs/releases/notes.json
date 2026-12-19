@@ -1,11 +1,34 @@
 {
   "schema": 1,
-  "summary": "Improve clipboard and offline input reliability",
+  "summary": "Improve offline input reliability and recovery",
   "changes": [
-    {"title": "Clipboard recovery", "detail": "Reconcile dismissed copies by identity and offer the previous recent text after a verified paste. Add explicit history saving for generated support reports."},
-    {"title": "Search suggestions", "detail": "Allow ordinary search suggestions under Contextual visibility, with a setting to respect host hints."},
-    {"title": "Offline swipe models", "detail": "Verify the complete pinned swipe model set in durable private storage before use."},
-    {"title": "Support reports", "detail": "Remove device identity, private model hashes and exact crash times from the shared diagnostic summary."},
-    {"title": "Release checks", "detail": "Reuse release metadata during preflight and verify the packaged swipe manifest."}
+    {
+      "title": "Clipboard recovery",
+      "detail": "Reconcile dismissed copies by identity and offer the previous recent text after a verified paste. Add explicit history saving for generated support reports."
+    },
+    {
+      "title": "Search suggestions",
+      "detail": "Allow ordinary search suggestions under Contextual visibility, with a setting to respect host hints."
+    },
+    {
+      "title": "Offline swipe models",
+      "detail": "Verify the complete pinned swipe model set in durable private storage before use."
+    },
+    {
+      "title": "Support reports",
+      "detail": "Remove device identity, private model hashes and exact crash times from the shared diagnostic summary."
+    },
+    {
+      "title": "Release checks",
+      "detail": "Reuse release metadata during preflight and verify the packaged swipe manifest."
+    },
+    {
+      "title": "Voice and drafts",
+      "detail": "Hold inferred voice bursts while stable suggestions settle and show draft fixes only when a proposed change is available."
+    },
+    {
+      "title": "Credentials and speech",
+      "detail": "Limit credential shortcuts to appropriate fields and verify installed speech model content in the background."
+    }
   ]
 }

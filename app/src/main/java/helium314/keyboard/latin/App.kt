@@ -64,6 +64,7 @@ class App : Application() {
         // Isolated denoiser processes must not race the same staging directory.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName() == packageName) {
             scope.launch(Dispatchers.IO) {
+                VoiceModelInstaller.verifyInstalled(this@App, FluidProVoiceModelManifest.pack)
                 if (VoiceModelInstaller.installBundledIfPresent(this@App, FluidProVoiceModelManifest.pack)) {
                     VoiceModelInstaller.resumeVerifiedRetirement(this@App)
                 }

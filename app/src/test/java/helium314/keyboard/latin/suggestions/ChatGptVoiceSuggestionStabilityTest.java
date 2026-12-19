@@ -63,6 +63,18 @@ public final class ChatGptVoiceSuggestionStabilityTest {
         assertTrue(p.shouldSuppress(1600));
     }
 
+    @Test public void nonComposingBurstHasBoundedQuietPeriod() {
+        p.anchor(0,0,true);
+        assertEquals(HOST_EDIT,p.noteUnexpectedSelection(0,0,1,1,true,false,1000));
+        assertEquals(HOST_EDIT,p.noteUnexpectedSelection(1,1,2,2,true,false,1250));
+        assertEquals(EXTERNAL_DICTATION,p.noteUnexpectedSelection(2,2,3,3,true,false,1750));
+        assertTrue(p.shouldSuppress(2950));
+        assertTrue(p.shouldSuppress(3750));
+        assertFalse(p.shouldSuppress(4150));
+        assertTrue(p.settleHostEdit(5750));
+        p.noteLocal(MANUAL,6000);
+        assertFalse(p.shouldSuppress(6000));
+    }
     @Test public void resetRevokesEditorAndPrivacyState() {
         p.anchor(2,2,true);
         p.noteUnexpectedSelection(2,2,10,10,true,false,1000);
