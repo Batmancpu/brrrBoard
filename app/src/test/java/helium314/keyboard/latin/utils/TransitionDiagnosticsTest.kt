@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.utils
 
+import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.View
-import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -15,7 +18,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [33])
 class TransitionDiagnosticsTest {
     @Test fun copyProducesOneSafePlainTextClipAndDoesNotReadViewText() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val ctx = Robolectric.buildActivity(Activity::class.java).setup().get()
         val root = android.widget.FrameLayout(ctx)
         val text = android.widget.EditText(ctx).apply {
             id = helium314.keyboard.latin.R.id.emoji_search_bar_container
@@ -30,7 +33,7 @@ class TransitionDiagnosticsTest {
         assertTrue(trace.contains("draw=1"))
         assertTrue(trace.contains("measure=1"))
         assertFalse(trace.contains("DO_NOT_EXPORT"))
-        assertTrue(TransitionDiagnostics.copyReport(ctx))
+        assertTrue(SafeDiagnosticCopy.copy(ctx, CoroutineScope(Dispatchers.Unconfined), TransitionDiagnostics.reportText(ctx)))
         val clip = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip!!
         assertEquals(1, clip.itemCount)
         assertTrue(clip.description.hasMimeType("text/plain"))

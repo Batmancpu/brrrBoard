@@ -225,3 +225,10 @@ device acceptance requires actual device evidence.
   interrupted and corrupt model staging. Android tests and publication
   remain pending on the exact next source. Physical host, power, accessibility,
   device installer and Obtainium acceptance remain unmeasured.
+
+- Run 50472743644, source 9a79f29d9a77dabb7605c933c2dc0f771b3cc702:
+  both unit lanes failed compilation because the existing diagnostic test
+  still referenced the removed copyReport API. The shared verdict cannot
+  authorize publication. The replacement test now exercises the actual safe
+  clipboard copy path with a Robolectric Activity. Other active jobs are
+  allowed to finish. Replacement verification remains pending.
