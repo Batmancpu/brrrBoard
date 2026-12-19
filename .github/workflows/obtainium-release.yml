@@ -64,6 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 tools/check_release_workflow_revision.py --repository "$GITHUB_REPOSITORY" --source "$GITHUB_SHA"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/preflight-releases.json"
           bootstrap_tag="$(python3 tools/fluid_pro_release_policy.py "$RUNNER_TEMP/preflight-releases.json")"
           last_signed_tag="$(jq -r '
@@ -586,6 +587,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          python3 tools/check_release_workflow_revision.py --repository "$GITHUB_REPOSITORY" --source "$GITHUB_SHA"
           tag="v1.0.$GITHUB_RUN_NUMBER"
           if [[ "$RELEASE_TRACK" == light ]]; then tag="light-$tag"; fi
           name="${ASSET_PREFIX}_${APK_VARIANT}_1.0.$GITHUB_RUN_NUMBER.apk"

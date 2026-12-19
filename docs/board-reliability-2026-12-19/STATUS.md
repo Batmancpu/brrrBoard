@@ -317,3 +317,15 @@ Exact-source Android and release verification remain pending.
   the writer lock. Unknown entries and links preserve the entire tree.
   Synthetic tests cover valid, unknown, linked and out-of-root stages.
   Consumer and graph fingerprints refreshed together. This requires Full.
+
+- Run 50485107438, source cf8e62898b50c2beedafba53cab78e2d58c02e04,
+  passed both unit and emulator lanes and both Full builds. Full v1.0.556
+  was published and verified from GitHub. ARM64 809502251 bytes SHA-256
+  941689fa599f9adb417bfac80a0f524d763eb62426648e488658b1eb8dbfbcdf;
+  universal 830021794 bytes SHA-256
+  7b802a41051561d31c43c01280ed1c7c4b2e3b518e25802bb200ca01b1aee167.
+  Light was held for the changed reader graph.
+- Workflow candidate checks the target's workflow tree against current main
+  before preflight and signing. This prevents the late GitHub workflow
+  permission failure observed on run 551. Five synthetic tests cover the
+  comparison and unavailable API. Local Python suite 52 passed.

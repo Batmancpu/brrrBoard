@@ -61,6 +61,10 @@
     {
       "title": "Swipe model recovery",
       "detail": "Clean up only recognized interrupted swipe-model staging directories while preserving unknown files and links."
+    },
+    {
+      "title": "Release safeguards",
+      "detail": "Check workflow compatibility with the current main branch before building and signing a release."
     }
   ]
 }
