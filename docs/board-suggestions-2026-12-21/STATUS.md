@@ -1,6 +1,6 @@
 # Execution ledger
 
-Baseline main `0335f2eac`. Latest verified signed release v1.0.592, run 50851980929, exact source 628bfda02ad0681919de75488c0f16ebe40270bd.
+Baseline main `0335f2eac`. Latest verified signed release v1.0.596, run 50879912597, exact source c833bd062ff81822ab7b448edb84f2dcd568b304.
 
 Local work is a candidate until exact-source CI passes. Pending entries retain the directive’s full acceptance criteria. Physical app, accessibility, performance and upgrade evidence is unavailable in this environment.
 
@@ -17,7 +17,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | A09 | blocked | No physical device access in this session | Hardware unavailable | local | Instagram and WhatsApp require separate physical checks |
 | B01 | pending | Extend PredictionDiagnostics.java with finite enums for event, stage, reason, field class, request kind and row owner. No arb | Not yet verified | — | Full criterion pending |
 | B02 | pending | Assign RAM-only rolling session slots, demand ordinals and view generation. Reset on process death. Never export package, fie | Not yet verified | — | Full criterion pending |
-| B03 | pending | Coalesce consecutive identical boundary events into one count. Retain reason counts for start, restart, view replacement, hid | Not yet verified | — | Full criterion pending |
+| B03 | CI-verified | Coalesces adjacent start/restart, view-replaced, hide, finish and app-profile-change boundaries with bounded counts; an intervening diagnostic decision splits groups | PredictionDiagnosticsTest plus both verification lanes and all run gates passed, run 50879912597 | c833bd06 | Protected/locked boundaries are purged under B04 privacy rules and are not retained as counts; no persistent lock reason is exported |
 | B04 | CI-verified | Bounded failed-demand summaries and session TTL | PredictionTraceTest passed in both verify lanes, run 50787768402 | 9877339a | Full boundary and lock matrix pending |
 | B05 | fixed-local | TypingCapture and ReportIssueScreen | Run 50736895839 verification | befe2030d | Physical capture lifecycle pending |
 | B06 | pending | Snapshot safe classification once per eligible session. Include masked flag booleans, action family, restart status, effectiv | Not yet verified | — | Full criterion pending |
@@ -111,9 +111,9 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J03 | CI-verified | 20 installed-IME tests, separate glide test and all five paired performance jobs passed on both release and follow-up runs | Runs 50798369700 and 50811111574 | c6c461ed, b4b2e4bf | Physical install and app-host acceptance pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
-| J06 | CI-verified | Exact-source preflight, both test lanes, installed IME, five performance pairs, both Full builds, shared verdict and both publishers passed after the direct-boot and profile-restore changes | Run 50851980929 | 628bfda0 | Physical upgrade and app-host acceptance pending |
-| J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
-| J08 | CI-verified | Release run, completion-ownership, context/app-switch, semantic restart and correction/display policy tests passed; functional emulator job, five paired-performance jobs and aggregate verdict passed | Runs 50798369700, 50805365287, 50811111574, 50816706819, 50837327065, 50851980929, 50865806340 and 50873301837 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd, 7afb98d6, 297c8e3a | Physical upgrade, app hosts and actual phone metrics pending |
+| J06 | CI-verified | Exact-source preflight, both compatibility lanes, installed IME, five performance pairs, Full and Light ARM64/universal builds, shared verdict and all four publishers passed for lifecycle-boundary diagnostics | Run 50879912597 | c833bd06 | Physical upgrade and app-host acceptance pending |
+| J07 | CI-verified | Full and Light ARM64/universal v1.0.596 assets were downloaded and independently verified by their publishers for package, version, signer, pinned model inventory, exact source and digest | Run 50879912597; four URLs, sizes and SHA-256 values below | c833bd06 | Physical in-place production upgrade pending |
+| J08 | CI-verified | Release run, completion-ownership, context/app-switch, semantic restart, correction/display policy and lifecycle-boundary tests passed; functional emulator job, five paired-performance jobs and aggregate verdict passed | Runs 50798369700, 50805365287, 50811111574, 50816706819, 50837327065, 50851980929, 50865806340, 50873301837 and 50879912597 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd, 7afb98d6, 297c8e3a, c833bd06 | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -269,3 +269,17 @@ Both publisher jobs verified the downloaded artifact against exact source `628bf
 ## Correction and word-display policy separation
 
 [Run 50873301837](https://github.com/Batmancpu/brrrBoard/actions/runs/50873301837) passed preflight, both full verification lanes, installed-IME functional instrumentation, all five paired-performance jobs, aggregate validation and shared verdict. This was a test-only update, so build and publication jobs were skipped. The new `InputAttributesRestartTest` fixture combines `TYPE_TEXT_FLAG_AUTO_CORRECT` with `TYPE_TEXT_FLAG_NO_SUGGESTIONS` and verifies that word display remains off while the editor’s autocorrection eligibility remains on. This confirms the input-flag distinction. It does not assert that correction-only decoder requests are dispatched end to end or that their results are excluded from the visible strip.
+
+
+## Lifecycle boundary coalescing and signed v1.0.596
+
+[Run 50879912597](https://github.com/Batmancpu/brrrBoard/actions/runs/50879912597) passed exact-source preflight, both compatibility verification lanes, Full and Light ARM64/universal builds, installed-IME functional instrumentation, all five paired-performance jobs, aggregate performance validation, shared verdict and all four publication jobs. The diagnostic regression verifies that 100 adjacent editor restarts coalesce into one bounded count and that a prediction decision separates later restart events. Ordinary lifecycle events include start, restart, view replacement, hide, finish and profile change. Locked/protected boundaries continue to purge under the existing privacy rule, so no lock count is retained.
+
+The emulator functional job reported 20 installed-IME tests, a separate glide test and 60 settled word trials with p50 202 ms and p95 204 ms. These are CI/emulator results, not physical-device measurements.
+
+- [Full ARM64 APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.596/brrBoard_arm64-v8a_1.0.596.apk), 809,555,555 bytes, SHA-256 `ec66a2d2230a4698b0470434026c62152c682dcd77a4346f1c47a4b5f5ba240d`.
+- [Full universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.596/brrBoard_universal_1.0.596.apk), 830,075,098 bytes, SHA-256 `aecd437e5dfac252bb34e1333dfb1776056da214e5a527feaaa260716394bc5d`.
+- [Light ARM64 APK](https://github.com/Batmancpu/brrrBoard/releases/download/light-v1.0.596/brrBoard_light_arm64-v8a_1.0.596.apk), 81,728,730 bytes, SHA-256 `8c597d8f2b3915692012900aa74e7bbbf237001178a2ea190ca154506ee7587a`.
+- [Light universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/light-v1.0.596/brrBoard_light_universal_1.0.596.apk), 102,244,177 bytes, SHA-256 `7b93a21a4305d486aaac07f52526b0de9f89342a4cd4b4be3d21b10668b3d3d7`.
+
+All four publishers verified the published APKs against exact source `c833bd062ff81822ab7b448edb84f2dcd568b304`, package, version, pinned signer and model inventory. Physical installation, Obtainium in-place upgrade, app-specific hosts and handset timing, memory, GPU and battery remain unverified.
