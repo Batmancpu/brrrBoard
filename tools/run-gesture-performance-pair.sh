@@ -12,7 +12,7 @@ candidate_apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
 baseline_apk=$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)
 test_apk=$(find app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)
 test -f "$candidate_apk" && test -f "$baseline_apk" && test -f "$test_apk"
-test "$(git -C gesture-baseline rev-parse HEAD)" = eb7ad33d7c8eaef14d2adcf20ff13f0899673acb
+test "$(git -C gesture-baseline rev-parse HEAD)" = e81d241903532554d1d86c3eed99a881c7b711d6
 
 probe_app() {
     local kind="$1" apk="$2" output="$3" ime
@@ -43,11 +43,16 @@ probe_app() {
     test -s "$output/$kind.tsv"
 }
 
-# No screen recording overlaps these paired measurements.
-probe_app baseline "$baseline_apk" "$output"
-probe_app candidate "$candidate_apk" "$output"
-# Reverse install order for a second pair on the same guest. The gesture video
-# is already stopped. Keep each pair separate rather than hiding noisy tails.
-probe_app candidate "$candidate_apk" "$output/reverse-order"
-probe_app baseline "$baseline_apk" "$output/reverse-order"
-printf '%s\n' 'Baseline: eb7ad33d7c8eaef14d2adcf20ff13f0899673acb' "Candidate: ${GITHUB_SHA:?}" >"$output/source.txt"
+# Alternate order across five pairs. Every run includes 400 warm letters,
+# matching deletes, and real editor readback. Keep all runs and tails.
+for pair in 1 2 3 4 5; do
+    if (( pair % 2 == 1 )); then
+        probe_app baseline "$baseline_apk" "$output/pair-$pair"
+        probe_app candidate "$candidate_apk" "$output/pair-$pair"
+    else
+        probe_app candidate "$candidate_apk" "$output/pair-$pair"
+        probe_app baseline "$baseline_apk" "$output/pair-$pair"
+    fi
+done
+python3 tools/compare_prediction_performance.py "$output"
+printf '%s\n' 'Baseline: e81d241903532554d1d86c3eed99a881c7b711d6' "Candidate: ${GITHUB_SHA:?}" >"$output/source.txt"

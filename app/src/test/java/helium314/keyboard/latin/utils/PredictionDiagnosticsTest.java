@@ -14,4 +14,14 @@ public class PredictionDiagnosticsTest {
         assertTrue(PredictionDiagnostics.report().contains("strip=99x20"));
         assertFalse(PredictionDiagnostics.report().contains("strip=0x20 "));
     }
+    @Test public void privateBoundaryPurgesAndRejectsEventsUntilNextEditor() {
+        PredictionDiagnostics.newEditor();
+        PredictionDiagnostics.geometry(11, 12, 13, 14, 15, PredictionDiagnostics.Owner.WORDS, false);
+        PredictionDiagnostics.privateBoundary();
+        PredictionDiagnostics.geometry(99, 12, 13, 14, 15, PredictionDiagnostics.Owner.WORDS, false);
+        assertFalse(PredictionDiagnostics.report().contains("strip="));
+        PredictionDiagnostics.newEditor();
+        PredictionDiagnostics.geometry(22, 12, 13, 14, 15, PredictionDiagnostics.Owner.WORDS, false);
+        assertTrue(PredictionDiagnostics.report().contains("strip=22x12"));
+    }
 }

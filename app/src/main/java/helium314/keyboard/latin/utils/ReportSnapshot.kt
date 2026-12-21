@@ -48,6 +48,8 @@ internal object ReportSnapshots {
     private var job: Job? = null
     private var epoch = 0L
     private const val TTL = 15 * 60 * 1000L
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val expire = Runnable { clear() }
     @Synchronized fun resolve(handle: String?): ReportSnapshot? {
         val ready = mutable.value as? State.Ready ?: return null
         return ready.snapshot.takeIf {
@@ -72,11 +74,13 @@ internal object ReportSnapshots {
             if (generation == epoch) {
                 mutable.value = if (report == null) State.Failed
                     else State.Ready(UUID.randomUUID().toString(), report)
+                if (report != null) handler.postDelayed(expire, TTL)
                 job = null
             }
         }
     }
     fun clear() {
+        handler.removeCallbacks(expire)
         epoch++
         job?.cancel()
         job = null

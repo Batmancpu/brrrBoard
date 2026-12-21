@@ -6,7 +6,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.*
-import kotlin.coroutines.coroutineContext
+import helium314.keyboard.latin.R
 
 /** Save exactly the snapshot selected in Settings. A lost handle requires explicit regeneration. */
 class DiagnosticExportActivity : ComponentActivity() {
@@ -16,29 +16,20 @@ class DiagnosticExportActivity : ComponentActivity() {
         else {
             val snapshot = ReportSnapshots.resolve(intent.getStringExtra(HANDLE))
             if (snapshot == null) {
-                Toast.makeText(this, "Report expired. Refresh it in Settings.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, R.string.report_save_expired, Toast.LENGTH_LONG).show()
                 finish()
             } else scope.launch {
                 val saved = try {
                     withContext(Dispatchers.IO) {
-                        val bytes = snapshot.text.toByteArray(Charsets.UTF_8)
-                        val output = contentResolver.openOutputStream(uri, "wt") ?: return@withContext false
-                        output.use {
-                            var offset = 0
-                            while (offset < bytes.size) {
-                                coroutineContext.ensureActive()
-                                val count = minOf(8192, bytes.size - offset)
-                                it.write(bytes, offset, count)
-                                offset += count
-                            }
-                            it.flush()
-                        }
-                        true
+                        val active = currentCoroutineContext()
+                        DiagnosticDocumentWriter.write(snapshot.text,
+                            open = { contentResolver.openOutputStream(uri, "wt") },
+                            checkActive = { active.ensureActive() })
                     }
                 } catch (e: CancellationException) { throw e }
                   catch (_: Exception) { false }
-                Toast.makeText(this@DiagnosticExportActivity, if (saved) "Diagnostics saved"
-                    else "Save failed. The selected document may be incomplete.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@DiagnosticExportActivity, if (saved) R.string.report_saved
+                    else R.string.report_save_failed, Toast.LENGTH_LONG).show()
                 finish()
             }
         }
@@ -46,7 +37,7 @@ class DiagnosticExportActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (ReportSnapshots.resolve(intent.getStringExtra(HANDLE)) == null) {
-            Toast.makeText(this, "Report expired. Refresh it in Settings.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.report_save_expired, Toast.LENGTH_LONG).show()
             finish()
         } else if (savedInstanceState == null) create.launch("brrBoard-diagnostics.txt")
     }

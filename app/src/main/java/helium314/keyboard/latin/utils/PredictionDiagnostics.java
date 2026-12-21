@@ -17,17 +17,27 @@ public final class PredictionDiagnostics {
     private static final int LIMIT = 48;
     private static final ArrayDeque<String> events = new ArrayDeque<>(LIMIT);
     private static final Map<String,String> last = new HashMap<>();
+    private static boolean privateSession;
     private PredictionDiagnostics() {}
     private static synchronized void record(String category, String value) {
-        if (value.equals(last.put(category, value))) return;
+        if (privateSession || value.equals(last.put(category, value))) return;
         if (events.size() >= LIMIT) events.removeFirst();
         events.addLast(category + " " + value);
     }
     public static synchronized void newEditor() {
+        privateSession = false;
         last.remove("editor"); last.remove("prediction"); last.remove("delivery"); last.remove("geometry");
         last.remove("inline");
         record("boundary", "editor_session");
         last.remove("boundary");
+    }
+    /** Purge prior observations and suppress all events until the next editor. */
+    public static synchronized void privateBoundary() {
+        privateSession = true;
+        events.clear();
+        last.clear();
+        emojiTaps = 0;
+        emojiPasses = 0;
     }
     public static void editor(helium314.keyboard.latin.brain.BrContextPolicy.Field field,
             int inputClass, int variation, int flags, boolean noLearning, boolean hostAllows,
@@ -75,6 +85,7 @@ public final class PredictionDiagnostics {
                 + " width_px=" + Math.max(0, width) + " leading_margin_px=" + Math.max(0, leadingMargin));
     }
     public static synchronized void emojiOpportunity(boolean selected) {
+        if (privateSession) return;
         if (selected) emojiTaps++; else emojiPasses++;
     }
     public static synchronized String report() {

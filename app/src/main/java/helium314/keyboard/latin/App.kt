@@ -68,6 +68,9 @@ class App : Application() {
             getSystemService(ActivityManager::class.java)?.runningAppProcesses
                 ?.firstOrNull { it.pid == Process.myPid() }?.processName
         if (processName == packageName) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { helium314.keyboard.latin.utils.DiagnosticSharing.cleanup(this@App) }
+            }
             fun checkModels() {
                 scope.launch(Dispatchers.IO) {
                     helium314.keyboard.latin.voice.BoardModelRecovery.check(this@App)

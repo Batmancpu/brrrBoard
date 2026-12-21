@@ -321,7 +321,7 @@ jobs:
       matrix:
         suite: [functional, performance]
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -340,7 +340,7 @@ jobs:
         if: matrix.suite == 'performance'
         uses: actions/checkout@v4
         with:
-          ref: eb7ad33d7c8eaef14d2adcf20ff13f0899673acb
+          ref: e81d241903532554d1d86c3eed99a881c7b711d6
           path: gesture-baseline
           persist-credentials: false
           submodules: recursive

@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -18,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.ClipboardTextCapacity
 import helium314.keyboard.latin.utils.*
@@ -34,16 +36,25 @@ fun ReportIssueScreen(onClickBack: () -> Unit) {
     val ready = state as? ReportSnapshots.State.Ready
     var preview by remember { mutableStateOf(false) }
     var disclosure by remember { mutableStateOf(false) }
+    var preparingShare by remember { mutableStateOf(false) }
     var capture by remember { mutableStateOf(TypingCapture.active()) }
     var entered by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     fun message(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    fun copyReport() {
+        val report = ready?.let { ReportSnapshots.resolve(it.handle) }
+        if (report == null || activity == null) message(context.getString(R.string.report_expired_action))
+        else if (!ClipboardTextCapacity.accepts(report.text)) message(context.getString(R.string.report_copy_large))
+        else if (!SafeDiagnosticCopy.copy(activity, rememberScopeForCopy, report.text))
+            message(context.getString(R.string.report_copy_failed))
+    }
+    fun saveReport() {
+        if (ReportSnapshots.resolve(ready?.handle) == null) message(context.getString(R.string.report_expired_action))
+        else context.startActivity(Intent(context, DiagnosticExportActivity::class.java)
+            .putExtra(DiagnosticExportActivity.HANDLE, ready?.handle))
+    }
     fun openIssue() {
-        val uri = Uri.parse("https://github.com/Batmancpu/brrrBoard/issues/new").buildUpon()
-            .appendQueryParameter("title", "brrBoard issue")
-            .appendQueryParameter("body", "Expected behavior:\n\nActual behavior:\n\nSteps to reproduce:\n\nApp version:\n\nAttach or paste the diagnostic report after reviewing it.")
-            .build()
-        try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-        catch (_: Exception) { message("Browser unavailable. Use Save or Share instead.") }
+        try { context.startActivity(DiagnosticIssueLink.intent()) }
+        catch (_: Exception) { message(context.getString(R.string.report_browser_unavailable)) }
     }
     DisposableEffect(lifecycle, context) {
         val receiver = object : BroadcastReceiver() {
@@ -78,70 +89,86 @@ fun ReportIssueScreen(onClickBack: () -> Unit) {
             entered = true
             if (state == ReportSnapshots.State.Empty) ReportSnapshots.prepare(context)
         }
-        DiagnosticSharing.cleanup(context.applicationContext)
     }
     SearchSettingsScreen(onClickBack, stringResource(R.string.about_report_issue), emptyList(), content = {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.report_privacy_summary), style = MaterialTheme.typography.bodyMedium)
             when (state) {
-                ReportSnapshots.State.Empty -> Text("Report cleared. Refresh to prepare it again.")
+                ReportSnapshots.State.Empty -> Text(stringResource(R.string.report_cleared))
                 ReportSnapshots.State.Preparing -> {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    TextButton(onClick = { ReportSnapshots.clear() }) { Text("Cancel") }
+                    TextButton(onClick = { ReportSnapshots.clear() }) { Text(stringResource(R.string.report_cancel)) }
                 }
-                ReportSnapshots.State.Failed -> Text("Preparation failed or timed out. Refresh to retry.")
+                ReportSnapshots.State.Failed -> Text(stringResource(R.string.report_failed))
                 is ReportSnapshots.State.Ready -> Text(if (ready?.snapshot?.complete == true)
-                    "Report ready" else "Report ready with unavailable sections. Refresh to retry.")
+                    stringResource(R.string.report_ready) else stringResource(R.string.report_incomplete))
             }
-            Button(onClick = {
-                val report = ready?.let { ReportSnapshots.resolve(it.handle) }
-                if (report == null || activity == null) message("Refresh the report first.")
-                else if (!ClipboardTextCapacity.accepts(report.text)) message("Report is too large to copy. Use Save or Share.")
-                else if (!SafeDiagnosticCopy.copy(activity, rememberScopeForCopy, report.text))
-                    message("Copy failed. Use Save or Share.")
-            }, enabled = ready != null) { Text(stringResource(R.string.report_copy_full)) }
-            OutlinedButton(onClick = {
-                if (ReportSnapshots.resolve(ready?.handle) == null) message("Refresh the report first.")
-                else context.startActivity(Intent(context, DiagnosticExportActivity::class.java)
-                    .putExtra(DiagnosticExportActivity.HANDLE, ready?.handle))
-            }, enabled = ready != null) { Text(stringResource(R.string.report_save)) }
+            Button(onClick = { copyReport() }, enabled = ready != null) {
+                Text(stringResource(R.string.report_copy_full))
+            }
+            OutlinedButton(onClick = { saveReport() }, enabled = ready != null) {
+                Text(stringResource(R.string.report_save))
+            }
             OutlinedButton(onClick = {
                 val report = ReportSnapshots.resolve(ready?.handle)
-                if (report == null) message("Refresh the report first.")
-                else try { context.startActivity(DiagnosticSharing.chooser(context, report)) }
-                catch (_: Exception) { message("Sharing unavailable. Use Save instead.") }
-            }, enabled = ready != null) { Text(stringResource(R.string.report_share)) }
+                if (report == null) message(context.getString(R.string.report_expired_action))
+                else if (!preparingShare) {
+                    val handle = ready?.handle
+                    preparingShare = true
+                    rememberScopeForCopy.launch {
+                        try {
+                            val chooser = withContext(Dispatchers.IO) {
+                                DiagnosticSharing.chooser(context.applicationContext, report)
+                            }
+                            if (ReportSnapshots.resolve(handle) == null) message(context.getString(R.string.report_expired_action))
+                            else context.startActivity(chooser)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            message(context.getString(R.string.report_share_failed))
+                        } finally {
+                            preparingShare = false
+                        }
+                    }
+                }
+            }, enabled = ready != null && !preparingShare) { Text(stringResource(R.string.report_share)) }
             OutlinedButton(onClick = { disclosure = true }, enabled = ready != null) {
                 Text(stringResource(R.string.report_github))
             }
-            TextButton(onClick = { preview = !preview }) { Text(if (preview) "Hide report preview" else "Show report preview") }
+            TextButton(onClick = { preview = !preview }) { Text(stringResource(if (preview) R.string.report_preview_hide else R.string.report_preview_show)) }
             if (preview && ready != null) SelectionContainer {
                 Text(ready.snapshot.text, style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = { ReportSnapshots.prepare(context, refresh = true) },
-                enabled = state != ReportSnapshots.State.Preparing) { Text("Refresh") }
-            TextButton(onClick = { ReportSnapshots.clear() }) { Text("Clear report") }
+                enabled = state != ReportSnapshots.State.Preparing) { Text(stringResource(R.string.report_refresh)) }
+            TextButton(onClick = { ReportSnapshots.clear() }) { Text(stringResource(R.string.report_clear)) }
             TextButton(onClick = {
                 if (TypingCapture.active()) TypingCapture.freeze() else TypingCapture.arm()
                 capture = TypingCapture.active()
-            }) { Text(if (capture) "Stop typing capture" else "Capture next typing problem") }
-            Text("After arming, open an eligible non-Settings editor for up to two minutes. Return here to freeze the capture, then refresh the report. No typed content is recorded.",
+            }) { Text(stringResource(if (capture) R.string.report_capture_stop else R.string.report_capture_start)) }
+            Text(stringResource(R.string.report_capture_description),
                 style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { TypingCapture.clear(); capture = false }) { Text("Clear capture") }
+            TextButton(onClick = { TypingCapture.clear(); capture = false }) { Text(stringResource(R.string.report_capture_clear)) }
             var models by remember { mutableStateOf(false) }
-            TextButton(onClick = { models = !models }) { Text("Offline model details") }
+            TextButton(onClick = { models = !models }) { Text(stringResource(R.string.report_model_details)) }
             if (models) {
                 val health by helium314.keyboard.latin.voice.BoardModelRecovery.health.collectAsState()
-                Text("Model health · ${health.state.name}")
+                Text(stringResource(R.string.report_model_health, health.state.name))
                 TextButton(onClick = {
                     (activity as? SettingsActivity)?.checkModelRecovery(openDetails = true)
-                }) { Text("Check or restore offline models") }
+                }) { Text(stringResource(R.string.report_model_restore)) }
             }
         }
     })
     if (disclosure) AlertDialog(onDismissRequest = { disclosure = false },
-        title = { Text("Open a public GitHub issue?") },
-        text = { Text("Issues are public. Review the report and remove anything you do not want to share. Copy or save it first, then attach or paste it yourself and submit on GitHub.") },
-        confirmButton = { TextButton(onClick = { disclosure = false; openIssue() }) { Text("Open GitHub") } },
-        dismissButton = { TextButton(onClick = { disclosure = false }) { Text("Cancel") } })
+        title = { Text(stringResource(R.string.report_public_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.report_public_description))
+                TextButton(onClick = { disclosure = false; copyReport() }) { Text(stringResource(R.string.report_copy_full)) }
+                TextButton(onClick = { disclosure = false; saveReport() }) { Text(stringResource(R.string.report_save)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { disclosure = false; openIssue() }) { Text(stringResource(R.string.report_open_github)) } },
+        dismissButton = { TextButton(onClick = { disclosure = false }) { Text(stringResource(R.string.report_cancel)) } })
 }

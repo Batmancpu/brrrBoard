@@ -2092,6 +2092,10 @@ public class LatinIME extends InputMethodService implements
                         editorInfo == null ? null : editorInfo.packageName)
                 || (editorInfo != null && BrContextPolicy.classify(editorInfo).isSensitive())
                 || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this)) {
+            PredictionDiagnostics.privateBoundary();
+            helium314.keyboard.latin.utils.PredictionTrace.clear();
+            helium314.keyboard.latin.utils.TypingCapture.clear();
+            helium314.keyboard.latin.utils.ReportSnapshots.INSTANCE.clear();
             if (editorInfo != null) {
                 mClipboardHistoryManager.clearRecoveredTranscripts();
                 mOfflineDictation.invalidatePrivateRecovery();
@@ -2434,17 +2438,27 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView()) mSuggestionStripView.onNewEditorSession();
         mKeyboardSwitcher.restoreSuggestionStripForTyping();
         final InputAttributes attributes = currentSettingsValues.mInputAttributes;
+        final boolean privateDiagnostics = attributes.mNoLearning || attributes.mIsPasswordField
+                || attributes.mVaultPrivateEditor || currentSettingsValues.mIncognitoModeEnabled
+                || ClipboardPrivacyPolicy.isPrivateEditor(editorInfo, currentSettingsValues.mIncognitoModeEnabled)
+                || WhatsAppVaultPolicy.isPrivateEditor(KtxKt.prefs(this), editorInfo)
+                || helium314.keyboard.latin.settings.AppProfileStore.get(this, editorInfo.packageName).getPrivateMode()
+                || SecureAppsPolicy.isSecure(KtxKt.prefs(this), editorInfo.packageName)
+                || BrContextPolicy.classify(editorInfo).isSensitive()
+                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this);
+        if (privateDiagnostics) {
+            PredictionDiagnostics.privateBoundary();
+            helium314.keyboard.latin.utils.ReportSnapshots.INSTANCE.clear();
+        }
         helium314.keyboard.latin.utils.PredictionTrace.begin(
                 mHandler.editorGeneration(), attributes.mBrContext.getReservesOrdinaryStrip(),
                 attributes.mBrContext.getField().ordinal(), attributes.mShouldShowSuggestions,
                 currentSettingsValues.isAlwaysShowSuggestionsOverrideActive(),
-                attributes.mNoLearning || attributes.mIsPasswordField || attributes.mVaultPrivateEditor
-                        || currentSettingsValues.mIncognitoModeEnabled, restarting);
+                privateDiagnostics, restarting);
         helium314.keyboard.latin.utils.TypingCapture.editor(
                 attributes.mBrContext.getReservesOrdinaryStrip(),
                 getPackageName().equals(attributes.mTargetApplicationPackageName),
-                attributes.mNoLearning || attributes.mIsPasswordField || attributes.mVaultPrivateEditor
-                        || currentSettingsValues.mIncognitoModeEnabled);
+                privateDiagnostics);
         PredictionDiagnostics.editor(attributes.mBrContext.getField(), attributes.mBrContext.getInputClass(),
                 attributes.mBrContext.getVariation(), attributes.mBrContext.getFlags(), attributes.mNoLearning,
                 attributes.mShouldShowSuggestions, attributes.mMayOverrideShowingSuggestions,
@@ -4712,7 +4726,7 @@ public class LatinIME extends InputMethodService implements
                 || mInputLogic.hasCurrentOrdinaryPredictionRequest()
                 || !mKeyboardSwitcher.restoreSuggestionStripForTyping()) return;
         PredictionDiagnostics.delivery(PredictionDiagnostics.Delivery.RECOVERY_REQUESTED);
-        mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
+        mHandler.postRecoveredSuggestionStrip(SuggestedWords.INPUT_STYLE_TYPING);
     }
 
     private void settleExternalHostEdit() {
@@ -5291,6 +5305,10 @@ public class LatinIME extends InputMethodService implements
                 mOfflineDictation.onScreenOff();
                 AdaptiveVoiceRetention.screenOff();
                 PerformanceDay.visibility(false);
+                PredictionDiagnostics.privateBoundary();
+                helium314.keyboard.latin.utils.PredictionTrace.clear();
+                helium314.keyboard.latin.utils.TypingCapture.clear();
+                helium314.keyboard.latin.utils.ReportSnapshots.INSTANCE.clear();
                 cancelTypingAccessoryRefresh();
             }
         }

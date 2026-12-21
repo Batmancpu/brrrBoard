@@ -29,6 +29,14 @@
     {
       "title": "Acceptance and diagnostics",
       "detail": "Exercise visible suggestion taps and protected-field switching in the installed keyboard. Include bounded crash frames, exit reasons and observed prediction stages in issue reports."
+    },
+    {
+      "title": "Private report handling",
+      "detail": "Purge prediction diagnostics at protected boundaries, expire report snapshots, and move sharing work off the keyboard UI thread."
+    },
+    {
+      "title": "Verification",
+      "detail": "Exercise read-only sharing and document failure handling. Compare five alternating baseline and candidate runs with 400 warm letter samples per run."
     }
   ]
 }

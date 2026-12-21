@@ -358,6 +358,66 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_UP, key);
     }
 
+    @Test public void diagnosticIssueIntentContainsOnlyFixedPublicTemplate() {
+        android.content.Intent intent;
+        try {
+            intent = (android.content.Intent) Class.forName("helium314.keyboard.latin.utils.DiagnosticIssueLink")
+                    .getMethod("intent").invoke(null);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        assertEquals(android.content.Intent.ACTION_VIEW, intent.getAction());
+        android.net.Uri uri = intent.getData();
+        assertNotNull(uri);
+        assertEquals("github.com", uri.getHost());
+        assertEquals("/Batmancpu/brrrBoard/issues/new", uri.getPath());
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("title", "body")), uri.getQueryParameterNames());
+        assertNull(intent.getExtras());
+        assertTrue(uri.getQueryParameter("body").contains("Steps to reproduce"));
+    }
+
+    @Test public void diagnosticShareGrantsOnlyReadAccessToOneFile() throws Exception {
+        android.content.Context app = instrumentation.getTargetContext();
+        java.io.File dir = new java.io.File(app.getCacheDir(), "diagnostic-share");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        java.io.File report = java.io.File.createTempFile("synthetic-report-", ".txt", dir);
+        java.io.File sibling = java.io.File.createTempFile("synthetic-sibling-", ".txt", dir);
+        android.net.Uri reportUri = null;
+        try {
+            java.nio.file.Files.write(report.toPath(), "synthetic report".getBytes(StandardCharsets.UTF_8));
+            java.nio.file.Files.write(sibling.toPath(), "synthetic sibling".getBytes(StandardCharsets.UTF_8));
+            String authority = app.getPackageName() + ".diagnostic-share";
+            reportUri = androidx.core.content.FileProvider.getUriForFile(app, authority, report);
+            android.net.Uri siblingUri = androidx.core.content.FileProvider.getUriForFile(app, authority, sibling);
+            android.content.Intent receiver = new android.content.Intent().setClassName(
+                    app.getPackageName() + ".test",
+                    "helium314.keyboard.latin.utils.DiagnosticShareReceiverActivity")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("report_uri", reportUri.toString())
+                    .putExtra("sibling_uri", siblingUri.toString())
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            receiver.setClipData(android.content.ClipData.newUri(app.getContentResolver(), "Synthetic", reportUri));
+            app.startActivity(receiver);
+            awaitTransportText("Synthetic transport read_ok write_denied sibling_denied");
+            app.revokeUriPermission(reportUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            receiver.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            receiver.setClipData(null);
+            app.startActivity(receiver);
+            awaitTransportText("Synthetic transport read_denied write_denied sibling_denied");
+        } finally {
+            if (reportUri != null) app.revokeUriPermission(reportUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            report.delete();
+            sibling.delete();
+        }
+    }
+
+    private void awaitTransportText(String expected) {
+        for (int i = 0; i < 60; i++) {
+            android.view.accessibility.AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            if (root != null && !root.findAccessibilityNodeInfosByText(expected).isEmpty()) return;
+            SystemClock.sleep(100);
+        }
+        fail("Synthetic diagnostic recipient did not confirm expected permissions");
+    }
+
     /** Read actual enabled, clipped on-screen slots on the IME main thread.
      * A bound model alone cannot satisfy the interaction test. */
     private java.util.List<android.util.Pair<String, Point>> visibleWordSlots() {
@@ -374,7 +434,12 @@ public final class GestureDeviceTest {
                     android.widget.TextView word = (android.widget.TextView) item;
                     android.graphics.Rect bounds = new android.graphics.Rect();
                     if (!word.isShown() || !word.isEnabled() || !(word.getTag() instanceof Integer)
-                            || !word.getGlobalVisibleRect(bounds) || bounds.isEmpty()) continue;
+                            || !word.getLocalVisibleRect(bounds) || bounds.isEmpty()) continue;
+                    // Global view coordinates are relative to the IME window root.
+                    // Input injection requires physical screen coordinates.
+                    int[] origin = new int[2];
+                    word.getLocationOnScreen(origin);
+                    bounds.offset(origin[0], origin[1]);
                     boolean visible = true;
                     for (android.view.View v = word; v != null; v = v.getParent() instanceof android.view.View
                             ? (android.view.View) v.getParent() : null) {
@@ -403,12 +468,19 @@ public final class GestureDeviceTest {
                 tap(key(prefix.charAt(prefix.length() - 1)));
                 assertHost(prefix);
                 long start = SystemClock.uptimeMillis();
-                android.util.Pair<String, Point> choice = null;
+                android.util.Pair<String, Point> choice = null, previous = null;
+                int stable = 0;
                 while (SystemClock.uptimeMillis() - start < 8000 && choice == null) {
+                    android.util.Pair<String, Point> observed = null;
                     for (android.util.Pair<String, Point> slot : visibleWordSlots()) {
                         if (!slot.first.isEmpty() && !slot.first.equalsIgnoreCase(prefix)
-                                && slot.first.startsWith(prefix)) { choice = slot; break; }
+                                && slot.first.startsWith(prefix)) { observed = slot; break; }
                     }
+                    if (observed != null && previous != null && observed.first.equals(previous.first)
+                            && observed.second.equals(previous.second)) stable++;
+                    else stable = 0;
+                    if (stable >= 2) choice = observed;
+                    previous = observed;
                     if (choice == null) SystemClock.sleep(100);
                 }
                 assertNotNull("No visible alternative for synthetic prefix, trial " + trial, choice);
@@ -931,10 +1003,10 @@ public final class GestureDeviceTest {
         host(seed);
         String expected = seed;
         long[] initialReadback = new long[8];
-        long[] readback = new long[48];
+        long[] readback = new long[400];
         long[] switches = new long[32];
-        final long[] toIme = new long[48];
-        final long[] fromImeToEditor = new long[48];
+        final long[] toIme = new long[400];
+        final long[] fromImeToEditor = new long[400];
         final java.util.concurrent.atomic.AtomicLong handledUp =
                 new java.util.concurrent.atomic.AtomicLong(-1);
         final java.util.concurrent.atomic.AtomicInteger upCount =
@@ -952,7 +1024,7 @@ public final class GestureDeviceTest {
             return false;
         }));
         try {
-            for (int i = 0; i < 56; i++) {
+            for (int i = 0; i < 408; i++) {
                 if (i == 8) {
                     warmCpu = android.os.Process.getElapsedCpuTime();
                     warmAllocated = allocatedArtBytes();
@@ -986,11 +1058,28 @@ public final class GestureDeviceTest {
                 } finally {
                     event.recycle();
                 }
+                // Keep the editor workload bounded and exercise real deletion.
+                if ((i + 1) % 8 == 0) {
+                    for (int d = 0; d < 8; d++) {
+                        final String shortened = expected.substring(0, expected.length() - 1);
+                        final Point delete = key(KeyCode.DELETE);
+                        AccessibilityEvent removed = ui.executeAndWaitForEvent(() -> {
+                            long down = SystemClock.uptimeMillis();
+                            injectImmediate(MotionEvent.ACTION_DOWN, down, down, delete);
+                            SystemClock.sleep(16);
+                            injectImmediate(MotionEvent.ACTION_UP, down, SystemClock.uptimeMillis(), delete);
+                        }, ev -> ev.getEventType() == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
+                                && hostPackage.contentEquals(ev.getPackageName() == null ? "" : ev.getPackageName())
+                                && ev.getText().stream().anyMatch(shortened::contentEquals), 2000);
+                        removed.recycle();
+                        expected = shortened;
+                    }
+                }
             }
         } finally {
             instrumentation.runOnMainSync(() -> traced.setOnTouchListener(null));
         }
-        assertEquals("Expected exactly one real IME UP per typed character", 56, upCount.get());
+        assertEquals("Expected exactly one real IME UP per typed character", 816, upCount.get());
         final long tapCpu = android.os.Process.getElapsedCpuTime() - warmCpu;
         final long tapAllocated = allocatedArtBytes() - warmAllocated;
         assertTrue(warmCpu >= 0 && warmAllocated >= 0 && tapCpu >= 0 && tapAllocated >= 0);
@@ -1023,8 +1112,8 @@ public final class GestureDeviceTest {
         }
         writeEvidence(new File(dir, "gesture-runtime-budget.tsv"),
                 "metric\tcount\tvalue\n"
-                + "warm_tap_process_cpu_ms\t48\t" + tapCpu + "\n"
-                + "warm_tap_process_art_allocated_bytes\t48\t" + tapAllocated + "\n");
+                + "warm_tap_process_cpu_ms\t400\t" + tapCpu + "\n"
+                + "warm_tap_process_art_allocated_bytes\t400\t" + tapAllocated + "\n");
         // Android stops the instrumented process when am instrument exits.
         // Capture process measurements here, while the actual tested IME is alive.
         final String graphics = shell("dumpsys gfxinfo " + targetPackage + " framestats");

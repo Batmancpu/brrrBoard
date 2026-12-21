@@ -89,14 +89,14 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | H22 | pending | Extend PredictionRequestRecoveryTest, SuggestionDeliveryPolicyTest, SuggestionPrefixPreviewTest, StartupSuggestionPolicyTest, | Not yet verified | — | Full criterion pending |
 | H23 | pending | Extend SuggestionStripRestorePolicyTest, SuggestionStripVisualPolicyTest and installed-IME tests. Deliberately hide or clip a | Not yet verified | — | Full criterion pending |
 | H24 | pending | Extend PredictionDiagnosticsTest, DiagnosticSectionRunnerTest, DiagnosticExportFormatTest, DiagnosticReportPresenterTest, Saf | Not yet verified | — | Full criterion pending |
-| H25 | pending | Add instrumentation for SAF, a fake read-only share recipient, unauthorized sibling file, denied write, expired grant and a c | Not yet verified | — | Full criterion pending |
-| H26 | pending | Run at least 20 settled repetitions per supported synthetic positive fixture and 100 rapid alternating editor switches. Requi | Not yet verified | — | Full criterion pending |
+| H25 | fixed-local | Add instrumentation for SAF, a fake read-only share recipient, unauthorized sibling file, denied write, expired grant and a c | Not yet verified | — | Full criterion pending |
+| H26 | fixed-local | Run at least 20 settled repetitions per supported synthetic positive fixture and 100 rapid alternating editor switches. Requi | Not yet verified | — | Full criterion pending |
 | H27 | pending | Physical recipe for each available messaging host. Use a disposable unsent draft, default profile, type a known prefix slowly | Not yet verified | — | Full criterion pending |
 | H28 | pending | If a host still fails, capture one isolated session with B05, return to Settings, read first unresolved stage, reproduce the  | Not yet verified | — | Full criterion pending |
 | I01 | fixed-local | Fixed-memory key dispatch histogram | KeyDispatchHistogramTest in run 50736895839 | befe2030d | Paired physical metrics pending |
 | I02 | pending | In a controlled test build sample input handling, editor IPC, composing, prediction enqueue, decoder, UI bind, layout and dra | Not yet verified | — | Full criterion pending |
-| I03 | pending | Replay the same typing, search, rapid delete, swipe and owner-switch workload on baseline and candidate with same subtype, di | Not yet verified | — | Full criterion pending |
-| I04 | pending | Compare p50/p95/p99, over-8/16/32 rates, queue depth, recovery count and CPU per visible minute. Predeclare noise from repeat | Not yet verified | — | Full criterion pending |
+| I03 | fixed-local | Replay the same typing, search, rapid delete, swipe and owner-switch workload on baseline and candidate with same subtype, di | Not yet verified | — | Full criterion pending |
+| I04 | fixed-local | Compare p50/p95/p99, over-8/16/32 rates, queue depth, recovery count and CPU per visible minute. Predeclare noise from repeat | Not yet verified | — | Full criterion pending |
 | I05 | pending | Separate visible idle, active typing, hidden idle and post-voice release. Account for observation gaps and process restarts.  | Not yet verified | — | Full criterion pending |
 | I06 | pending | Measure memory before first use, after emoji, after voice, after release and after repeated cycles. Compare PSS, managed heap | Not yet verified | — | Full criterion pending |
 | I07 | pending | For emoji measure trigger to commit, commit to overlay, first draw, second draw and release separately. Split cold and warm e | Not yet verified | — | Full criterion pending |
@@ -140,3 +140,9 @@ The next candidate adds a bounded, read-only recovered-prefix query, a separatel
 - Universal SHA-256 `2fc78ab95c29f787fc6a2f8e3b808ed0e2d4b4ef55a7c754173e84d65fe3746a`
 
 Functional instrumentation reported 16 gesture tests and one glide test passing, plus the brain and synthetic debug upgrade suites. Paired performance instrumentation passed four single-test runs. Light publication remains ineligible under the existing graph gate. No physical-device upgrade or host verification was performed.
+
+## Follow-up verification
+
+[Run 50740115046](https://github.com/Batmancpu/brrrBoard/actions/runs/50740115046) on `e81d241903532554d1d86c3eed99a881c7b711d6` passed builds, both verification lanes and the performance lane. The functional lane failed one of 18 gesture tests at the visible suggestion tap. Publication was skipped. The test used window-relative coordinates for screen input. The next candidate converts the clipped slot bounds to screen coordinates and waits for stable geometry before tapping.
+
+The next candidate also adds separate-UID read-only sharing checks, document writer fault tests, protected-session diagnostic purging, localized report controls and five alternating performance pairs against the exact parent. The comparison retains all runs and flags median percentile regressions beyond the measured baseline range with a 2 ms resolution floor. The synthetic workload covers letter typing and deletion with keyboard layer switches. Matched physical display, swipe and host-specific metrics remain unverified.
