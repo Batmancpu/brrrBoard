@@ -30,7 +30,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C01 | pending | Add table-driven tests first in PredictionAvailabilityPolicyTest, BrContextPolicyTest and AppProfilePolicyTest. Include confl | Not yet verified | — | Full criterion pending |
 | C02 | CI-verified | AppProfileStore compatibility encoding | AppProfilePolicyTest; run 50736895839 | befe2030d | Physical persistence check pending under C04 |
 | C03 | fixed-local | Named profile decoding and conservative force handling | AppProfilePolicyTest; run 50736895839 | befe2030d | Import/export and failed-write coverage pending |
-| C04 | pending | Retain existing Keystore protection, bounds, atomic replacement, profile revision and CE/no-backup policy. Verify a v566 encr | Not yet verified | — | Full criterion pending |
+| C04 | pending | AES-GCM tamper rejection, fail-closed direct-boot access, bounded encrypted-envelope encode/decode, malformed schema/identifier rejection, profile-count and byte limits are now covered | Profile envelope tests passed in both lanes, runs 50851980929 and 50859819555 | 628bfda0, 5a0b8218 | Real v566 encrypted-file migration and atomic disk-replacement fault coverage remain |
 | C05 | fixed-local | Four radio choices in AppProfileControls | Source inspection and build 50736895839 | befe2030d | Accessibility and physical UI checks pending |
 | C06 | CI-verified | Extracted suggestion choice mapping; Inherit clears the per-app Always override and preserves unrelated profile values | AppProfilePolicyTest passed in both verify lanes, run 50798369700 | c6c461ed | Dedicated settings interaction and localization/accessibility matrix pending |
 | C07 | CI-verified | BrContextPolicy fixture matrix covers message, comment, caption, reply, edit-message, generic host and username/password/OTP negative controls; package-neutral | BrContextPolicyTest passed in both lanes, run 50811111574 | b4b2e4bf | Real messaging hosts and physical acceptance remain H06–H07/H27–H28 |
@@ -254,3 +254,8 @@ Functional instrumentation reported 20 installed-IME tests, a separate glide tes
 - [Full universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.592/brrBoard_universal_1.0.592.apk), 830,075,098 bytes, SHA-256 `ddf6b561a2109b8628fd44390c5a05a8fd2917c69ad1009b68cc21a0670c27fc`.
 
 Both publisher jobs verified the downloaded artifact against exact source `628bfda02ad0681919de75488c0f16ebe40270bd`, package, version, pinned signer and pinned model inventory. Physical upgrade, actual app hosts and phone performance/thermal/battery remain unverified.
+
+
+## Profile envelope limits
+
+[Run 50859819555](https://github.com/Batmancpu/brrrBoard/actions/runs/50859819555) passed both full verification lanes, installed-IME functional instrumentation, all five paired-performance jobs, aggregate validation and shared verdict. This commit only added tests, so production builds and publishers were skipped. The added cases reject malformed JSON/schema/identifiers, more than 32 profiles and envelopes exceeding 16 KiB. Existing encrypted restore, legacy conservative behavior and direct-boot checks remain in the suite. Disk migration from v1.0.566 and atomic-file fault injection remain outstanding.
