@@ -21,6 +21,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Encrypted sparse preferences. Only a confirmed aggregate preference is saved; no event or typing history. */
 object AppProfileStore {
+    enum class SuggestionChoice { INHERIT, OFF, ON, ALWAYS_WHEN_POSSIBLE }
+
     data class Profile(
         val autocorrect: Boolean? = null,
         val suggestions: Boolean? = null,
@@ -35,6 +37,18 @@ object AppProfileStore {
     ) {
         fun autocorrect(global: Boolean) = autocorrect ?: (global && !automaticAutocorrectOff)
         fun suggestions(global: Boolean) = suggestions ?: global
+        fun suggestionChoice() = when {
+            suggestions == null -> SuggestionChoice.INHERIT
+            suggestions == false -> SuggestionChoice.OFF
+            alwaysSuggestWhenPossible -> SuggestionChoice.ALWAYS_WHEN_POSSIBLE
+            else -> SuggestionChoice.ON
+        }
+        fun withSuggestionChoice(choice: SuggestionChoice) = when (choice) {
+            SuggestionChoice.INHERIT -> copy(suggestions = null, alwaysSuggestWhenPossible = false)
+            SuggestionChoice.OFF -> copy(suggestions = false, alwaysSuggestWhenPossible = false)
+            SuggestionChoice.ON -> copy(suggestions = true, alwaysSuggestWhenPossible = false)
+            SuggestionChoice.ALWAYS_WHEN_POSSIBLE -> copy(suggestions = true, alwaysSuggestWhenPossible = true)
+        }
         fun numberRow(global: Boolean) = numberRow ?: global
         fun sound(global: Boolean) = sound ?: global
         fun haptics(global: Boolean) = haptics ?: global

@@ -92,12 +92,7 @@ internal fun AppProfileControls() {
                         TextButton(onClick = { profile = profile.copy(automaticAutocorrectOff = false) }) { Text("Forget learned preference") }
                     }
                     Text(androidx.compose.ui.res.stringResource(helium314.keyboard.latin.R.string.profile_suggestions))
-                    val suggestionChoice = when {
-                        profile.suggestions == null -> 0
-                        profile.suggestions == false -> 1
-                        profile.alwaysSuggestWhenPossible -> 3
-                        else -> 2
-                    }
+                    val suggestionChoice = profile.suggestionChoice()
                     val labels = listOf(
                         helium314.keyboard.latin.R.string.profile_inherit,
                         helium314.keyboard.latin.R.string.profile_off,
@@ -105,14 +100,11 @@ internal fun AppProfileControls() {
                         helium314.keyboard.latin.R.string.profile_always_suggestions
                     )
                     labels.forEachIndexed { index, label ->
+                        val choice = AppProfileStore.SuggestionChoice.entries[index]
                         Row(Modifier.fillMaxWidth().clickable {
-                            profile = profile.copy(suggestions = when (index) {
-                                0 -> null
-                                1 -> false
-                                else -> true
-                            }, alwaysSuggestWhenPossible = index == 3)
+                            profile = profile.withSuggestionChoice(choice)
                         }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            RadioButton(selected = suggestionChoice == index, onClick = null)
+                            RadioButton(selected = suggestionChoice == choice, onClick = null)
                             Text(androidx.compose.ui.res.stringResource(label))
                         }
                     }

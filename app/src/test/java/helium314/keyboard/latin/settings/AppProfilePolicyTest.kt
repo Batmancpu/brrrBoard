@@ -67,6 +67,33 @@ class AppProfilePolicyTest {
         assertFalse(off.suggestions(true))
         assertFalse(AppProfileStore.Profile(suggestions = true).alwaysSuggestWhenPossible)
     }
+    @Test fun suggestionChoiceMappingAndInheritPreserveOtherProfileSettings() {
+        val source = AppProfileStore.Profile(
+            autocorrect = false,
+            numberRow = true,
+            sound = false,
+            haptics = true,
+            privateMode = true,
+            autoCap = false,
+            doubleSpacePeriod = true,
+            automaticAutocorrectOff = true,
+            suggestions = false
+        )
+
+        assertEquals(AppProfileStore.SuggestionChoice.OFF, source.suggestionChoice())
+        val inherited = source.withSuggestionChoice(AppProfileStore.SuggestionChoice.INHERIT)
+        assertNull(inherited.suggestions)
+        assertFalse(inherited.alwaysSuggestWhenPossible)
+        assertEquals(source.copy(suggestions = null), inherited)
+        assertTrue(inherited.suggestions(true))
+        assertFalse(inherited.suggestions(false))
+
+        val always = inherited.withSuggestionChoice(AppProfileStore.SuggestionChoice.ALWAYS_WHEN_POSSIBLE)
+        assertEquals(AppProfileStore.SuggestionChoice.ALWAYS_WHEN_POSSIBLE, always.suggestionChoice())
+        assertTrue(always.suggestions(false))
+        assertTrue(always.alwaysSuggestWhenPossible)
+        assertFalse(always.copy(suggestions = false).suggestionChoice() == AppProfileStore.SuggestionChoice.ALWAYS_WHEN_POSSIBLE)
+    }
     @Test fun privacyCanOnlyTighten() {
         assertTrue(AppProfileStore.Profile().privateMode(true))
         assertFalse(AppProfileStore.Profile().privateMode(false))

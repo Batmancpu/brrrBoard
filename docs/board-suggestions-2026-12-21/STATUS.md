@@ -18,21 +18,21 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | B01 | pending | Extend PredictionDiagnostics.java with finite enums for event, stage, reason, field class, request kind and row owner. No arb | Not yet verified | — | Full criterion pending |
 | B02 | pending | Assign RAM-only rolling session slots, demand ordinals and view generation. Reset on process death. Never export package, fie | Not yet verified | — | Full criterion pending |
 | B03 | pending | Coalesce consecutive identical boundary events into one count. Retain reason counts for start, restart, view replacement, hid | Not yet verified | — | Full criterion pending |
-| B04 | fixed-local | Bounded failed-demand summaries and session TTL | PredictionTraceTest added | local | Full boundary and lock matrix pending |
+| B04 | CI-verified | Bounded failed-demand summaries and session TTL | PredictionTraceTest passed in both verify lanes, run 50787768402 | 9877339a | Full boundary and lock matrix pending |
 | B05 | fixed-local | TypingCapture and ReportIssueScreen | Run 50736895839 verification | befe2030d | Physical capture lifecycle pending |
 | B06 | pending | Snapshot safe classification once per eligible session. Include masked flag booleans, action family, restart status, effectiv | Not yet verified | — | Full criterion pending |
 | B07 | pending | Mark demand creation at real manual typing, swipe completion, settled own dictation and next-word boundary. Record batch-acti | Not yet verified | — | Full criterion pending |
-| B08 | fixed-local | Serial-scoped outcomes and late callbacks | PredictionTraceTest added | local | Per-stage queue and UI latency pending |
+| B08 | CI-verified | Serial-scoped outcomes and late callbacks | PredictionTraceTest passed in both verify lanes, run 50787768402 | 9877339a | Per-stage queue and UI latency pending |
 | B09 | pending | At LatinIME and SuggestionStripView distinguish setter invoked, declined by owner, hidden, detached, awaiting layout, no usab | Not yet verified | — | Full criterion pending |
-| B10 | fixed-local | Settle prefix-only results after 250 ms; cancel on newer request | PredictionTraceTest added | local | Other terminal reasons pending |
-| B11 | fixed-local | Boundary churn, supersession and private purge tests | PredictionTraceTest added | local | Allocation measurement pending |
+| B10 | CI-verified | Settle prefix-only results after 250 ms; cancel on newer request | PredictionTraceTest passed in both verify lanes, run 50787768402 | 9877339a | Other terminal reasons pending |
+| B11 | CI-verified | Boundary churn, supersession and private purge tests | PredictionTraceTest passed in both verify lanes, run 50787768402 | 9877339a | Allocation measurement pending |
 | B12 | pending | Use that classification to choose the fix. Policy denied goes to C, no demand or stale to D, delivered but invisible to E, em | Not yet verified | — | Full criterion pending |
 | C01 | pending | Add table-driven tests first in PredictionAvailabilityPolicyTest, BrContextPolicyTest and AppProfilePolicyTest. Include confl | Not yet verified | — | Full criterion pending |
 | C02 | CI-verified | AppProfileStore compatibility encoding | AppProfilePolicyTest; run 50736895839 | befe2030d | Physical persistence check pending under C04 |
 | C03 | fixed-local | Named profile decoding and conservative force handling | AppProfilePolicyTest; run 50736895839 | befe2030d | Import/export and failed-write coverage pending |
 | C04 | pending | Retain existing Keystore protection, bounds, atomic replacement, profile revision and CE/no-backup policy. Verify a v566 encr | Not yet verified | — | Full criterion pending |
 | C05 | fixed-local | Four radio choices in AppProfileControls | Source inspection and build 50736895839 | befe2030d | Accessibility and physical UI checks pending |
-| C06 | pending | Show effective choice and limitations before Save. Provide reset to inherit without resetting any other property. In the glob | Not yet verified | — | Full criterion pending |
+| C06 | fixed-local | Extracted suggestion choice mapping and added a regression test that Inherit preserves all other profile properties | AppProfileControls and AppProfilePolicyTest changed after run 50787768402 | local | New exact-source CI required; dedicated settings interaction and localization/accessibility matrix pending |
 | C07 | pending | Use BrContextPolicy as the sole classifier. Add fixtures for Message, Add a comment, Write a caption, reply, Edit message, ge | Not yet verified | — | Full criterion pending |
 | C08 | fixed-local | PredictionAvailabilityPolicy.compatibilityOverride | Table-driven unit test added; execution pending | local | Exact-source CI or acceptance pending |
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
@@ -106,14 +106,14 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | I11 | pending | Reproduce the historical bounds exception only through controlled stress on editor switching, accessory churn, result replace | Not yet verified | — | Full criterion pending |
 | I12 | pending | Verify hidden blur diagnostics become “inactive at capture” while retaining allowed last visible evidence. Test frosted on/of | Not yet verified | — | Full criterion pending |
 | I13 | pending | Record unresolved physical metrics, swipe accuracy, emoji opportunity coverage, spellchecker activation and clipboard behavio | Not yet verified | — | Full criterion pending |
-| J01 | CI-verified | Full testRunTests and source gates passed in both compatibility lanes | Run 50782051486, verify true and false | 3d2d4da8 | Full ARM64 build smoke remains to rerun |
+| J01 | CI-verified | Full testRunTests and source gates passed in both compatibility lanes | Run 50787768402, verify true and false | 9877339a | Record exported XML counts and skip totals when artifacts are available |
 | J02 | CI-verified | Replaced obsolete About report source assertion with stronger checks | Eight offline voice contract tests passed; run 50736895839 | befe2030d | New candidate requires fresh CI |
-| J03 | CI-verified | 20 installed-IME tests, separate glide test and five paired performance jobs passed | Run 50782051486 | 3d2d4da8 | ARM64 production build blocked by runner package source; physical install pending |
+| J03 | CI-verified | 20 installed-IME tests, separate glide test and five paired performance jobs passed | Run 50787768402 | 9877339a | Physical install and app-host acceptance pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated | git diff --check | local | Next release pending |
-| J06 | fixed-local | Workflow completed all gates, universal published; ARM64 build failed in espeak-ng prerequisite | Run 50782051486 | 3d2d4da8 | Repair build source and rerun all exact-source gates |
-| J07 | fixed-local | Universal v1.0.575 downloaded and verified by publish job | Run 50782051486; SHA-256 34e03fbf65cc9d0f352d3238cd1fdf621b49ec058596720a62d5350d4d155d1b | 3d2d4da8 | ARM64 full APK not yet published; light builds held by graph gate |
-| J08 | fixed-local | Exact run, tests, publication and package-source failure recorded below | Run 50782051486 | 3d2d4da8 | Physical upgrade, app hosts and actual phone metrics pending |
+| J06 | CI-verified | Exact-source preflight, both verify lanes, installed IME, five paired runs, four builds and four publication jobs passed | Run 50787768402 | 9877339a | Physical upgrade and host acceptance pending |
+| J07 | CI-verified | Full and Light ARM64 and universal v1.0.576 assets downloaded and verified by each publisher | Run 50787768402; four URLs, sizes and SHA-256 values below | 9877339a | Physical in-place production upgrade pending |
+| J08 | CI-verified | Exact run, test evidence, publication, hashes and prior repair history recorded below | Run 50787768402 | 9877339a | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -172,3 +172,14 @@ Both installed-IME functional instrumentation (20 tests plus the separate glide 
 ## Signed universal v1.0.575
 
 [Universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.575/brrBoard_universal_1.0.575.apk) was published from `3d2d4da8f4327d90ef1755bdbc7b51c780b62f41` by run 50782051486. Size 830,075,098 bytes. SHA-256 `34e03fbf65cc9d0f352d3238cd1fdf621b49ec058596720a62d5350d4d155d1b`. The publication lane verified package, version, pinned signer, source and model inventory. Full ARM64 packaging was skipped after the US-west-2 runner failed to refresh its package indexes because packages.microsoft.com returned 403 during the espeak-ng prerequisite. The next commit limits that update to Ubuntu sources.
+
+## Verified full and light release v1.0.576
+
+[Run 50787768402](https://github.com/Batmancpu/brrrBoard/actions/runs/50787768402) completed on exact source `9877339ac4e85c9a9ee6b093891f918a5e1b82b6`. Preflight, verify true, verify false, installed-IME functional tests, all five isolated paired-performance jobs, the aggregate performance verdict, Full ARM64 and universal builds, Light ARM64 and universal builds, shared verdict, and all four publication jobs succeeded. The functional log reports 20 installed-IME tests, one separate glide test, and a synthetic signed-debug upgrade and same-version repair that preserved data. Each performance pair reported no regression. These are emulator and CI observations, not physical-device measurements.
+
+- [Full ARM64](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.576/brrBoard_arm64-v8a_1.0.576.apk), 809,555,555 bytes, SHA-256 `a6cc7f7505ec39a021e80ce4b27bd4d46eaf348cf54ac9614691bbee5d368dec`.
+- [Full universal](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.576/brrBoard_universal_1.0.576.apk), 830,075,098 bytes, SHA-256 `0c5596a7959dc3d90a78fdbb773c22987d63e4746db09bcee35a00fc65f881d8`.
+- [Light ARM64](https://github.com/Batmancpu/brrrBoard/releases/download/light-v1.0.576/brrBoard_light_arm64-v8a_1.0.576.apk), 81,728,730 bytes, SHA-256 `c074aa8bdd0f8934396f349f67dcde9bc34d0c0a6acc45806db5e6e42c960588`.
+- [Light universal](https://github.com/Batmancpu/brrrBoard/releases/download/light-v1.0.576/brrBoard_light_universal_1.0.576.apk), 102,244,177 bytes, SHA-256 `1b36528c649e70e8c1896826e211d2cf5afdf9c48240262b0e8faa5adf19bce8`.
+
+All four publication logs verified the downloaded artifact against the exact source and checked package, version, signer, and model inventory. The Ubuntu-only apt index update repaired the earlier Microsoft repository 403 without removing or altering that third-party source. In-place upgrade on the owner’s phone, messaging-host behavior, actual phone latency, memory, GPU and battery remain unverified.
