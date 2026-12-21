@@ -1,6 +1,6 @@
 # Execution ledger
 
-Baseline main `0335f2eac`. Latest observed signed release v1.0.566, run 50517376047.
+Baseline main `0335f2eac`. Latest verified signed release v1.0.581, run 50798369700, exact source c6c461edf813c08947fedd286af752c3ef3d4aaa.
 
 Local work is a candidate until exact-source CI passes. Pending entries retain the directive’s full acceptance criteria. Physical app, accessibility, performance and upgrade evidence is unavailable in this environment.
 
@@ -32,7 +32,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C03 | fixed-local | Named profile decoding and conservative force handling | AppProfilePolicyTest; run 50736895839 | befe2030d | Import/export and failed-write coverage pending |
 | C04 | pending | Retain existing Keystore protection, bounds, atomic replacement, profile revision and CE/no-backup policy. Verify a v566 encr | Not yet verified | — | Full criterion pending |
 | C05 | fixed-local | Four radio choices in AppProfileControls | Source inspection and build 50736895839 | befe2030d | Accessibility and physical UI checks pending |
-| C06 | fixed-local | Extracted suggestion choice mapping and added a regression test that Inherit preserves all other profile properties | AppProfileControls and AppProfilePolicyTest changed after run 50787768402 | local | New exact-source CI required; dedicated settings interaction and localization/accessibility matrix pending |
+| C06 | CI-verified | Extracted suggestion choice mapping; Inherit clears the per-app Always override and preserves unrelated profile values | AppProfilePolicyTest passed in both verify lanes, run 50798369700 | c6c461ed | Dedicated settings interaction and localization/accessibility matrix pending |
 | C07 | pending | Use BrContextPolicy as the sole classifier. Add fixtures for Message, Add a comment, Write a caption, reply, Edit message, ge | Not yet verified | — | Full criterion pending |
 | C08 | fixed-local | PredictionAvailabilityPolicy.compatibilityOverride | Table-driven unit test added; execution pending | local | Exact-source CI or acceptance pending |
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
@@ -106,14 +106,14 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | I11 | pending | Reproduce the historical bounds exception only through controlled stress on editor switching, accessory churn, result replace | Not yet verified | — | Full criterion pending |
 | I12 | pending | Verify hidden blur diagnostics become “inactive at capture” while retaining allowed last visible evidence. Test frosted on/of | Not yet verified | — | Full criterion pending |
 | I13 | pending | Record unresolved physical metrics, swipe accuracy, emoji opportunity coverage, spellchecker activation and clipboard behavio | Not yet verified | — | Full criterion pending |
-| J01 | fixed-local | Previous full testRunTests passed in both lanes; current candidate exposed an enum/int comparison compile error, corrected locally | Run 50796283482 verify lanes; AppProfileControls enum fix | 06920f39 | New exact-source full test and XML counts pending |
+| J01 | CI-verified | Full testRunTests and source gates passed in both compatibility lanes on the corrected exact source | Run 50798369700 verify true and false | c6c461ed | XML test totals and skipped-case counts were not emitted in available logs |
 | J02 | CI-verified | Replaced obsolete About report source assertion with stronger checks | Eight offline voice contract tests passed; run 50736895839 | befe2030d | New candidate requires fresh CI |
-| J03 | CI-verified | 20 installed-IME tests, separate glide test and five paired performance jobs passed | Run 50787768402 | 9877339a | Physical install and app-host acceptance pending |
+| J03 | CI-verified | 20 installed-IME tests, separate glide test, 60 settled word trials and five paired performance jobs passed | Run 50798369700 | c6c461ed | Physical install and app-host acceptance pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
-| J06 | fixed-local | Prior v1.0.576 workflow passed; current change passed preflight but compiler failure blocked all dependent gates | Run 50787768402 success; run 50796283482 failure and narrow repair | 06920f39 | Rerun full exact-source workflow and verify publication |
-| J07 | CI-verified | Full and Light ARM64 and universal v1.0.576 assets downloaded and verified by each publisher | Run 50787768402; four URLs, sizes and SHA-256 values below | 9877339a | Physical in-place production upgrade pending |
-| J08 | CI-verified | Exact run, test evidence, publication, hashes and prior repair history recorded below | Run 50787768402 | 9877339a | Physical upgrade, app hosts and actual phone metrics pending |
+| J06 | CI-verified | Corrected exact-source preflight, both test lanes, installed IME, five performance pairs, builds, shared verdict and publication passed | Run 50798369700 | c6c461ed | Physical upgrade and app-host acceptance pending |
+| J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
+| J08 | CI-verified | Corrected exact run, functional results, paired metrics, publication hashes and prior repairs recorded below | Run 50798369700 | c6c461ed | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -193,3 +193,19 @@ All four publication logs verified the downloaded artifact against the exact sou
 [Run 50795973986](https://github.com/Batmancpu/brrrBoard/actions/runs/50795973986) confirmed the inventory gate passed, then stopped because the offline model graph pins the inventory file fingerprint. The sole graph delta is that consumer-inventory source hash. No model input, output, dependency, model or reader changed. Refreshed and revalidated the fingerprint with `tools/offline_model_graph.py`. This keeps the existing graph contract and release eligibility gates intact. Exact-source verification remains pending.
 
 [Run 50796283482](https://github.com/Batmancpu/brrrBoard/actions/runs/50796283482) passed preflight, then the full ARM64 and universal builds, both test variants, the installed-IME build input and five performance-pair build inputs failed Kotlin compilation at `AppProfileControls.kt:111`. The compiler reported comparison of `SuggestionChoice` to `Int`. Replaced the stale integer comparison with `ALWAYS_WHEN_POSSIBLE`. All benchmark jobs and the shared verdict completed, publication was skipped. New exact-source verification is required.
+
+
+## Verified signed release v1.0.581
+
+[Run 50798369700](https://github.com/Batmancpu/brrrBoard/actions/runs/50798369700) passed preflight, both compatibility verify lanes, both Full production builds, 20 installed-IME tests, a separate glide test, 60 settled word trials, all five isolated performance pairs, the aggregate performance verdict, the shared verdict, and both publication jobs. Both Light build jobs were skipped by the existing offline model graph eligibility gate. No release gate or test was weakened.
+
+The emulator fixture recorded 60 settled word trials with p50 201 ms and p95 331 ms. Across the five pairs, median baseline/candidate timings in milliseconds were:
+- Warm touch to editor event: p50 48/54, p95 107/110, p99 143/143.
+- Warm touch to IME dispatch: p50 34/35, p95 80/80, p99 103/102.
+- IME dispatch to editor event: p50 6/6, p95 62/61, p99 87/90.
+All pairwise regression and review flags were false. These are emulator accessibility-event timings, not physical typing latency.
+
+- [Full ARM64 APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.581/brrBoard_arm64-v8a_1.0.581.apk), 809,555,555 bytes, SHA-256 `bb868827faddad63213869217b22ab81f77faf6902764a94d3bdb104e92533cb`.
+- [Full universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.581/brrrBoard_universal_1.0.581.apk), 830,075,098 bytes, SHA-256 `b760972443f9be23b30a5dd9d2a380d5b31c3b11700bba94227d63c95ab5d83a`.
+
+Both publishers verified their downloaded APK against exact source `c6c461edf813c08947fedd286af752c3ef3d4aaa`, including package, version, pinned signer and model inventory. Light v1.0.576 remains the latest eligible Light release. The failed 50795336939 and 50795584820 preflights, 50795973986 graph refresh and 50796283482 compilation failure are recorded above with their repairs. No physical device installation, messaging-host behavior, real-app visual acceptance or phone PSS, GPU and battery measurement was available.
