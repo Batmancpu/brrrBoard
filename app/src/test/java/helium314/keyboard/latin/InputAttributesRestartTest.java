@@ -44,6 +44,29 @@ public class InputAttributesRestartTest {
         assertFalse(initial.isSameInputType(info));
     }
 
+    @Test public void semanticPackageAndActionChangesInvalidateRestartSnapshot() {
+        final EditorInfo info = editor();
+        InputAttributes snapshot = new InputAttributes(info, false, null);
+
+        info.hintText = "Username";
+        assertFalse(snapshot.isSameInputType(info));
+        snapshot = new InputAttributes(info, false, null);
+
+        info.hintText = null;
+        info.packageName = "other.editor";
+        assertFalse(snapshot.isSameInputType(info));
+        snapshot = new InputAttributes(info, false, null);
+
+        info.packageName = "test.editor";
+        info.actionLabel = "Search securely";
+        assertFalse(snapshot.isSameInputType(info));
+        snapshot = new InputAttributes(info, false, null);
+
+        info.actionLabel = null;
+        info.actionId = 17;
+        assertFalse(snapshot.isSameInputType(info));
+    }
+
     @Test public void noLearningAppliesToNonProseFieldsToo() {
         final EditorInfo info = editor();
         info.inputType = InputType.TYPE_CLASS_NUMBER;
