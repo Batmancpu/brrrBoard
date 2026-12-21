@@ -1,7 +1,12 @@
 package helium314.keyboard.latin.settings
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class AppProfilePolicyTest {
     @Test fun defaultsAndSparseOverrides() {
         val a = AppProfileStore.Profile(autocorrect=false,numberRow=true)
