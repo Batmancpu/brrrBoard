@@ -99,4 +99,54 @@ class AppProfilePolicyTest {
         assertFalse(AppProfileStore.Profile().privateMode(false))
         assertTrue(AppProfileStore.Profile(privateMode=true).privateMode(false))
     }
+    @Test fun perAppChoicesRemainIndependentAcrossChatLoginAndReturn() {
+        val globalSuggestions = false
+        val profiles = mapOf(
+            "chat-app" to AppProfileStore.Profile(
+                suggestions = true,
+                alwaysSuggestWhenPossible = true,
+                autocorrect = false,
+                numberRow = true
+            ),
+            "other-app" to AppProfileStore.Profile(),
+            "disabled-app" to AppProfileStore.Profile(suggestions = false)
+        )
+        val chat = android.view.inputmethod.EditorInfo().apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val login = android.view.inputmethod.EditorInfo().apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            hintText = "Username or email"
+        }
+        val chatState = helium314.keyboard.latin.brain.BrContextPolicy.classify(chat)
+        val loginState = helium314.keyboard.latin.brain.BrContextPolicy.classify(login)
+        val appA = profiles.getValue("chat-app")
+        val appB = profiles.getValue("other-app")
+        val appC = profiles.getValue("disabled-app")
+
+        assertTrue(appA.suggestions(globalSuggestions))
+        assertTrue(appA.alwaysSuggestWhenPossible)
+        assertTrue(helium314.keyboard.latin.settings.PredictionAvailabilityPolicy.compatibilityOverride(
+            false, false, chatState.reservesOrdinaryStrip, false,
+            appA.suggestions, appA.alwaysSuggestWhenPossible))
+        assertEquals(helium314.keyboard.latin.brain.BrContextPolicy.Field.USERNAME, loginState.field)
+        assertFalse(loginState.reservesOrdinaryStrip)
+        assertFalse(helium314.keyboard.latin.settings.PredictionAvailabilityPolicy.compatibilityOverride(
+            false, false, loginState.reservesOrdinaryStrip, false,
+            appA.suggestions, appA.alwaysSuggestWhenPossible))
+        assertTrue(helium314.keyboard.latin.settings.PredictionAvailabilityPolicy.compatibilityOverride(
+            false, false,
+            helium314.keyboard.latin.brain.BrContextPolicy.classify(chat).reservesOrdinaryStrip,
+            false, appA.suggestions, appA.alwaysSuggestWhenPossible))
+
+        assertFalse(appB.suggestions(globalSuggestions))
+        assertFalse(appC.suggestions(globalSuggestions))
+        assertFalse(appB.alwaysSuggestWhenPossible)
+        assertFalse(appC.alwaysSuggestWhenPossible)
+        assertFalse(appA.autocorrect(true))
+        assertTrue(appA.numberRow(false))
+    }
+
 }
