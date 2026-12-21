@@ -4,7 +4,7 @@
   "changes": [
     {
       "title": "Bound troubleshooting reports",
-      "detail": "Reject oversized diagnostic sections by character and UTF-8 byte limits while keeping later report sections available."
+      "detail": "Reject oversized diagnostic sections by character and UTF-8 byte limits while keeping later report sections available; verify the exact UTF-8 byte boundary is accepted."
     },
     {
       "title": "Prediction lifecycle diagnostics",

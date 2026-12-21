@@ -35,6 +35,17 @@ class DiagnosticSectionRunnerTest {
         }
     }
 
+    @Test fun exactUtf8ByteLimitIsAccepted() {
+        val executor = ThreadPoolExecutor(1, 2, 1, TimeUnit.SECONDS, ArrayBlockingQueue(2))
+        try {
+            val runner = DiagnosticSectionRunner(500, 5000, executor)
+            val boundary = "\uD83D\uDE00".repeat(4096)
+            assertEquals(boundary, runner.collect("boundary") { boundary })
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun exhaustedBudgetDoesNotRunContributors() {
         val runner = DiagnosticSectionRunner(totalTimeoutMs = 0)
         assertEquals("expired=timed_out", runner.collect("expired") { error("must not run") })
