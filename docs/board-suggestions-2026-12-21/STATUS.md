@@ -36,7 +36,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C07 | pending | Use BrContextPolicy as the sole classifier. Add fixtures for Message, Add a comment, Write a caption, reply, Edit message, ge | Not yet verified | — | Full criterion pending |
 | C08 | fixed-local | PredictionAvailabilityPolicy.compatibilityOverride | Table-driven unit test added; execution pending | local | Exact-source CI or acceptance pending |
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
-| C10 | pending | Audit AUTO_COMPLETE separately from NO_SUGGESTIONS. If host completions actually own the row, preserve them. For a flag alone | Not yet verified | — | Full criterion pending |
+| C10 | CI-verified | Kept AUTO_COMPLETE completion ownership separate from ordinary NO_SUGGESTIONS hint handling; no flag-only completion row is fabricated | InputAttributesRestartTest matrix passed in both lanes, run 50805365287; audited LatinIME.onDisplayCompletions | 7c2c9591 | Actual third-party completion-host acceptance remains part of H04 and physical app checks |
 | C11 | pending | Reload decisions on app/profile revision, field semantics, subtype, unlock, preference and same-app restart changes. Invalida | Not yet verified | — | Full criterion pending |
 | C12 | pending | Test app A Always, B inherit, C Off and two fields in A switching chat → login → chat. Confirm B remains default and A’s logi | Not yet verified | — | Full criterion pending |
 | D01 | pending | Trace LatinIME.onStartInputInternal, onStartInputViewInternal, editor generation, InputAttributes.isSameInputType and setting | Not yet verified | — | Full criterion pending |
@@ -113,7 +113,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
 | J06 | CI-verified | Corrected exact-source preflight, both test lanes, installed IME, five performance pairs, builds, shared verdict and publication passed | Run 50798369700 | c6c461ed | Physical upgrade and app-host acceptance pending |
 | J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
-| J08 | CI-verified | Corrected exact run, functional results, paired metrics, publication hashes and prior repairs recorded below | Run 50798369700 | c6c461ed | Physical upgrade, app hosts and actual phone metrics pending |
+| J08 | CI-verified | Corrected release run, follow-up completion test, functional results, paired metrics, publication hashes and repairs recorded below | Runs 50798369700 and 50805365287 | c6c461ed, 7c2c9591 | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -209,3 +209,8 @@ All pairwise regression and review flags were false. These are emulator accessib
 - [Full universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.581/brrrBoard_universal_1.0.581.apk), 830,075,098 bytes, SHA-256 `b760972443f9be23b30a5dd9d2a380d5b31c3b11700bba94227d63c95ab5d83a`.
 
 Both publishers verified their downloaded APK against exact source `c6c461edf813c08947fedd286af752c3ef3d4aaa`, including package, version, pinned signer and model inventory. Light v1.0.576 remains the latest eligible Light release. The failed 50795336939 and 50795584820 preflights, 50795973986 graph refresh and 50796283482 compilation failure are recorded above with their repairs. No physical device installation, messaging-host behavior, real-app visual acceptance or phone PSS, GPU and battery measurement was available.
+
+
+## Completion ownership regression test
+
+[Run 50805365287](https://github.com/Batmancpu/brrrBoard/actions/runs/50805365287) passed preflight, both full verification lanes, installed-IME functional tests, all five paired performance jobs, aggregate performance validation and shared verdict. Both product build and publication sets were skipped because this was a test-only commit. The new Robolectric fixture sets AUTO_COMPLETE and NO_SUGGESTIONS together and confirms NO_SUGGESTIONS governs word predictions while full-screen application completion ownership remains enabled. This preserves the existing Android completion callback path and creates no synthetic row from flags alone. The fixture is not a physical third-party host test.
