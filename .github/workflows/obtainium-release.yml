@@ -511,7 +511,11 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/fluid-pro-smoke"
           "$RUNNER_TEMP/fluid-pro-smoke/bin/pip" install --disable-pip-version-check sherpa-onnx==2.0.2 'numpy<3'
-          command -v espeak-ng >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng)
+          command -v espeak-ng >/dev/null || (
+            sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+              -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update -qq &&
+            sudo apt-get install -y -qq espeak-ng
+          )
           "$RUNNER_TEMP/fluid-pro-smoke/bin/python" tools/voice/smoke_fluid_pro.py app/src/main/assets/voice-model/fluid-speech-pro-int8
       - name: Generate public full recovery record
         run: |

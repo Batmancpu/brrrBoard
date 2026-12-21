@@ -106,14 +106,14 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | I11 | pending | Reproduce the historical bounds exception only through controlled stress on editor switching, accessory churn, result replace | Not yet verified | — | Full criterion pending |
 | I12 | pending | Verify hidden blur diagnostics become “inactive at capture” while retaining allowed last visible evidence. Test frosted on/of | Not yet verified | — | Full criterion pending |
 | I13 | pending | Record unresolved physical metrics, swipe accuracy, emoji opportunity coverage, spellchecker activation and clipboard behavio | Not yet verified | — | Full criterion pending |
-| J01 | CI-verified | Full testRunTests and source gates passed in both lanes | Run 50736895839, both verify jobs | befe2030d | New candidate requires fresh CI |
+| J01 | CI-verified | Full testRunTests and source gates passed in both compatibility lanes | Run 50782051486, verify true and false | 3d2d4da8 | Full ARM64 build smoke remains to rerun |
 | J02 | CI-verified | Replaced obsolete About report source assertion with stronger checks | Eight offline voice contract tests passed; run 50736895839 | befe2030d | New candidate requires fresh CI |
-| J03 | CI-verified | Visible suggestion taps, protected tests, synthetic editor switching and all five paired performance jobs passed. | Run 50776165302 functional and performance pair jobs | 50776165302 | Exact-source unit lanes failed one writer cancellation expectation; new rerun required |
+| J03 | CI-verified | 20 installed-IME tests, separate glide test and five paired performance jobs passed | Run 50782051486 | 3d2d4da8 | ARM64 production build blocked by runner package source; physical install pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated | git diff --check | local | Next release pending |
-| J06 | CI-verified | Fast-forward source passed shared verdict and publication | Run 50736895839 | befe2030d | Next candidate pending |
-| J07 | fixed-local | Full ARM64 and universal downloads verified by publication jobs | Run 50736895839, v1.0.570 | befe2030d | Light skipped by model graph gate; physical upgrade pending |
-| J08 | fixed-local | Release hashes and workflow recorded below | Run 50736895839 | befe2030d | Physical hosts and matched physical metrics unavailable |
+| J06 | fixed-local | Workflow completed all gates, universal published; ARM64 build failed in espeak-ng prerequisite | Run 50782051486 | 3d2d4da8 | Repair build source and rerun all exact-source gates |
+| J07 | fixed-local | Universal v1.0.575 downloaded and verified by publish job | Run 50782051486; SHA-256 34e03fbf65cc9d0f352d3238cd1fdf621b49ec058596720a62d5350d4d155d1b | 3d2d4da8 | ARM64 full APK not yet published; light builds held by graph gate |
+| J08 | fixed-local | Exact run, tests, publication and package-source failure recorded below | Run 50782051486 | 3d2d4da8 | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -168,3 +168,7 @@ The next candidate resolves suggestion bounds through the input-method accessibi
 ## Run 50776165302
 
 Both installed-IME functional instrumentation (20 tests plus the separate glide probe) and all five alternating 400-letter performance pairs passed. Three seeded prefixes were tapped 20 times each. The run failed both full unit lanes on the writer cancellation test at line 42 after the writer was changed to validate cancellation before opening a destination. That test now separately covers pre-open rejection and cancellation after stream acquisition. All release jobs were consequently skipped.
+
+## Signed universal v1.0.575
+
+[Universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.575/brrBoard_universal_1.0.575.apk) was published from `3d2d4da8f4327d90ef1755bdbc7b51c780b62f41` by run 50782051486. Size 830,075,098 bytes. SHA-256 `34e03fbf65cc9d0f352d3238cd1fdf621b49ec058596720a62d5350d4d155d1b`. The publication lane verified package, version, pinned signer, source and model inventory. Full ARM64 packaging was skipped after the US-west-2 runner failed to refresh its package indexes because packages.microsoft.com returned 403 during the espeak-ng prerequisite. The next commit limits that update to Ubuntu sources.

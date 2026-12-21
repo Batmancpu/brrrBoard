@@ -45,6 +45,10 @@
     {
       "title": "Prediction evidence",
       "detail": "Keep bounded settled failure summaries and distinguish late prediction callbacks without retaining editor text."
+    },
+    {
+      "title": "Suggestion settings clarity",
+      "detail": "Show the effective per-app suggestion choice and explain when a hidden toolbar or private mode limits it."
     }
   ]
 }
