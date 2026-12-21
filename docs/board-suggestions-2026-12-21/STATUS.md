@@ -1,6 +1,6 @@
 # Execution ledger
 
-Baseline main `0335f2eac`. Latest verified signed release v1.0.581, run 50798369700, exact source c6c461edf813c08947fedd286af752c3ef3d4aaa.
+Baseline main `0335f2eac`. Latest verified signed release v1.0.592, run 50851980929, exact source 628bfda02ad0681919de75488c0f16ebe40270bd.
 
 Local work is a candidate until exact-source CI passes. Pending entries retain the directive’s full acceptance criteria. Physical app, accessibility, performance and upgrade evidence is unavailable in this environment.
 
@@ -9,7 +9,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | A01 | reproduced | Live main 0335f2eac; v1.0.566; no active runs in latest listing | Git and GitHub metadata | local | Exact-source CI or acceptance pending |
 | A02 | reproduced | Execution ledger created | Source inspection | local | Exact-source CI or acceptance pending |
 | A03 | fixed-local | Tracked source inventory and call sites in SOURCE_AUDIT.md | Source inspection | local | Correction-only classification needs review |
-| A04 | pending | Trace settings registration through search, workspace, About, deep links, restore, translated labels and tests. Locate every  | Not yet verified | — | Full criterion pending |
+| A04 | fixed-local | Traced workspace/search/About registrations, Report an issue routes, SafeDiagnosticCopy, reportText, SAVE_LOG, issue URL and export activity callers in SOURCE_AUDIT.md | Source map audit | 7afb98d6 | Deep-link, translated-label and restoration tests remain unverified |
 | A05 | fixed-local | SyntheticEditorActivity and gesture host | Test APK only | local | Some requested controls remain unverified |
 | A06 | pending | Choose three deterministic prefixes with at least two known dictionary candidates on the installed test subtype. Freeze a fak | Not yet verified | — | Full criterion pending |
 | A07 | fixed-local | Visible slot and actual touch assertions in GestureDeviceTest | 20 trials per prefix and protected controls added | local | New interaction tests await CI |
@@ -37,7 +37,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C08 | fixed-local | PredictionAvailabilityPolicy.compatibilityOverride | Table-driven unit test added; execution pending | local | Exact-source CI or acceptance pending |
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
 | C10 | CI-verified | Kept AUTO_COMPLETE completion ownership separate from ordinary NO_SUGGESTIONS hint handling; no flag-only completion row is fabricated | InputAttributesRestartTest matrix passed in both lanes, run 50805365287; audited LatinIME.onDisplayCompletions | 7c2c9591 | Actual third-party completion-host acceptance remains part of H04 and physical app checks |
-| C11 | pending | Reload decisions on app/profile revision, field semantics, subtype, unlock, preference and same-app restart changes. Invalida | Not yet verified | — | Full criterion pending |
+| C11 | CI-verified | Immutable restart snapshot rejects changed hint classification, package, action label and action ID; existing suite covers input/IME flags, field ID/private options, URI hint reclassification and fullscreen transition | InputAttributesRestartTest passed in both lanes, run 50865806340 | 7afb98d6 | Subtype/unlock/preference lifecycle matrix and late-callback invalidation remain |
 | C12 | CI-verified | App A Always, app B inherited global Off, app C Off; chat → username/login → chat; direct-boot access fails closed; bounded encrypted-envelope restoration preserves app choices and unrelated values; legacy plaintext cannot grant Always | AppProfilePolicyTest and AppProfileAvailabilityTest passed in both lanes, run 50851980929 | 628bfda0 | Physical messaging-host checks remain H27–H28 |
 | D01 | pending | Trace LatinIME.onStartInputInternal, onStartInputViewInternal, editor generation, InputAttributes.isSameInputType and setting | Not yet verified | — | Full criterion pending |
 | D02 | pending | Compare wrapped rich editor callbacks with plain editor callbacks. Check selection echo, rejected composing spans, restart af | Not yet verified | — | Full criterion pending |
@@ -113,7 +113,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
 | J06 | CI-verified | Exact-source preflight, both test lanes, installed IME, five performance pairs, both Full builds, shared verdict and both publishers passed after the direct-boot and profile-restore changes | Run 50851980929 | 628bfda0 | Physical upgrade and app-host acceptance pending |
 | J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
-| J08 | CI-verified | Release run, completion-ownership, context/app-switch tests, functional results and paired metrics recorded below | Runs 50798369700, 50805365287, 50811111574, 50816706819, 50837327065 and 50851980929 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd | Physical upgrade, app hosts and actual phone metrics pending |
+| J08 | CI-verified | Release run, completion-ownership, context/app-switch and semantic editor-restart tests passed; functional job, all five paired-performance jobs and aggregate verdict passed | Runs 50798369700, 50805365287, 50811111574, 50816706819, 50837327065, 50851980929 and 50865806340 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd, 7afb98d6 | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -259,3 +259,8 @@ Both publisher jobs verified the downloaded artifact against exact source `628bf
 ## Profile envelope limits
 
 [Run 50859819555](https://github.com/Batmancpu/brrrBoard/actions/runs/50859819555) passed both full verification lanes, installed-IME functional instrumentation, all five paired-performance jobs, aggregate validation and shared verdict. This commit only added tests, so production builds and publishers were skipped. The added cases reject malformed JSON/schema/identifiers, more than 32 profiles and envelopes exceeding 16 KiB. Existing encrypted restore, legacy conservative behavior and direct-boot checks remain in the suite. Disk migration from v1.0.566 and atomic-file fault injection remain outstanding.
+
+
+## Semantic editor-restart invalidation
+
+[Run 50865806340](https://github.com/Batmancpu/brrrBoard/actions/runs/50865806340) passed exact-source preflight, both full verification lanes, installed-IME functional instrumentation, all five paired-performance jobs, aggregate validation and shared verdict. Production build and publication jobs were skipped because this commit adds tests only. `InputAttributesRestartTest` verifies that mutations to semantic hint classification, editor package, action label and action ID invalidate an immutable restart snapshot. It also retains existing checks for input/IME flags, field ID, private IME options, URI metadata and fullscreen changes. The test does not complete the full subtype, unlock, preference and callback-lifecycle matrix in C11. Emulator and CI evidence only.
