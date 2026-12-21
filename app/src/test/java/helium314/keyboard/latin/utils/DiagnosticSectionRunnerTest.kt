@@ -24,6 +24,17 @@ class DiagnosticSectionRunnerTest {
         }
     }
 
+    @Test fun oversizedUtf8SectionIsRejectedAndLaterSectionsStillRun() {
+        val executor = ThreadPoolExecutor(1, 2, 1, TimeUnit.SECONDS, ArrayBlockingQueue(2))
+        try {
+            val runner = DiagnosticSectionRunner(500, 5000, executor)
+            assertEquals("oversized=invalid", runner.collect("oversized") { "\uD83D\uDE00".repeat(4097) })
+            assertEquals("healthy=ok", runner.collect("healthy") { "healthy=ok" })
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun exhaustedBudgetDoesNotRunContributors() {
         val runner = DiagnosticSectionRunner(totalTimeoutMs = 0)
         assertEquals("expired=timed_out", runner.collect("expired") { error("must not run") })

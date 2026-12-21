@@ -20,6 +20,7 @@ internal class DiagnosticSectionRunner(
 ) {
     private val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(totalTimeoutMs)
     private val maxSectionChars = 16_384
+    private val maxSectionBytes = 16_384
 
     fun collect(name: String, block: () -> String): String {
         val remaining = deadline - System.nanoTime()
@@ -32,7 +33,7 @@ internal class DiagnosticSectionRunner(
         return try {
             val limit = minOf(remaining, TimeUnit.MILLISECONDS.toNanos(sectionTimeoutMs))
             val result = future.get(limit, TimeUnit.NANOSECONDS)
-            if (result.isBlank() || result.length > maxSectionChars) "$name=invalid" else result
+            if (result.isBlank() || result.length > maxSectionChars || exceedsUtf8Budget(result)) "$name=invalid" else result
         } catch (_: TimeoutException) {
             future.cancel(true)
             executor.purge()
@@ -44,6 +45,23 @@ internal class DiagnosticSectionRunner(
         } catch (_: ExecutionException) {
             "$name=unavailable"
         }
+    }
+
+    private fun exceedsUtf8Budget(value: String): Boolean {
+        var bytes = 0
+        var index = 0
+        while (index < value.length) {
+            val current = value[index]
+            bytes += when {
+                current.code <= 0x7f -> 1
+                current.code <= 0x7ff -> 2
+                Character.isHighSurrogate(current) && index + 1 < value.length && Character.isLowSurrogate(value[index + 1]) -> 4
+                else -> 3
+            }
+            if (bytes > maxSectionBytes) return true
+            index += if (Character.isHighSurrogate(current) && index + 1 < value.length && Character.isLowSurrogate(value[index + 1])) 2 else 1
+        }
+        return false
     }
 
     companion object {

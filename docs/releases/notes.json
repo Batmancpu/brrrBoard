@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "summary": "Bound diagnostic section output",
+  "summary": "Bound diagnostic sections by characters and UTF-8 bytes",
   "changes": [
     {
       "title": "Bound troubleshooting reports",
-      "detail": "Reject oversized diagnostic sections with an explicit status while keeping later report sections available."
+      "detail": "Reject oversized diagnostic sections by character and UTF-8 byte limits while keeping later report sections available."
     },
     {
       "title": "Prediction lifecycle diagnostics",
