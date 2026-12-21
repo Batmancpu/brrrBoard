@@ -12,7 +12,7 @@
     },
     {
       "title": "Report an issue",
-      "detail": "Unify local diagnostics in one screen with explicit copy, save, share and public GitHub handoff. All actions use the same reviewable snapshot."
+      "detail": "Unify local diagnostics in one screen with explicit copy, save, share and public GitHub handoff. All actions use the same reviewable snapshot. Keep project links available in About."
     },
     {
       "title": "Private troubleshooting",

@@ -119,3 +119,5 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 ## CI repair
 
 [Run 50732361075](https://github.com/Batmancpu/brrrBoard/actions/runs/50732361075) stopped at preflight because the offline storage consumer inventory changed. Reviewed the clipboard and profile readers and the new diagnostic-only cache provider, then regenerated the inventory and graph. The existing graph gate marks lightweight publication ineligible for this change. No signed asset was published by that attempt.
+
+[Run 50732676866](https://github.com/Batmancpu/brrrBoard/actions/runs/50732676866) passed preflight but failed Kotlin compilation because the About refactor removed the project-keys declaration. Restored that declaration. Remaining compilation and device gates await the next run.

@@ -91,6 +91,9 @@ fun AboutScreen(
     )
 }
 
+private val projectKeys = setOf(SettingsWithoutKey.MANGOLOADS, SettingsWithoutKey.GITHUB,
+    SettingsWithoutKey.PRIVACY_POLICY, SettingsWithoutKey.LICENSE, SettingsWithoutKey.RELEASES)
+
 fun createAboutSettings(context: Context) = listOf(
     Setting(context, SettingsWithoutKey.PROJECT_INFO, R.string.brr_project_info) {
         Preference(name = it.title, onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.ProjectInfo) })
