@@ -94,6 +94,34 @@ class AppProfilePolicyTest {
         assertTrue(always.alwaysSuggestWhenPossible)
         assertFalse(always.copy(suggestions = false).suggestionChoice() == AppProfileStore.SuggestionChoice.ALWAYS_WHEN_POSSIBLE)
     }
+    @Test fun encryptedProfileEnvelopeRoundTripsOverridesAndUnrelatedSettings() {
+        val profiles = mapOf(
+            "chat.app" to AppProfileStore.Profile(
+                autocorrect = false,
+                numberRow = true,
+                sound = false,
+                haptics = true,
+                autoCap = false,
+                doubleSpacePeriod = true,
+                privateMode = true,
+                suggestions = true,
+                automaticAutocorrectOff = true,
+                alwaysSuggestWhenPossible = true
+            ),
+            "disabled.app" to AppProfileStore.Profile(suggestions = false)
+        )
+        val bytes = AppProfileStore.encodeProfiles(profiles)
+        try {
+            assertEquals(profiles, AppProfileStore.decodeProfiles(bytes, encrypted = true))
+            val legacy = AppProfileStore.decodeProfiles(bytes, encrypted = false)
+            assertFalse(legacy.getValue("chat.app").alwaysSuggestWhenPossible)
+            assertFalse(legacy.getValue("chat.app").automaticAutocorrectOff)
+            assertEquals(AppProfileStore.SuggestionChoice.OFF, legacy.getValue("disabled.app").suggestionChoice())
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
     @Test fun privacyCanOnlyTighten() {
         assertTrue(AppProfileStore.Profile().privateMode(true))
         assertFalse(AppProfileStore.Profile().privateMode(false))

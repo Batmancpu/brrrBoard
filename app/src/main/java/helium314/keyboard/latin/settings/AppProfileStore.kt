@@ -130,6 +130,55 @@ object AppProfileStore {
         check(!exists(f) && !File(f.baseFile.path + ".new").exists())
     }
 
+    /** Canonical bounded profile envelope. Package identifiers are validated before durable writes. */
+    internal fun encodeProfiles(profiles: Map<String, Profile>): ByteArray {
+        require(profiles.size <= MAX_PROFILES)
+        val rows = JSONObject()
+        for ((pkg, p) in profiles) {
+            require(pkg.length <= 200 && packagePattern.matches(pkg))
+            val row = JSONObject()
+            p.autocorrect?.let { row.put("autocorrect", it) }
+            p.suggestions?.let { row.put("suggestions", it) }
+            p.numberRow?.let { row.put("numberRow", it) }
+            p.sound?.let { row.put("sound", it) }
+            p.haptics?.let { row.put("haptics", it) }
+            if (p.privateMode) row.put("privateMode", true)
+            p.autoCap?.let { row.put("autoCap", it) }
+            p.doubleSpacePeriod?.let { row.put("doubleSpacePeriod", it) }
+            if (p.suggestions == true && p.alwaysSuggestWhenPossible) row.put("alwaysSuggestWhenPossible", true)
+            if (p.automaticAutocorrectOff) row.put("automaticAutocorrectOff", true)
+            rows.put(pkg, row)
+        }
+        return JSONObject().put("schema", 1).put("profiles", rows).toString().toByteArray(Charsets.UTF_8)
+            .also { require(it.size <= MAX_BYTES) }
+    }
+
+    /** Decodes a decrypted profile envelope. Legacy plaintext never grants forced suggestions. */
+    internal fun decodeProfiles(plain: ByteArray, encrypted: Boolean): Map<String, Profile> {
+        require(plain.size <= MAX_BYTES)
+        val root = JSONObject(plain.toString(Charsets.UTF_8))
+        require(root.getInt("schema") == 1)
+        val apps = root.getJSONObject("profiles")
+        require(apps.length() <= MAX_PROFILES)
+        val result = LinkedHashMap<String, Profile>()
+        for (pkg in apps.keys()) {
+            require(pkg.length <= 200 && packagePattern.matches(pkg))
+            val row = apps.getJSONObject(pkg)
+            fun optional(key: String): Boolean? = if (row.has(key)) row.getBoolean(key) else null
+            val suggestions = optional("suggestions")
+            val force = encrypted && row.optBoolean("alwaysSuggestWhenPossible", false)
+            result[pkg] = Profile(
+                autocorrect = optional("autocorrect"), suggestions = suggestions,
+                numberRow = optional("numberRow"), sound = optional("sound"), haptics = optional("haptics"),
+                privateMode = row.optBoolean("privateMode", false), autoCap = optional("autoCap"),
+                doubleSpacePeriod = optional("doubleSpacePeriod"),
+                automaticAutocorrectOff = encrypted && row.optBoolean("automaticAutocorrectOff", false),
+                alwaysSuggestWhenPossible = suggestions == true && force
+            )
+        }
+        return result.toMap()
+    }
+
     private fun load(context: Context): Map<String, Profile> {
         if (!available(context)) return emptyMap()
         cached?.let { return it }
@@ -143,26 +192,7 @@ object AppProfileStore {
                 val bytes = if (encrypted) open(key(false), readBounded(f, MAX_BYTES + 28))
                     else readBounded(old, MAX_BYTES)
                 plain = bytes
-                val root = JSONObject(bytes.toString(Charsets.UTF_8))
-                require(root.getInt("schema") == 1)
-                val apps = root.getJSONObject("profiles")
-                require(apps.length() <= MAX_PROFILES)
-                for (pkg in apps.keys()) {
-                    require(pkg.length <= 200 && packagePattern.matches(pkg))
-                    val row = apps.getJSONObject(pkg)
-                    fun optional(key: String): Boolean? = if (row.has(key)) row.getBoolean(key) else null
-                    val suggestions = optional("suggestions")
-                    val force = if (encrypted && row.has("alwaysSuggestWhenPossible"))
-                        row.get("alwaysSuggestWhenPossible") == true else false
-                    result[pkg] = Profile(
-                        autocorrect = optional("autocorrect"), suggestions = suggestions,
-                        numberRow = optional("numberRow"), sound = optional("sound"), haptics = optional("haptics"),
-                        privateMode = row.optBoolean("privateMode", false), autoCap = optional("autoCap"),
-                        doubleSpacePeriod = optional("doubleSpacePeriod"),
-                        automaticAutocorrectOff = encrypted && row.optBoolean("automaticAutocorrectOff", false),
-                        alwaysSuggestWhenPossible = suggestions == true && force
-                    )
-                }
+                result.putAll(decodeProfiles(bytes, encrypted))
                 if (!encrypted) persist(context, bytes)
                 if (exists(old)) removeLegacy(context)
             }
@@ -192,22 +222,7 @@ object AppProfileStore {
         val canonical = profile.copy(alwaysSuggestWhenPossible = profile.suggestions == true && profile.alwaysSuggestWhenPossible)
         if (canonical == Profile()) next.remove(packageName) else next[packageName] = canonical
         if (next.size > MAX_PROFILES) return false
-        val rows = JSONObject()
-        for ((pkg, p) in next) {
-            val row = JSONObject()
-            p.autocorrect?.let { row.put("autocorrect", it) }
-            p.suggestions?.let { row.put("suggestions", it) }
-            p.numberRow?.let { row.put("numberRow", it) }
-            p.sound?.let { row.put("sound", it) }
-            p.haptics?.let { row.put("haptics", it) }
-            if (p.privateMode) row.put("privateMode", true)
-            p.autoCap?.let { row.put("autoCap", it) }
-            p.doubleSpacePeriod?.let { row.put("doubleSpacePeriod", it) }
-            if (p.suggestions == true && p.alwaysSuggestWhenPossible) row.put("alwaysSuggestWhenPossible", true)
-            if (p.automaticAutocorrectOff) row.put("automaticAutocorrectOff", true)
-            rows.put(pkg, row)
-        }
-        val bytes = JSONObject().put("schema", 1).put("profiles", rows).toString().toByteArray(Charsets.UTF_8)
+        val bytes = encodeProfiles(next)
         return try {
             require(bytes.size <= MAX_BYTES)
             persist(c,bytes)

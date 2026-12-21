@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Harden direct-boot app profiles and improve cross-app suggestions and private issue reporting",
+  "summary": "Protect direct-boot profiles and verify encrypted app-profile restoration",
   "changes": [
+    {
+      "title": "Encrypted app-profile restoration",
+      "detail": "Exercise bounded profile encoding and restoration for per-app suggestion choices while keeping legacy plaintext conservative."
+    },
     {
       "title": "Direct-boot app profiles",
       "detail": "Preserve device-protected storage context checks so encrypted per-app suggestion overrides remain unavailable until credential-protected storage is unlocked."
