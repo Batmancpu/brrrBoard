@@ -44,7 +44,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | D03 | pending | Keep only a content-free pending-demand marker scoped to current editor, request, settings revision and view. Recompute from  | Not yet verified | — | Full criterion pending |
 | D04 | pending | Audit every early return in performUpdateSuggestionStripAsync and canRefreshVisiblePredictions. Classify permanent denial vs  | Not yet verified | — | Full criterion pending |
 | D05 | pending | Wire missing wakeups from dictionary initialized, input view shown/attached, owner dismissed, panel closed, batch finished, b | Not yet verified | — | Full criterion pending |
-| D06 | pending | Check own dictation and inferred external speech separately. Real manual letter or swipe must lift stale inferred suppression | Not yet verified | — | Full criterion pending |
+| D06 | fixed-local | Preserve explicit board-dictation suppression when a local edit arrives; inferred host speech remains releasable by manual typing or swipe | Added active-board-dictation/manual-input regression to ChatGptVoiceSuggestionStabilityTest | local | Exact-source CI and real input-host timing remain pending |
 | D07 | fixed-local | Read-only bounded recovery when composer is missing | RecoveredPrefixPolicyTest added | local | Installed recovery proof pending |
 | D08 | fixed-local | Conservative token and boundary validation | RecoveredPrefixPolicyTest added | local | Host-specific verification pending |
 | D09 | fixed-local | Transient composer for read-only decoder query | Source inspection | local | Exact-source CI pending |

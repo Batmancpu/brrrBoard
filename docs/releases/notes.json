@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Bound diagnostic sections by characters and UTF-8 bytes",
+  "summary": "Preserve active dictation suppression and bound diagnostic reports",
   "changes": [
+    {
+      "title": "Dictation prediction lifecycle",
+      "detail": "Manual input releases inferred host-speech suppression while an active board-dictation session keeps suppression until its explicit end."
+    },
     {
       "title": "Bound troubleshooting reports",
       "detail": "Reject oversized diagnostic sections by character and UTF-8 byte limits while keeping later report sections available; verify the exact UTF-8 byte boundary is accepted."

@@ -49,7 +49,9 @@ public final class ChatGptVoiceSuggestionStabilityTest {
     }
     @Test public void actualBoardLifecycleAndFinalText() {
         p.beginBoardDictation(); assertTrue(p.shouldSuppress(100000));
-        assertTrue(p.endBoardDictation()); assertFalse(p.shouldSuppress(100001));
+        p.noteLocal(MANUAL, 100001);
+        assertTrue(p.isBoardActive()); assertTrue(p.shouldSuppress(100001));
+        assertTrue(p.endBoardDictation()); assertFalse(p.shouldSuppress(100002));
         p.noteBoardText(); assertTrue(p.shouldSuppress(100002));
         p.noteLocal(MANUAL,100003); assertFalse(p.shouldSuppress(100003));
     }

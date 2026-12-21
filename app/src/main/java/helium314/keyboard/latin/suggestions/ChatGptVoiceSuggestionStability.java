@@ -31,6 +31,10 @@ public final class ChatGptVoiceSuggestionStability {
     public void noteLocal(Origin local, long now) {
         if (local != Origin.MANUAL && local != Origin.SWIPE && local != Origin.CLIPBOARD
                 && local != Origin.CURSOR) throw new IllegalArgumentException("local origin");
+        // Explicit board dictation owns suppression until its lifecycle ends.
+        // Manual input may release inferred host speech, but cannot end a live
+        // microphone session by changing the current origin.
+        if (boardActive) return;
         origin = local; lastLocal = now; lastHost = -1L; holdUntil = 0L; hostComposition = false; hostBurst = 0;
         if (local == Origin.CURSOR) atEnd = false;
     }
