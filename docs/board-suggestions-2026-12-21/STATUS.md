@@ -90,7 +90,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | H23 | pending | Extend SuggestionStripRestorePolicyTest, SuggestionStripVisualPolicyTest and installed-IME tests. Deliberately hide or clip a | Not yet verified | — | Full criterion pending |
 | H24 | pending | Extend PredictionDiagnosticsTest, DiagnosticSectionRunnerTest, DiagnosticExportFormatTest, DiagnosticReportPresenterTest, Saf | Not yet verified | — | Full criterion pending |
 | H25 | fixed-local | Add instrumentation for SAF, a fake read-only share recipient, unauthorized sibling file, denied write, expired grant and a c | Not yet verified | — | Full criterion pending |
-| H26 | fixed-local | Run at least 20 settled repetitions per supported synthetic positive fixture and 100 rapid alternating editor switches. Requi | Not yet verified | — | Full criterion pending |
+| H26 | CI-verified | Three seeded prefixes, 20 actual visible word taps each and 100 alternating editor switches; zero mismatches on functional emulator. | Run 50776165302 functional job, 20 tests passed | 50776165302 | Real-phone and app-specific hosts pending |
 | H27 | pending | Physical recipe for each available messaging host. Use a disposable unsent draft, default profile, type a known prefix slowly | Not yet verified | — | Full criterion pending |
 | H28 | pending | If a host still fails, capture one isolated session with B05, return to Settings, read first unresolved stage, reproduce the  | Not yet verified | — | Full criterion pending |
 | I01 | fixed-local | Fixed-memory key dispatch histogram | KeyDispatchHistogramTest in run 50736895839 | befe2030d | Paired physical metrics pending |
@@ -108,7 +108,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | I13 | pending | Record unresolved physical metrics, swipe accuracy, emoji opportunity coverage, spellchecker activation and clipboard behavio | Not yet verified | — | Full criterion pending |
 | J01 | CI-verified | Full testRunTests and source gates passed in both lanes | Run 50736895839, both verify jobs | befe2030d | New candidate requires fresh CI |
 | J02 | CI-verified | Replaced obsolete About report source assertion with stronger checks | Eight offline voice contract tests passed; run 50736895839 | befe2030d | New candidate requires fresh CI |
-| J03 | fixed-local | Existing installed IME and paired performance suites passed | Run 50736895839 functional and performance jobs | befe2030d | New visible-slot trials await CI |
+| J03 | CI-verified | Visible suggestion taps, protected tests, synthetic editor switching and all five paired performance jobs passed. | Run 50776165302 functional and performance pair jobs | 50776165302 | Exact-source unit lanes failed one writer cancellation expectation; new rerun required |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated | git diff --check | local | Next release pending |
 | J06 | CI-verified | Fast-forward source passed shared verdict and publication | Run 50736895839 | befe2030d | Next candidate pending |
@@ -164,3 +164,7 @@ Serial-scoped prediction outcomes retain four bounded failures and distinguish l
 The five-pair median warm touch-to-editor p50/p95/p99 was 53/116/162 ms baseline and 55/121/160 ms candidate. The IME-dispatch-to-editor p99 median was 85 ms baseline and 97 ms candidate, within the observed 21 ms baseline range. These are emulator accessibility-event timings. The candidate changed no typing path. The follow-up retains paired deltas and applies the existing baseline noise bound to paired flags.
 
 The next candidate resolves suggestion bounds through the input-method accessibility window where available and prints synthetic input traces. The functional runner now checks all 20 non-glide tests, with the glide probe still run separately. Physical touch and editor receipt remain mandatory.
+
+## Run 50776165302
+
+Both installed-IME functional instrumentation (20 tests plus the separate glide probe) and all five alternating 400-letter performance pairs passed. Three seeded prefixes were tapped 20 times each. The run failed both full unit lanes on the writer cancellation test at line 42 after the writer was changed to validate cancellation before opening a destination. That test now separately covers pre-open rejection and cancellation after stream acquisition. All release jobs were consequently skipped.

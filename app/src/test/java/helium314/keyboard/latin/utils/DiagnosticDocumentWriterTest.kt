@@ -35,10 +35,19 @@ class DiagnosticDocumentWriterTest {
         val output = object : ByteArrayOutputStream() {
             override fun close() { closed = true; super.close() }
         }
+        var checks = 0
         try {
-            DiagnosticDocumentWriter.write("synthetic", { output }, { throw IllegalStateException() })
+            DiagnosticDocumentWriter.write("synthetic", { output }, {
+                if (++checks == 2) throw IllegalStateException()
+            })
             fail("Expected cancellation")
         } catch (_: IllegalStateException) { }
         assertTrue(closed)
+        var opened = false
+        try {
+            DiagnosticDocumentWriter.write("synthetic", { opened = true; output }, { throw IllegalStateException() })
+            fail("Expected cancellation before opening")
+        } catch (_: IllegalStateException) { }
+        assertFalse(opened)
     }
 }
