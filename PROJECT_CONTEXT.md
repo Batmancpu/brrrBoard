@@ -1,6 +1,6 @@
 # 2026-12-21 — brrBoard complete implementation in progress
 
-The user authorized sections A–J of the [implementation directive](docs/board-suggestions-2026-12-21/IMPLEMENTATION.md). Current execution ledger: [STATUS.md](docs/board-suggestions-2026-12-21/STATUS.md). Latest verified release is [v1.0.600](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.600), run 50907432075, source 579149b7ee9e9ada05484dae6631c0deacd5108c. Physical app-host checks remain unverified.
+The user authorized sections A–J of the [implementation directive](docs/board-suggestions-2026-12-21/IMPLEMENTATION.md). Current execution ledger: [STATUS.md](docs/board-suggestions-2026-12-21/STATUS.md). Latest verified release is [v1.0.602](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.602), run 50920919286, source 76587539af42cd5fa55389b3a2b9ce9ed7baa773. Physical app-host checks remain unverified.
 
 ## 2026-12-21 — Messaging suggestions and unified issue reporting
 
