@@ -58,7 +58,7 @@ internal fun AdvancedSettingsHub(onClickBack: () -> Unit, navigate: (String) -> 
     "Manage brrBoard", onClickBack, navigate,
     WorkspaceEntry("update", "Updates & version history", "Published app versions", D.VersionHistory),
     WorkspaceEntry("backup", "Backup & restore", "Export and import settings", D.Backup),
-    WorkspaceEntry("bug_report", "Troubleshooting", "Privacy-safe diagnostic reports", D.Diagnostics),
+    WorkspaceEntry("bug_report", "Report an issue", "Privacy-safe diagnostic reports", D.Diagnostics),
     WorkspaceEntry("restart_alt", "Reset settings", "Review destructive actions", D.Reset),
     WorkspaceEntry("settings", "Advanced", "Specialized configuration and resources", D.AdvancedMenu),
     WorkspaceEntry("info", "About & licences", "Product information and legal notices", D.About),

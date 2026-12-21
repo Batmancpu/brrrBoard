@@ -56,6 +56,17 @@ class AppProfilePolicyTest {
         try { AppProfileStore.open(key,one); fail("tampering accepted") }
         catch (_: java.security.GeneralSecurityException) { }
     }
+    @Test fun suggestionChoicesRemainIndependentAcrossApps() {
+        val always = AppProfileStore.Profile(suggestions = true, alwaysSuggestWhenPossible = true)
+        val inherited = AppProfileStore.Profile()
+        val off = AppProfileStore.Profile(suggestions = false)
+        assertTrue(always.suggestions(false))
+        assertTrue(always.alwaysSuggestWhenPossible)
+        assertFalse(inherited.suggestions(false))
+        assertTrue(inherited.suggestions(true))
+        assertFalse(off.suggestions(true))
+        assertFalse(AppProfileStore.Profile(suggestions = true).alwaysSuggestWhenPossible)
+    }
     @Test fun privacyCanOnlyTighten() {
         assertTrue(AppProfileStore.Profile().privateMode(true))
         assertFalse(AppProfileStore.Profile().privateMode(false))

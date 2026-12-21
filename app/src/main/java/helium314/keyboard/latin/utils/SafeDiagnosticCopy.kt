@@ -17,10 +17,12 @@ internal object SafeDiagnosticCopy {
     fun copy(context: Context, scope: CoroutineScope, report: String): Boolean {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
         val publicReport = DiagnosticExportFormat.groupCounters(report)
+        if (!helium314.keyboard.latin.ClipboardTextCapacity.accepts(publicReport)) return false
+        DiagnosticClipboardGuard.mark(publicReport)
         val copied = runCatching {
             clipboard.setPrimaryClip(ClipData.newPlainText("brrBoard support summary", publicReport))
         }.isSuccess
-        if (!copied) return false
+        if (!copied) { DiagnosticClipboardGuard.clear(); return false }
         // Saving is an explicit action when no eligible live editor is available.
         AlertDialog.Builder(context)
             .setTitle("Report copied")

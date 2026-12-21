@@ -1500,4 +1500,15 @@ New dictionary:
     <string name="brr_language_resources">Installed dictionaries</string>
     <string name="clipboard_issue_diagnostics">Clipboard issue diagnostics</string>
     <string name="clipboard_issue_diagnostics_summary">Test missing text, pictures, screenshots, paste and Smart Snippets without recording private contents.</string>
+    <string name="profile_suggestions">Suggestions</string>
+    <string name="profile_inherit">Inherit</string>
+    <string name="profile_off">Off</string>
+    <string name="profile_on">On</string>
+    <string name="profile_always_suggestions">Always show when possible</string>
+    <string name="profile_always_suggestions_summary">Try word suggestions even when this app asks to hide them. Passwords and protected fields stay private.</string>
+    <string name="report_privacy_summary">This local report contains diagnostic counters and settings. Review it before sharing. Nothing is sent automatically. Copy replaces the system clipboard.</string>
+    <string name="report_copy_full">Copy full report</string>
+    <string name="report_save">Save .txt</string>
+    <string name="report_share">Share / Email</string>
+    <string name="report_github">Open GitHub issue</string>
 </resources>

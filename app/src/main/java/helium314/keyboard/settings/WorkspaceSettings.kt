@@ -36,8 +36,8 @@ internal object WorkspaceSettings {
         "brr_forget_swipe_corrections", S.PREF_GESTURE_FAST_TYPING_COOLDOWN, S.PREF_GESTURE_TRAIL_FADEOUT_DURATION)
     val advancedToolbar = setOf(S.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE, S.PREF_VARIABLE_TOOLBAR_DIRECTION,
         S.PREF_PERSISTENT_TOOLBAR_KEY)
-    val diagnosticKeys = setOf(SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT, SettingsWithoutKey.SAVE_LOG,
-        SettingsWithoutKey.REPORT_ISSUE, SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS)
+    val diagnosticKeys = setOf(SettingsWithoutKey.REPORT_ISSUE, SettingsWithoutKey.COPY_DIAGNOSTIC_REPORT,
+        SettingsWithoutKey.SAVE_LOG, SettingsWithoutKey.CLIPBOARD_ISSUE_DIAGNOSTICS)
     fun appearanceSection(key: String) = when (key) {
         in size -> "size"
         in lettering -> "lettering"

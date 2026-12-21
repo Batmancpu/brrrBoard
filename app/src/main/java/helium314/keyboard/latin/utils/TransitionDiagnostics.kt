@@ -141,6 +141,8 @@ object TransitionDiagnostics {
             }
         })
         append(sections.collect("prediction") { PredictionDiagnostics.report() })
+        append(PredictionTrace.report())
+        appendLine(TypingCapture.report())
         appendLine(sections.collect("voice_recovery") { helium314.keyboard.latin.VoiceAudioRecoveryDiagnostics.report() })
         appendLine("--- recent transitions (RAM only) ---")
         appendLine(sections.collect("transitions") { traceText() })

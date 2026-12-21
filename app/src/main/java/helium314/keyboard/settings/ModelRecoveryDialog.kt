@@ -85,7 +85,8 @@ internal object ModelRecoveryDialog {
         action("Details") {
             details.visibility = if (details.visibility == android.view.View.VISIBLE) android.view.View.GONE else android.view.View.VISIBLE
         }
-        action("Copy diagnostics") {
+        action("Report an issue") {
+            dialog.dismiss()
             helium314.keyboard.latin.utils.DiagnosticReportPresenter.show(activity, scope)
         }.apply { gravity = Gravity.CENTER }
         val scroll = ScrollView(activity).apply { addView(content) }

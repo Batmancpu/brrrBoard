@@ -113,7 +113,13 @@ fun TextCorrectionScreen(
                 CorrectionPresetControl { SettingsDestination.navigateTo(SettingsDestination.AdvancedCorrection) }
             } else if (section == "suggestions" && suggestionsVisible) SuggestionVisibilityControl()
         },
-        footer = { if (section == "correction") ResetSettingsControl(helium314.keyboard.settings.SettingsResetScope.CORRECTION) }
+        footer = {
+            if (section == "suggestions") Preference(
+                name = "App suggestion profiles",
+                description = "Choose a suggestion setting for an individual app",
+                onClick = { SettingsDestination.navigateTo(SettingsDestination.AppProfiles) })
+            if (section == "correction") ResetSettingsControl(helium314.keyboard.settings.SettingsResetScope.CORRECTION)
+        }
     )
 }
 

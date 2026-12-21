@@ -80,7 +80,34 @@ internal fun AppProfileControls() {
                         Text("Learned: autocorrection off when inheriting", style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { profile = profile.copy(automaticAutocorrectOff = false) }) { Text("Forget learned preference") }
                     }
-                    ProfileChoice("Suggestions",profile.suggestions) { profile = profile.copy(suggestions = it) }
+                    Text(androidx.compose.ui.res.stringResource(helium314.keyboard.latin.R.string.profile_suggestions))
+                    val suggestionChoice = when {
+                        profile.suggestions == null -> 0
+                        profile.suggestions == false -> 1
+                        profile.alwaysSuggestWhenPossible -> 3
+                        else -> 2
+                    }
+                    val labels = listOf(
+                        helium314.keyboard.latin.R.string.profile_inherit,
+                        helium314.keyboard.latin.R.string.profile_off,
+                        helium314.keyboard.latin.R.string.profile_on,
+                        helium314.keyboard.latin.R.string.profile_always_suggestions
+                    )
+                    labels.forEachIndexed { index, label ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            profile = profile.copy(suggestions = when (index) {
+                                0 -> null
+                                1 -> false
+                                else -> true
+                            }, alwaysSuggestWhenPossible = index == 3)
+                        }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            RadioButton(selected = suggestionChoice == index, onClick = null)
+                            Text(androidx.compose.ui.res.stringResource(label))
+                        }
+                    }
+                    if (suggestionChoice == 3) Text(androidx.compose.ui.res.stringResource(
+                        helium314.keyboard.latin.R.string.profile_always_suggestions_summary),
+                        style = MaterialTheme.typography.bodySmall)
                     ProfileChoice("Auto-capitalization",profile.autoCap) { profile = profile.copy(autoCap = it) }
                     ProfileChoice("Double-space period",profile.doubleSpacePeriod) { profile = profile.copy(doubleSpacePeriod = it) }
                     ProfileChoice("Number row",profile.numberRow) { profile = profile.copy(numberRow = it) }

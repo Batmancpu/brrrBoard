@@ -2073,6 +2073,14 @@ public class LatinIME extends InputMethodService implements
         mInlineEditorViewReadyEpoch = -1;
         mLastPredictionReason = "";
         PredictionDiagnostics.newEditor();
+        if (editorInfo != null && (BrContextPolicy.classify(editorInfo).isSensitive()
+                || ClipboardPrivacyPolicy.isPrivateEditor(editorInfo, mSettings.getCurrent().mIncognitoModeEnabled)
+                || SecureAppsPolicy.isSecure(KtxKt.prefs(this), editorInfo.packageName)
+                || helium314.keyboard.compat.IsLockedCompatKt.isDeviceLocked(this))) {
+            helium314.keyboard.latin.utils.PredictionTrace.clear();
+            helium314.keyboard.latin.utils.TypingCapture.clear();
+            helium314.keyboard.latin.utils.ReportSnapshots.INSTANCE.clear();
+        }
         mInlineDictation.cancel();
         // Entering a protected editor is a privacy boundary, not a recoverable
         // destination change. Do not keep an old audio decode running there.
@@ -2426,6 +2434,17 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView()) mSuggestionStripView.onNewEditorSession();
         mKeyboardSwitcher.restoreSuggestionStripForTyping();
         final InputAttributes attributes = currentSettingsValues.mInputAttributes;
+        helium314.keyboard.latin.utils.PredictionTrace.begin(
+                attributes.mBrContext.getReservesOrdinaryStrip(),
+                attributes.mBrContext.getField().ordinal(), attributes.mShouldShowSuggestions,
+                currentSettingsValues.isAlwaysShowSuggestionsOverrideActive(),
+                attributes.mNoLearning || attributes.mIsPasswordField || attributes.mVaultPrivateEditor
+                        || currentSettingsValues.mIncognitoModeEnabled, restarting);
+        helium314.keyboard.latin.utils.TypingCapture.editor(
+                attributes.mBrContext.getReservesOrdinaryStrip(),
+                getPackageName().equals(attributes.mTargetApplicationPackageName),
+                attributes.mNoLearning || attributes.mIsPasswordField || attributes.mVaultPrivateEditor
+                        || currentSettingsValues.mIncognitoModeEnabled);
         PredictionDiagnostics.editor(attributes.mBrContext.getField(), attributes.mBrContext.getInputClass(),
                 attributes.mBrContext.getVariation(), attributes.mBrContext.getFlags(), attributes.mNoLearning,
                 attributes.mShouldShowSuggestions, attributes.mMayOverrideShowingSuggestions,

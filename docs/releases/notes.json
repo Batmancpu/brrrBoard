@@ -1,94 +1,22 @@
 {
+  "schema": 1,
+  "summary": "Improve cross-app suggestions and private issue reporting",
   "changes": [
     {
-      "detail": "Reconcile dismissed copies by identity and offer the previous recent text after a verified paste. Add explicit history saving for generated support reports.",
-      "title": "Clipboard recovery"
+      "title": "App suggestions",
+      "detail": "Add Always show when possible to encrypted per-app profiles for ordinary text. Preserve explicit Off and protected fields."
     },
     {
-      "detail": "Allow ordinary search suggestions under Contextual visibility, with a setting to respect host hints.",
-      "title": "Search suggestions"
+      "title": "Suggestion visibility",
+      "detail": "Release ordinary clipboard prominence on manual typing and record bounded content-free decision and pre-draw evidence."
     },
     {
-      "detail": "Verify the complete pinned swipe model set in durable private storage before use.",
-      "title": "Offline swipe models"
+      "title": "Report an issue",
+      "detail": "Unify local diagnostics in one screen with explicit copy, save, share and public GitHub handoff. All actions use the same reviewable snapshot."
     },
     {
-      "detail": "Remove device identity, private model hashes and exact crash times from the shared diagnostic summary.",
-      "title": "Support reports"
-    },
-    {
-      "detail": "Reuse release metadata during preflight and verify the packaged swipe manifest.",
-      "title": "Release checks"
-    },
-    {
-      "detail": "Hold inferred voice bursts while stable suggestions settle and show draft fixes only when a proposed change is available.",
-      "title": "Voice and drafts"
-    },
-    {
-      "detail": "Limit credential shortcuts to appropriate fields and verify installed speech model content in the background.",
-      "title": "Credentials and speech"
-    },
-    {
-      "detail": "Check offline models in Settings and restore verified voice data from a matching official Full APK. Full releases remain the default; optional lightweight releases use a separate Obtainium filter.",
-      "title": "Offline model recovery"
-    },
-    {
-      "detail": "Serialize clipboard capture and expose an isolated offline model self-test with content-free timing diagnostics.",
-      "title": "Clipboard and model checks"
-    },
-    {
-      "detail": "Load clipboard payloads only as needed and preserve encrypted history during app updates.",
-      "title": "Clipboard browsing"
-    },
-    {
-      "detail": "Offer a separately filtered lightweight track for devices prepared with the matching Full release. Full remains the default.",
-      "title": "Optional lightweight updates"
-    },
-    {
-      "detail": "Prepare support reports locally with cancellation and offer explicit document export when the report exceeds clipboard capacity.",
-      "title": "Cancellable diagnostics"
-    },
-    {
-      "detail": "Bound individual support-report sections and keep other sections available when one fails.",
-      "title": "Diagnostic resilience"
-    },
-    {
-      "detail": "Serialize private voice-model staging across processes to protect interrupted and concurrent recovery.",
-      "title": "Model staging"
-    },
-    {
-      "detail": "Clean up only recognized interrupted swipe-model staging directories while preserving unknown files and links.",
-      "title": "Swipe model recovery"
-    },
-    {
-      "detail": "Check workflow compatibility with the current main branch before building and signing a release.",
-      "title": "Release safeguards"
-    },
-    {
-      "detail": "Run a synthetic native swipe decode in a private process before activating a verified model generation. Preserve the previous generation if the probe fails.",
-      "title": "Staged swipe validation"
-    },
-    {
-      "detail": "Check native swipe decoding before activating a staged generation. The optional lightweight track requires prepared models and a matching verified Full release.",
-      "title": "Model validation and updates"
-    },
-    {
-      "detail": "Isolate Gradle configuration caches during paired emulator builds while retaining verified dependency reuse.",
-      "title": "Build reliability"
-    },
-    {
-      "detail": "Ignore stale or expired footer actions after replacement, preventing an old tap or timer from invoking or clearing a newer action.",
-      "title": "Contextual controls"
-    },
-    {
-      "detail": "On ARM64, verify a synthetic native voice decode in a private process before activating a staged Fluid Speech Pro pack. Failed probes preserve prior data.",
-      "title": "Voice model staging"
-    },
-    {
-      "title": "Distribution",
-      "detail": "Publish the matching optional lightweight track alongside the verified Full package when the offline model graph is unchanged."
+      "title": "Private troubleshooting",
+      "detail": "Add an optional time-limited typing capture and a narrow read-only report sharing provider. Reports are never uploaded automatically."
     }
-  ],
-  "schema": 1,
-  "summary": "Verify staged voice models and paired updates"
+  ]
 }

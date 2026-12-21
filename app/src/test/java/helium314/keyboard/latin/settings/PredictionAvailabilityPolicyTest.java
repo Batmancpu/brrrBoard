@@ -17,6 +17,19 @@ public class PredictionAvailabilityPolicyTest {
         assertFalse(PredictionAvailabilityPolicy.dictionaryEligible(true,true,true,true));
         assertFalse(PredictionAvailabilityPolicy.dictionaryEligible(false,false,true,true));
     }
+    @Test public void compatibilityRequiresExplicitSafeOrdinaryChoice() {
+        for (boolean protectedEditor : new boolean[]{false, true})
+            for (boolean privateEditor : new boolean[]{false, true})
+                for (boolean prose : new boolean[]{false, true})
+                    for (boolean hostAllows : new boolean[]{false, true})
+                        for (Boolean choice : new Boolean[]{null, false, true})
+                            for (boolean force : new boolean[]{false, true}) {
+                                boolean expected = !protectedEditor && !privateEditor && prose && !hostAllows
+                                        && Boolean.TRUE.equals(choice) && force;
+                                assertEquals(expected, PredictionAvailabilityPolicy.compatibilityOverride(
+                                        protectedEditor, privateEditor, prose, hostAllows, choice, force));
+                            }
+    }
     @Test public void defaultHeaderDoesNotDependOnGenerationOrContent() {
         assertTrue(PredictionAvailabilityPolicy.reserveOrdinaryHeader(false,true,false));
         assertFalse(PredictionAvailabilityPolicy.reserveOrdinaryHeader(true,true,false));

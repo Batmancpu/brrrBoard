@@ -201,6 +201,15 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** Bounded presentation reservation, not an extra candidate or tap target. */
     fun beginTypingPredictionFrame() {
+        // Manual input releases only the ordinary prominent clipboard card.
+        // Smart snippets, verification codes and provider views retain ownership.
+        val accessory = clipboardAccessory
+        if (accessory != null && !accessory.retired && !accessory.isSmartSnippet &&
+            !accessory.isVerificationCode && isExternalSuggestionVisible &&
+            editorAccessory?.hasLiveChrome != true) {
+            hasTypedInCurrentSession = true
+            moveClipboardToCompact()
+        }
         if (typingPredictionInFlight || shouldShowSuggestionContent() || isExternalSuggestionVisible ||
             clipboardAccessory?.hasLiveChrome == true || editorAccessory?.hasLiveChrome == true) return
         typingPredictionInFlight = true
@@ -1282,7 +1291,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             layoutHelper.getConfidencePillVerticalInset().toFloat(), false)
     }
 
-    fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
+    enum class BindingDisposition { BOUND, DEFERRED, REJECTED, CLEARED }
+    private var bindingGeneration = 0L
+
+    fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean): BindingDisposition {
+        val generation = ++bindingGeneration
+        // Only a real typed prefix can compact a prominent ordinary clipboard
+        // card. Startup and asynchronous next-word results retain ownership.
+        val realTyping = suggestions.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING &&
+            !suggestions.mTypedWordInfo?.mWord.isNullOrEmpty()
+        if (realTyping && clipboardAccessory?.isSmartSnippet != true &&
+            clipboardAccessory?.isVerificationCode != true && !isExternalSuggestionVisible) {
+            hasTypedInCurrentSession = true
+            if (clipboardAccessory?.compact == false) moveClipboardToCompact()
+        }
         if (!suggestions.isEmpty || suggestions.mInputStyle != SuggestedWords.INPUT_STYLE_UPDATE_BATCH) {
             typingPredictionInFlight = false
             removeCallbacks(expireTypingPredictionFrame)
@@ -1292,7 +1314,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val accessory = clipboardAccessory
         if (accessory != null && !accessory.retired && !accessory.compact &&
             (accessory.isSmartSnippet || accessory.isVerificationCode || accessory.prefersProminent &&
-                ClipboardAccessoryPolicy.keepFullForIdle(hasTypedInCurrentSession, suggestions.mInputStyle))) return
+                ClipboardAccessoryPolicy.keepFullForIdle(hasTypedInCurrentSession, suggestions.mInputStyle))) return BindingDisposition.DEFERRED
         heldBackspaceFrame = false
         if (suggestions.mInputStyle == SuggestedWords.INPUT_STYLE_UPDATE_BATCH ||
             suggestions.mInputStyle == SuggestedWords.INPUT_STYLE_TAIL_BATCH)
@@ -1399,15 +1421,32 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (shouldShowSuggestionContent(suggestedWords) &&
             (suggestionsStrip.isVisible || suggestionsChipScroll.isVisible)) {
             doOnPreDraw {
-                if (isShown && (suggestionsStrip.isVisible || suggestionsChipScroll.isVisible)) {
-                    BrainPerformanceMetrics.recordKeyToSuggestionPreDraw()
+                if (generation != bindingGeneration || !isAttachedToWindow) return@doOnPreDraw
+                val visible = android.graphics.Rect()
+                val row = if (suggestionsChipScroll.isVisible) suggestionsChipScroll else suggestionsStrip
+                var ancestor: View? = row
+                var opaque = true
+                while (ancestor != null) {
+                    if (ancestor.alpha <= 0f || ancestor.visibility != View.VISIBLE) opaque = false
+                    ancestor = ancestor.parent as? View
                 }
+                val usable = opaque && row.isShown && row.width > 0 && row.height > 0 &&
+                    row.getGlobalVisibleRect(visible) && !visible.isEmpty
+                helium314.keyboard.latin.utils.PredictionTrace.stage(
+                    if (usable) helium314.keyboard.latin.utils.PredictionTrace.Stage.PRE_DRAW_READY
+                    else helium314.keyboard.latin.utils.PredictionTrace.Stage.PRE_DRAW_HIDDEN)
+                if (usable) BrainPerformanceMetrics.recordKeyToSuggestionPreDraw()
             }
         }
         if (stripUpdateStarted > 0) {
             BrainPerformanceMetrics.end(BrainPerformanceMetrics.Stage.STRIP_UPDATE,
                 stripUpdateStarted)
         }
+        val disposition = if (suggestions.isEmpty) BindingDisposition.CLEARED else BindingDisposition.BOUND
+        helium314.keyboard.latin.utils.PredictionTrace.stage(
+            if (suggestions.isEmpty) helium314.keyboard.latin.utils.PredictionTrace.Stage.CLEARED
+            else helium314.keyboard.latin.utils.PredictionTrace.Stage.BOUND)
+        return disposition
     }
 
     /** Contextual Emoji order from the exact current native suggestion/editor snapshot. */

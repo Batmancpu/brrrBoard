@@ -59,6 +59,12 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         </service>
 
         <!-- Explicit synthetic model checks stay outside the keyboard process. -->
+        <provider android:name="helium314.keyboard.latin.utils.DiagnosticFileProvider"
+                  android:authorities="${applicationId}.diagnostic-share"
+                  android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                       android:resource="@xml/diagnostic_share_paths" />
+        </provider>
         <activity android:name="helium314.keyboard.latin.utils.DiagnosticExportActivity"
                   android:exported="false" />
         <provider android:name="helium314.keyboard.latin.voice.VoiceStageProbeProvider"

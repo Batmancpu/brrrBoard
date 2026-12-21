@@ -162,7 +162,7 @@ class SettingsContainer(context: Context) {
         SettingsDestination.Privacy -> "Privacy & app profiles"
         SettingsDestination.Backup -> "Manage brrBoard · Backup & restore"
         SettingsDestination.Reset -> "Manage brrBoard · Reset settings"
-        SettingsDestination.Diagnostics -> "Manage brrBoard · Troubleshooting"
+        SettingsDestination.Diagnostics -> "Manage brrBoard · Report an issue"
         SettingsDestination.About -> "Manage brrBoard · About"
         SettingsDestination.VersionHistory -> "Manage brrBoard · Version history"
         else -> "Manage brrBoard · Compatibility"

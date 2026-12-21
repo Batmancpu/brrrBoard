@@ -794,3 +794,7 @@ presentation token and monotonic deadline.
 Full/Light v1.0.566 release, isolated pre-activation probes, cache isolation
 and remaining hardware and performance evidence. The ARM64 voice probe is
 implemented and compiled; its native execution remains unmeasured on hardware.
+
+## 2026-12-21 — Suggestions and issue reporting
+
+Execution and remaining acceptance are tracked in [the ledger](docs/board-suggestions-2026-12-21/STATUS.md). The candidate adds per-app compatibility choices, bounded prediction summaries and a shared report snapshot with explicit transports. Exact-source verification and physical host acceptance remain pending.

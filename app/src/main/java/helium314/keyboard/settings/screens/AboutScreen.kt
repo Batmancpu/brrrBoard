@@ -84,115 +84,12 @@ fun AboutScreen(
         settings = when (section) {
             "diagnostics" -> items.filter { it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys }
             "project" -> items.filter { it in projectKeys }
-            "about" -> items.filterNot { it in projectKeys || it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys || it == SettingsWithoutKey.INLINE_VOICE || it == SettingsWithoutKey.VOICE_SERVICE || it == SettingsWithoutKey.VERSION_HISTORY }
+            "about" -> items.filterNot { it in projectKeys || (it in helium314.keyboard.settings.WorkspaceSettings.diagnosticKeys && it != SettingsWithoutKey.REPORT_ISSUE) || it == SettingsWithoutKey.INLINE_VOICE || it == SettingsWithoutKey.VOICE_SERVICE || it == SettingsWithoutKey.VERSION_HISTORY }
             else -> items
         },
-        header = {
-            if (section == "diagnostics") EngineOverview()
-            else if (section != "project") PremiumBrandCard()
-        },
-        footer = {
-            if (section == "diagnostics") {
-                val context = LocalContext.current
-                val modelHealth by helium314.keyboard.latin.voice.BoardModelRecovery.health.collectAsState()
-                Preference(name = "Offline model health",
-                    description = when (modelHealth.state) {
-                        helium314.keyboard.latin.voice.BoardModelRecovery.State.CHECKING -> "Checking offline models"
-                        helium314.keyboard.latin.voice.BoardModelRecovery.State.PREPARING -> "Preparing models · ${modelHealth.percent}%"
-                        helium314.keyboard.latin.voice.BoardModelRecovery.State.READY -> "Offline models ready"
-                        else -> "Check voice and swipe models or restore from a full APK"
-                    },
-                    onClick = {
-                        var current: android.content.Context = context
-                        while (current is android.content.ContextWrapper && current !is helium314.keyboard.settings.SettingsActivity)
-                            current = current.baseContext
-                        (current as? helium314.keyboard.settings.SettingsActivity)
-                            ?.checkModelRecovery(openDetails = true)
-                    })
-                val scope = rememberCoroutineScope()
-                Preference(name = "Copy 24-hour performance report",
-                    description = "Local CPU, key dispatch, model loads, reuse and memory-release decisions; no app names or text",
-                    onClick = {
-                        scope.launch {
-                            val copied = runCatching {
-                                val report = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                                    helium314.keyboard.latin.utils.PerformanceDay.report(context)
-                                }
-                                helium314.keyboard.latin.utils.SafeDiagnosticCopy.copy(context, scope, report)
-                            }.getOrDefault(false)
-                            Toast.makeText(context, if (copied) R.string.diagnostic_report_copied
-                                else R.string.diagnostic_report_copy_failed, Toast.LENGTH_SHORT).show()
-                        }
-                    }, icon = R.drawable.ic_settings_about_log)
-                Preference(name = "Copy safe crash report", description = "Code frames and crash type only", onClick = {
-                    val report = helium314.keyboard.latin.utils.DiagnosticExportFormat.crashSummary(
-                        SafeCrashReport.copyText(context), System.currentTimeMillis())
-                    val copied = helium314.keyboard.latin.utils.SafeDiagnosticCopy.copy(context, scope, report)
-                    Toast.makeText(context, if (copied) "Safe report copied" else "Clipboard copy failed", Toast.LENGTH_SHORT).show()
-                })
-            }
-        }
+        header = { if (section != "project") PremiumBrandCard() }
     )
 }
-
-/** Current configuration and last observed contribution, not a promise about each swipe. */
-@Composable
-private fun EngineOverview() {
-    val ctx = LocalContext.current
-    var snapshot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    androidx.compose.runtime.LaunchedEffect(ctx) {
-        snapshot = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                val selected = helium314.keyboard.latin.settings.Settings.useGoogleSwipeEngine()
-                val core = runCatching { helium314.keyboard.latin.utils.JniUtils.sLoadedNativeCore }.getOrDefault("not_loaded")
-                val voice = runCatching { helium314.keyboard.latin.voice.VoiceModelChoice.active(ctx) }.getOrNull()
-                val voiceName = when (voice?.id) {
-                    helium314.keyboard.latin.voice.FluidProVoiceModelManifest.ID -> "Fluid Speech Pro INT8"
-                    helium314.keyboard.latin.voice.UltraVoiceModelManifest.ID -> "Parakeet Ultra 0.6B"
-                    helium314.keyboard.latin.voice.VoiceModelManifest.ID -> "Parakeet 110M"
-                    else -> "No verified offline model"
-                }
-                listOf(
-                    "Swipe preference" to (if (selected) "Google-compatible" else "Bundled FUTO"),
-                    "Native typing core" to when (core) {
-                        "google_imported" -> "Google-compatible · imported"
-                        "google_system" -> "Google-compatible · system"
-                        "bundled" -> "Bundled LatinIME"
-                        else -> "Not loaded"
-                    },
-                    "Engine activation" to when {
-                        !selected && core.startsWith("google_") -> "Restart needed to apply FUTO"
-                        selected && core == "bundled" -> "Bundled core loaded; Google unavailable or restart needed"
-                        else -> "Current native core shown above"
-                    },
-                    "FUTO decoder" to helium314.keyboard.latin.brain.SwipeEngineStatus.futoState.replace('_', ' '),
-                    "Last swipe candidates" to helium314.keyboard.latin.brain.SwipeEngineStatus.lastContribution,
-                    "Offline voice model" to voiceName,
-                    "Voice cleaning" to if (helium314.keyboard.latin.voice.VoiceNoiseChoice.isCleaningEnabled(ctx)) "brrClean · enabled" else "brrClean · disabled"
-                )
-        }
-    }
-    androidx.compose.material3.Card(
-        modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(helium314.keyboard.settings.SettingsVisuals.groupRadius)
-    ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = androidx.compose.ui.Modifier.padding(16.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
-        ) {
-            androidx.compose.material3.Text("Engines & models", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
-            if (snapshot.isEmpty()) androidx.compose.material3.Text("Reading current engine state…")
-            snapshot.forEach { (label, value) ->
-                androidx.compose.foundation.layout.Column {
-                    androidx.compose.material3.Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    androidx.compose.material3.Text(value, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
-
-private val projectKeys = setOf(SettingsWithoutKey.MANGOLOADS, SettingsWithoutKey.GITHUB, SettingsWithoutKey.PRIVACY_POLICY, SettingsWithoutKey.LICENSE, SettingsWithoutKey.RELEASES)
 
 fun createAboutSettings(context: Context) = listOf(
     Setting(context, SettingsWithoutKey.PROJECT_INFO, R.string.brr_project_info) {
@@ -323,7 +220,7 @@ fun createAboutSettings(context: Context) = listOf(
         Preference(
             name = it.title,
             description = it.description,
-            onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Links.ISSUES.toUri())) },
+            onClick = { helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.Diagnostics) },
             icon = R.drawable.ic_brr_issue
         )
     },
@@ -346,39 +243,10 @@ fun createAboutSettings(context: Context) = listOf(
             icon = R.drawable.ic_settings_about_log
         )
     },
-    Setting(context, SettingsWithoutKey.SAVE_LOG, R.string.save_log) { setting ->
-        val ctx = LocalContext.current
-        val scope = rememberCoroutineScope()
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-            val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-            scope.launch(Dispatchers.IO) {
-                ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.use { os ->
-                    os.writer().use { writer ->
-                        val logcat = Runtime.getRuntime().exec("logcat -d -b all *:W").inputStream.use { it.reader().readText() }
-                        val internal = Log.getLog().joinToString("\n")
-                        writer.write(logcat + "\n\n" + internal)
-                    }
-                }
-            }
-        }
-        Preference(
-            name = setting.title,
-            description = setting.description,
-            onClick = {
-                val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(Calendar.getInstance().time)
-                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .putExtra(
-                        Intent.EXTRA_TITLE,
-                        ctx.getString(R.string.english_ime_name)
-                            .replace(" ", "_") + "_log_$date.txt"
-                    )
-                    .setType("text/plain")
-                launcher.launch(intent)
-            },
-            icon = R.drawable.ic_settings_about_log
-        )
+    Setting(context, SettingsWithoutKey.SAVE_LOG, R.string.save_log) {
+        Preference(name = it.title, onClick = {
+            helium314.keyboard.settings.SettingsDestination.navigateTo(helium314.keyboard.settings.SettingsDestination.Diagnostics)
+        })
     },
 )
 

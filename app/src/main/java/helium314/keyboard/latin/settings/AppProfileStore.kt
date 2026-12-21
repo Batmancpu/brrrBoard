@@ -30,7 +30,8 @@ object AppProfileStore {
         val privateMode: Boolean = false,
         val autoCap: Boolean? = null,
         val doubleSpacePeriod: Boolean? = null,
-        val automaticAutocorrectOff: Boolean = false
+        val automaticAutocorrectOff: Boolean = false,
+        val alwaysSuggestWhenPossible: Boolean = false
     ) {
         fun autocorrect(global: Boolean) = autocorrect ?: (global && !automaticAutocorrectOff)
         fun suggestions(global: Boolean) = suggestions ?: global
@@ -133,10 +134,17 @@ object AppProfileStore {
                     require(pkg.length <= 200 && packagePattern.matches(pkg))
                     val row = apps.getJSONObject(pkg)
                     fun optional(key: String): Boolean? = if (row.has(key)) row.getBoolean(key) else null
-                    result[pkg] = Profile(optional("autocorrect"), optional("suggestions"),
-                        optional("numberRow"), optional("sound"), optional("haptics"),
-                        row.optBoolean("privateMode", false), optional("autoCap"), optional("doubleSpacePeriod"),
-                        encrypted && row.optBoolean("automaticAutocorrectOff", false))
+                    val suggestions = optional("suggestions")
+                    val force = if (encrypted && row.has("alwaysSuggestWhenPossible"))
+                        row.get("alwaysSuggestWhenPossible") == true else false
+                    result[pkg] = Profile(
+                        autocorrect = optional("autocorrect"), suggestions = suggestions,
+                        numberRow = optional("numberRow"), sound = optional("sound"), haptics = optional("haptics"),
+                        privateMode = row.optBoolean("privateMode", false), autoCap = optional("autoCap"),
+                        doubleSpacePeriod = optional("doubleSpacePeriod"),
+                        automaticAutocorrectOff = encrypted && row.optBoolean("automaticAutocorrectOff", false),
+                        alwaysSuggestWhenPossible = suggestions == true && force
+                    )
                 }
                 if (!encrypted) persist(context, bytes)
                 if (exists(old)) removeLegacy(context)
@@ -164,7 +172,8 @@ object AppProfileStore {
         if (!available(c) || packageName.length > 200 || !packagePattern.matches(packageName)) return false
         val next = LinkedHashMap(load(c))
         if (unreadable) return false
-        if (profile == Profile()) next.remove(packageName) else next[packageName] = profile
+        val canonical = profile.copy(alwaysSuggestWhenPossible = profile.suggestions == true && profile.alwaysSuggestWhenPossible)
+        if (canonical == Profile()) next.remove(packageName) else next[packageName] = canonical
         if (next.size > MAX_PROFILES) return false
         val rows = JSONObject()
         for ((pkg, p) in next) {
@@ -177,6 +186,7 @@ object AppProfileStore {
             if (p.privateMode) row.put("privateMode", true)
             p.autoCap?.let { row.put("autoCap", it) }
             p.doubleSpacePeriod?.let { row.put("doubleSpacePeriod", it) }
+            if (p.suggestions == true && p.alwaysSuggestWhenPossible) row.put("alwaysSuggestWhenPossible", true)
             if (p.automaticAutocorrectOff) row.put("automaticAutocorrectOff", true)
             rows.put(pkg, row)
         }

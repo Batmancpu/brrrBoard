@@ -1100,6 +1100,7 @@ class ClipboardHistoryManager(
             }
             if (ClipboardIssueDiagnostics.isActive()) ClipboardIssueDiagnostics.record(
                 ClipboardIssueDiagnostics.Reason.TEXT_SIZE_ACCEPTED, content.length, ClipboardTextCapacity.encodedSize(content))
+            if (helium314.keyboard.latin.utils.DiagnosticClipboardGuard.matches(content)) return
             if (!acceptedOrdinaryText(content,timeStamp) || isHistoryPrivate()) return
             val admission = TextAdmission(timeStamp, content, ClipboardDao.reportAdmissionToken(), privacyGeneration)
             if (!textAdmissions.trySend(admission).isSuccess)
