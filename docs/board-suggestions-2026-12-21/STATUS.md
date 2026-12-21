@@ -38,7 +38,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
 | C10 | CI-verified | Kept AUTO_COMPLETE completion ownership separate from ordinary NO_SUGGESTIONS hint handling; no flag-only completion row is fabricated | InputAttributesRestartTest matrix passed in both lanes, run 50805365287; audited LatinIME.onDisplayCompletions | 7c2c9591 | Actual third-party completion-host acceptance remains part of H04 and physical app checks |
 | C11 | pending | Reload decisions on app/profile revision, field semantics, subtype, unlock, preference and same-app restart changes. Invalida | Not yet verified | — | Full criterion pending |
-| C12 | pending | CI-covered subset now includes A Always, B inherited global Off, C Off, chat → username/login → chat, unrelated settings preserved, and fail-closed direct-boot access | AppProfilePolicyTest and AppProfileAvailabilityTest passed in both lanes, run 50837327065 | 018d6374 | Encrypted restore/round-trip and physical host checks remain |
+| C12 | CI-verified | App A Always, app B inherited global Off, app C Off; chat → username/login → chat; direct-boot access fails closed; bounded encrypted-envelope restoration preserves app choices and unrelated values; legacy plaintext cannot grant Always | AppProfilePolicyTest and AppProfileAvailabilityTest passed in both lanes, run 50851980929 | 628bfda0 | Physical messaging-host checks remain H27–H28 |
 | D01 | pending | Trace LatinIME.onStartInputInternal, onStartInputViewInternal, editor generation, InputAttributes.isSameInputType and setting | Not yet verified | — | Full criterion pending |
 | D02 | pending | Compare wrapped rich editor callbacks with plain editor callbacks. Check selection echo, rejected composing spans, restart af | Not yet verified | — | Full criterion pending |
 | D03 | pending | Keep only a content-free pending-demand marker scoped to current editor, request, settings revision and view. Recompute from  | Not yet verified | — | Full criterion pending |
@@ -111,9 +111,9 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J03 | CI-verified | 20 installed-IME tests, separate glide test and all five paired performance jobs passed on both release and follow-up runs | Runs 50798369700 and 50811111574 | c6c461ed, b4b2e4bf | Physical install and app-host acceptance pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
-| J06 | CI-verified | Exact-source preflight, both test lanes, installed IME, five performance pairs, both Full builds, shared verdict and both publishers passed after the direct-boot guard fix | Run 50837327065 | 018d6374 | Physical upgrade and app-host acceptance pending |
+| J06 | CI-verified | Exact-source preflight, both test lanes, installed IME, five performance pairs, both Full builds, shared verdict and both publishers passed after the direct-boot and profile-restore changes | Run 50851980929 | 628bfda0 | Physical upgrade and app-host acceptance pending |
 | J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
-| J08 | CI-verified | Release run, completion-ownership, context/app-switch tests, functional results and paired metrics recorded below | Runs 50798369700, 50805365287, 50811111574, 50816706819 and 50837327065 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd | Physical upgrade, app hosts and actual phone metrics pending |
+| J08 | CI-verified | Release run, completion-ownership, context/app-switch tests, functional results and paired metrics recorded below | Runs 50798369700, 50805365287, 50811111574, 50816706819, 50837327065 and 50851980929 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -240,3 +240,17 @@ The functional emulator run reported 20 installed-IME tests, a separate glide te
 Both publishers verified package, version, pinned signer, model inventory, exact source `018d6374c93c9f021738993232b3681cb9af11e1), and each downloaded artifact digest.
 
 Preflight attempts 50835699640 and 50836930878 stopped at the offline model graph gate because the inventory fingerprint was refreshed in the wrong form. The graph uses a path-bound fingerprint. Corrected it with the repository formula and confirmed preflight passed in 50837327065. Earlier test attempts 50824166537 and 50830056282 were test-only CI failures caused first by Robolectric SDK annotation syntax and then by the real direct-boot context-normalization defect. Neither produced a release.
+
+
+## Encrypted app-profile restoration and verified signed release v1.0.592
+
+[Run 50851980929](https://github.com/Batmancpu/brrrBoard/actions/runs/50851980929) passed preflight, both compatibility unit lanes, both Full APK builds, installed-IME functional tests, five paired performance jobs, aggregate performance validation, shared verdict and both production publishers. Light stayed skipped by the existing offline model-graph eligibility gate.
+
+The profile envelope encoder and decoder are now shared by durable save/load and covered by a round-trip test. The test restores Always, Off, privacy, autocorrect, number-row, sound, haptics, capitalization and spacing choices. A legacy plaintext decode is prohibited from restoring the stronger Always override or automatic autocorrect adaptation. Existing AES-GCM seal/open and tamper checks remain separate safeguards. AppProfilePolicyTest and AppProfileAvailabilityTest passed in both lanes.
+
+Functional instrumentation reported 20 installed-IME tests, a separate glide test and 60 settled word trials at p50 201 ms and p95 206 ms. All five paired-performance jobs passed. These are CI/emulator results, not physical-device observations.
+
+- [Full ARM64 APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.592/brrBoard_arm64-v8a_1.0.592.apk), 809,555,555 bytes, SHA-256 `9b4d473396886575bb31b92fa5a31df0a09c0fa86563a2a214c58db80d76932d`.
+- [Full universal APK](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.592/brrBoard_universal_1.0.592.apk), 830,075,098 bytes, SHA-256 `ddf6b561a2109b8628fd44390c5a05a8fd2917c69ad1009b68cc21a0670c27fc`.
+
+Both publisher jobs verified the downloaded artifact against exact source `628bfda02ad0681919de75488c0f16ebe40270bd`, package, version, pinned signer and pinned model inventory. Physical upgrade, actual app hosts and phone performance/thermal/battery remain unverified.
