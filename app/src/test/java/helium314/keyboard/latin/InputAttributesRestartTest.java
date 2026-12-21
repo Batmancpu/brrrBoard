@@ -140,4 +140,20 @@ public class InputAttributesRestartTest {
         assertFalse(new InputAttributes(info, false, null).mApplicationSpecifiedCompletionOn);
         assertTrue(new InputAttributes(info, true, null).mApplicationSpecifiedCompletionOn);
     }
+    @Test public void autoCompleteOwnershipIsIndependentFromNoSuggestionsHint() {
+        final EditorInfo info = editor();
+        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+
+        final InputAttributes inline = new InputAttributes(info, false, null);
+        assertTrue(inline.mMayOverrideShowingSuggestions);
+        assertFalse(inline.mShouldShowSuggestions);
+        assertFalse(inline.mApplicationSpecifiedCompletionOn);
+
+        final InputAttributes fullscreen = new InputAttributes(info, true, null);
+        assertTrue(fullscreen.mMayOverrideShowingSuggestions);
+        assertFalse(fullscreen.mShouldShowSuggestions);
+        assertTrue(fullscreen.mApplicationSpecifiedCompletionOn);
+    }
+
 }
