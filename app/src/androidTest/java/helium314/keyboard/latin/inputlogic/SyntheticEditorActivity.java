@@ -3,6 +3,8 @@ package helium314.keyboard.latin.inputlogic;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.inputmethod.InputMethodManager;
 import android.text.InputType;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -16,11 +18,13 @@ import android.widget.LinearLayout;
 public final class SyntheticEditorActivity extends Activity {
     private EditText editor;
     private int mode;
-    private boolean rejectReads, removeComposition;
+    private boolean rejectReads, removeComposition, delayReads;
+    private LinearLayout root;
+    private int actionIndex;
     public int commits;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         editor = new EditText(this) {
             @Override public InputConnection onCreateInputConnection(EditorInfo info) {
@@ -28,6 +32,7 @@ public final class SyntheticEditorActivity extends Activity {
                 if (base == null) return null;
                 return new InputConnectionWrapper(base, false) {
                     @Override public CharSequence getTextBeforeCursor(int n, int flags) {
+                        if (delayReads) SystemClock.sleep(25);
                         return rejectReads ? null : super.getTextBeforeCursor(n, flags);
                     }
                     @Override public boolean setComposingText(CharSequence text, int cursor) {
@@ -61,6 +66,44 @@ public final class SyntheticEditorActivity extends Activity {
         spans.setText("Toggle removed composing spans");
         spans.setOnClickListener(v -> removeComposition = !removeComposition);
         root.addView(spans);
+        Button actions = new Button(this);
+        actions.setText("Cycle editor action");
+        actions.setOnClickListener(v -> {
+            int[] options = { EditorInfo.IME_ACTION_SEND, EditorInfo.IME_ACTION_SEARCH,
+                    EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_NEXT };
+            editor.setImeOptions(options[actionIndex++ % options.length]);
+            editor.requestFocus();
+        });
+        root.addView(actions);
+        Button selection = new Button(this);
+        selection.setText("Move selection");
+        selection.setOnClickListener(v -> {
+            int end = editor.length();
+            if (end == 0) editor.setText("synthetic selection");
+            editor.setSelection(0, Math.min(3, editor.length()));
+        });
+        root.addView(selection);
+        Button delay = new Button(this);
+        delay.setText("Toggle 25 ms read delay");
+        delay.setOnClickListener(v -> delayReads = !delayReads);
+        root.addView(delay);
+        Button restart = new Button(this);
+        restart.setText("Restart input repeatedly");
+        restart.setOnClickListener(v -> {
+            InputMethodManager imm = getSystemService(InputMethodManager.class);
+            if (imm != null) for (int i = 0; i < 8; i++) imm.restartInput(editor);
+        });
+        root.addView(restart);
+        Button detach = new Button(this);
+        detach.setText("Detach and reattach editor");
+        detach.setOnClickListener(v -> {
+            root.removeView(editor);
+            root.addView(editor, 0);
+            editor.requestFocus();
+            InputMethodManager imm = getSystemService(InputMethodManager.class);
+            if (imm != null) imm.restartInput(editor);
+        });
+        root.addView(detach);
         WebView web = new WebView(this);
         web.getSettings().setBlockNetworkLoads(true);
         web.getSettings().setJavaScriptEnabled(false);
