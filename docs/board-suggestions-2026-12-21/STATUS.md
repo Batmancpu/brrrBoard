@@ -33,7 +33,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C04 | pending | Retain existing Keystore protection, bounds, atomic replacement, profile revision and CE/no-backup policy. Verify a v566 encr | Not yet verified | — | Full criterion pending |
 | C05 | fixed-local | Four radio choices in AppProfileControls | Source inspection and build 50736895839 | befe2030d | Accessibility and physical UI checks pending |
 | C06 | CI-verified | Extracted suggestion choice mapping; Inherit clears the per-app Always override and preserves unrelated profile values | AppProfilePolicyTest passed in both verify lanes, run 50798369700 | c6c461ed | Dedicated settings interaction and localization/accessibility matrix pending |
-| C07 | pending | Use BrContextPolicy as the sole classifier. Add fixtures for Message, Add a comment, Write a caption, reply, Edit message, ge | Not yet verified | — | Full criterion pending |
+| C07 | CI-verified | BrContextPolicy fixture matrix covers message, comment, caption, reply, edit-message, generic host and username/password/OTP negative controls; package-neutral | BrContextPolicyTest passed in both lanes, run 50811111574 | b4b2e4bf | Real messaging hosts and physical acceptance remain H06–H07/H27–H28 |
 | C08 | fixed-local | PredictionAvailabilityPolicy.compatibilityOverride | Table-driven unit test added; execution pending | local | Exact-source CI or acceptance pending |
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
 | C10 | CI-verified | Kept AUTO_COMPLETE completion ownership separate from ordinary NO_SUGGESTIONS hint handling; no flag-only completion row is fabricated | InputAttributesRestartTest matrix passed in both lanes, run 50805365287; audited LatinIME.onDisplayCompletions | 7c2c9591 | Actual third-party completion-host acceptance remains part of H04 and physical app checks |
@@ -108,12 +108,12 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | I13 | pending | Record unresolved physical metrics, swipe accuracy, emoji opportunity coverage, spellchecker activation and clipboard behavio | Not yet verified | — | Full criterion pending |
 | J01 | CI-verified | Full testRunTests and source gates passed in both compatibility lanes on the corrected exact source | Run 50798369700 verify true and false | c6c461ed | XML test totals and skipped-case counts were not emitted in available logs |
 | J02 | CI-verified | Replaced obsolete About report source assertion with stronger checks | Eight offline voice contract tests passed; run 50736895839 | befe2030d | New candidate requires fresh CI |
-| J03 | CI-verified | 20 installed-IME tests, separate glide test, 60 settled word trials and five paired performance jobs passed | Run 50798369700 | c6c461ed | Physical install and app-host acceptance pending |
+| J03 | CI-verified | 20 installed-IME tests, separate glide test and all five paired performance jobs passed on both release and follow-up runs | Runs 50798369700 and 50811111574 | c6c461ed, b4b2e4bf | Physical install and app-host acceptance pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
 | J06 | CI-verified | Corrected exact-source preflight, both test lanes, installed IME, five performance pairs, builds, shared verdict and publication passed | Run 50798369700 | c6c461ed | Physical upgrade and app-host acceptance pending |
 | J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
-| J08 | CI-verified | Corrected release run, follow-up completion test, functional results, paired metrics, publication hashes and repairs recorded below | Runs 50798369700 and 50805365287 | c6c461ed, 7c2c9591 | Physical upgrade, app hosts and actual phone metrics pending |
+| J08 | CI-verified | Release run, completion-ownership test, messaging-context fixtures, functional results, paired metrics, publication hashes and repairs recorded below | Runs 50798369700, 50805365287 and 50811111574 | c6c461ed, 7c2c9591, b4b2e4bf | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -214,3 +214,8 @@ Both publishers verified their downloaded APK against exact source `c6c461edf813
 ## Completion ownership regression test
 
 [Run 50805365287](https://github.com/Batmancpu/brrrBoard/actions/runs/50805365287) passed preflight, both full verification lanes, installed-IME functional tests, all five paired performance jobs, aggregate performance validation and shared verdict. Both product build and publication sets were skipped because this was a test-only commit. The new Robolectric fixture sets AUTO_COMPLETE and NO_SUGGESTIONS together and confirms NO_SUGGESTIONS governs word predictions while full-screen application completion ownership remains enabled. This preserves the existing Android completion callback path and creates no synthetic row from flags alone. The fixture is not a physical third-party host test.
+
+
+## Messaging context fixtures
+
+[Run 50811111574](https://github.com/Batmancpu/brrrBoard/actions/runs/50811111574) passed preflight, both full verification lanes including BrContextPolicyTest, installed-IME functional tests, five performance pairs, aggregate performance validation and shared verdict. Production builds and publication were skipped because this commit only extended test fixtures. The added matrix covers Message, Add a comment, Write a caption, Reply, Edit message and related prose labels in Instagram, WhatsApp and a generic editor, with no package-specific classification. Username, password and one-time-code controls remain ineligible for ordinary strip reservation. No physical app-host result is claimed.
