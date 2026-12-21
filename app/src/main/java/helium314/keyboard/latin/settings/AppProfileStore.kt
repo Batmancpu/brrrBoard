@@ -71,7 +71,7 @@ object AppProfileStore {
     /** Discard partial content-free adaptation evidence when the current editor is ineligible. */
     @JvmStatic @Synchronized fun clearTransientRejectionEvidence() { rejectionWindow.clear() }
     private fun applicationContext(context: Context): Context =
-        if (context.isDeviceProtectedStorage) context else applicationContext(context)
+        if (context.isDeviceProtectedStorage) context else context.applicationContext ?: context
 
     private fun available(context: Context): Boolean =
         !context.isDeviceProtectedStorage &&
