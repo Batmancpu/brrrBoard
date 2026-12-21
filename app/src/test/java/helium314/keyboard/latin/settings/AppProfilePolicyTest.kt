@@ -127,6 +127,35 @@ class AppProfilePolicyTest {
         }
     }
 
+    @Test fun profileEnvelopeRejectsMalformedAndOverLimitInputs() {
+        for (bad in listOf(
+            "{}",
+            """{"schema":2,"profiles":{}}""",
+            """{"schema":1,"profiles":[]}""",
+            """{"schema":1,"profiles":{"not a package":{"suggestions":true}}}"""
+        )) {
+            try {
+                AppProfileStore.decodeProfiles(bad.toByteArray(), encrypted = true)
+                fail("accepted malformed profile envelope: $bad")
+            } catch (_: Exception) {
+                // Malformed, unknown-schema and invalid-identifier envelopes fail closed.
+            }
+        }
+
+        val tooManyProfiles = (0..32).associate { index ->
+            "app$index.example" to AppProfileStore.Profile(suggestions = false)
+        }
+        try {
+            AppProfileStore.encodeProfiles(tooManyProfiles)
+            fail("accepted more than the profile limit")
+        } catch (_: IllegalArgumentException) { }
+
+        try {
+            AppProfileStore.decodeProfiles(ByteArray(16_385), encrypted = true)
+            fail("accepted an oversized profile envelope")
+        } catch (_: IllegalArgumentException) { }
+    }
+
     @Test fun privacyCanOnlyTighten() {
         assertTrue(AppProfileStore.Profile().privateMode(true))
         assertFalse(AppProfileStore.Profile().privateMode(false))
