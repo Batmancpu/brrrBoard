@@ -12,7 +12,7 @@ candidate_apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
 baseline_apk=$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)
 test_apk=$(find app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)
 test -f "$candidate_apk" && test -f "$baseline_apk" && test -f "$test_apk"
-test "$(git -C gesture-baseline rev-parse HEAD)" = e81d241903532554d1d86c3eed99a881c7b711d6
+test "$(git -C gesture-baseline rev-parse HEAD)" = 0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418
 
 probe_app() {
     local kind="$1" apk="$2" output="$3" ime
@@ -45,7 +45,9 @@ probe_app() {
 
 # Alternate order across five pairs. Every run includes 400 warm letters,
 # matching deletes, and real editor readback. Keep all runs and tails.
-for pair in 1 2 3 4 5; do
+pair="${1:?pair number}"
+[[ "$pair" =~ ^[1-5]$ ]]
+
     if (( pair % 2 == 1 )); then
         probe_app baseline "$baseline_apk" "$output/pair-$pair"
         probe_app candidate "$candidate_apk" "$output/pair-$pair"
@@ -53,6 +55,5 @@ for pair in 1 2 3 4 5; do
         probe_app candidate "$candidate_apk" "$output/pair-$pair"
         probe_app baseline "$baseline_apk" "$output/pair-$pair"
     fi
-done
-python3 tools/compare_prediction_performance.py "$output"
-printf '%s\n' 'Baseline: e81d241903532554d1d86c3eed99a881c7b711d6' "Candidate: ${GITHUB_SHA:?}" >"$output/source.txt"
+
+printf '%s\n' 'Baseline: 0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418' "Candidate: ${GITHUB_SHA:?}" >"$output/source.txt"

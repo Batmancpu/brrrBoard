@@ -18,11 +18,11 @@ class CiWorkflowContractTest(unittest.TestCase):
 
     def setUp(self):
         self.text = RELEASE.read_text()
-        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n|\Z)", self.text))
+        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|performance_pair|performance|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|performance_pair|performance|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n|\Z)", self.text))
 
     def test_single_entrypoint(self):
         self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, {RELEASE.name})
-        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "shared_verdict", "build", "publish", "build_universal", "publish_universal", "build_light_arm64", "build_light_universal", "publish_light_arm64", "publish_light_universal"})
+        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "performance_pair", "performance", "shared_verdict", "build", "publish", "build_universal", "publish_universal", "build_light_arm64", "build_light_universal", "publish_light_arm64", "publish_light_universal"})
         for obsolete in ( "Waiting for exact-commit debug CI", "actions/runs?per_page"):
             self.assertNotIn(obsolete, self.text)
 
@@ -54,7 +54,15 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertIn("system-images;android-35;default;x86_64", (ROOT / "tools/prepare-emulator-sdk.sh").read_text())
         self.assertIn('test "$gestures" = 0', runner)
         self.assertIn('test "$brain" = 0', runner)
-        self.assertIn("suite: [functional, performance]", self.jobs["emulator"])
+        self.assertIn("suite: [functional]", self.jobs["emulator"])
+        pairs = self.jobs["performance_pair"]
+        self.assertIn("pair: [1, 2, 3, 4, 5]", pairs)
+        self.assertIn("fail-fast: false", pairs)
+        self.assertIn('run-android15-gesture-ci.sh performance "${{ matrix.pair }}"', pairs)
+        self.assertIn("needs: performance_pair", self.jobs["performance"])
+        self.assertIn("actions/download-artifact@v4", self.jobs["performance"])
+        self.assertIn("compare_prediction_performance.py", self.jobs["performance"])
+        self.assertIn("needs: [preflight, verify, emulator, performance]", self.jobs["shared_verdict"])
         self.assertIn("fail-fast: false", self.jobs["emulator"])
         self.assertIn('if [[ "$suite" == functional ]]', runner)
         self.assertLess(runner.index("run-gesture-emulator.sh"), runner.index("run-brain-emulator.sh"))

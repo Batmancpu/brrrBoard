@@ -485,7 +485,11 @@ public final class GestureDeviceTest {
                 }
                 assertNotNull("No visible alternative for synthetic prefix, trial " + trial, choice);
                 latency[trials++] = SystemClock.uptimeMillis() - start;
-                tap(choice.second);
+                Log.i("GestureFixture", "tapping visible slot at " + choice.second);
+                try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                        ui.executeShellCommand("input tap " + choice.second.x + " " + choice.second.y))) {
+                    while (input.read() != -1) { }
+                }
                 assertHost(choice.first);
             }
         }

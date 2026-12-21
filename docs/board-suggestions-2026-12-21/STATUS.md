@@ -146,3 +146,9 @@ Functional instrumentation reported 16 gesture tests and one glide test passing,
 [Run 50740115046](https://github.com/Batmancpu/brrrBoard/actions/runs/50740115046) on `e81d241903532554d1d86c3eed99a881c7b711d6` passed builds, both verification lanes and the performance lane. The functional lane failed one of 18 gesture tests at the visible suggestion tap. Publication was skipped. The test used window-relative coordinates for screen input. The next candidate converts the clipped slot bounds to screen coordinates and waits for stable geometry before tapping.
 
 The next candidate also adds separate-UID read-only sharing checks, document writer fault tests, protected-session diagnostic purging, localized report controls and five alternating performance pairs against the exact parent. The comparison retains all runs and flags median percentile regressions beyond the measured baseline range with a 2 ms resolution floor. The synthetic workload covers letter typing and deletion with keyboard layer switches. Matched physical display, swipe and host-specific metrics remain unverified.
+
+## Subsequent CI repair
+
+[Run 50743104639](https://github.com/Batmancpu/brrrBoard/actions/runs/50743104639) on `0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418` passed builds and both unit lanes. Functional instrumentation failed at input injection for the visible suggestion tap. The performance job was cancelled at its 75-minute limit after eight successful single-run probes. Publication was skipped.
+
+The next candidate uses physical shell input for the visible slot and still requires the editor receipt. It runs five alternating pairs on separate clean emulators, keeping 400 warm samples per side per pair and comparing all five artifacts before the shared verdict. A document save is retained across configuration changes and cancelled on final destruction or snapshot expiry. New exact-source verification is required.

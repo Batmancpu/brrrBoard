@@ -319,7 +319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [functional, performance]
+        suite: [functional]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -336,15 +336,6 @@ jobs:
           java-version: '21'
           distribution: temurin
       - uses: gradle/actions/setup-gradle@v4
-      - name: Check out the pinned comparison source
-        if: matrix.suite == 'performance'
-        uses: actions/checkout@v4
-        with:
-          ref: e81d241903532554d1d86c3eed99a881c7b711d6
-          path: gesture-baseline
-          persist-credentials: false
-          submodules: recursive
-          lfs: true
       - name: Restore pinned public build archives
         uses: actions/cache@v4
         with:
@@ -368,8 +359,89 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  performance_pair:
+    needs: preflight
+    name: performance pair (${{ matrix.pair }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: recursive
+          lfs: true
+      - name: Verify checkout source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check out the pinned comparison source
+        uses: actions/checkout@v4
+        with:
+          ref: 0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418
+          path: gesture-baseline
+          persist-credentials: false
+          submodules: recursive
+          lfs: true
+      - name: Restore pinned public build archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/brr-pinned-downloads
+          key: brr-public-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-board-sherpa-onnx.sh', 'tools/fetch-board-voice-endpoints.sh', 'tools/fetch_pinned_archive.py') }}
+      - name: Build isolated test inputs
+        run: bash tools/build-emulator-inputs.sh performance
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 15 actual IME gestures
+        run: bash tools/run-android15-gesture-ci.sh performance "${{ matrix.pair }}"
+      - name: Upload synthetic gesture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brrBoard-performance-pair-${{ matrix.pair }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gesture-evidence/performance-pair/
+          if-no-files-found: warn
+          retention-days: 7
+
+  performance:
+    needs: performance_pair
+    name: emulator (performance)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify checkout source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: brrBoard-performance-pair-*-${{ github.run_attempt }}
+          path: performance-evidence
+          merge-multiple: true
+      - name: Compare all five alternating pairs
+        run: python3 tools/compare_prediction_performance.py performance-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brrBoard-performance-comparison-${{ github.run_attempt }}
+          path: performance-evidence/
+          if-no-files-found: error
+          retention-days: 7
+
   shared_verdict:
-    needs: [preflight, verify, emulator]
+    needs: [preflight, verify, emulator, performance]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5

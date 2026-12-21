@@ -48,5 +48,5 @@ if [[ "$suite" == functional ]]; then
 else
     # This guest is reserved for the paired measurements. No screen recording
     # or concurrent functional instrumentation may run on it.
-    bash tools/run-gesture-performance-pair.sh
+    bash tools/run-gesture-performance-pair.sh "${2:?pair number}"
 fi

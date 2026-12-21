@@ -37,6 +37,10 @@
     {
       "title": "Verification",
       "detail": "Exercise read-only sharing and document failure handling. Compare five alternating baseline and candidate runs with 400 warm letter samples per run."
+    },
+    {
+      "title": "Report saves",
+      "detail": "Keep a single document write across rotation and stop writing if the report expires."
     }
   ]
 }

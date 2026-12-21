@@ -2,7 +2,7 @@
 # Test-only APKs stay on this runner. No debug artifacts are uploaded.
 set -euo pipefail
 suite="${1:?functional or performance}"
-baseline=e81d241903532554d1d86c3eed99a881c7b711d6
+baseline=0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418
 [[ "$suite" == functional || "$suite" == performance ]]
 chmod +x gradlew
 bash tools/fetch-board-sherpa-onnx.sh
