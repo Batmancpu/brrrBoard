@@ -1362,6 +1362,8 @@ public final class InputLogic {
             final SuggestedWordInfo suggestionInfo, final int keyboardShiftState,
             final String currentKeyboardScript, final LatinIME.UIHandler handler) {
         clearVerifiedEdits();
+        if (suggestionInfo.isKindOf(SuggestedWordInfo.KIND_RECOVERED_PREFIX))
+            return pickRecoveredPrefix(settingsValues, suggestionInfo, keyboardShiftState, currentKeyboardScript);
         if (suggestionInfo.isKindOf(SuggestedWordInfo.KIND_SESSION_RECALL))
             return pickCorrectionRecall(settingsValues,suggestionInfo,keyboardShiftState,currentKeyboardScript,handler);
         invalidateRecallForEdit();
@@ -3269,8 +3271,163 @@ public final class InputLogic {
         discardSuggestionCandidates();
     }
 
+    /** A read-only suggestion query may refer to text the host no longer marks
+     * as composing. Keep its authority separate from the live composer. */
+    private static final class RecoveredPrefix {
+        final long generation, serial;
+        final int cursor;
+        final String word;
+        final android.view.inputmethod.InputConnection connection;
+        final SettingsValues settings;
+        final java.util.Set<SuggestedWordInfo> choices =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        RecoveredPrefix(long generation, long serial, int cursor, String word,
+                android.view.inputmethod.InputConnection connection, SettingsValues settings) {
+            this.generation = generation; this.serial = serial; this.cursor = cursor;
+            this.word = word; this.connection = connection; this.settings = settings;
+        }
+    }
+    private RecoveredPrefix mRecoveredPrefix;
+
+    /** Read only on recovery and on delivery/tap. Reject incomplete boundaries,
+     * structured spans and words extending beyond the caret. */
+    private String readRecoverablePrefix(final SettingsValues values, final String script) {
+        if (android.os.Build.VERSION.SDK_INT < 31 || values == null || !mLatinIME.mayUseContextualEditing()
+                || mLatinIME.suppressWordSuggestions() || mInputLogicHandler.isInBatchInput()
+                || !mConnection.isCursorPositionKnown() || mConnection.hasSelection()) return null;
+        final int cursor = mConnection.getExpectedSelectionStart();
+        final android.view.inputmethod.InputConnection ic = mLatinIME.getCurrentInputConnection();
+        final long generation = mLatinIME.editorGeneration();
+        if (ic == null || cursor < 1 || !absoluteRangeMatches(ic, cursor, cursor)) return null;
+        try {
+            final TextRange range = mConnection.getWordRangeAtCursor(values.mSpacingAndPunctuations, script);
+            if (range == null || range.mHasUrlSpans || range.getNumberOfCharsInWordAfterCursor() != 0
+                    || range.length() < 1 || range.length() >= 40) return null;
+            final String word = range.mWord.toString();
+            if (!isResumableWord(values, word) || cursor < word.length()) return null;
+            if (!RecoveredPrefixPolicy.validToken(word)) return null;
+            final CharSequence left = ic.getTextBeforeCursor(word.length() + 1, 0);
+            if (!RecoveredPrefixPolicy.knownBoundary(word, left, cursor)) return null;
+            final CharSequence right = ic.getTextAfterCursor(1, 0);
+            if (right == null || (right.length() > 0 && !Character.isWhitespace(right.charAt(0)))) return null;
+            if (ic != mLatinIME.getCurrentInputConnection() || generation != mLatinIME.editorGeneration()
+                    || cursor != mConnection.getExpectedSelectionStart()
+                    || cursor != mConnection.getExpectedSelectionEnd()) return null;
+            return word;
+        } catch (RuntimeException unavailable) { return null; }
+    }
+
+    private void requestRecoveredPrefix(final SettingsValues values) {
+        final String script = KeyboardSwitcher.getInstance().getCurrentKeyboardScript();
+        final String word = readRecoverablePrefix(values, script);
+        if (word == null) return;
+        final long generation = mLatinIME.editorGeneration(), serial = mSuggestionRequestSerial;
+        final int cursor = mConnection.getExpectedSelectionStart();
+        final RecoveredPrefix receipt = new RecoveredPrefix(generation, serial, cursor, word,
+                mLatinIME.getCurrentInputConnection(), values);
+        final WordComposer snapshot = new WordComposer();
+        final int[] points = StringUtils.toCodePointArray(word);
+        snapshot.setComposingWord(points, mLatinIME.getCoordinatesForCurrentKeyboard(points));
+        mPredictionRecovery.started(generation, serial);
+        mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
+                SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
+                serial, false, snapshot, values, generation, words -> mLatinIME.mHandler.post(() -> {
+                    mPredictionRecovery.completed(generation, serial);
+                    if (generation != mLatinIME.editorGeneration() || serial != mSuggestionRequestSerial
+                            || values != Settings.getValues() || receipt.connection != mLatinIME.getCurrentInputConnection()
+                            || cursor != mConnection.getExpectedSelectionStart()
+                            || cursor != mConnection.getExpectedSelectionEnd() || mWordComposer.isComposingWord()
+                            || !word.equals(readRecoverablePrefix(values, script))
+                            || !mLatinIME.canRefreshVisiblePredictions()) return;
+                    final ArrayList<SuggestedWordInfo> candidates = new ArrayList<>();
+                    SuggestedWordInfo typed = null;
+                    boolean alternative = false;
+                    for (int i = 0; i < words.size(); i++) {
+                        final SuggestedWordInfo candidate = words.getInfo(i);
+                        if (candidate.isEmoji() || candidate.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)
+                                || candidate.isKindOf(SuggestedWordInfo.KIND_SHORTCUT)) continue;
+                        final SuggestedWordInfo manual = new SuggestedWordInfo(candidate.mWord,
+                                candidate.mPrevWordsContext, candidate.mScore, SuggestedWordInfo.KIND_RECOVERED_PREFIX,
+                                candidate.mSourceDict, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE);
+                        candidates.add(manual);
+                        receipt.choices.add(manual);
+                        if (word.equals(manual.mWord)) typed = manual;
+                        else alternative = true;
+                    }
+                    if (!alternative || typed == null) return;
+                    final SuggestedWords manual = new SuggestedWords(candidates, null, typed, words.mTypedWordValid,
+                            false, false, SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER);
+                    mRecoveredPrefix = receipt;
+                    mSuggestionStripViewAccessor.setSuggestions(manual);
+                })));
+    }
+
+    private InputTransaction pickRecoveredPrefix(final SettingsValues values, final SuggestedWordInfo choice,
+            final int shift, final String script) {
+        final InputTransaction tx = new InputTransaction(values, Event.createSuggestionPickedEvent(choice),
+                SystemClock.uptimeMillis(), mSpaceState, shift);
+        final RecoveredPrefix r = mRecoveredPrefix;
+        mRecoveredPrefix = null;
+        if (r == null || !r.choices.contains(choice) || r.settings != values || values != Settings.getValues()
+                || r.generation != mLatinIME.editorGeneration() || r.serial != mSuggestionRequestSerial
+                || r.connection != mLatinIME.getCurrentInputConnection() || mWordComposer.isComposingWord()
+                || r.cursor != mConnection.getExpectedSelectionStart()
+                || !r.word.equals(readRecoverablePrefix(values, script))) return rejectRecoveredPrefix(tx, r);
+        final int start = r.cursor - r.word.length();
+        if (start < 0 || !absoluteRangeMatches(r.connection, r.cursor, r.cursor)) return rejectRecoveredPrefix(tx, r);
+        ContextEditCapture undo = null;
+        try {
+            final CharSequence left = r.connection.getTextBeforeCursor(r.word.length() + EditorEditJournal.CONTEXT, 0);
+            final CharSequence right = r.connection.getTextAfterCursor(EditorEditJournal.CONTEXT, 0);
+            if (left != null && right != null && left.toString().endsWith(r.word)
+                    && left.length() <= r.word.length() + EditorEditJournal.CONTEXT
+                    && right.length() <= EditorEditJournal.CONTEXT) {
+                undo = new ContextEditCapture(start, r.cursor, r.word,
+                        left.subSequence(0, left.length() - r.word.length()).toString(),
+                        right.toString(), r.generation, r.connection);
+            }
+        } catch (RuntimeException unavailable) { return rejectRecoveredPrefix(tx, r); }
+        mConnection.beginBatchEdit();
+        try {
+            mConnection.finishComposingText();
+            if (!mConnection.setSelection(start, r.cursor)) {
+                if (r.connection == mLatinIME.getCurrentInputConnection()
+                        && r.generation == mLatinIME.editorGeneration()) mConnection.setSelection(r.cursor, r.cursor);
+                return rejectRecoveredPrefix(tx, r);
+            }
+            boolean confirmed;
+            try {
+                confirmed = r.connection == mLatinIME.getCurrentInputConnection()
+                        && r.generation == mLatinIME.editorGeneration()
+                        && TextUtils.equals(r.word, r.connection.getSelectedText(0))
+                        && absoluteRangeMatches(r.connection, start, r.cursor)
+                        && mLatinIME.mayUseContextualEditing();
+            } catch (RuntimeException unavailable) { confirmed = false; }
+            if (!confirmed) {
+                if (r.connection == mLatinIME.getCurrentInputConnection()
+                        && r.generation == mLatinIME.editorGeneration()) mConnection.setSelection(r.cursor, r.cursor);
+                return rejectRecoveredPrefix(tx, r);
+            }
+            // One commit only. A missing or ambiguous acknowledgement is never retried.
+            mConnection.commitText(choice.mWord, 1);
+            tx.setDidAffectContents();
+            if (undo != null) finishContextEdit(undo, choice.mWord, ContextEditKind.REPLACEMENT);
+        } finally { mConnection.endBatchEdit(); }
+        return tx;
+    }
+
+    private InputTransaction rejectRecoveredPrefix(InputTransaction tx, RecoveredPrefix receipt) {
+        if (receipt != null && receipt.generation == mLatinIME.editorGeneration()
+                && receipt.serial == mSuggestionRequestSerial) {
+            mSuggestionStripViewAccessor.setSuggestions(SuggestedWords.getEmptyInstance());
+            mLatinIME.requestVisiblePredictionRefresh();
+        }
+        return tx;
+    }
+
     /** Called on the UI thread when any newer input invalidates pending decoder results. */
     public void invalidateSuggestionRequests() {
+        mRecoveredPrefix = null;
         ++mSuggestionRequestSerial;
     }
 
@@ -3338,8 +3495,12 @@ public final class InputLogic {
 
     public void performUpdateSuggestionStripAsync(final SettingsValues settingsValues, final int inputStyle) {
         // A host search watcher can request predictions during an active swipe.
-        if (mInputLogicHandler.isInBatchInput()) return;
+        if (mInputLogicHandler.isInBatchInput()) {
+            helium314.keyboard.latin.utils.PredictionTrace.stage(helium314.keyboard.latin.utils.PredictionTrace.Stage.BATCH_ACTIVE);
+            return;
+        }
         if (mLatinIME.suppressWordSuggestions()) {
+            helium314.keyboard.latin.utils.PredictionTrace.stage(helium314.keyboard.latin.utils.PredictionTrace.Stage.ORIGIN_SUPPRESSED);
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.SUPPRESSED);
             return;
         }
@@ -3350,6 +3511,7 @@ public final class InputLogic {
         }
         // Check if we have a suggestion engine attached.
         if (!settingsValues.needsToLookupSuggestions()) {
+            helium314.keyboard.latin.utils.PredictionTrace.stage(helium314.keyboard.latin.utils.PredictionTrace.Stage.POLICY_OFF);
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.NOT_ELIGIBLE);
             if (mWordComposer.isComposingWord()) {
                 Log.w(TAG, "Called updateSuggestionsOrPredictions but suggestions were not "
@@ -3360,12 +3522,21 @@ public final class InputLogic {
             return;
         }
 
+        if (!mWordComposer.isComposingWord()
+                && mConnection.isCursorTouchingWord(settingsValues.mSpacingAndPunctuations, false)
+                && (inputStyle == SuggestedWords.INPUT_STYLE_TYPING
+                || inputStyle == SuggestedWords.INPUT_STYLE_RECORRECTION)) {
+            requestRecoveredPrefix(settingsValues);
+            if (mPredictionRecovery.hasCurrent(mLatinIME.editorGeneration(), mSuggestionRequestSerial)) return;
+        }
         if (!mWordComposer.isComposingWord() && !settingsValues.mBigramPredictionEnabled) {
+            helium314.keyboard.latin.utils.PredictionTrace.stage(helium314.keyboard.latin.utils.PredictionTrace.Stage.NO_DEMAND);
             mSuggestionStripViewAccessor.setNeutralSuggestionStrip();
             return;
         }
 
         helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.REQUESTED);
+        helium314.keyboard.latin.utils.PredictionTrace.stage(helium314.keyboard.latin.utils.PredictionTrace.Stage.QUEUED);
         final long requestSerial = mSuggestionRequestSerial;
         final long editorGeneration = mLatinIME.mHandler.editorGeneration();
         final String expectedTypedWord = mWordComposer.getTypedWord();
@@ -3430,6 +3601,7 @@ public final class InputLogic {
             final int expectedSelectionStart, final int expectedSelectionEnd,
             final SettingsValues expectedSettings, final SuggestedWords suggestedWords) {
         mPredictionRecovery.completed(editorGeneration, requestSerial);
+        helium314.keyboard.latin.utils.PredictionTrace.stageFor(editorGeneration, helium314.keyboard.latin.utils.PredictionTrace.Stage.COMPUTED);
         helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.COMPUTED);
         if (expectedSettings != Settings.getValues()
                 || !SuggestionDeliveryPolicy.isCurrent(editorGeneration, mLatinIME.mHandler.editorGeneration(),
@@ -3437,6 +3609,7 @@ public final class InputLogic {
                 expectedTypedWord, mWordComposer.getTypedWord(),
                 expectedSelectionStart, mConnection.getExpectedSelectionStart(),
                 expectedSelectionEnd, mConnection.getExpectedSelectionEnd())) {
+            helium314.keyboard.latin.utils.PredictionTrace.stageFor(editorGeneration, helium314.keyboard.latin.utils.PredictionTrace.Stage.STALE);
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.STALE);
             recoverAbandonedPrediction(editorGeneration, requestSerial);
             return;
@@ -3448,6 +3621,16 @@ public final class InputLogic {
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.SUPPRESSED);
             return;
         }
+        boolean alternative = false;
+        for (int i = 0; i < suggestedWords.size(); i++) {
+            if (!suggestedWords.getInfo(i).mWord.equals(expectedTypedWord)) {
+                alternative = true;
+                break;
+            }
+        }
+        helium314.keyboard.latin.utils.PredictionTrace.stageFor(editorGeneration, alternative
+                ? helium314.keyboard.latin.utils.PredictionTrace.Stage.ALTERNATIVES
+                : helium314.keyboard.latin.utils.PredictionTrace.Stage.PREFIX_ONLY);
         // Do not resurrect obsolete completions from a previous prefix when the
         // dictionary genuinely has no candidate. The typed-word fallback stays.
         helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(suggestedWords.isEmpty()
@@ -4641,6 +4824,8 @@ public final class InputLogic {
                         + "." + frames[0].getMethodName() + ":" + frames[0].getLineNumber()));
             }
             // No exception message or editor payload in prediction diagnostics.
+            helium314.keyboard.latin.utils.PredictionTrace.stageFor(generation,
+                    helium314.keyboard.latin.utils.PredictionTrace.Stage.QUERY_FAILED);
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.QUERY_FAILED);
             Log.w(TAG, "Suggestion query failed");
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());

@@ -2435,7 +2435,7 @@ public class LatinIME extends InputMethodService implements
         mKeyboardSwitcher.restoreSuggestionStripForTyping();
         final InputAttributes attributes = currentSettingsValues.mInputAttributes;
         helium314.keyboard.latin.utils.PredictionTrace.begin(
-                attributes.mBrContext.getReservesOrdinaryStrip(),
+                mHandler.editorGeneration(), attributes.mBrContext.getReservesOrdinaryStrip(),
                 attributes.mBrContext.getField().ordinal(), attributes.mShouldShowSuggestions,
                 currentSettingsValues.isAlwaysShowSuggestionsOverrideActive(),
                 attributes.mNoLearning || attributes.mIsPasswordField || attributes.mVaultPrivateEditor

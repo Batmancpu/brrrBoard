@@ -21,6 +21,14 @@
     {
       "title": "Diagnostic detail",
       "detail": "Distinguish verified voice files from installer progress, compress transition geometry and show bounded dispatch histogram estimates."
+    },
+    {
+      "title": "Recovered suggestions",
+      "detail": "Query a bounded ordinary prefix when composing state is lost on Android 12 or later. Revalidate the live editor and selection before a manual replacement."
+    },
+    {
+      "title": "Acceptance and diagnostics",
+      "detail": "Exercise visible suggestion taps and protected-field switching in the installed keyboard. Include bounded crash frames, exit reasons and observed prediction stages in issue reports."
     }
   ]
 }

@@ -358,6 +358,84 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_UP, key);
     }
 
+    /** Read actual enabled, clipped on-screen slots on the IME main thread.
+     * A bound model alone cannot satisfy the interaction test. */
+    private java.util.List<android.util.Pair<String, Point>> visibleWordSlots() {
+        final java.util.List<android.util.Pair<String, Point>> slots = new java.util.ArrayList<>();
+        instrumentation.runOnMainSync(() -> {
+            try {
+                java.lang.reflect.Field stripField = KeyboardSwitcher.class.getDeclaredField("mSuggestionStripView");
+                stripField.setAccessible(true);
+                Object strip = stripField.get(KeyboardSwitcher.getInstance());
+                if (strip == null) return;
+                java.lang.reflect.Field wordsField = strip.getClass().getDeclaredField("wordViews");
+                wordsField.setAccessible(true);
+                for (Object item : (java.util.List<?>) wordsField.get(strip)) {
+                    android.widget.TextView word = (android.widget.TextView) item;
+                    android.graphics.Rect bounds = new android.graphics.Rect();
+                    if (!word.isShown() || !word.isEnabled() || !(word.getTag() instanceof Integer)
+                            || !word.getGlobalVisibleRect(bounds) || bounds.isEmpty()) continue;
+                    boolean visible = true;
+                    for (android.view.View v = word; v != null; v = v.getParent() instanceof android.view.View
+                            ? (android.view.View) v.getParent() : null) {
+                        if (v.getAlpha() <= 0f || v.getVisibility() != android.view.View.VISIBLE) visible = false;
+                    }
+                    if (visible) slots.add(android.util.Pair.create(word.getText().toString(),
+                            new Point(bounds.centerX(), bounds.centerY())));
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError("Cannot inspect installed suggestion slots", e);
+            }
+        });
+        return slots;
+    }
+
+    @Test public void settledWordsAreVisibleAndTappableInSyntheticEditor() throws Exception {
+        // English US is explicitly selected by the synthetic editor. Each trial
+        // starts with a fresh editor and types the final character through the IME.
+        String[] prefixes = {"hel", "worl", "typ"};
+        int trials = 0;
+        long[] latency = new long[prefixes.length * 20];
+        for (String prefix : prefixes) {
+            String seed = prefix.substring(0, prefix.length() - 1);
+            for (int trial = 0; trial < 20; trial++) {
+                host(seed);
+                tap(key(prefix.charAt(prefix.length() - 1)));
+                assertHost(prefix);
+                long start = SystemClock.uptimeMillis();
+                android.util.Pair<String, Point> choice = null;
+                while (SystemClock.uptimeMillis() - start < 8000 && choice == null) {
+                    for (android.util.Pair<String, Point> slot : visibleWordSlots()) {
+                        if (!slot.first.isEmpty() && !slot.first.equalsIgnoreCase(prefix)
+                                && slot.first.startsWith(prefix)) { choice = slot; break; }
+                    }
+                    if (choice == null) SystemClock.sleep(100);
+                }
+                assertNotNull("No visible alternative for synthetic prefix, trial " + trial, choice);
+                latency[trials++] = SystemClock.uptimeMillis() - start;
+                tap(choice.second);
+                assertHost(choice.first);
+            }
+        }
+        java.util.Arrays.sort(latency);
+        Log.i("GestureFixture", "settled word trials=" + trials + " p50_ms="
+                + latency[(trials - 1) / 2] + " p95_ms=" + latency[(int)Math.ceil(trials * .95) - 1]);
+    }
+
+    @Test public void protectedEditorDoesNotShowPreviousWordSlots() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            boolean password = (i & 1) != 0;
+            openHost("hel", password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, password);
+            if (password) {
+                assertTrue("Protected editor exposed word slots", visibleWordSlots().isEmpty());
+            } else {
+                assertHost("hel");
+            }
+        }
+        Log.i("GestureFixture", "synthetic alternating editor switches=100");
+    }
+
     @Test public void modifierCommitAfterPassingSpaceAndNoMoveRelease() throws Exception {
         host("alpha");
         int original = layer();

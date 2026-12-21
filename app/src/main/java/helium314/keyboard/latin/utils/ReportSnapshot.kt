@@ -24,7 +24,8 @@ internal data class ReportSnapshot(val text: String, val created: Long, val comp
                     } else line
             }
             val formatted = DiagnosticExportFormat.groupCounters(coarse.replaceFirst(
-                "brrBoard diagnostic report v4", "brrBoard diagnostic report v5"))
+                "brrBoard diagnostic report v4",
+                "brrBoard diagnostic report v5\n" + PredictionTrace.summary()))
             val complete = !Regex("(?m)^[a-z_]+=(timed_out|unavailable|invalid)$").containsMatchIn(formatted)
             val body = formatted.trimEnd() + "\nreport_schema=5\nreport_complete=$complete\n"
             // Count the body before the final marker, avoiding a self-referential length.

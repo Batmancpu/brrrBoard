@@ -19,20 +19,64 @@ internal object DiagnosticExportFormat {
     private val frame = Regex(" at ((?:helium314\\.keyboard|com\\.mangoloads\\.board|java|android|kotlin)\\.[A-Za-z0-9_.$]+)\\([A-Za-z0-9_.$-]+:[0-9]+\\)")
     private val safeState = Regex("(?:voice_active=[A-Za-z0-9_-]+|voice_(?:fluid_pro|110m|ultra)_verified=(?:true|false)|toolbar_visible_keys=[A-Z0-9_,]*|biometric_permission=(?:granted|missing)|live_state=unavailable)")
 
+    fun exitReason(reason: Int): String = when (reason) {
+        0 -> "unknown"
+        1 -> "self_exit"
+        2 -> "signaled"
+        3 -> "low_memory"
+        4 -> "crash"
+        5 -> "native_crash"
+        6 -> "anr"
+        7 -> "initialization_failure"
+        8 -> "permission_change"
+        9 -> "excessive_resources"
+        10 -> "user_requested"
+        11 -> "user_stopped"
+        12 -> "dependency_died"
+        13 -> "other"
+        else -> "unrecognized"
+    }
+
     fun crashSummary(stored: String, now: Long): String = buildString {
         appendLine("brrBoard safe crash summary")
+        val lines = stored.lineSequence().take(160).toList()
+        val version = lines.firstOrNull { it.matches(Regex("app_version=[A-Za-z0-9_.:$-]{1,96}")) }
+        appendLine("crash_build=${version?.substringAfter('=') ?: "unknown"}")
         var state = false
-        for (line in stored.lineSequence().take(160)) {
+        var hasAppFrame = false
+        var hasException = false
+        var framesWritten = 0
+        val frames = ArrayList<String>()
+        fun flushFrames() {
+            val app = frames.firstOrNull { it.startsWith(" at helium314.keyboard.") || it.startsWith(" at com.mangoloads.board.") }
+            if (app != null && framesWritten < 8) {
+                appendLine(app)
+                hasAppFrame = true
+                framesWritten++
+            }
+            for (frame in frames) {
+                if (frame != app && framesWritten < 8) {
+                    appendLine(frame)
+                    framesWritten++
+                }
+            }
+            frames.clear()
+        }
+        for (line in lines) {
             when {
                 line.startsWith("timestamp_ms=") -> {
                     val time = line.substringAfter('=').toLongOrNull() ?: 0L
                     appendLine("crash_age_minutes=${ageMinutes(time, now)}")
                 }
-                line == "current_safe_state" -> state = true
-                exception.matches(line) || frame.matches(line) -> appendLine(line)
+                line == "current_safe_state" -> { flushFrames(); state = true }
+                exception.matches(line) -> { flushFrames(); appendLine(line); hasException = true }
+                frame.matches(line) -> if (frames.size < 24) frames.add(line)
                 state && safeState.matches(line) -> appendLine(line)
             }
         }
-        if (!stored.contains("exception_")) appendLine("crash_details=unavailable")
+        flushFrames()
+        appendLine("crash_app_frame=${if (hasAppFrame) "present" else "unavailable"}")
+        appendLine("crash_symbolication=${if (version == null) "build_unknown" else "matching_build_required"}")
+        if (!hasException) appendLine("crash_details=unavailable")
     }
 }

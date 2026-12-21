@@ -42,4 +42,21 @@ class DiagnosticExportFormatTest {
         assertTrue(ClipboardEntityExtractor.excludeFromAutomaticHistory("4111111111111111"))
         assertFalse(ClipboardEntityExtractor.excludeFromAutomaticHistory("brrBoard diagnostic report\nexit_age_minutes=2"))
     }
+
+    @Test fun crashPrioritizesAppFramesAndKeepsUnknownBuildHonest() {
+        val stored = buildString {
+            appendLine("exception_1=java.lang.IllegalStateException")
+            repeat(12) { appendLine(" at java.lang.Thread.run(Thread.java:1)") }
+            appendLine(" at helium314.keyboard.latin.LatinIME.test(LatinIME.java:42)")
+            appendLine("exception_2=java.lang.RuntimeException")
+            appendLine("secret message")
+        }
+        val report = DiagnosticExportFormat.crashSummary(stored, 1000)
+        assertTrue(report.contains("crash_build=unknown"))
+        assertTrue(report.contains("crash_app_frame=present"))
+        assertTrue(report.contains("exception_2=java.lang.RuntimeException"))
+        assertFalse(report.contains("secret message"))
+        assertEquals("unrecognized", DiagnosticExportFormat.exitReason(999))
+        assertEquals("native_crash", DiagnosticExportFormat.exitReason(5))
+    }
 }
