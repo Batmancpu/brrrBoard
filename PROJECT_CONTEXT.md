@@ -1,3 +1,7 @@
+## 2026-12-21 — Messaging suggestions and unified issue reporting
+
+[Implementation checklist](docs/board-suggestions-2026-12-21/IMPLEMENTATION.md) covers ordinary predictions, per-app recovery, visible and tappable delivery, one safe v5 report, physical acceptance and performance triage. Planning only against published v1.0.566 and main e0fca6c. The reported messaging failure has no attributable failed editor trace yet. Implementation requires GO. No app, workflow or release change.
+
 ## 2026-12-18 — BR Brain releases verified
 
 B1–B6 and follow-ups published through [v1.0.532](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.532). Both signed APKs passed [run 50301979272](https://github.com/Batmancpu/brrrBoard/actions/runs/50301979272). The [execution ledger](docs/br-brain-2026-12-17/PROGRESS.md) records exact sources, checksums, remaining physical and benchmark limitations, and device acceptance steps.
