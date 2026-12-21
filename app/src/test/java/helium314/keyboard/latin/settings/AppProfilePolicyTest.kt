@@ -211,4 +211,25 @@ class AppProfilePolicyTest {
         assertTrue(appA.numberRow(false))
     }
 
+
+    @Test fun v566EncryptedProfileFixturePreservesSparsePreferences() {
+        val v566 = """{"schema":1,"profiles":{"chat.editor":{"autocorrect":false,"suggestions":true,"numberRow":true,"sound":false,"haptics":true,"privateMode":true,"autoCap":false,"doubleSpacePeriod":true,"automaticAutocorrectOff":true}}}"""
+        val key = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 19 }, "AES")
+        val encryptedFixture = AppProfileStore.seal(key, v566.toByteArray())
+        val decoded = AppProfileStore.decodeProfiles(AppProfileStore.open(key, encryptedFixture), encrypted = true)
+        val profile = decoded.getValue("chat.editor")
+
+        assertFalse(profile.autocorrect(true))
+        assertTrue(profile.suggestions(false))
+        assertTrue(profile.numberRow(false))
+        assertFalse(profile.sound(true))
+        assertTrue(profile.haptics(false))
+        assertTrue(profile.privateMode(false))
+        assertFalse(profile.autoCap(true))
+        assertTrue(profile.doubleSpacePeriod(false))
+        assertFalse(profile.autocorrect(true))
+        assertTrue(profile.automaticAutocorrectOff)
+        assertFalse(profile.alwaysSuggestWhenPossible)
+        assertEquals(AppProfileStore.SuggestionChoice.ON, profile.suggestionChoice())
+    }
 }
