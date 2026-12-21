@@ -224,7 +224,18 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertIn("noBackupFilesDir", vault)
         self.assertIn("AndroidKeyStore", vault)
         self.assertIn("AES/GCM/NoPadding", vault)
-        self.assertIn("Copy 24-hour performance report", (SOURCE / "settings/screens/AboutScreen.kt").read_text())
+        about = (SOURCE / "settings/screens/AboutScreen.kt").read_text()
+        screen = (SOURCE / "settings/screens/ReportIssueScreen.kt").read_text()
+        report = (SOURCE / "latin/utils/TransitionDiagnostics.kt").read_text()
+        export = (SOURCE / "latin/utils/DiagnosticExportActivity.kt").read_text()
+        self.assertIn("SettingsDestination.Diagnostics", about)
+        self.assertIn("PerformanceDay.report(context)", report)
+        self.assertIn("ReportSnapshots.resolve", screen)
+        self.assertIn("ReportSnapshots.resolve", export)
+        self.assertIn("SafeDiagnosticCopy.copy", screen)
+        self.assertIn("DiagnosticSharing.chooser", screen)
+        self.assertNotIn('exec("logcat', about)
+        self.assertNotIn("TransitionDiagnostics.reportText", export)
 
 
 if __name__ == "__main__":

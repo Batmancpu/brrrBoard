@@ -231,6 +231,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     /** A keyboard-open prediction is present as part of the keyboard, not revealed by motion. */
     fun onNewEditorSession() {
+        bindingGeneration++
         finishTypingPredictionFrame()
         discardHeldBackspaceFrame()
         clearEditorAccessory()
@@ -1435,7 +1436,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 helium314.keyboard.latin.utils.PredictionTrace.stage(
                     if (usable) helium314.keyboard.latin.utils.PredictionTrace.Stage.PRE_DRAW_READY
                     else helium314.keyboard.latin.utils.PredictionTrace.Stage.PRE_DRAW_HIDDEN)
-                if (usable) BrainPerformanceMetrics.recordKeyToSuggestionPreDraw()
+                if (usable) {
+                    val typed = suggestedWords.mTypedWordInfo?.mWord
+                    val alternative = wordViews.any { slot ->
+                        val index = slot.tag as? Int
+                        val bounds = android.graphics.Rect()
+                        index != null && index in 0 until suggestedWords.size() &&
+                            slot.isEnabled && slot.isShown && slot.alpha > 0f &&
+                            slot.getGlobalVisibleRect(bounds) && !bounds.isEmpty &&
+                            suggestedWords.getInfo(index).mWord != typed
+                    }
+                    if (alternative) {
+                        helium314.keyboard.latin.utils.PredictionTrace.stage(
+                            helium314.keyboard.latin.utils.PredictionTrace.Stage.PRE_DRAW_ALTERNATIVE)
+                        BrainPerformanceMetrics.recordKeyToSuggestionPreDraw()
+                    }
+                }
             }
         }
         if (stripUpdateStarted > 0) {

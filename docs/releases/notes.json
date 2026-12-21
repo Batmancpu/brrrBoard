@@ -17,6 +17,10 @@
     {
       "title": "Private troubleshooting",
       "detail": "Add an optional time-limited typing capture and a narrow read-only report sharing provider. Reports are never uploaded automatically."
+    },
+    {
+      "title": "Diagnostic detail",
+      "detail": "Distinguish verified voice files from installer progress, compress transition geometry and show bounded dispatch histogram estimates."
     }
   ]
 }

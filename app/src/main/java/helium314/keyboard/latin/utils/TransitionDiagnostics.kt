@@ -30,6 +30,7 @@ object TransitionDiagnostics {
     private var frames = 0
     private var measures = 0
     private var serial = 0L
+    private var dropped = 0L
 
     @JvmStatic @Synchronized fun begin(event: Event) {
         val now = SystemClock.uptimeMillis()
@@ -56,7 +57,7 @@ object TransitionDiagnostics {
 
     private fun active(now: Long) = startMs >= 0 && now - startMs <= WINDOW_MS
     private fun add(line: String) {
-        if (trace.size >= CAPACITY) trace.removeFirst()
+        if (trace.size >= CAPACITY) { trace.removeFirst(); dropped++ }
         trace.addLast(line)
     }
 
@@ -98,7 +99,30 @@ object TransitionDiagnostics {
         if (trace.isEmpty()) "No recent panel transition captured. Reproduce the issue before opening About."
         else trace.joinToString("\n")
 
-    fun reportText(context: Context): String = buildString {
+    /** Compress unchanged view geometry at export. Positions are omitted. */
+    @Synchronized private fun exportTrace(): String {
+        val frame = Regex("^(t=[0-9]+ms draw=[0-9]+ gap=[0-9]+ms measure=[0-9]+) (.*)$")
+        val position = Regex("@-?[0-9]+,-?[0-9]+,([0-9]+x[0-9]+)")
+        var previous: String? = null
+        return buildString {
+            appendLine("transition_events_dropped=$dropped")
+            for (line in trace) {
+                val match = frame.matchEntire(line)
+                if (match == null) {
+                    previous = null
+                    appendLine(line)
+                } else {
+                    val geometry = position.replace(match.groupValues[2]) { "@${it.groupValues[1]}" }
+                    append(match.groupValues[1])
+                    if (geometry != previous) { append(" "); append(geometry); previous = geometry }
+                    appendLine()
+                }
+            }
+            if (trace.isEmpty()) appendLine("No recent panel transition captured.")
+        }
+    }
+
+    fun reportText(context: Context, blurSnapshot: String? = null): String = buildString {
         val sections = DiagnosticSectionRunner()
         appendLine("brrBoard diagnostic report v4")
         appendLine("app=${BuildConfig.VERSION_NAME} android_api=${Build.VERSION.SDK_INT}")
@@ -112,18 +136,26 @@ object TransitionDiagnostics {
         appendLine("--- swipe decoder, gesture gates, and import diagnostics ---")
         appendLine(sections.collect("swipe_diagnostics") { helium314.keyboard.latin.utils.SwipeDiagnostics.exportReport(context) })
         appendLine("Draw gaps are app traversal intervals, NOT physical display FPS.")
-        appendLine("Fields: shown/alpha_percent@left,top,width,height; hideS/hideD=native key suppression.")
+        appendLine("Fields: shown/alpha_percent@widthxheight; unchanged geometry omitted; hideS/hideD=native key suppression.")
         appendLine(sections.collect("voice_model") {
             buildString {
                 val activeAsr = helium314.keyboard.latin.voice.VoiceModelChoice.active(context)
                 val asrInstall = helium314.keyboard.latin.voice.VoiceModelInstaller.progress(
                     helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
                 appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${asrInstall.state} percent=${asrInstall.percent}")
-                appendLine("voice_fluid_pro_verified=${helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)}")
+                val verified = helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(
+                    context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
+                appendLine("voice_fluid_pro_verified=$verified verification_scope=prior_digest_and_current_file_sizes")
+                appendLine("voice_installer_status=" + if (verified &&
+                    asrInstall.state == helium314.keyboard.latin.voice.VoiceModelInstaller.InstallState.NOT_INSTALLED)
+                    "verified_files_present_installer_idle" else asrInstall.state.name.lowercase())
+                appendLine("voice_recovery_state=${helium314.keyboard.latin.voice.BoardModelRecovery.health.value.state.name}")
             }
         })
         appendLine("--- blur capability and renderer (compositor confirmation is unavailable to public APIs) ---")
-        appendLine(sections.collect("blur_diagnostics") { helium314.keyboard.latin.FrostedGlassHelper.blurDiagnostics(context) })
+        appendLine(sections.collect("blur_diagnostics") {
+            blurSnapshot ?: helium314.keyboard.latin.FrostedGlassHelper.blurDiagnostics(context)
+        })
         appendLine("--- spellchecker (content-free counters) ---")
         appendLine(sections.collect("spellchecker") { helium314.keyboard.latin.spellcheck.SpellCheckerDiagnostics.report() })
         appendLine("--- clipboard events (only when an explicit troubleshooting session is active) ---")
@@ -145,7 +177,7 @@ object TransitionDiagnostics {
         appendLine(TypingCapture.report())
         appendLine(sections.collect("voice_recovery") { helium314.keyboard.latin.VoiceAudioRecoveryDiagnostics.report() })
         appendLine("--- recent transitions (RAM only) ---")
-        appendLine(sections.collect("transitions") { traceText() })
+        appendLine(sections.collect("transitions") { exportTrace() })
         appendLine("--- safe crash and configuration ---")
         appendLine(sections.collect("crash") {
             DiagnosticExportFormat.crashSummary(SafeCrashReport.copyText(context), System.currentTimeMillis())

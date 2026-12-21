@@ -7,7 +7,7 @@ import java.util.Arrays;
 /** Bounded process-local summaries. No editor identity or text is accepted. */
 public final class PredictionTrace {
     public enum Stage { POLICY, DEMAND, QUEUED, COMPUTED, EMPTY, STALE, OWNER_BLOCKED,
-        BOUND, PRE_DRAW_READY, PRE_DRAW_HIDDEN, WAIT_LAYOUT, CLEARED }
+        BOUND, PRE_DRAW_READY, PRE_DRAW_ALTERNATIVE, PRE_DRAW_HIDDEN, WAIT_LAYOUT, CLEARED }
     private static final int SESSIONS = 8;
     private static final long TTL = 600_000L;
     private static final class Session {

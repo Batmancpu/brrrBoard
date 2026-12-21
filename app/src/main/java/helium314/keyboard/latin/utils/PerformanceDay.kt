@@ -29,6 +29,7 @@ object PerformanceDay {
     private val pending = AtomicBoolean(false)
     private val forceSave = AtomicBoolean(false)
     private val counters = AtomicLongArray(FIELDS)
+    private val dispatchHistogram = KeyDispatchHistogram()
     private val rows = TreeMap<Long, LongArray>()
     @Volatile private var app: Context? = null
     @Volatile private var visible = false
@@ -61,6 +62,7 @@ object PerformanceDay {
     /** Existing eligible letter-key latency sampling only. No text, identity, IPC or disk on key. */
     @JvmStatic fun keyTransaction(durationNs: Long) {
         if (durationNs !in 0..10_000_000_000L) return
+        dispatchHistogram.record(durationNs)
         counters.incrementAndGet(4)
         counters.addAndGet(5, durationNs / 1_000)
         if (durationNs > 8_000_000L) counters.incrementAndGet(6)
@@ -162,7 +164,7 @@ object PerformanceDay {
     fun report(context: Context): String {
         // Legacy synchronous copy callers must not wait for encrypted IO on the UI looper.
         if (Looper.myLooper() == Looper.getMainLooper())
-            return "Use Troubleshooting > Copy 24-hour performance report for the asynchronous history."
+            return "Open Report an issue in Settings for the asynchronous history."
         return try {
         worker.submit<String> {
             val c = context.applicationContext
@@ -181,6 +183,7 @@ object PerformanceDay {
                 appendLine("observed_ms="+total[0]+" cpu_ms="+total[1]+" mean_one_core_pct="+percent(total[1],total[0]))
                 appendLine("visible_ms="+total[2]+" visible_cpu_ms="+total[3]+" hidden_observed_ms="+(total[0]-total[2])+" hidden_cpu_ms="+(total[1]-total[3]))
                 appendLine("eligible_key_samples="+total[4]+" mean_key_dispatch_us="+(if (total[4] > 0) total[5]/total[4] else -1)+" over8ms="+total[6]+" over16ms="+total[7]+" over32ms="+total[8])
+                append(dispatchHistogram.report())
                 appendLine("asr_loads="+total[9]+" load_wall_ms="+total[10]+" reuse_hits="+total[11]+" decodes="+total[12]+" decode_wall_ms="+total[13])
                 appendLine("asr_releases idle="+total[14]+" call="+total[15]+" screen="+total[16]+" pressure="+total[17]+" app_switch="+total[18]+" other="+total[19]+" failed="+total[20])
                 appendLine("asr_idle_lease_decisions immediate="+total[21]+" short20s="+total[22]+" default90s="+total[23]+" repeated150s="+total[24])

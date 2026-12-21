@@ -11,14 +11,17 @@ import java.util.UUID
 /** One user-requested, process-local report. Handles carry no report data. */
 internal data class ReportSnapshot(val text: String, val created: Long, val complete: Boolean) {
     companion object {
-        fun prepare(context: Context): ReportSnapshot {
+        fun prepare(context: Context, blurSnapshot: String): ReportSnapshot {
             val started = SystemClock.elapsedRealtime()
-            val raw = TransitionDiagnostics.reportText(context).replace("\r\n", "\n").replace('\r', '\n')
+            val raw = TransitionDiagnostics.reportText(context, blurSnapshot).replace("\r\n", "\n").replace('\r', '\n')
             // Older capability sections include a device model. Keep only coarse
             // platform capabilities in the public snapshot.
             val coarse = raw.lineSequence().joinToString("\n") { line ->
                 if (line.startsWith("android_api=")) line.substringBefore(" manufacturer=")
-                    .substringBefore(" model=") else line
+                    .substringBefore(" model=") else if (line.startsWith("input_frame_visible="))
+                    line.replace(Regex("input_frame_bounds_in_window=-?[0-9]+,-?[0-9]+,([0-9]+),([0-9]+)")) {
+                        "input_frame_size=${it.groupValues[1]}x${it.groupValues[2]}"
+                    } else line
             }
             val formatted = DiagnosticExportFormat.groupCounters(coarse.replaceFirst(
                 "brrBoard diagnostic report v4", "brrBoard diagnostic report v5"))
@@ -59,7 +62,10 @@ internal object ReportSnapshots {
         val app = context.applicationContext
         job = scope.launch {
             val report = try {
-                withTimeoutOrNull(15_000) { withContext(Dispatchers.IO) { ReportSnapshot.prepare(app) } }
+                // Capture view-owned state on the main thread before IO collection.
+                val blur = runCatching { helium314.keyboard.latin.FrostedGlassHelper.blurDiagnostics(app) }
+                    .getOrElse { "blur_diagnostics=unavailable" }
+                withTimeoutOrNull(15_000) { withContext(Dispatchers.IO) { ReportSnapshot.prepare(app, blur) } }
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { null }
             if (generation == epoch) {

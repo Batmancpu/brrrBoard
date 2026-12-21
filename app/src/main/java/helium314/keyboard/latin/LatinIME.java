@@ -4060,12 +4060,12 @@ public class LatinIME extends InputMethodService implements
             if (mClipboardHistoryManager.hasActiveSmartPaste())
                 mClipboardHistoryManager.updateSmartPasteIntent(cachedSmartPasteSuffix(), smartPasteIsComposing());
             updateBrContextActionAccessory();
-            mSuggestionStripView.setSuggestions(suggestedWords,
-                    mRichImm.getCurrentSubtype().isRtlSubtype());
+            final SuggestionStripView.BindingDisposition disposition = mSuggestionStripView.setSuggestions(
+                    suggestedWords, mRichImm.getCurrentSubtype().isRtlSubtype());
             if (!noSuggestionsFromDictionaries) PredictionDiagnostics.delivery(
-                    mSuggestionStripView.hasExclusivePredictionAccessory()
-                            ? PredictionDiagnostics.Delivery.OWNER_BLOCKED
-                            : PredictionDiagnostics.Delivery.WORDS_BOUND);
+                    disposition == SuggestionStripView.BindingDisposition.BOUND
+                            ? PredictionDiagnostics.Delivery.WORDS_BOUND
+                            : PredictionDiagnostics.Delivery.OWNER_BLOCKED);
             // Auto hide the toolbar if dictionary suggestions are available
             if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);
