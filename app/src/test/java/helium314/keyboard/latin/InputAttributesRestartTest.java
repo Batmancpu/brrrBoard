@@ -163,6 +163,17 @@ public class InputAttributesRestartTest {
         assertFalse(new InputAttributes(info, false, null).mApplicationSpecifiedCompletionOn);
         assertTrue(new InputAttributes(info, true, null).mApplicationSpecifiedCompletionOn);
     }
+    @Test public void autocorrectionEligibilityIsIndependentFromWordDisplayHint() {
+        final EditorInfo info = editor();
+        info.inputType = InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+
+        final InputAttributes attributes = new InputAttributes(info, false, null);
+        assertFalse(attributes.mShouldShowSuggestions);
+        assertTrue(attributes.mInputTypeShouldAutoCorrect);
+    }
+
     @Test public void autoCompleteOwnershipIsIndependentFromNoSuggestionsHint() {
         final EditorInfo info = editor();
         info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE
