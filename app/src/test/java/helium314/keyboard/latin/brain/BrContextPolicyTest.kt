@@ -173,4 +173,46 @@ class BrContextPolicyTest {
         assertFalse(BrContextPolicy.mayArmPunctuationSpace("x=\"value\"", ','.code))
         assertFalse(BrContextPolicy.mayArmPunctuationSpace("\"name\"", ':'.code))
     }
+    @Test fun messagingAndPublicCommentHintsRemainOrdinaryAcrossHosts() {
+        val hints = listOf(
+            "Message",
+            "Add a comment",
+            "Write a caption",
+            "Reply",
+            "Edit message",
+            "Write a message",
+            "Write a reply",
+            "Comment on this post"
+        )
+        for (packageName in listOf("com.instagram.android", "com.whatsapp", "unknown.editor")) {
+            for (hint in hints) {
+                val info = editor(
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+                    hint = hint
+                ).apply {
+                    this.packageName = packageName
+                    imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                }
+                val state = BrContextPolicy.classify(info)
+                assertEquals("$packageName / $hint", BrContextPolicy.Field.GENERAL, state.field)
+                assertTrue("$packageName / $hint", state.allowsProsePredictions)
+                assertTrue("$packageName / $hint", state.reservesOrdinaryStrip)
+                assertFalse("$packageName / $hint", state.shouldLearnPersonalizedText)
+            }
+        }
+    }
+
+    @Test fun loginCredentialsRemainProtectedNegativeControlsForMessagingHints() {
+        val username = editor(InputType.TYPE_CLASS_TEXT, hint = "Username or email")
+        val password = editor(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+            hint = "Password")
+        val code = editor(InputType.TYPE_CLASS_NUMBER, hint = "Verification code")
+        assertEquals(BrContextPolicy.Field.USERNAME, BrContextPolicy.classify(username).field)
+        assertEquals(BrContextPolicy.Field.PASSWORD, BrContextPolicy.classify(password).field)
+        assertEquals(BrContextPolicy.Field.OTP, BrContextPolicy.classify(code).field)
+        assertFalse(BrContextPolicy.classify(username).reservesOrdinaryStrip)
+        assertFalse(BrContextPolicy.classify(password).reservesOrdinaryStrip)
+        assertFalse(BrContextPolicy.classify(code).reservesOrdinaryStrip)
+    }
+
 }
