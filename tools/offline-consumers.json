@@ -64,7 +64,7 @@
       "access": [
         "cache"
       ],
-      "sha256": "ce872e32587c55cba51b7926a2e07272580aea0d779b8effd041da194c0d563c"
+      "sha256": "ac07bf556cf863ec72523c0091ee8390eae46e85aa9c4f5ace9d7ddd38dbf975"
     },
     "app/src/main/java/helium314/keyboard/latin/KeyboardRecordedAudioSource.kt": {
       "access": [
@@ -163,7 +163,7 @@
       "access": [
         "private_storage"
       ],
-      "sha256": "c75e83c9363cb0eb3b3d26f23486ffe9dd94cc5b6f48aea79f53c891d09a2437"
+      "sha256": "8ee7eeea93d2b10b6ca2988409f6834fe185bab19291e174659c2d64e875c1e5"
     },
     "app/src/main/java/helium314/keyboard/latin/settings/TextReplacementStore.kt": {
       "access": [
@@ -194,6 +194,12 @@
         "resource_ids"
       ],
       "sha256": "063d6631e7c87f55f046ba46f26f218e5611bb54df9027d423c2e4aa7f702c08"
+    },
+    "app/src/main/java/helium314/keyboard/latin/utils/DiagnosticSharing.kt": {
+      "access": [
+        "cache"
+      ],
+      "sha256": "d42147a6e2d8b45c7d9c7da45d0661f7baa37e09d72d18343f14a71f36938707"
     },
     "app/src/main/java/helium314/keyboard/latin/utils/DictionaryInfoUtils.kt": {
       "access": [

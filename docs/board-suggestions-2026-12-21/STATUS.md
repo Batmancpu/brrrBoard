@@ -115,3 +115,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J07 | pending | Verify published Full and Light ARM64 and universal assets against workflow outputs, downloads, sizes, SHA-256, pinned signer | Not yet verified | — | Full criterion pending |
 | J08 | pending | Record exact commit, run, test counts, failure repairs, release URLs, before/after metrics, unverified hosts and residual ris | Not yet verified | — | Full criterion pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
+
+## CI repair
+
+[Run 50732361075](https://github.com/Batmancpu/brrrBoard/actions/runs/50732361075) stopped at preflight because the offline storage consumer inventory changed. Reviewed the clipboard and profile readers and the new diagnostic-only cache provider, then regenerated the inventory and graph. The existing graph gate marks lightweight publication ineligible for this change. No signed asset was published by that attempt.
