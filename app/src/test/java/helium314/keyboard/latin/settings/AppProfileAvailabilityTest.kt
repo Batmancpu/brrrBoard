@@ -12,7 +12,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = 28)
+@Config(sdk = [28])
 class AppProfileAvailabilityTest {
     @Test
     fun directBootStorageIsUnavailableAndCannotApplyAlwaysOverride() {
