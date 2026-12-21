@@ -28,4 +28,15 @@ class DiagnosticSectionRunnerTest {
         val runner = DiagnosticSectionRunner(totalTimeoutMs = 0)
         assertEquals("expired=timed_out", runner.collect("expired") { error("must not run") })
     }
+
+    @Test fun oversizedSectionIsRejectedAndLaterSectionsStillRun() {
+        val executor = ThreadPoolExecutor(1, 2, 1, TimeUnit.SECONDS, ArrayBlockingQueue(2))
+        try {
+            val runner = DiagnosticSectionRunner(500, 5000, executor)
+            assertEquals("oversized=invalid", runner.collect("oversized") { "x".repeat(16_385) })
+            assertEquals("healthy=ok", runner.collect("healthy") { "healthy=ok" })
+        } finally {
+            executor.shutdownNow()
+        }
+    }
 }

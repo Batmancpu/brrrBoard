@@ -19,6 +19,7 @@ internal class DiagnosticSectionRunner(
     private val executor: ThreadPoolExecutor = sharedExecutor
 ) {
     private val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(totalTimeoutMs)
+    private val maxSectionChars = 16_384
 
     fun collect(name: String, block: () -> String): String {
         val remaining = deadline - System.nanoTime()
@@ -31,7 +32,7 @@ internal class DiagnosticSectionRunner(
         return try {
             val limit = minOf(remaining, TimeUnit.MILLISECONDS.toNanos(sectionTimeoutMs))
             val result = future.get(limit, TimeUnit.NANOSECONDS)
-            if (result.isBlank()) "$name=invalid" else result
+            if (result.isBlank() || result.length > maxSectionChars) "$name=invalid" else result
         } catch (_: TimeoutException) {
             future.cancel(true)
             executor.purge()

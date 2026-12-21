@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Coalesce repeated suggestion lifecycle boundaries",
+  "summary": "Bound diagnostic section output",
   "changes": [
+    {
+      "title": "Bound troubleshooting reports",
+      "detail": "Reject oversized diagnostic sections with an explicit status while keeping later report sections available."
+    },
     {
       "title": "Prediction lifecycle diagnostics",
       "detail": "Coalesce adjacent identical editor and view boundaries while keeping restarts, dismissal, profile changes and intervening decisions distinguishable in the bounded private report."
