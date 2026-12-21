@@ -49,6 +49,10 @@
     {
       "title": "Suggestion settings clarity",
       "detail": "Show the effective per-app suggestion choice and explain when a hidden toolbar or private mode limits it."
+    },
+    {
+      "title": "Suggestion profile inheritance",
+      "detail": "Clear the per-app Always override when returning suggestions to Inherit, while preserving unrelated encrypted app-profile choices."
     }
   ]
 }

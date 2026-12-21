@@ -110,7 +110,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J02 | CI-verified | Replaced obsolete About report source assertion with stronger checks | Eight offline voice contract tests passed; run 50736895839 | befe2030d | New candidate requires fresh CI |
 | J03 | CI-verified | 20 installed-IME tests, separate glide test and five paired performance jobs passed | Run 50787768402 | 9877339a | Physical install and app-host acceptance pending |
 | J04 | fixed-local | Synthetic signed-debug upgrade and same-version repair passed | Run 50736895839 functional job | befe2030d | Production in-place hardware upgrade unverified |
-| J05 | fixed-local | Cumulative notes and execution ledger updated | git diff --check | local | Next release pending |
+| J05 | fixed-local | Cumulative notes and execution ledger updated; preflight caught missing notes delta and it is repaired | Run 50795336939 preflight failure, followed by notes update | local | New exact-source verification pending |
 | J06 | CI-verified | Exact-source preflight, both verify lanes, installed IME, five paired runs, four builds and four publication jobs passed | Run 50787768402 | 9877339a | Physical upgrade and host acceptance pending |
 | J07 | CI-verified | Full and Light ARM64 and universal v1.0.576 assets downloaded and verified by each publisher | Run 50787768402; four URLs, sizes and SHA-256 values below | 9877339a | Physical in-place production upgrade pending |
 | J08 | CI-verified | Exact run, test evidence, publication, hashes and prior repair history recorded below | Run 50787768402 | 9877339a | Physical upgrade, app hosts and actual phone metrics pending |
@@ -183,3 +183,7 @@ Both installed-IME functional instrumentation (20 tests plus the separate glide 
 - [Light universal](https://github.com/Batmancpu/brrrBoard/releases/download/light-v1.0.576/brrBoard_light_universal_1.0.576.apk), 102,244,177 bytes, SHA-256 `1b36528c649e70e8c1896826e211d2cf5afdf9c48240262b0e8faa5adf19bce8`.
 
 All four publication logs verified the downloaded artifact against the exact source and checked package, version, signer, and model inventory. The Ubuntu-only apt index update repaired the earlier Microsoft repository 403 without removing or altering that third-party source. In-place upgrade on the owner’s phone, messaging-host behavior, actual phone latency, memory, GPU and battery remain unverified.
+
+## Preflight repair after v1.0.576
+
+[Run 50795336939](https://github.com/Batmancpu/brrrBoard/actions/runs/50795336939) on `02f755b74275cf8bed0a6984b05ff7e9c3c85b40` stopped before builds because source changes did not update cumulative release notes. The preflight and shared verdict failed, and all build, verification, emulator and publication jobs were skipped. Updated `docs/releases/notes.json` to document the app-profile inheritance behavior. The next exact-source run must pass before the new change can be considered verified.
