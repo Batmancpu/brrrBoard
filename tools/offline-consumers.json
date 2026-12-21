@@ -163,7 +163,7 @@
       "access": [
         "private_storage"
       ],
-      "sha256": "36d7fa2e7197c0a787402cd3afa2ad10b244853a7721067493b8d7f6d7cf106b"
+      "sha256": "a6507894a9c92e0471406537f14b0d5170c0baf2d06e10bb85225beeafb3480e"
     },
     "app/src/main/java/helium314/keyboard/latin/settings/TextReplacementStore.kt": {
       "access": [

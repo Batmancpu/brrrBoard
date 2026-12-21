@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Improve cross-app suggestions and private issue reporting",
+  "summary": "Harden direct-boot app profiles and improve cross-app suggestions and private issue reporting",
   "changes": [
+    {
+      "title": "Direct-boot app profiles",
+      "detail": "Preserve device-protected storage context checks so encrypted per-app suggestion overrides remain unavailable until credential-protected storage is unlocked."
+    },
     {
       "title": "App suggestions",
       "detail": "Add Always show when possible to encrypted per-app profiles for ordinary text. Preserve explicit Off and protected fields."

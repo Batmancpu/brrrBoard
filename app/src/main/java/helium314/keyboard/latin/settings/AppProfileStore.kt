@@ -70,6 +70,9 @@ object AppProfileStore {
     @JvmStatic fun revision(): Long = generation.get()
     /** Discard partial content-free adaptation evidence when the current editor is ineligible. */
     @JvmStatic @Synchronized fun clearTransientRejectionEvidence() { rejectionWindow.clear() }
+    private fun applicationContext(context: Context): Context =
+        if (context.isDeviceProtectedStorage) context else applicationContext(context)
+
     private fun available(context: Context): Boolean =
         !context.isDeviceProtectedStorage &&
             context.getSystemService(UserManager::class.java)?.isUserUnlocked == true && !isDeviceLocked(context)
@@ -172,17 +175,17 @@ object AppProfileStore {
     @JvmStatic @Synchronized
     fun get(context: Context, packageName: String?): Profile {
         if (packageName.isNullOrEmpty()) return Profile()
-        val c = context.applicationContext ?: context
+        val c = applicationContext(context)
         if (!available(c)) return Profile()
         val profiles = load(c)
         return if (unreadable) Profile(privateMode = true) else profiles[packageName] ?: Profile()
     }
     @Synchronized fun packages(context: Context): Set<String> {
-        val c = context.applicationContext ?: context
+        val c = applicationContext(context)
         return if (available(c)) load(c).keys.toSet() else emptySet()
     }
     @Synchronized fun save(context: Context, packageName: String, profile: Profile): Boolean {
-        val c = context.applicationContext ?: context
+        val c = applicationContext(context)
         if (!available(c) || packageName.length > 200 || !packagePattern.matches(packageName)) return false
         val next = LinkedHashMap(load(c))
         if (unreadable) return false
@@ -216,7 +219,7 @@ object AppProfileStore {
     /** Learn only from repeated, host-confirmed autocorrection reversals.
      * No text is passed here. The temporary count is scoped to an editor epoch. */
     @JvmStatic @Synchronized fun noteRejection(context: Context, packageName: String, epoch: Long, now: Long, values: SettingsValues) {
-        val c = context.applicationContext ?: context
+        val c = applicationContext(context)
         if (!values.mUsePersonalizedDicts || values.mIncognitoModeEnabled ||
             !values.mAutoCorrectEnabled || !available(c) || packageName.length > 200 ||
             !packagePattern.matches(packageName)) return
@@ -238,14 +241,14 @@ object AppProfileStore {
         }
     }
     @Synchronized fun storageAvailable(context: Context): Boolean {
-        val c = context.applicationContext ?: context
+        val c = applicationContext(context)
         if (!available(c)) return false
         load(c)
         return !unreadable
     }
     /** A deliberate reset can recover an unreadable record; never export package identifiers. */
     @Synchronized fun reset(context: Context): Boolean {
-        val c = context.applicationContext ?: context
+        val c = applicationContext(context)
         if (!available(c)) return false
         return try {
             generation.incrementAndGet()
