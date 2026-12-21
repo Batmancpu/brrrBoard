@@ -1,6 +1,6 @@
 # Execution ledger
 
-Baseline main `0335f2eac`. Latest verified signed release v1.0.599, run 50899527706, exact source 1538f4b2ba93272755ec210c08024ea5636c3f66.
+Baseline main `0335f2eac`. Latest verified signed release v1.0.596, run 50879912597, exact source c833bd062ff81822ab7b448edb84f2dcd568b304.
 
 Local work is a candidate until exact-source CI passes. Pending entries retain the directive’s full acceptance criteria. Physical app, accessibility, performance and upgrade evidence is unavailable in this environment.
 
@@ -61,7 +61,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | E07 | pending | Restore ordinary row on live return from emoji, clipboard, toolbar, voice and external completion dismissal. Preserve origina | Not yet verified | — | Full criterion pending |
 | E08 | pending | Assert at least one genuinely different candidate is visible for each seeded prefix, tap each slot in separate trials and ver | Not yet verified | — | Full criterion pending |
 | F01 | fixed-local | ReportSnapshot canonical text and end marker | Section status and byte tests pending | local | Exact-source CI or acceptance pending |
-| F02 | fixed-local | Existing bounded section runner with preparation timeout | Cancellation and fault injection pending | local | Exact-source CI or acceptance pending |
+| F02 | fixed-local | DiagnosticSectionRunner rejects blank, over-character and over-UTF-8-byte section output while allowing later sections to run | Added four-byte UTF-8 expansion regression fixture; exact-source verification pending | local | CI and adversarial byte-bound tests pending |
 | F03 | pending | Inventory every v4 section against the table below and every separate diagnostics screen from A04. Add unit fixtures for each | Not yet verified | — | Full criterion pending |
 | F04 | pending | Use an allowlisted writer with typed enums, booleans, bounded numeric fields and build metadata. Validate outputs before prev | Not yet verified | — | Full criterion pending |
 | F05 | pending | Produce a short first-screen summary of the last unresolved stage, useful next action, snapshot completeness and coverage. Se | Not yet verified | — | Full criterion pending |
