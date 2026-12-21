@@ -24,4 +24,20 @@ public class PredictionDiagnosticsTest {
         PredictionDiagnostics.geometry(22, 12, 13, 14, 15, PredictionDiagnostics.Owner.WORDS, false);
         assertTrue(PredictionDiagnostics.report().contains("strip=22x12"));
     }
+
+    @Test public void consecutiveIdenticalBoundariesCoalesceButDecisionsSeparateThem() {
+        PredictionDiagnostics.privateBoundary();
+        PredictionDiagnostics.newEditor(false);
+        for (int n = 0; n < 100; n++) PredictionDiagnostics.newEditor(true);
+        String report = PredictionDiagnostics.report();
+        assertTrue(report.contains("boundary editor_session count=1"));
+        assertTrue(report.contains("boundary restart count=100"));
+        assertTrue(report.split("\n").length <= 49);
+
+        PredictionDiagnostics.prediction("WORDS", true, false, false);
+        PredictionDiagnostics.newEditor(true);
+        report = PredictionDiagnostics.report();
+        assertTrue(report.contains("prediction reason=WORDS"));
+        assertTrue(report.endsWith("boundary restart count=1\n"));
+    }
 }

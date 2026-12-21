@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Protect direct-boot profiles and verify encrypted app-profile restoration",
+  "summary": "Coalesce repeated suggestion lifecycle boundaries",
   "changes": [
+    {
+      "title": "Prediction lifecycle diagnostics",
+      "detail": "Coalesce adjacent identical editor and view boundaries while keeping restarts, dismissal, profile changes and intervening decisions distinguishable in the bounded private report."
+    },
     {
       "title": "Encrypted app-profile restoration",
       "detail": "Exercise bounded profile encoding and restoration for per-app suggestion choices while keeping legacy plaintext conservative."

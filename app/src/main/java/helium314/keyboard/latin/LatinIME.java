@@ -2021,6 +2021,8 @@ public class LatinIME extends InputMethodService implements
         } catch (Exception e) {
             Log.w(TAG, "Failed to set view tree owners on decorView or parentPanel", e);
         }
+        if (mInputView != null && mInputView != view)
+            PredictionDiagnostics.boundary(PredictionDiagnostics.Boundary.VIEW_REPLACED);
         super.setInputView(view);
         mInputView = view;
         if (view instanceof InputView) ((InputView) view).bindBoardControls(this);
@@ -2072,7 +2074,7 @@ public class LatinIME extends InputMethodService implements
         clearNativeInlineState();
         mInlineEditorViewReadyEpoch = -1;
         mLastPredictionReason = "";
-        PredictionDiagnostics.newEditor();
+        PredictionDiagnostics.newEditor(restarting);
         if (editorInfo != null && (BrContextPolicy.classify(editorInfo).isSensitive()
                 || ClipboardPrivacyPolicy.isPrivateEditor(editorInfo, mSettings.getCurrent().mIncognitoModeEnabled)
                 || SecureAppsPolicy.isSecure(KtxKt.prefs(this), editorInfo.packageName)
@@ -2116,6 +2118,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        PredictionDiagnostics.boundary(PredictionDiagnostics.Boundary.HIDE);
         cancelTypingAccessoryRefresh();
         clearContextualRepaste();
         mInputLogic.clearNativeSelectionReceipt();
@@ -2148,6 +2151,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInput() {
+        PredictionDiagnostics.boundary(PredictionDiagnostics.Boundary.FINISH);
         cancelTypingAccessoryRefresh();
         mClipboardHistoryManager.hideSmartSnippet();
         BrContextLmExperiment.clearContextCache();
@@ -2290,7 +2294,11 @@ public class LatinIME extends InputMethodService implements
 
         // we want to reload the settings before calling updateKeyboardTheme, because
         // updateKeyboardTheme reads SettingsValues.mToolbarMode
-        if (isDifferentTextField || currentSettingsValues.mAppProfileRevision != helium314.keyboard.latin.settings.AppProfileStore.revision()
+        final boolean appProfileChanged = currentSettingsValues.mAppProfileRevision
+                != helium314.keyboard.latin.settings.AppProfileStore.revision();
+        if (appProfileChanged)
+            PredictionDiagnostics.boundary(PredictionDiagnostics.Boundary.PROFILE_CHANGE);
+        if (isDifferentTextField || appProfileChanged
                 || !currentSettingsValues.hasSameOrientation(getResources().getConfiguration())) {
             loadSettings();
             if (hasSuggestionStripView())

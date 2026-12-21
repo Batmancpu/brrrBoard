@@ -14,28 +14,60 @@ public final class PredictionDiagnostics {
         INFLATE_STARTED, INFLATE_OK, INFLATE_NULL, INFLATE_FAILED, INFLATE_UNAVAILABLE, CLOSED }
     public enum Delivery { REQUESTED, NOT_ELIGIBLE, SUPPRESSED, STALE, EMPTY, DELIVERED,
         COMPUTED, QUERY_FAILED, RECOVERY_REQUESTED, OWNER_BLOCKED, WORDS_BOUND, WINDOW_NOT_READY }
+    public enum Boundary { START, RESTART, VIEW_REPLACED, HIDE, FINISH, PROFILE_CHANGE }
     private static final int LIMIT = 48;
     private static final ArrayDeque<String> events = new ArrayDeque<>(LIMIT);
     private static final Map<String,String> last = new HashMap<>();
     private static boolean privateSession;
+    private static boolean lastEventWasBoundary;
+    private static Boundary lastBoundary;
+    private static int boundaryCount;
     private PredictionDiagnostics() {}
     private static synchronized void record(String category, String value) {
+        lastEventWasBoundary = false;
         if (privateSession || value.equals(last.put(category, value))) return;
         if (events.size() >= LIMIT) events.removeFirst();
         events.addLast(category + " " + value);
     }
-    public static synchronized void newEditor() {
+    public static synchronized void newEditor() { newEditor(false); }
+
+    public static synchronized void newEditor(boolean restarting) {
         privateSession = false;
         last.remove("editor"); last.remove("prediction"); last.remove("delivery"); last.remove("geometry");
         last.remove("inline");
-        record("boundary", "editor_session");
-        last.remove("boundary");
+        boundary(restarting ? Boundary.RESTART : Boundary.START);
+    }
+
+    /** Coalesce only adjacent identical lifecycle boundaries in the bounded report. */
+    public static synchronized void boundary(Boundary boundary) {
+        if (privateSession || boundary == null) return;
+        if (lastEventWasBoundary && lastBoundary == boundary && !events.isEmpty()) {
+            events.removeLast();
+            boundaryCount = Math.min(1000, boundaryCount + 1);
+        } else {
+            boundaryCount = 1;
+            lastBoundary = boundary;
+        }
+        if (events.size() >= LIMIT) events.removeFirst();
+        final String label = switch (boundary) {
+            case START -> "editor_session";
+            case RESTART -> "restart";
+            case VIEW_REPLACED -> "view_replaced";
+            case HIDE -> "hide";
+            case FINISH -> "finish";
+            case PROFILE_CHANGE -> "profile_change";
+        };
+        events.addLast("boundary " + label + " count=" + boundaryCount);
+        lastEventWasBoundary = true;
     }
     /** Purge prior observations and suppress all events until the next editor. */
     public static synchronized void privateBoundary() {
         privateSession = true;
         events.clear();
         last.clear();
+        lastEventWasBoundary = false;
+        lastBoundary = null;
+        boundaryCount = 0;
         emojiTaps = 0;
         emojiPasses = 0;
     }
