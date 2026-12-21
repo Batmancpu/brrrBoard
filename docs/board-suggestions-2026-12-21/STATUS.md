@@ -38,7 +38,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | C09 | fixed-local | Respect search hints before global override | Table test covers compatibility; full matrix pending | local | Exact-source CI or acceptance pending |
 | C10 | CI-verified | Kept AUTO_COMPLETE completion ownership separate from ordinary NO_SUGGESTIONS hint handling; no flag-only completion row is fabricated | InputAttributesRestartTest matrix passed in both lanes, run 50805365287; audited LatinIME.onDisplayCompletions | 7c2c9591 | Actual third-party completion-host acceptance remains part of H04 and physical app checks |
 | C11 | pending | Reload decisions on app/profile revision, field semantics, subtype, unlock, preference and same-app restart changes. Invalida | Not yet verified | — | Full criterion pending |
-| C12 | pending | Test app A Always, B inherit, C Off and two fields in A switching chat → login → chat. Confirm B remains default and A’s logi | Not yet verified | — | Full criterion pending |
+| C12 | CI-verified | App A Always with unrelated profile values, app B inherited global Off, app C Off; chat → username login → chat correctly reapplies per-app policy and preserves other apps/settings | AppProfilePolicyTest passed in both lanes; run 50816706819 | 8d5e6dd | Physical host checks remain H27–H28 |
 | D01 | pending | Trace LatinIME.onStartInputInternal, onStartInputViewInternal, editor generation, InputAttributes.isSameInputType and setting | Not yet verified | — | Full criterion pending |
 | D02 | pending | Compare wrapped rich editor callbacks with plain editor callbacks. Check selection echo, rejected composing spans, restart af | Not yet verified | — | Full criterion pending |
 | D03 | pending | Keep only a content-free pending-demand marker scoped to current editor, request, settings revision and view. Recompute from  | Not yet verified | — | Full criterion pending |
@@ -113,7 +113,7 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | J05 | fixed-local | Cumulative notes and execution ledger updated; reviewed consumer inventory and dependent model-graph fingerprint refreshed | Runs 50795336939, 50795584820 and 50795973986 | local | New exact-source verification pending |
 | J06 | CI-verified | Corrected exact-source preflight, both test lanes, installed IME, five performance pairs, builds, shared verdict and publication passed | Run 50798369700 | c6c461ed | Physical upgrade and app-host acceptance pending |
 | J07 | CI-verified | Full ARM64 and universal v1.0.581 assets downloaded and verified by each publisher; Light stayed held by existing model graph gate | Run 50798369700; two URLs, sizes and SHA-256 values below | c6c461ed | Physical in-place production upgrade pending |
-| J08 | CI-verified | Release run, completion-ownership test, messaging-context fixtures, functional results, paired metrics, publication hashes and repairs recorded below | Runs 50798369700, 50805365287 and 50811111574 | c6c461ed, 7c2c9591, b4b2e4bf | Physical upgrade, app hosts and actual phone metrics pending |
+| J08 | CI-verified | Release run, completion-ownership, context/app-switch tests, functional results and paired metrics recorded below | Runs 50798369700, 50805365287, 50811111574 and 50816706819 | c6c461ed, 7c2c9591, b4b2e4bf, 8d5e6dd | Physical upgrade, app hosts and actual phone metrics pending |
 | J09 | pending | On regression disable only the newly introduced fallback path via profile reset or a forward corrective patch. Preserve encry | Not yet verified | — | Full criterion pending |
 
 ## CI repair
@@ -219,3 +219,8 @@ Both publishers verified their downloaded APK against exact source `c6c461edf813
 ## Messaging context fixtures
 
 [Run 50811111574](https://github.com/Batmancpu/brrrBoard/actions/runs/50811111574) passed preflight, both full verification lanes including BrContextPolicyTest, installed-IME functional tests, five performance pairs, aggregate performance validation and shared verdict. Production builds and publication were skipped because this commit only extended test fixtures. The added matrix covers Message, Add a comment, Write a caption, Reply, Edit message and related prose labels in Instagram, WhatsApp and a generic editor, with no package-specific classification. Username, password and one-time-code controls remain ineligible for ordinary strip reservation. No physical app-host result is claimed.
+
+
+## Per-app policy switching
+
+[Run 50816706819](https://github.com/Batmancpu/brrrBoard/actions/runs/50816706819) passed preflight, both full verification lanes, installed-IME functional instrumentation, all five paired-performance jobs, aggregate performance validation and shared verdict. It was a test-only commit, so production builds and publication were correctly skipped. The new fixture verifies Always → username/login → chat returns to Always for app A, while app B remains inherited global Off, app C stays Off, and A’s unrelated autocorrect and number-row settings are preserved. Functional instrumentation reported 20 tests, a separate glide test, and 60 settled word trials at p50 201 ms and p95 209 ms. This is emulator evidence. No messaging-host or physical-device verification is claimed.
