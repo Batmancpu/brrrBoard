@@ -18,14 +18,14 @@ Local work is a candidate until exact-source CI passes. Pending entries retain t
 | B01 | pending | Extend PredictionDiagnostics.java with finite enums for event, stage, reason, field class, request kind and row owner. No arb | Not yet verified | — | Full criterion pending |
 | B02 | pending | Assign RAM-only rolling session slots, demand ordinals and view generation. Reset on process death. Never export package, fie | Not yet verified | — | Full criterion pending |
 | B03 | pending | Coalesce consecutive identical boundary events into one count. Retain reason counts for start, restart, view replacement, hid | Not yet verified | — | Full criterion pending |
-| B04 | pending | Keep up to eight ordinary session summaries and four recent failed demands in RAM for at most ten minutes. Store counts, late | Not yet verified | — | Full criterion pending |
+| B04 | fixed-local | Bounded failed-demand summaries and session TTL | PredictionTraceTest added | local | Full boundary and lock matrix pending |
 | B05 | fixed-local | TypingCapture and ReportIssueScreen | Run 50736895839 verification | befe2030d | Physical capture lifecycle pending |
 | B06 | pending | Snapshot safe classification once per eligible session. Include masked flag booleans, action family, restart status, effectiv | Not yet verified | — | Full criterion pending |
 | B07 | pending | Mark demand creation at real manual typing, swipe completion, settled own dictation and next-word boundary. Record batch-acti | Not yet verified | — | Full criterion pending |
-| B08 | fixed-local | InputLogic prediction stage events and generation-scoped delivery | Source inspection | local | Queue and decoder latency coverage pending |
+| B08 | fixed-local | Serial-scoped outcomes and late callbacks | PredictionTraceTest added | local | Per-stage queue and UI latency pending |
 | B09 | pending | At LatinIME and SuggestionStripView distinguish setter invoked, declined by owner, hidden, detached, awaiting layout, no usab | Not yet verified | — | Full criterion pending |
-| B10 | pending | Add one terminal classification per settled demand. Resolve on success, cancellation, invalidation or next observation of exp | Not yet verified | — | Full criterion pending |
-| B11 | pending | Simulate 100 redundant boundaries, an owner change, late callback and Settings entry. Verify the pinned failure survives ordi | Not yet verified | — | Full criterion pending |
+| B10 | fixed-local | Settle prefix-only results after 250 ms; cancel on newer request | PredictionTraceTest added | local | Other terminal reasons pending |
+| B11 | fixed-local | Boundary churn, supersession and private purge tests | PredictionTraceTest added | local | Allocation measurement pending |
 | B12 | pending | Use that classification to choose the fix. Policy denied goes to C, no demand or stale to D, delivered but invisible to E, em | Not yet verified | — | Full criterion pending |
 | C01 | pending | Add table-driven tests first in PredictionAvailabilityPolicyTest, BrContextPolicyTest and AppProfilePolicyTest. Include confl | Not yet verified | — | Full criterion pending |
 | C02 | CI-verified | AppProfileStore compatibility encoding | AppProfilePolicyTest; run 50736895839 | befe2030d | Physical persistence check pending under C04 |
@@ -152,3 +152,15 @@ The next candidate also adds separate-UID read-only sharing checks, document wri
 [Run 50743104639](https://github.com/Batmancpu/brrrBoard/actions/runs/50743104639) on `0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418` passed builds and both unit lanes. Functional instrumentation failed at input injection for the visible suggestion tap. The performance job was cancelled at its 75-minute limit after eight successful single-run probes. Publication was skipped.
 
 The next candidate uses physical shell input for the visible slot and still requires the editor receipt. It runs five alternating pairs on separate clean emulators, keeping 400 warm samples per side per pair and comparing all five artifacts before the shared verdict. A document save is retained across configuration changes and cancelled on final destruction or snapshot expiry. New exact-source verification is required.
+
+## Additional local verification work
+
+Serial-scoped prediction outcomes retain four bounded failures and distinguish late callbacks. Tests cover boundary churn, supersession and private purge. The paired comparison also checks within-emulator deltas alongside the existing cross-run gate. Exact-source CI remains required.
+
+## Parallel verification repair
+
+[Run 50770390493](https://github.com/Batmancpu/brrrBoard/actions/runs/50770390493) on `245048fbe42aafd8e3fc71b74e9f6fd80bf20521` passed both unit lanes, all four builds and five paired performance jobs. Functional instrumentation failed the visible suggestion edit receipt. The shared verdict withheld publication.
+
+The five-pair median warm touch-to-editor p50/p95/p99 was 53/116/162 ms baseline and 55/121/160 ms candidate. The IME-dispatch-to-editor p99 median was 85 ms baseline and 97 ms candidate, within the observed 21 ms baseline range. These are emulator accessibility-event timings. The candidate changed no typing path. The follow-up retains paired deltas and applies the existing baseline noise bound to paired flags.
+
+The next candidate resolves suggestion bounds through the input-method accessibility window where available and prints synthetic input traces. The functional runner now checks all 20 non-glide tests, with the glide probe still run separately. Physical touch and editor receipt remain mandatory.

@@ -22,6 +22,23 @@ class PerformanceComparisonTest(unittest.TestCase):
                     (directory / f"{side}.tsv").write_text("\n".join(rows) + "\n")
             return subprocess.run(["python3", str(SCRIPT), tmp], capture_output=True).returncode
 
+    def test_paired_deltas_and_baseline_noise_are_reported(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for pair in range(1, 6):
+                directory = root / f"pair-{pair}"
+                directory.mkdir()
+                for side, value in (("baseline", 10), ("candidate", 15)):
+                    rows = ["operation\tcount\tp50_ms\tp95_ms\tp99_ms"]
+                    rows.extend(f"{metric}\t400\t{value}\t{value}\t{value}" for metric in METRICS)
+                    (directory / f"{side}.tsv").write_text("\n".join(rows) + "\n")
+            result = subprocess.run(["python3", str(SCRIPT), tmp], capture_output=True)
+            self.assertNotEqual(0, result.returncode)
+            item = json.loads((root / "comparison.json").read_text())[METRICS[0]]["p50_ms"]
+            self.assertEqual([5] * 5, item["paired_delta_ms"])
+            self.assertTrue(item["paired_regression"])
+
     def test_accepts_equal_runs_and_rejects_regression_or_missing_samples(self):
         self.assertEqual(0, self.run_fixture(10))
         self.assertNotEqual(0, self.run_fixture(20))

@@ -25,12 +25,19 @@ for metric in metrics:
         baseline = [v[percentile] for v in values["baseline"]]
         candidate = [v[percentile] for v in values["candidate"]]
         noise = max(2, max(baseline) - min(baseline))
+        # Each pair shares one emulator. Preserve that pairing in addition to
+        # the cross-run baseline-range gate, so host variation cannot hide
+        # consistent candidate slowdowns.
+        deltas = [c - b for b, c in zip(baseline, candidate)]
+        paired_regression = sum(d > noise for d in deltas) >= 4 and statistics.median(deltas) > noise
         result[metric][percentile] = {
             "baseline": baseline, "candidate": candidate,
             "baseline_median": statistics.median(baseline),
             "candidate_median": statistics.median(candidate),
             "baseline_range_with_2ms_floor": noise,
-            "review_required": statistics.median(candidate) > statistics.median(baseline) + noise,
+            "paired_delta_ms": deltas,
+            "paired_regression": paired_regression,
+            "review_required": paired_regression or statistics.median(candidate) > statistics.median(baseline) + noise,
         }
 out = json.dumps(result, indent=2)
 (root / "comparison.json").write_text(out + "\n")

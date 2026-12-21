@@ -39,6 +39,7 @@ set +e
 adb shell am instrument -w -r -e notAnnotation androidx.test.filters.LargeTest -e notClass "$glide" -e class "$suite" "$runner" | tee "$out/instrumentation.txt"
 result=${PIPESTATUS[0]}
 adb logcat -d -s 'GestureFixture:I' '*:S' >"$out/synthetic-editor-trace.txt"
+cat "$out/synthetic-editor-trace.txt"
 adb logcat -b crash -d >"$out/functional-android-crash.txt"
 adb shell pkill -INT screenrecord >/dev/null 2>&1
 wait "$rec"
@@ -64,7 +65,7 @@ adb pull /sdcard/Android/data/com.mangoloads.board.debug/files/gesture-evidence 
 set -e
 test "$result" = 0 && test "$glide_result" = 0
 # adb instrument can return 0 even when tests fail. Require every actual case.
-grep -Eq 'OK \(16 tests\)' "$out/instrumentation.txt"
+grep -Eq 'OK \(20 tests\)' "$out/instrumentation.txt"
 grep -Eq 'OK \(1 test\)' "$out/glide-instrumentation.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=' "$out/instrumentation.txt" "$out/glide-instrumentation.txt"
 for f in landscape-cancel shift-cancel symbol-cancel alphabet-cancel delete-progress delete-restored modifier-single-commit stationary-numpad delete-unicode-restored popup-highlight-before-cancel popup-after-cancel popup-fresh-tap-before-release popup-fresh-tap-after-release browser-contenteditable browser-shift-cancel rapid-taps-and-functional-drag ordinary-word-glide ordinary-word-glide-hidden; do test -s "$out/gesture-evidence/$f.png"; done

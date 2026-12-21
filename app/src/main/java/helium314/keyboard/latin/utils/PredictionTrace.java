@@ -2,7 +2,6 @@
 package helium314.keyboard.latin.utils;
 
 import java.util.ArrayDeque;
-import java.util.Arrays;
 
 /** Bounded process-local summaries. No editor identity or text is accepted. */
 public final class PredictionTrace {
@@ -18,7 +17,9 @@ public final class PredictionTrace {
         final int field;
         final int[] counts = new int[Stage.values().length];
         Stage last, outcome;
-        int boundaries = 1;
+        int boundaries = 1, demandOrdinal, lateCallbacks;
+        long activeSerial = -1, demandStarted;
+        boolean queryFailed;
         Session(long now, long generation, int field, boolean host, boolean override, boolean noLearning, boolean restart) {
             created = now; editorGeneration = generation; this.field = field; hostAllows = host; this.override = override;
             this.noLearning = noLearning; this.restart = restart;
@@ -26,9 +27,18 @@ public final class PredictionTrace {
     }
     private static final ArrayDeque<Session> sessions = new ArrayDeque<>();
     private static Session current;
+    private record Failure(long at, int demand, Stage reason, String duration) {}
+    private static final ArrayDeque<Failure> failures = new ArrayDeque<>();
+    private static final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable settle;
+    private static void cancelSettle() {
+        if (settle != null) main.removeCallbacks(settle);
+        settle = null;
+    }
     private PredictionTrace() {}
     public static synchronized void begin(long generation, boolean eligible, int field, boolean host, boolean override,
             boolean noLearning, boolean restart) {
+        cancelSettle();
         current = null;
         if (noLearning) { clear(); return; }
         if (!eligible) return;
@@ -50,8 +60,55 @@ public final class PredictionTrace {
         while (!sessions.isEmpty() && (now < sessions.peekFirst().created || now - sessions.peekFirst().created >= TTL))
             sessions.removeFirst();
         if (current != null && !sessions.contains(current)) current = null;
+        while (!failures.isEmpty() && (now < failures.peekFirst().at || now - failures.peekFirst().at >= TTL))
+            failures.removeFirst();
     }
-    public static synchronized void clear() { current = null; sessions.clear(); }
+    public static synchronized void clear() {
+        cancelSettle(); current = null; sessions.clear(); failures.clear();
+    }
+    public static synchronized void started(long generation, long serial) {
+        if (current == null || current.editorGeneration != generation) return;
+        cancelSettle();
+        current.activeSerial = serial;
+        current.queryFailed = false;
+        current.demandStarted = android.os.SystemClock.elapsedRealtime();
+        current.demandOrdinal = Math.min(10000, current.demandOrdinal + 1);
+        stage(Stage.QUEUED);
+    }
+    private static void remember(Failure failure) {
+        if (failures.size() == 4) failures.removeFirst();
+        failures.addLast(failure);
+    }
+    public static synchronized void finished(long generation, long serial, Stage outcome) {
+        if (current == null || current.editorGeneration != generation) return;
+        if (current.activeSerial != serial) {
+            current.lateCallbacks = Math.min(10000, current.lateCallbacks + 1);
+            return;
+        }
+        if (current.queryFailed) outcome = Stage.QUERY_FAILED;
+        stage(outcome);
+        if (outcome == Stage.PREFIX_ONLY || outcome == Stage.QUERY_FAILED) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            long elapsed = Math.max(0, now - current.demandStarted);
+            String bucket = elapsed < 50 ? "under_50ms" : elapsed < 150 ? "50_to_149ms"
+                    : elapsed < 500 ? "150_to_499ms" : elapsed < 1500 ? "500_to_1499ms" : "1500ms_or_more";
+            Failure failure = new Failure(now, current.demandOrdinal, outcome, bucket);
+            if (outcome == Stage.QUERY_FAILED) remember(failure);
+            else {
+                Session owner = current;
+                int ordinal = current.demandOrdinal;
+                cancelSettle();
+                settle = () -> {
+                    synchronized (PredictionTrace.class) {
+                        if (current == owner && current.demandOrdinal == ordinal) remember(failure);
+                        settle = null;
+                    }
+                };
+                main.postDelayed(settle, 250);
+            }
+        }
+        current.activeSerial = -1;
+    }
     public static synchronized void stage(Stage stage) {
         if (current == null) return;
         long now = android.os.SystemClock.elapsedRealtime();
@@ -69,6 +126,12 @@ public final class PredictionTrace {
         if (current.counts[stage.ordinal()] < 10000) current.counts[stage.ordinal()]++;
     }
     /** Reject late decoder callbacks from an earlier editor. */
+    public static synchronized void failed(long generation, long serial) {
+        if (current != null && current.editorGeneration == generation && current.activeSerial == serial) {
+            current.queryFailed = true;
+            stage(Stage.QUERY_FAILED);
+        }
+    }
     public static synchronized void stageFor(long generation, Stage stage) {
         if (current != null && current.editorGeneration == generation) stage(stage);
     }
@@ -98,9 +161,15 @@ public final class PredictionTrace {
                 .append(" restart=").append(session.restart).append(" last=")
                 .append(session.last == null ? "NONE" : session.last.name())
                 .append(" outcome=").append(session.outcome == null ? "NONE" : session.outcome.name())
-                .append(" boundaries=").append(session.boundaries).append('\n');
+                .append(" boundaries=").append(session.boundaries)
+                .append(" demands=").append(session.demandOrdinal)
+                .append(" late_callbacks=").append(session.lateCallbacks).append('\n');
             for (Stage stage : Stage.values()) if (session.counts[stage.ordinal()] != 0)
                 out.append(stage.name()).append('=').append(session.counts[stage.ordinal()]).append('\n');
+        }
+        for (Failure failure : failures) {
+            out.append("failed_demand=").append(failure.demand).append(" reason=")
+                .append(failure.reason.name()).append(" duration=").append(failure.duration).append('\n');
         }
         return out.toString();
     }

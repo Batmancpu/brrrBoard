@@ -61,15 +61,7 @@ public final class PredictionDiagnostics {
     }
     public static void delivery(Delivery event) {
         record("delivery", event.name()); TypingCapture.event(event);
-        switch (event) {
-            case REQUESTED -> PredictionTrace.stage(PredictionTrace.Stage.QUEUED);
-            case COMPUTED, DELIVERED -> PredictionTrace.stage(PredictionTrace.Stage.COMPUTED);
-            case EMPTY -> PredictionTrace.stage(PredictionTrace.Stage.EMPTY);
-            case STALE -> PredictionTrace.stage(PredictionTrace.Stage.STALE);
-            case OWNER_BLOCKED -> PredictionTrace.stage(PredictionTrace.Stage.OWNER_BLOCKED);
-            case NOT_ELIGIBLE, SUPPRESSED -> PredictionTrace.stage(PredictionTrace.Stage.POLICY);
-            default -> { }
-        }
+
     }
     public static void inline(InlineEvent event, int count) {
         record("inline", event.name() + " count=" + Math.max(0, Math.min(100, count)));

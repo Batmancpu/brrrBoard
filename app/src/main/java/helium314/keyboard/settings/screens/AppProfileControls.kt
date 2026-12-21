@@ -16,10 +16,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.AppsManager
 import helium314.keyboard.latin.settings.AppProfileStore
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.utils.ToolbarMode
+import helium314.keyboard.latin.utils.prefs
+import androidx.compose.ui.res.stringResource
+import helium314.keyboard.latin.R
 
 @Composable
 internal fun AppProfileControls() {
     val context = LocalContext.current
+    val prefs = context.prefs()
+    val globalSuggestions = prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS)
+    val toolbarVisible = Settings.readToolbarMode(prefs).let {
+        it == ToolbarMode.SUGGESTION_STRIP || it == ToolbarMode.EXPANDABLE
+    }
     var picking by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
@@ -107,6 +118,13 @@ internal fun AppProfileControls() {
                     }
                     if (suggestionChoice == 3) Text(androidx.compose.ui.res.stringResource(
                         helium314.keyboard.latin.R.string.profile_always_suggestions_summary),
+                        style = MaterialTheme.typography.bodySmall)
+                    val effectiveSuggestions = profile.suggestions ?: globalSuggestions
+                    Text(stringResource(if (effectiveSuggestions) R.string.profile_suggestions_effective_on
+                        else R.string.profile_suggestions_effective_off), style = MaterialTheme.typography.bodySmall)
+                    if (!toolbarVisible) Text(stringResource(R.string.profile_suggestions_toolbar_hidden),
+                        style = MaterialTheme.typography.bodySmall)
+                    if (profile.privateMode == true) Text(stringResource(R.string.profile_suggestions_private),
                         style = MaterialTheme.typography.bodySmall)
                     ProfileChoice("Auto-capitalization",profile.autoCap) { profile = profile.copy(autoCap = it) }
                     ProfileChoice("Double-space period",profile.doubleSpacePeriod) { profile = profile.copy(doubleSpacePeriod = it) }

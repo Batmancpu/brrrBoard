@@ -385,7 +385,7 @@ jobs:
       - name: Check out the pinned comparison source
         uses: actions/checkout@v4
         with:
-          ref: 0d63fc3dbca75bcc8b9d8c8007857f1b8a1ad418
+          ref: 245048fbe42aafd8e3fc71b74e9f6fd80bf20521
           path: gesture-baseline
           persist-credentials: false
           submodules: recursive

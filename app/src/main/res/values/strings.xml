@@ -1538,4 +1538,8 @@ New dictionary:
     <string name="report_save_expired">Report expired. Refresh it in Settings.</string>
     <string name="report_saved">Diagnostics saved</string>
     <string name="report_save_failed">Save failed. The selected document may be incomplete.</string>
+    <string name="profile_suggestions_effective_on">Word suggestions enabled for ordinary text.</string>
+    <string name="profile_suggestions_effective_off">Word suggestions disabled.</string>
+    <string name="profile_suggestions_toolbar_hidden">The current toolbar mode hides word suggestions. Change the toolbar mode to show them.</string>
+    <string name="profile_suggestions_private">Private mode prevents compatibility recovery and personalized learning.</string>
 </resources>

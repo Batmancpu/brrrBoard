@@ -3329,6 +3329,7 @@ public final class InputLogic {
         final int[] points = StringUtils.toCodePointArray(word);
         snapshot.setComposingWord(points, mLatinIME.getCoordinatesForCurrentKeyboard(points));
         mPredictionRecovery.started(generation, serial);
+        helium314.keyboard.latin.utils.PredictionTrace.started(generation, serial);
         mInputLogicHandler.getSuggestedWords(() -> getSuggestedWords(
                 SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER,
                 serial, false, snapshot, values, generation, words -> mLatinIME.mHandler.post(() -> {
@@ -3354,6 +3355,9 @@ public final class InputLogic {
                         if (word.equals(manual.mWord)) typed = manual;
                         else alternative = true;
                     }
+                    helium314.keyboard.latin.utils.PredictionTrace.finished(generation, serial,
+                            alternative && typed != null ? helium314.keyboard.latin.utils.PredictionTrace.Stage.ALTERNATIVES
+                            : helium314.keyboard.latin.utils.PredictionTrace.Stage.PREFIX_ONLY);
                     if (!alternative || typed == null) return;
                     final SuggestedWords manual = new SuggestedWords(candidates, null, typed, words.mTypedWordValid,
                             false, false, SuggestedWords.INPUT_STYLE_RECORRECTION, SuggestedWords.NOT_A_SEQUENCE_NUMBER);
@@ -3609,7 +3613,8 @@ public final class InputLogic {
                 expectedTypedWord, mWordComposer.getTypedWord(),
                 expectedSelectionStart, mConnection.getExpectedSelectionStart(),
                 expectedSelectionEnd, mConnection.getExpectedSelectionEnd())) {
-            helium314.keyboard.latin.utils.PredictionTrace.stageFor(editorGeneration, helium314.keyboard.latin.utils.PredictionTrace.Stage.STALE);
+            helium314.keyboard.latin.utils.PredictionTrace.finished(editorGeneration, requestSerial,
+                    helium314.keyboard.latin.utils.PredictionTrace.Stage.STALE);
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.STALE);
             recoverAbandonedPrediction(editorGeneration, requestSerial);
             return;
@@ -3628,7 +3633,7 @@ public final class InputLogic {
                 break;
             }
         }
-        helium314.keyboard.latin.utils.PredictionTrace.stageFor(editorGeneration, alternative
+        helium314.keyboard.latin.utils.PredictionTrace.finished(editorGeneration, requestSerial, alternative
                 ? helium314.keyboard.latin.utils.PredictionTrace.Stage.ALTERNATIVES
                 : helium314.keyboard.latin.utils.PredictionTrace.Stage.PREFIX_ONLY);
         // Do not resurrect obsolete completions from a previous prefix when the
@@ -4824,8 +4829,7 @@ public final class InputLogic {
                         + "." + frames[0].getMethodName() + ":" + frames[0].getLineNumber()));
             }
             // No exception message or editor payload in prediction diagnostics.
-            helium314.keyboard.latin.utils.PredictionTrace.stageFor(generation,
-                    helium314.keyboard.latin.utils.PredictionTrace.Stage.QUERY_FAILED);
+            helium314.keyboard.latin.utils.PredictionTrace.failed(generation, requestSerial);
             helium314.keyboard.latin.utils.PredictionDiagnostics.delivery(helium314.keyboard.latin.utils.PredictionDiagnostics.Delivery.QUERY_FAILED);
             Log.w(TAG, "Suggestion query failed");
             callback.onGetSuggestedWords(SuggestedWords.getEmptyInstance());

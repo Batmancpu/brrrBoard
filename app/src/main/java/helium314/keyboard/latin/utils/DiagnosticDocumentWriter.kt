@@ -6,6 +6,7 @@ import java.io.OutputStream
 /** Writes the canonical snapshot. A failed flush or close remains a failure. */
 internal object DiagnosticDocumentWriter {
     fun write(text: String, open: () -> OutputStream?, checkActive: () -> Unit): Boolean {
+        checkActive()
         val bytes = text.toByteArray(Charsets.UTF_8)
         val output = open() ?: return false
         output.use {

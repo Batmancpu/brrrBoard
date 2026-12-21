@@ -41,6 +41,10 @@
     {
       "title": "Report saves",
       "detail": "Keep a single document write across rotation and stop writing if the report expires."
+    },
+    {
+      "title": "Prediction evidence",
+      "detail": "Keep bounded settled failure summaries and distinguish late prediction callbacks without retaining editor text."
     }
   ]
 }

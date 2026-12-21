@@ -455,6 +455,32 @@ public final class GestureDeviceTest {
         return slots;
     }
 
+    /** Resolve the actual accessibility window bounds when the IME surface is inset. */
+    private Point visibleSuggestionPoint(String word, Point fallback) {
+        for (AccessibilityWindowInfo window : ui.getWindows()) {
+            if (window.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue;
+            android.view.accessibility.AccessibilityNodeInfo root = window.getRoot();
+            if (root == null) continue;
+            for (android.view.accessibility.AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(word)) {
+                CharSequence label = node.getText();
+                if (label == null || !word.contentEquals(label)) continue;
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                node.getBoundsInScreen(bounds);
+                if (node.isVisibleToUser() && !bounds.isEmpty()) return new Point(bounds.centerX(), bounds.centerY());
+            }
+        }
+        return fallback;
+    }
+
+    private void tapVisibleSuggestion(String word, Point fallback) throws Exception {
+        Point point = visibleSuggestionPoint(word, fallback);
+        System.out.println("Synthetic suggestion tap screen=" + point + " view=" + fallback);
+        try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                ui.executeShellCommand("input tap " + point.x + " " + point.y))) {
+            while (input.read() != -1) { }
+        }
+    }
+
     @Test public void settledWordsAreVisibleAndTappableInSyntheticEditor() throws Exception {
         // English US is explicitly selected by the synthetic editor. Each trial
         // starts with a fresh editor and types the final character through the IME.
@@ -485,11 +511,7 @@ public final class GestureDeviceTest {
                 }
                 assertNotNull("No visible alternative for synthetic prefix, trial " + trial, choice);
                 latency[trials++] = SystemClock.uptimeMillis() - start;
-                Log.i("GestureFixture", "tapping visible slot at " + choice.second);
-                try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                        ui.executeShellCommand("input tap " + choice.second.x + " " + choice.second.y))) {
-                    while (input.read() != -1) { }
-                }
+                tapVisibleSuggestion(choice.first, choice.second);
                 assertHost(choice.first);
             }
         }
