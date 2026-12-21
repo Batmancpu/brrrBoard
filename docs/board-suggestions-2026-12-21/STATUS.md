@@ -1,6 +1,6 @@
 # Execution ledger
 
-Baseline main `0335f2eac`. Latest verified signed release v1.0.596, run 50879912597, exact source c833bd062ff81822ab7b448edb84f2dcd568b304.
+Baseline main `0335f2eac`. Latest verified signed release v1.0.602, run 50920919286, exact source 76587539af42cd5fa55389b3a2b9ce9ed7baa773.
 
 Local work is a candidate until exact-source CI passes. Pending entries retain the directive’s full acceptance criteria. Physical app, accessibility, performance and upgrade evidence is unavailable in this environment.
 
