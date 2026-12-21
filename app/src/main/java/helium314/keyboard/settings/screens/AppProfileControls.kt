@@ -108,7 +108,7 @@ internal fun AppProfileControls() {
                             Text(androidx.compose.ui.res.stringResource(label))
                         }
                     }
-                    if (suggestionChoice == 3) Text(androidx.compose.ui.res.stringResource(
+                    if (suggestionChoice == AppProfileStore.SuggestionChoice.ALWAYS_WHEN_POSSIBLE) Text(androidx.compose.ui.res.stringResource(
                         helium314.keyboard.latin.R.string.profile_always_suggestions_summary),
                         style = MaterialTheme.typography.bodySmall)
                     val effectiveSuggestions = profile.suggestions ?: globalSuggestions
