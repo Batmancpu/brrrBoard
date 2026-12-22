@@ -1,7 +1,19 @@
 {
   "schema": 1,
-  "summary": "Preserve active dictation suppression and bound diagnostic reports",
+  "summary": "Show Select All only after selection, move emoji suggestions right, and recover typing predictions after host edits",
   "changes": [
+    {
+      "title": "Contextual Select All",
+      "detail": "Offer the automatic Select All strip action only when text is already selected with unselected characters remaining, removing the idle cursor text probe."
+    },
+    {
+      "title": "Emoji suggestion placement",
+      "detail": "Display contextual and multiple emoji suggestions on the physical right side of the suggestion strip instead of the left."
+    },
+    {
+      "title": "Typing prediction recovery",
+      "detail": "Request typing-style prefix recovery after inferred host-edit suppression settles while the cursor is composing or touching a word."
+    },
     {
       "title": "Dictation prediction lifecycle",
       "detail": "Manual input releases inferred host-speech suppression while an active board-dictation session keeps suppression until its explicit end."

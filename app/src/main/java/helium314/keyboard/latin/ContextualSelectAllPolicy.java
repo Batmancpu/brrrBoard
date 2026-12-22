@@ -10,7 +10,7 @@ final class ContextualSelectAllPolicy {
         if (start < 0 || end < 0) return 0;
         int low = Math.min(start, end), high = Math.max(start, end);
         if (low != high) return low == 0 ? 1 : 0;
-        return Math.max(0, THRESHOLD - high);
+        return 0;
     }
 
     static boolean shouldOffer(int start, int end, int after) {
@@ -20,8 +20,7 @@ final class ContextualSelectAllPolicy {
     static boolean shouldOffer(int start, int end, int after, boolean multiline) {
         if (start < 0 || end < 0) return false;
         int low = Math.min(start, end), high = Math.max(start, end);
-        if (low != high) return low > 0 || after > 0;
-        return multiline || high >= THRESHOLD || (after >= 0 && (long) high + after >= THRESHOLD);
+        return low != high && (low > 0 || after > 0);
     }
 
     static boolean hasThreeLines(CharSequence before, CharSequence after) {

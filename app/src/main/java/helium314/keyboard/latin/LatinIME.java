@@ -4352,10 +4352,6 @@ public class LatinIME extends InputMethodService implements
             final CharSequence result = connection.getTextAfterCursor(limit, 0);
             if (result != null && result.length() <= limit) {
                 after = result.length();
-                if (start == end) {
-                    final CharSequence before = connection.getTextBeforeCursor(Math.min(start, 120), 0);
-                    multiline = ContextualSelectAllPolicy.hasThreeLines(before, result);
-                }
             }
         } catch (RuntimeException unavailable) { /* No text logging or guessed range. */ }
         if (epoch != editorGeneration() || connection != getCurrentInputConnection()
@@ -4739,8 +4735,15 @@ public class LatinIME extends InputMethodService implements
 
     private void settleExternalHostEdit() {
         if (mSuggestionOrigin.settleHostEdit(android.os.SystemClock.uptimeMillis())
-                && !mIsDestroyed && isInputViewShown())
-            mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_PREDICTION);
+                && !mIsDestroyed && isInputViewShown()) {
+            final SettingsValues values = mSettings.getCurrent();
+            final int style = (mInputLogic.getComposingLength() > 0
+                    || (values != null && mInputLogic.mConnection.isCursorTouchingWord(
+                            values.mSpacingAndPunctuations, false)))
+                    ? SuggestedWords.INPUT_STYLE_TYPING
+                    : SuggestedWords.INPUT_STYLE_PREDICTION;
+            mHandler.postUpdateSuggestionStrip(style);
+        }
     }
 
     private void resetSuggestionOrigin() {

@@ -133,3 +133,9 @@ models, metadata, native interfaces or readers. Review the graph, supported
 starting inventories, skipped updates, rollback, smoke tests and package sizes
 before refreshing fingerprints. Keep Full as the default when compatibility
 is unknown.
+
+## Owner communication style — permanent rule (2026-12-22)
+
+- Talk to the owner in simple, plain English (5–8 lines max).
+- Skip file names, line numbers, and code jargon unless the owner asks.
+- Only report: what changed for them as a user, any real risk or gap, and whether the signed APK is live on GitHub Releases.

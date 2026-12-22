@@ -3320,7 +3320,11 @@ public final class InputLogic {
     private void requestRecoveredPrefix(final SettingsValues values) {
         final String script = KeyboardSwitcher.getInstance().getCurrentKeyboardScript();
         final String word = readRecoverablePrefix(values, script);
-        if (word == null) return;
+        if (word == null) {
+            helium314.keyboard.latin.utils.PredictionTrace.stage(
+                    helium314.keyboard.latin.utils.PredictionTrace.Stage.NO_DEMAND);
+            return;
+        }
         final long generation = mLatinIME.editorGeneration(), serial = mSuggestionRequestSerial;
         final int cursor = mConnection.getExpectedSelectionStart();
         final RecoveredPrefix receipt = new RecoveredPrefix(generation, serial, cursor, word,

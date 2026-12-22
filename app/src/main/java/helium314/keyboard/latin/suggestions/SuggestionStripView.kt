@@ -1018,9 +1018,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 child === wordViews[index] || (index == emojiSlot() && child === contextEmojiRegion)
             }
 
-    // The group occupies the physical left region, including on RTL layouts.
+    // The group occupies the physical right region, including on RTL layouts.
     private fun emojiSlot(): Int =
-        if (suggestionsStrip.layoutDirection == View.LAYOUT_DIRECTION_RTL) 2 else 0
+        if (suggestionsStrip.layoutDirection == View.LAYOUT_DIRECTION_RTL) 0 else 2
 
     private fun hasAttachedMotionSlots(): Boolean = hasAttachedPredictionSlots() &&
         (0..2).all { suggestionsStrip.getChildAt(it * 2) === wordViews[it] }

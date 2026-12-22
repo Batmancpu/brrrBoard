@@ -372,7 +372,7 @@ final class SuggestionStripLayoutHelper {
         }
 
         final ArrayList<Integer> sideSlotIndices = new ArrayList<>(2);
-        for (int position = 0; position < mSuggestionsCountInStrip; position++) {
+        for (int position = mSuggestionsCountInStrip - 1; position >= 0; position--) {
             if (position == mCenterPositionInStrip) {
                 continue;
             }
