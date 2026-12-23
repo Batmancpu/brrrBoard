@@ -523,7 +523,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
 
         final boolean noKeyPreview = sInGesture || needsToSuppressKeyPreviewPopup(eventTime);
-        sDrawingProxy.onKeyPressed(key, !noKeyPreview);
+        final boolean forcePreview = mModifierGesture != null && mModifierGesture.isDragging()
+                && key.isEnabled() && FunctionalModifierGesture.isTextTarget(key.getCode());
+        sDrawingProxy.onKeyPressed(key, !noKeyPreview || forcePreview, forcePreview);
 
         if (key.isShift()) {
             for (final Key shiftKey : mKeyboard.mShiftKeys) {

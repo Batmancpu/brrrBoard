@@ -1,7 +1,15 @@
 {
   "schema": 1,
-  "summary": "Show Select All only after selection, move emoji suggestions right, and recover typing predictions after host edits",
+  "summary": "Extend recent screenshot paste suggestion to 2 minutes with +N badge, and enable iOS-style key pop-ups strictly for 123 and Shift hold-and-swipe",
   "changes": [
+    {
+      "title": "Recent screenshot paste suggestion",
+      "detail": "Extend the recent screenshot window to 2 minutes (120 seconds) and show a compact clipboard +N badge on the left when multiple recent screenshots are available."
+    },
+    {
+      "title": "Hold-and-swipe key pop-ups",
+      "detail": "Display iOS-style character pop-up previews strictly during 123/symbols and Shift hold-and-swipe drags without enabling global key previews for normal typing."
+    },
     {
       "title": "Contextual Select All",
       "detail": "Offer the automatic Select All strip action only when text is already selected with unselected characters remaining, removing the idle cursor text probe."

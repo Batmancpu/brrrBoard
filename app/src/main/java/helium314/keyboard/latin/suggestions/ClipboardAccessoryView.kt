@@ -29,6 +29,7 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
     private val paste by lazy { findViewById<View>(R.id.clipboard_suggestion_paste) }
     private val label by lazy { findViewById<TextView>(R.id.clipboard_suggestion_text) }
     private val preview by lazy { findViewById<ImageView>(R.id.clipboard_suggestion_preview) }
+    private val countBadge by lazy { findViewById<TextView>(R.id.clipboard_suggestion_count_badge) }
     private val chrome by lazy { findViewById<TextView>(R.id.clipboard_suggestion_chrome) }
     private val gap by lazy { findViewById<View>(R.id.clipboard_suggestion_gap) }
     private var fullLabel: CharSequence = ""
@@ -106,6 +107,33 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
             cornerRadius = dp(4).toFloat()
             setColor(Color.TRANSPARENT)
         }
+        countBadge.isVisible = false
+    }
+
+    /** Shows a compact clipboard icon + "+N" badge on the left when extraCount > 0. */
+    fun setExtraScreenshotCount(
+        extraCount: Int,
+        colors: Colors,
+        icon: android.graphics.drawable.Drawable?,
+    ) {
+        if (extraCount <= 0) {
+            countBadge.isVisible = false
+            return
+        }
+        val ink = colors.get(ColorType.SUGGESTION_AUTO_CORRECT)
+        countBadge.text = "+$extraCount"
+        countBadge.setTextColor(ink)
+        countBadge.background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(ColorUtils.setAlphaComponent(ink, 28))
+        }
+        icon?.mutate()?.let {
+            val size = dp(13)
+            it.setBounds(0, 0, size, size)
+            colors.setColor(it, ColorType.SUGGESTION_AUTO_CORRECT)
+            countBadge.setCompoundDrawablesRelative(it, null, null, null)
+        } ?: countBadge.setCompoundDrawablesRelative(null, null, null, null)
+        countBadge.isVisible = true
     }
 
     private fun feedback(pressed: Int): RippleDrawable =

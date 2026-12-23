@@ -723,6 +723,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     // Implements {@link DrawingProxy#onKeyPressed(Key,boolean)}.
     @Override
     public void onKeyPressed(@NonNull final Key key, final boolean withPreview) {
+        onKeyPressed(key, withPreview, false);
+    }
+
+    @Override
+    public void onKeyPressed(@NonNull final Key key, final boolean withPreview, final boolean forcePreview) {
         key.onPressed();
         notifyGlassKeyPress(key,true);
         startKeyPressMotion(key, true);
@@ -733,7 +738,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             return;
         }
         mKeyPreviewDrawParams.setVisibleOffset(-keyboard.mVerticalGap);
-        if (withPreview && key.hasPreview() && mKeyPreviewDrawParams.isPopupEnabled()) {
+        if (withPreview && key.hasPreview() && (forcePreview || mKeyPreviewDrawParams.isPopupEnabled())) {
             showKeyPreview(key);
         }
     }

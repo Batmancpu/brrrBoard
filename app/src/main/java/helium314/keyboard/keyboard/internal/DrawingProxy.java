@@ -22,6 +22,14 @@ public interface DrawingProxy {
     void onKeyPressed(@NonNull Key key, boolean withPreview);
 
     /**
+     * Called when a key is being pressed, optionally forcing the key popup preview even when
+     * global key previews are disabled (used strictly for 123 and Shift hold-and-swipe gestures).
+     */
+    default void onKeyPressed(@NonNull Key key, boolean withPreview, boolean forcePreview) {
+        onKeyPressed(key, withPreview);
+    }
+
+    /**
      * Called when a key is being released.
      * @param key the {@link Key} that is being released.
      * @param withAnimation when true, key popup preview should be dismissed with animation.

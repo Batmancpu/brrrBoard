@@ -336,6 +336,7 @@ class ClipboardHistoryManager(
     private var latestImageSuggestion: RecentClip.Image? = null
     @Volatile
     private var latestScreenshotSuggestion: RecentClip.Image? = null
+    private val recentScreenshotTimestamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
     // Provenance is deliberately process-local and content-free. Unknown origin
     // means the system clipboard is never cleared when history is cleared.
     private data class OwnedClip(val fingerprint: String, val timestamp: Long)
@@ -351,6 +352,7 @@ class ClipboardHistoryManager(
                 validatedText = null
                 latestImageSuggestion = null
                 latestScreenshotSuggestion = null
+                recentScreenshotTimestamps.clear()
                 clearDecryptedHistory()
                 latinIME.invalidateAudioRecoveryForPrivacy()
                 smartSnippets.privacyBoundary()
@@ -602,6 +604,7 @@ class ClipboardHistoryManager(
                             val localScreenshot = imageClip.copy(uri = cachedUri)
                             if (ScreenshotSuggestionPolicy.isRecent(timeStamp, System.currentTimeMillis()) &&
                                 editorEpoch == latinIME.editorGeneration() && shouldObserveScreenshots()) {
+                                recentScreenshotTimestamps[uriString] = timeStamp
                                 latestScreenshotSuggestion = localScreenshot
                                 rememberImageSuggestion(localScreenshot)
                             }
@@ -1019,6 +1022,7 @@ class ClipboardHistoryManager(
         ownedPrimaryClip = null
         latestImageSuggestion = null
         latestScreenshotSuggestion = null
+        recentScreenshotTimestamps.clear()
         releaseRecentClipboardAccessory()
     }
 
@@ -1788,6 +1792,15 @@ class ClipboardHistoryManager(
         val colors = latinIME.mSettings.current.mColors
         val root = binding.root
         root.configure(colors, label, isImageChip)
+        if (rich?.isScreenshot == true) {
+            val nowMs = System.currentTimeMillis()
+            recentScreenshotTimestamps.entries.removeIf { !ScreenshotSuggestionPolicy.isRecent(it.value, nowMs) }
+            val extraCount = (recentScreenshotTimestamps.size - 1).coerceAtLeast(0)
+            val badgeIcon = clipIcon?.constantState?.newDrawable(latinIME.resources)?.mutate()
+            root.setExtraScreenshotCount(extraCount, colors, badgeIcon)
+        } else {
+            root.setExtraScreenshotCount(0, colors, null)
+        }
         ClipboardIssueDiagnostics.timingEnd(ClipboardIssueDiagnostics.Stage.BINDING, bindingStart)
         ClipboardIssueDiagnostics.firstDraw(root, ClipboardIssueDiagnostics.timingStart())
         root.prefersProminent = decision?.prominent ?: true

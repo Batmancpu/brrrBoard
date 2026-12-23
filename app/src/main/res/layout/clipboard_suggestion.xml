@@ -7,6 +7,12 @@
         android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
         android:gravity="center" android:orientation="horizontal" android:clickable="true" android:focusable="true"
         android:hapticFeedbackEnabled="false" android:soundEffectsEnabled="false">
+        <TextView android:id="@+id/clipboard_suggestion_count_badge" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginEnd="6dp"
+            android:paddingStart="5dp" android:paddingEnd="5dp" android:paddingTop="1dp" android:paddingBottom="1dp"
+            android:drawablePadding="3dp" android:gravity="center_vertical" android:includeFontPadding="false"
+            android:singleLine="true" android:textSize="12sp" android:textStyle="bold"
+            android:importantForAccessibility="no" android:visibility="gone"/>
         <ImageView android:id="@+id/clipboard_suggestion_preview" android:layout_width="26dp" android:layout_height="26dp"
             android:scaleType="centerCrop" android:importantForAccessibility="no" android:visibility="gone"/>
         <TextView android:id="@+id/clipboard_suggestion_text" android:layout_width="wrap_content"
