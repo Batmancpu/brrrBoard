@@ -8,7 +8,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-data class VersionHistoryChange(val title: String, val detail: String)
+data class VersionHistoryChange(
+    val title: String,
+    val detail: String,
+    val howToCheck: String = "",
+)
 
 data class VersionHistoryEntry(
     val version: String,
@@ -45,9 +49,24 @@ object VersionHistoryCatalog {
                 for (j in 0 until details.length().coerceAtMost(30)) {
                     val change = details.optJSONObject(j) ?: continue
                     val title = change.optString("title").trim()
-                    val detail = change.optString("detail").trim()
+                    val rawDetail = change.optString("detail").trim()
+                    val explicitCheck = change.optString("howToCheck").trim()
+                    val splitMarker = "\nHow to check:"
+                    val detail: String
+                    val howToCheck: String
+                    if (explicitCheck.isNotBlank()) {
+                        detail = rawDetail
+                        howToCheck = explicitCheck
+                    } else if (rawDetail.contains(splitMarker, ignoreCase = true)) {
+                        val idx = rawDetail.indexOf(splitMarker, ignoreCase = true)
+                        detail = rawDetail.substring(0, idx).trim()
+                        howToCheck = rawDetail.substring(idx + splitMarker.length).trim()
+                    } else {
+                        detail = rawDetail
+                        howToCheck = ""
+                    }
                     if (title.isNotBlank() && detail.isNotBlank())
-                        add(VersionHistoryChange(title.take(100), detail.take(800)))
+                        add(VersionHistoryChange(title.take(100), detail.take(800), howToCheck.take(500)))
                 }
             }
             if (changes.isEmpty()) continue
@@ -75,5 +94,5 @@ object VersionHistoryCatalog {
         isLenient = false
     }
 
-    private const val MAX_VISIBLE_RELEASES = 10
+    private const val MAX_VISIBLE_RELEASES = 3
 }

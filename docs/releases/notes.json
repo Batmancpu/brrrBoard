@@ -1,22 +1,26 @@
 {
   "schema": 1,
-  "summary": "Restore unbundled lightweight default APKs, extend recent screenshot paste suggestion to 2 minutes with +N badge, and enable iOS-style key pop-ups strictly for 123 and Shift hold-and-swipe",
+  "summary": "Better expandable What's New (last 3 updates with How to check), lighter unbundled releases, Select All → Copy, 2-min screenshot badge, and hold-and-swipe pop-ups",
   "changes": [
     {
+      "title": "Better What's New / Version History",
+      "detail": "Cleaner bullet list showing only the previous 3 updates. Tap any item to expand details and verification steps.\nHow to check: Open brrBoard Settings → About → Version History, then tap any bullet point to expand."
+    },
+    {
       "title": "Smart Select All → Copy flow",
-      "detail": "Redesign the Select All icon as a clean corner-bracket selection frame, fix the tap action, transition immediately into Copy after selecting all, and suppress the Paste suggestion in the same text field right after copying."
+      "detail": "Redesigned corner-bracket Select All icon, fixed tap action, swaps immediately to Copy after selecting all, and hides Paste in the same field right after copying.\nHow to check: Select a word in any note, tap the Select All icon (corner brackets) to select everything, tap Copy, and verify Paste is hidden in that same field."
     },
     {
       "title": "Lightweight unbundled releases",
-      "detail": "Restore unbundled APKs as the default on normal pushes so routine updates do not re-download the ~728 MB Fluid Speech Pro model."
+      "detail": "Default pushes are unbundled (~81.7 MB ARM64 instead of ~809 MB). Large voice models are only bundled when explicitly dispatched.\nHow to check: Check the release APK size in Obtainium or GitHub Releases."
     },
     {
-      "title": "Recent screenshot paste suggestion",
-      "detail": "Extend the recent screenshot window to 2 minutes (120 seconds) and show a compact clipboard +N badge on the left when multiple recent screenshots are available."
+      "title": "2-minute screenshot paste + badge",
+      "detail": "Recent screenshot window extended to 2 minutes with a clipboard +N badge on the left when multiple screenshots exist.\nHow to check: Take 2 screenshots, open an image-capable text field (e.g. WhatsApp), and look for Paste from screenshots with +1 on the left."
     },
     {
-      "title": "Hold-and-swipe key pop-ups",
-      "detail": "Display iOS-style character pop-up previews strictly during 123/symbols and Shift hold-and-swipe drags without enabling global key previews for normal typing."
+      "title": "123 & Shift hold-and-swipe pop-ups",
+      "detail": "iOS-style character pop-up previews appear strictly while dragging from 123 or Shift onto a key. Normal typing stays unchanged.\nHow to check: Press and hold 123 or Shift and slide across keys to see the floating preview above each key."
     },
     {
       "title": "Contextual Select All",
