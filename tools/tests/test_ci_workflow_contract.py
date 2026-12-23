@@ -109,7 +109,7 @@ class CiWorkflowContractTest(unittest.TestCase):
             "submodule update --init --force --depth=1 --recursive",
             "lfs.fetchexclude",
             "animations/swipe_demo_computer.gif",
-            "git lfs pull origin",
+            "lfs pull origin",
             "futo-swipe",
         ):
             self.assertIn(required, action_text)
@@ -118,6 +118,8 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertIn('full-history: "true"', self.jobs["build"])
         self.assertIn('full-history: "true"', self.jobs["publish"])
         self.assertIn("checkout-path: gesture-baseline", self.jobs["performance_pair"])
+        self.assertIn('git -C "$swipe_models" lfs pull origin', action_text)
+        self.assertIn('git -C "$swipe_library" lfs pull origin', action_text)
 
     def test_full_unit_suite_both_flags_failure_and_skip_gate(self):
         verify = self.jobs["verify"]
