@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Extend recent screenshot paste suggestion to 2 minutes with +N badge, and enable iOS-style key pop-ups strictly for 123 and Shift hold-and-swipe",
+  "summary": "Restore unbundled lightweight default APKs, extend recent screenshot paste suggestion to 2 minutes with +N badge, and enable iOS-style key pop-ups strictly for 123 and Shift hold-and-swipe",
   "changes": [
+    {
+      "title": "Lightweight unbundled releases",
+      "detail": "Restore unbundled APKs as the default on normal pushes so routine updates do not re-download the ~728 MB Fluid Speech Pro model."
+    },
     {
       "title": "Recent screenshot paste suggestion",
       "detail": "Extend the recent screenshot window to 2 minutes (120 seconds) and show a compact clipboard +N badge on the left when multiple recent screenshots are available."

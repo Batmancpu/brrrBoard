@@ -5,9 +5,9 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 
 class LightweightReleaseContractTest(unittest.TestCase):
-    def test_full_is_default_and_light_requires_verified_full(self):
+    def test_unbundled_is_default_and_light_requires_verified_full(self):
         workflow = (ROOT / ".github/workflows/obtainium-release.yml").read_text()
-        self.assertIn("bundle_fluid_pro=true", workflow)
+        self.assertIn("bundle_fluid_pro=false", workflow)
         for variant in ("arm64", "universal"):
             section = workflow.split(f"  publish_light_{variant}:\n", 1)[1].split("\n  publish_light_", 1)[0]
             # Dependencies include both independently verified full releases.

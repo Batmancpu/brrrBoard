@@ -94,9 +94,10 @@ jobs:
             echo "::error::Update cumulative release notes against the last published source."
             exit 1
           fi
-          # The established automatic channel must also serve fresh and skipped
-          # installations. A size-only update cannot establish local readiness.
-          bundle_fluid_pro=true
+          # Normal pushes must publish lightweight unbundled APKs so users do not
+          # re-download the ~728 MB Fluid Speech Pro model for routine updates.
+          # Bundle Fluid Pro only for the one-time bootstrap tag or explicit dispatch.
+          bundle_fluid_pro=false
           bootstrap_fluid_pro=false
           # The owner-authorized migration is consumed only by the immutable bootstrap release.
           # A rerun of its own tag must still verify the identical bundled artifact mode.
