@@ -90,6 +90,35 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertIn("group: brrboard-publish-", secondary)
         self.assertIn("group: brrboard-publish-", publish)
 
+    def test_submodule_checkout_hydrates_runtime_lfs_without_demo_gif(self):
+        action = ROOT / ".github" / "actions" / "restore-source-submodules" / "action.yml"
+        self.assertTrue(action.is_file())
+        action_text = action.read_text()
+
+        # Keep root-repository LFS enabled, but initialize pinned submodules
+        # without automatic smudge so one nonessential Hugging Face demo cannot
+        # abort every matrix job before the actual Android checks begin.
+        self.assertEqual(self.text.count("submodules: false"), 7)
+        self.assertEqual(self.text.count("submodules: recursive"), 0)
+        self.assertEqual(self.text.count("lfs: true"), 7)
+        self.assertEqual(self.text.count("uses: ./.github/actions/restore-source-submodules"), 7)
+
+        for required in (
+            "GIT_LFS_SKIP_SMUDGE=1",
+            "submodule update --init --force --recursive",
+            "submodule update --init --force --depth=1 --recursive",
+            "lfs.fetchexclude",
+            "animations/swipe_demo_computer.gif",
+            "git lfs pull origin",
+            "futo-swipe",
+        ):
+            self.assertIn(required, action_text)
+
+        self.assertIn('full-history: "true"', self.jobs["verify"])
+        self.assertIn('full-history: "true"', self.jobs["build"])
+        self.assertIn('full-history: "true"', self.jobs["publish"])
+        self.assertIn("checkout-path: gesture-baseline", self.jobs["performance_pair"])
+
     def test_full_unit_suite_both_flags_failure_and_skip_gate(self):
         verify = self.jobs["verify"]
         self.assertIn('compatibility: ["true", "false"]', verify)

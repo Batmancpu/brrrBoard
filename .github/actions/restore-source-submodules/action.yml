@@ -1,0 +1,36 @@
+name: Restore pinned source submodules
+description: Hydrate pinned runtime submodules without fetching the documentation-only FUTO demo animation.
+inputs:
+  checkout-path:
+    description: Relative path to the checked-out repository.
+    required: false
+    default: .
+  full-history:
+    description: Fetch complete submodule history instead of a shallow checkout.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SOURCE_PATH: ${{ inputs.checkout-path }}
+        FULL_HISTORY: ${{ inputs.full-history }}
+      run: |
+        set -euo pipefail
+
+        git -C "$SOURCE_PATH" submodule sync --recursive
+        if [[ "$FULL_HISTORY" == "true" ]]; then
+          GIT_LFS_SKIP_SMUDGE=1 git -C "$SOURCE_PATH" submodule update --init --force --recursive
+        else
+          GIT_LFS_SKIP_SMUDGE=1 git -C "$SOURCE_PATH" submodule update --init --force --depth=1 --recursive
+        fi
+
+        swipe_models="$SOURCE_PATH/app/src/main/assets/futo-swipe"
+        swipe_library="$SOURCE_PATH/app/libs/futo-swipe"
+
+        # The demo GIF is not used at runtime and is excluded from production APKs.
+        # Keep every other pinned FUTO model object available to the build and tests.
+        git -C "$swipe_models" config lfs.fetchexclude "animations/swipe_demo_computer.gif"
+        git -C "$swipe_models" lfs pull origin
+        git -C "$swipe_library" lfs pull origin

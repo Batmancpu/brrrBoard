@@ -146,8 +146,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
+        with:
+          full-history: "true"
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Verify MangoLoads identity resources and motion contract
@@ -328,8 +331,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-java@v4
@@ -374,8 +378,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-java@v4
@@ -389,8 +394,11 @@ jobs:
           ref: 245048fbe42aafd8e3fc71b74e9f6fd80bf20521
           path: gesture-baseline
           persist-credentials: false
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
+        with:
+          checkout-path: gesture-baseline
       - name: Restore pinned public build archives
         uses: actions/cache@v4
         with:
@@ -482,8 +490,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
+        with:
+          full-history: "true"
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-java@v4
@@ -649,8 +660,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
+        with:
+          full-history: "true"
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-java@v4
@@ -1025,8 +1039,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          submodules: recursive
+          submodules: false
           lfs: true
+      - uses: ./.github/actions/restore-source-submodules
       - uses: actions/setup-java@v4
         with:
           java-version: '21'
