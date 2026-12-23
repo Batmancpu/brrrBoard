@@ -337,6 +337,14 @@ class ClipboardHistoryManager(
     @Volatile
     private var latestScreenshotSuggestion: RecentClip.Image? = null
     private val recentScreenshotTimestamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    @Volatile
+    private var suppressedCopyEditorEpoch = Long.MIN_VALUE
+
+    /** Avoid offering "Paste" immediately inside the exact same text field the user just copied from. */
+    fun suppressRecentPasteForEditor(epoch: Long) {
+        suppressedCopyEditorEpoch = epoch
+        releaseRecentClipboardAccessory()
+    }
     // Provenance is deliberately process-local and content-free. Unknown origin
     // means the system clipboard is never cleared when history is cleared.
     private data class OwnedClip(val fingerprint: String, val timestamp: Long)
@@ -1695,7 +1703,8 @@ class ClipboardHistoryManager(
 
     fun getClipboardSuggestionView(editorInfo: EditorInfo?, parent: ViewGroup?): View? {
         if (parent != null) getSmartSnippetView(editorInfo,parent)?.let { return it }
-        if (chromePrivate() || !latinIME.mSettings.current.mSuggestClipboardContent ||
+        if (suppressedCopyEditorEpoch == latinIME.editorGeneration() ||
+            chromePrivate() || !latinIME.mSettings.current.mSuggestClipboardContent ||
             parent == null) {
             releaseRecentClipboardAccessory()
             return null

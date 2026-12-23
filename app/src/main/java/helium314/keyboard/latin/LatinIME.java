@@ -4381,14 +4381,21 @@ public class LatinIME extends InputMethodService implements
         final InputConnection connection = getCurrentInputConnection();
         final long epoch = editorGeneration();
         mSuggestionStripView.showSelectAllAccessory("select-all:" + epoch, () -> {
-            if (epoch != editorGeneration() || connection != getCurrentInputConnection()
-                    || !contextualSelectAllEligible()) return;
+            if (epoch != editorGeneration() || connection != getCurrentInputConnection()) return;
             try {
-                // Never toggle off an existing selection or derive an entire
-                // editor range from a truncated surrounding-text response.
-                if (!connection.performContextMenuAction(android.R.id.selectAll))
+                if (connection.performContextMenuAction(android.R.id.selectAll)) {
+                    mSuggestionStripView.showCopyAllAccessory("copy-all:" + epoch, () -> {
+                        if (epoch != editorGeneration() || connection != getCurrentInputConnection()) return;
+                        try {
+                            if (connection.performContextMenuAction(android.R.id.copy)) {
+                                mClipboardHistoryManager.suppressRecentPasteForEditor(epoch);
+                            }
+                        } catch (RuntimeException ignored) {}
+                    });
+                } else {
                     android.widget.Toast.makeText(this, R.string.board_context_select_all_unavailable,
                             android.widget.Toast.LENGTH_SHORT).show();
+                }
             } catch (RuntimeException unavailable) {
                 android.widget.Toast.makeText(this, R.string.board_context_select_all_unavailable,
                         android.widget.Toast.LENGTH_SHORT).show();

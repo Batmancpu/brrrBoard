@@ -3,6 +3,10 @@
   "summary": "Restore unbundled lightweight default APKs, extend recent screenshot paste suggestion to 2 minutes with +N badge, and enable iOS-style key pop-ups strictly for 123 and Shift hold-and-swipe",
   "changes": [
     {
+      "title": "Smart Select All → Copy flow",
+      "detail": "Redesign the Select All icon as a clean corner-bracket selection frame, fix the tap action, transition immediately into Copy after selecting all, and suppress the Paste suggestion in the same text field right after copying."
+    },
+    {
       "title": "Lightweight unbundled releases",
       "detail": "Restore unbundled APKs as the default on normal pushes so routine updates do not re-download the ~728 MB Fluid Speech Pro model."
     },

@@ -607,6 +607,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             key, callback, lifecycleOwned = true)
     }
 
+    fun showCopyAllAccessory(key: String, callback: Runnable) {
+        showContextualEditorAccessory(R.drawable.sym_keyboard_copy_rounded, resources.getString(android.R.string.copy),
+            key, callback, lifecycleOwned = true)
+    }
+
     fun clearEditorAccessoryIfLabel(labelId: Int) {
         if (editorAccessoryLabel == labelId) clearEditorAccessory()
     }
