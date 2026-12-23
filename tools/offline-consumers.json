@@ -64,7 +64,7 @@
       "access": [
         "cache"
       ],
-      "sha256": "ac07bf556cf863ec72523c0091ee8390eae46e85aa9c4f5ace9d7ddd38dbf975"
+      "sha256": "da970dad906353f74e810c621d9a8a731fbebadf214a91e108686243ee9b6d8f"
     },
     "app/src/main/java/helium314/keyboard/latin/KeyboardRecordedAudioSource.kt": {
       "access": [
