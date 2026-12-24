@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": ".?123 key label (light & dark), light-mode emoji/mic footer icons, expandable What's New, Select All → Copy, 2-min screenshot badge, and hold-and-swipe pop-ups",
+  "summary": "Unbundled routine updates, verified Fluid Pro recovery pairing, and current keyboard improvements",
   "changes": [
     {
       "title": ".?123 key & light-mode icons",
@@ -109,6 +109,10 @@
     {
       "title": "Suggestion profile inheritance",
       "detail": "Clear the per-app Always override when returning suggestions to Inherit, while preserving unrelated encrypted app-profile choices."
+    },
+    {
+      "title": "Obtainium update and model recovery",
+      "detail": "Routine updates use the compact unbundled APK and reuse an already prepared Fluid Speech Pro model. A separate Lightweight release is emitted only when a same-version model-inclusive Full recovery APK is built and verified. How to check: follow docs/OBTAINIUM.md and confirm the matching Full release exists before selecting the Lightweight channel."
     }
   ]
 }

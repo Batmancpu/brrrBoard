@@ -123,7 +123,11 @@ jobs:
           python3 tools/verify_offline_consumers.py
           python3 tools/offline_model_graph.py --base "$release_base" > "$RUNNER_TEMP/model-graph-review.json"
           cat "$RUNNER_TEMP/model-graph-review.json"
-          if [[ -f tools/enable-lightweight-track ]] &&
+          # Publish a separate Light channel only when this run also builds a
+          # model-complete Fluid Pro Full APK for same-version recovery. Normal
+          # unbundled releases already are the compact update channel.
+          if [[ "$model_mode" == fluid_pro ]] &&
+             [[ -f tools/enable-lightweight-track ]] &&
              jq -e '.lightweight_approved == true' "$RUNNER_TEMP/model-graph-review.json" >/dev/null; then
             echo "lightweight_enabled=true" >> "$GITHUB_OUTPUT"
           else
