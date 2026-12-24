@@ -347,7 +347,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
             if (urlOnly || email || username) {
                 // Confirmed URL-only editors have five direct targets. URI fields without
                 // high-confidence URL metadata stay in MODE_TEXT and retain their space bar.
-                row.add(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION,
+                row.add(TextKeyData(label = ".?123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION,
                     width = if (email || username) 0.20f else 0.25f))
                 if (urlOnly) {
                     row.add(TextKeyData(label = KeyLabel.PERIOD, groupId = KeyData.GROUP_PERIOD, width = 0.1667f))
@@ -373,7 +373,7 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 }
                 row.add(TextKeyData(label = KeyLabel.ACTION, width = if (email || username) 0.20f else 0.25f))
             } else {
-                row.add(TextKeyData(label = "123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
+                row.add(TextKeyData(label = ".?123", code = KeyCode.SYMBOL_ALPHA, type = KeyType.FUNCTION, width = if (contextual) 0.18f else if (punctuation) 0.20f else 0.24f))
                 val edit = !contextual && params.mId.mEditingGestureKeyEnabled &&
                     !params.mId.mIsSplitLayout && !params.mId.mOneHandedModeEnabled
                 if (edit) row.add(TextKeyData(label = "Edit", code = KeyCode.TEXT_TOOLS,

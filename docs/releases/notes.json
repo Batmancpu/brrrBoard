@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Better expandable What's New (last 3 updates with How to check), lighter unbundled releases, Select All → Copy, 2-min screenshot badge, and hold-and-swipe pop-ups",
+  "summary": ".?123 key label (light & dark), light-mode emoji/mic footer icons, expandable What's New, Select All → Copy, 2-min screenshot badge, and hold-and-swipe pop-ups",
   "changes": [
+    {
+      "title": ".?123 key & light-mode icons",
+      "detail": "Replaced the 123 key label with .?123 in both light and dark modes, and updated the bottom emoji and microphone icons to clean outlined styles in light mode only (dark mode unchanged).\nHow to check: Check the .?123 key in both themes, then switch to light mode to see the outlined emoji and mic icons in the bottom row."
+    },
     {
       "title": "Better What's New / Version History",
       "detail": "Cleaner bullet list showing only the previous 3 updates. Tap any item to expand details and verification steps.\nHow to check: Open brrBoard Settings → About → Version History, then tap any bullet point to expand."
