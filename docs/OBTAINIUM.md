@@ -54,7 +54,7 @@ Do not switch to this channel just because the workflow has run. Ordinary unbund
 
 ## Recovery and migration
 
-If model preparation was skipped or interrupted, use the matching model-inclusive Full APK and follow the Settings recovery instructions. A routine unbundled update cannot restore missing speech weights. Keep brrBoard installed and do not clear its data.
+If model preparation was skipped or interrupted, use the matching model-inclusive Full APK and follow the Settings recovery instructions. If Android declines a same-version reinstall, choose the downloaded APK under **Restore from full APK**; this imports only verified model data. A routine unbundled update cannot restore missing speech weights. Keep brrBoard installed and do not clear its data.
 
 The current package ID is **`com.mangoloads.board`**. It can install alongside former `com.orion.frostkeys.brrrboard` APKs, but it **cannot** update that former package in place. To migrate, export a local ZIP from the old keyboard's Settings → Backup and restore, install the current brrBoard, restore the ZIP, verify personal settings and words plus any compatible gesture library, and enable the new keyboard in Android settings. Keep the older app until the restored setup works. Backup ZIPs are **unencrypted** and can contain sensitive words or Clipboard history.
 

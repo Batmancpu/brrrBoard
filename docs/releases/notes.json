@@ -113,6 +113,10 @@
     {
       "title": "Obtainium update and model recovery",
       "detail": "Routine updates use the compact unbundled APK and reuse an already prepared Fluid Speech Pro model. A separate Lightweight release is emitted only when a same-version model-inclusive Full recovery APK is built and verified. How to check: follow docs/OBTAINIUM.md and confirm the matching Full release exists before selecting the Lightweight channel."
+    },
+    {
+      "title": "Clear full-APK model recovery",
+      "detail": "Document the exact Restore from full APK path for recovering verified offline speech-model data when Android declines a same-version reinstall. Routine unbundled updates still reuse the installed model and do not include the large speech weights."
     }
   ]
 }
