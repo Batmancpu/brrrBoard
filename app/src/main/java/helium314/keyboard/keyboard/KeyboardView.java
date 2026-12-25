@@ -1364,17 +1364,11 @@ public class KeyboardView extends View {
 
         mBackgroundPaint.setColor(getStrongPopupSelectionColor());
 
-        if (keyWidth <= keyHeight * 1.25f) {
-            final float radius = Math.max(1f,
-                    Math.min(keyWidth - highlightInset * 2f, highlightHeight) * 0.5f);
-            canvas.drawCircle(centerX, centerY, radius, mBackgroundPaint);
-            return;
-        }
-
-        final float highlightWidth = Math.max(highlightHeight, keyWidth - highlightInset * 2f);
+        final float highlightWidth = Math.max(1f, keyWidth - highlightInset * 2f);
         final float left = centerX - highlightWidth * 0.5f;
         final float top = centerY - highlightHeight * 0.5f;
-        final float radius = highlightHeight * 0.5f;
+        final float radius = FrostAccentRoles.keyCornerRadius(highlightWidth, highlightHeight,
+                getResources().getDisplayMetrics().density);
         canvas.drawRoundRect(left, top, left + highlightWidth, top + highlightHeight,
                 radius, radius, mBackgroundPaint);
     }
