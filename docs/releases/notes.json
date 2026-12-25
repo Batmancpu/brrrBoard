@@ -1,34 +1,22 @@
 {
   "schema": 1,
-  "summary": "iOS 27 rounded geometry, single universal key popup, light-mode outlined emoji, unclipped mic glow, white blue-key icons, and per-release Version History",
+  "summary": "Tighter iOS outer corners, refined light-mode emoji icon, unified long-press popup selection, and Legacy key shape option in About",
   "changes": [
     {
-      "title": "iOS 27 keyboard & key roundedness",
-      "detail": "Increased the default outer keyboard corner radius to 36dp and unified all keycap corners to 11.5dp in both light and dark modes.\nHow to check: Open the keyboard in light and dark modes and compare the outer corners and keycap rounding."
+      "title": "Tighter iOS outer keyboard corners",
+      "detail": "Reduced the default outer keyboard corner radius from 36dp to 26dp to better match the gentler curve of the iOS keyboard.\nHow to check: Open the keyboard and inspect the top left and top right corners."
     },
     {
-      "title": "Single universal floating key popup",
-      "detail": "Replaced all circular and teardrop popup styles with one universal iOS 27-style floating rounded-rectangle popup that adapts to light and dark modes while darkening the pressed key underneath.\nHow to check: Press and hold any letter key in both light and dark modes."
+      "title": "Refined light-mode emoji icon",
+      "detail": "Updated the light-mode outlined emoji icon with a crisper outer ring, taller rounded oval eyes, and a cleaner open smile while keeping dark mode filled and preserving the incognito sunglasses morph.\nHow to check: Check the bottom-left emoji icon in light mode."
     },
     {
-      "title": "Light-mode outlined emoji icon",
-      "detail": "Updated the live footer emoji button to the outlined iOS 27 smiley in light mode only while keeping dark mode filled and preserving the incognito sunglasses animation.\nHow to check: Switch to light mode and inspect the bottom-left emoji icon; toggle privacy mode to verify the sunglasses morph."
+      "title": "Unified long-press popup selection",
+      "detail": "Replaced the old circle and pill selection highlight inside the long-press alternate keys popup with the same rounded-rectangle shape used by tap previews.\nHow to check: Press and hold a key with alternate characters and slide across the options."
     },
     {
-      "title": "Unclipped microphone glow",
-      "detail": "Expanded the non-interactive microphone glow canvas and added a smooth radial edge fade so the ruby recording and cyan transcription glows are no longer cut off flat at the top.\nHow to check: Tap the microphone in light and dark modes and confirm the glow fades smoothly on all sides."
-    },
-    {
-      "title": "iOS 27 Shift & Backspace icons",
-      "detail": "Updated Shift (outline, filled, Caps Lock) and Backspace vectors in both light and dark modes to match the rounded iOS 27 keyboard style.\nHow to check: Check the Shift states and Backspace key in both themes."
-    },
-    {
-      "title": "White Search & action icon on blue",
-      "detail": "Adjusted icon contrast threshold so Search and action icons render pure white on the blue accent key instead of black.\nHow to check: Open a search field or look at the blue Return/Search key in light mode."
-    },
-    {
-      "title": "Per-release Version History",
-      "detail": "Version History now shows only the specific changes introduced in each update instead of repeating older updates inside newer entries.\nHow to check: Open brrBoard Settings -> About -> Version History and inspect each release."
+      "title": "Legacy key shape option in About",
+      "detail": "Added a Legacy toggle in Settings -> About to switch back to the previous 8dp key shape and roundedness at any time.\nHow to check: Open brrBoard Settings -> About and toggle Legacy."
     }
   ]
 }

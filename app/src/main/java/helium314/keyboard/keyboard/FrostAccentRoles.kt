@@ -51,6 +51,11 @@ object FrostAccentRoles {
     /** Keep the default 11.5dp iOS 27 visual rounding inside tiny resized or landscape keys. */
     @JvmStatic
     fun keyCornerRadius(width: Float, height: Float, density: Float): Float =
-        minOf(11.5f * density.coerceAtLeast(0f), width.coerceAtLeast(0f) / 2f,
+        keyCornerRadius(width, height, density, false)
+
+    /** Return 8dp legacy key rounding when [legacy] is true, otherwise 11.5dp iOS 27 rounding. */
+    @JvmStatic
+    fun keyCornerRadius(width: Float, height: Float, density: Float, legacy: Boolean): Float =
+        minOf((if (legacy) 8f else 11.5f) * density.coerceAtLeast(0f), width.coerceAtLeast(0f) / 2f,
             height.coerceAtLeast(0f) / 2f)
 }

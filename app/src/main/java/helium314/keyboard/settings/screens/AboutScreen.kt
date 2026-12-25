@@ -65,6 +65,7 @@ fun AboutScreen(
         SettingsWithoutKey.RELEASES,
         SettingsWithoutKey.VERSION,
         SettingsWithoutKey.VERSION_HISTORY,
+        helium314.keyboard.latin.settings.Settings.PREF_LEGACY_KEY_SHAPE,
         SettingsWithoutKey.SETUP_WIZARD,
         SettingsWithoutKey.MANGOLOADS,
         SettingsWithoutKey.GITHUB,
@@ -143,6 +144,10 @@ fun createAboutSettings(context: Context) = listOf(
                 helium314.keyboard.settings.SettingsDestination.VersionHistory) },
             icon = R.drawable.ic_settings_about_log
         )
+    },
+    Setting(context, helium314.keyboard.latin.settings.Settings.PREF_LEGACY_KEY_SHAPE,
+        "Legacy", "Use the previous key shape and roundedness") {
+        helium314.keyboard.settings.preferences.SwitchPreference(it, Defaults.PREF_LEGACY_KEY_SHAPE)
     },
     Setting(context, SettingsWithoutKey.PRIVACY_POLICY, R.string.privacy_policy, R.string.privacy_policy_summary) {
         val ctx = LocalContext.current

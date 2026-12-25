@@ -94,7 +94,8 @@ object Defaults {
     val PREF_BOTTOM_PADDING_SCALE = arrayOf(DEFAULT_SIZE_SCALE, 0f, DEFAULT_SIZE_SCALE, 0f)
     @JvmField
     val PREF_SIDE_PADDING_SCALE = Array(8) { 0f }
-    const val PREF_KEYBOARD_CORNER_RADIUS = 36
+    const val PREF_KEYBOARD_CORNER_RADIUS = 26
+    const val PREF_LEGACY_KEY_SHAPE = false
     /** 0 = owner-approved floating top highlight; 1–3 are optional alternatives. */
     const val PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE = 0
     const val PREF_FONT_SCALE = DEFAULT_SIZE_SCALE
