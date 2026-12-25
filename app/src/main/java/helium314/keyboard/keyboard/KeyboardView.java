@@ -254,6 +254,8 @@ public class KeyboardView extends View {
      * @see #getKeyboard()
      * @param keyboard the keyboard to display in this view
      */
+    private boolean mLegacyKeyShape;
+
     public void setKeyboard(@NonNull final Keyboard keyboard) {
         setKeyboardInternal(keyboard, true /* requestLayout */);
     }
@@ -263,6 +265,9 @@ public class KeyboardView extends View {
     }
 
     private void setKeyboardInternal(@NonNull final Keyboard keyboard, final boolean requestLayout) {
+        mLegacyKeyShape = helium314.keyboard.latin.utils.DeviceProtectedUtils
+                .getSharedPreferences(getContext())
+                .getBoolean(Settings.PREF_LEGACY_KEY_SHAPE, Defaults.PREF_LEGACY_KEY_SHAPE);
         Trace.beginSection(requestLayout ? "KeyboardView#setKeyboard" : "KeyboardView#setKeyboardNoLayout");
         try {
             if (keyboard instanceof MoreSuggestions) {
@@ -613,9 +618,7 @@ public class KeyboardView extends View {
                 fill = FrostAccentRoles.withBaseAlpha(ColorUtils.blendARGB(fill, 0xFF8E8E93, 0.28f), fill);
             }
             mBackgroundPaint.setColor(fill);
-            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density,
-                    helium314.keyboard.latin.utils.DeviceProtectedUtils.getSharedPreferences(getContext())
-                            .getBoolean(Settings.PREF_LEGACY_KEY_SHAPE, Defaults.PREF_LEGACY_KEY_SHAPE));
+            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density, mLegacyKeyShape);
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
             return;
         }
@@ -637,9 +640,7 @@ public class KeyboardView extends View {
                 }
             }
             mBackgroundPaint.setColor(fill);
-            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density,
-                    helium314.keyboard.latin.utils.DeviceProtectedUtils.getSharedPreferences(getContext())
-                            .getBoolean(Settings.PREF_LEGACY_KEY_SHAPE, Defaults.PREF_LEGACY_KEY_SHAPE));
+            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density, mLegacyKeyShape);
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
             return;
         }
@@ -649,9 +650,7 @@ public class KeyboardView extends View {
         if (!mColors.isFrosted() && isOgFrostTintedControlKey(key)) {
             mBackgroundPaint.setColor(KeyBackgroundUtils.fillColorFor(
                     mColors, ColorType.OG_FROST_ACCENT_BACKGROUND, key.isPressed() || key.isLocked()));
-            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density,
-                    helium314.keyboard.latin.utils.DeviceProtectedUtils.getSharedPreferences(getContext())
-                            .getBoolean(Settings.PREF_LEGACY_KEY_SHAPE, Defaults.PREF_LEGACY_KEY_SHAPE));
+            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density, mLegacyKeyShape);
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
             return;
         }
