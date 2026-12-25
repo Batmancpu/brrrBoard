@@ -179,9 +179,11 @@ public final class KeyPreviewChoreographer {
         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams);
         keyPreviewView.measure(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         mParams.setGeometry(keyPreviewView);
-        final int previewWidth = keyPreviewView.getMeasuredWidth();
-        final int previewHeight = keyPreviewView.getMeasuredHeight();
         final int keyDrawWidth = key.getDrawWidth();
+        final float density = keyPreviewView.getResources().getDisplayMetrics().density;
+        final int previewWidth = Math.min(Math.round(72f * density),
+                Math.max(keyPreviewView.getMeasuredWidth(), Math.round(keyDrawWidth * 1.38f)));
+        final int previewHeight = keyPreviewView.getMeasuredHeight();
         // The key preview is horizontally aligned with the center of the visible part of the
         // parent key. If it doesn't fit in this {@link KeyboardView}, it is moved inward to fit and
         // the left/right background is used if such background is specified.
@@ -199,40 +201,25 @@ public final class KeyPreviewChoreographer {
         final boolean hasPopupKeys = (key.getPopupKeys() != null);
         keyPreviewView.setPreviewBackground(hasPopupKeys, keyPreviewPosition);
 
-        final boolean isFloatingPreview = KeyboardMotionSpec.isIos27(keyPreviewView.getContext())
-                || isCircularPreviewStyle(colors);
-        if (isFloatingPreview) {
-            keyPreviewView.setCircularPreviewBackgroundColor(
-                    getCircularPreviewBackgroundColor(colors.get(ColorType.KEY_PREVIEW_BACKGROUND)));
-        } else {
-            colors.setBackground(keyPreviewView, ColorType.KEY_PREVIEW_BACKGROUND);
-        }
+        final boolean isFloatingPreview = true;
+        keyPreviewView.setCircularPreviewBackgroundColor(colors.get(ColorType.KEY_PREVIEW_BACKGROUND));
 
-        // The circular LXX preview has no tail padding, so float it above the key.
-        final int previewY = isFloatingPreview
-                ? key.getY() - previewHeight - (int) (4 * keyPreviewView.getResources().getDisplayMetrics().density)
-                    + CoordinateUtils.y(originCoords)
-                : key.getY() - previewHeight + key.getHeight() - mParams.mPreviewOffset
-                    + CoordinateUtils.y(originCoords);
+        // Float the universal iOS 27 card 6dp above the pressed key.
+        final int previewY = key.getY() - previewHeight - (int) (6 * density)
+                + CoordinateUtils.y(originCoords);
 
         ViewLayoutUtils.placeViewAt(keyPreviewView, previewX, previewY, previewWidth, previewHeight);
         keyPreviewView.setPivotX(previewWidth / 2.0f);
         keyPreviewView.setPivotY(previewHeight);
-        keyPreviewView.prepareGlassLens(isFloatingPreview ? sourceView : null, previewX, previewY, previewWidth, previewHeight, CoordinateUtils.x(originCoords), CoordinateUtils.y(originCoords));
+        keyPreviewView.prepareGlassLens(null, previewX, previewY, previewWidth, previewHeight, CoordinateUtils.x(originCoords), CoordinateUtils.y(originCoords));
     }
 
     private int getPreviewBackgroundResId(final Colors colors, final Context context) {
-        if (KeyboardMotionSpec.isIos27(context)) return R.drawable.keyboard_key_feedback_ios_motion;
-        return isCircularPreviewStyle(colors)
-                ? R.drawable.keyboard_key_feedback_circle
-                : mParams.mPreviewBackgroundResId;
+        return R.drawable.keyboard_key_feedback_ios_motion;
     }
 
     private static boolean isCircularPreviewStyle(final Colors colors) {
-        final String themeStyle = colors.getThemeStyle();
-        return KeyboardTheme.STYLE_ROUNDED.equals(themeStyle)
-                || KeyboardTheme.STYLE_CIRCLE.equals(themeStyle)
-                || KeyboardTheme.STYLE_DEFAULT.equals(themeStyle);
+        return false;
     }
 
     void showKeyPreview(final Key key, final KeyPreviewView keyPreviewView) {

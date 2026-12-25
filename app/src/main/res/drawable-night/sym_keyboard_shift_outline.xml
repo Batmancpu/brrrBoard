@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original brrBoard reference-inspired vector; SPDX-License-Identifier: GPL-3.0-only -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" android:tint="?android:attr/textColorPrimary">
-    <path android:pathData="M12 3 22 12.5H16V21H8v-8.5H2L12 3Z" android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.45" android:strokeLineCap="round" android:strokeLineJoin="round" />
+<!-- Original brrBoard iOS 27-inspired vector; SPDX-License-Identifier: GPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/textColorPrimary">
+    <path
+        android:pathData="M10.95 3.6a1.5 1.5 0 0 1 2.1 0l7.55 7.45a1.1 1.1 0 0 1-.77 1.88H16v6.07a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 8 19v-6.07H4.17a1.1 1.1 0 0 1-.77-1.88Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

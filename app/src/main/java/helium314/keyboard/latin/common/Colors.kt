@@ -428,12 +428,12 @@ class DefaultColors (
     private val iosSystemAccent: Int? = null,
     override val ogFrostKeyAccent: Int = 0,
     override val ogFrostKeyAccentForeground: Int = if (ogFrostKeyAccent != 0 &&
-        ColorUtils.calculateContrast(Color.WHITE, ogFrostKeyAccent) >= 4.5) Color.WHITE else Color.BLACK,
+        ColorUtils.calculateContrast(Color.WHITE, ogFrostKeyAccent) >= 3.0) Color.WHITE else Color.BLACK,
     private val ogFrostSystemAccent: Int? = null,
     override val roundedBoardKeycaps: Boolean = false,
 ) : Colors {
     override val iosSearchKeyForeground = if (iosSearchKeyAccent != 0 &&
-        ColorUtils.calculateContrast(Color.WHITE, iosSearchKeyAccent) >= 4.5) Color.WHITE else Color.BLACK
+        ColorUtils.calculateContrast(Color.WHITE, iosSearchKeyAccent) >= 3.0) Color.WHITE else Color.BLACK
 
     private val navBar: Int
     /** brightened or darkened variant of [background], to be used if exact background color would be

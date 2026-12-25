@@ -16,6 +16,7 @@ import androidx.core.graphics.PathParser
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.ColorUtils
 import android.view.animation.LinearInterpolator
+import helium314.keyboard.keyboard.KeyboardTheme
 import kotlin.math.roundToInt
 
 /** Reference-inspired filled smile with a continuous Phosphor sunglasses transformation. */
@@ -28,6 +29,13 @@ internal class FooterIncognitoEmojiDrawable(private val context: Context) : Draw
     }
     private val smile = referencePath("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M5.4 12.5Q12 15 18.6 12.5 17.4 19 12 19 6.6 19 5.4 12.5Z M6.8 13.9Q12 15.7 17.2 13.9L16.5 15.1Q12 16.6 7.5 15.1Z")
     private val eyes = referencePath("M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z")
+    // Outlined iOS 27 smiley for light mode only (dark mode keeps filled smile above).
+    private val lightSmileRing = requireNotNull(PathParser.createPathFromPathData(
+        "M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Z"
+    ))
+    private val lightSmileMouth = requireNotNull(PathParser.createPathFromPathData(
+        "M7.1 13.0Q12 14.3 16.9 13.0A5.2 5.2 0 0 1 7.1 13.0Z"
+    ))
     // Phosphor sunglasses fill (MIT), proportioned to the reference face's eyes.
     private val glasses=requireNotNull(PathParser.createPathFromPathData("M200,40a8,8,0,0,0,0,16,16,16,0,0,1,16,16v56H40V72A16,16,0,0,1,56,56a8,8,0,0,0,0-16A32,32,0,0,0,24,72v92a44,44,0,0,0,88,0V144h32v20a44,44,0,0,0,88,0V72A32,32,0,0,0,200,40ZM91.22,179.22a8,8,0,0,1-11.31,0L58.34,157.66a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,91.22,179.22Zm120,0a8,8,0,0,1-11.31,0l-21.57-21.56a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,211.22,179.22Z")).apply {
         fillType=Path.FillType.EVEN_ODD
@@ -129,21 +137,39 @@ internal class FooterIncognitoEmojiDrawable(private val context: Context) : Draw
         val tint = if (denialFraction > .01f) ColorUtils.blendARGB(
             themeInk, 0xFFFF7378.toInt(), .25f * denialFraction
         ) else themeInk
-        fill.style = Paint.Style.FILL
-        fill.color = ColorUtils.setAlphaComponent(tint, alphaValue)
+        val isLightMode = !KeyboardTheme.isDarkThemeActive(context)
         fill.colorFilter = suppliedFilter
-        canvas.drawPath(smile, fill)
-        val progress=frame.shield.coerceIn(0f,1f)
-        if(progress>.001f) {
-            // Close the original eye cutouts while the sunglasses resolve into place.
-            fill.color=ColorUtils.setAlphaComponent(tint,(alphaValue*progress).roundToInt())
-            canvas.drawPath(eyes,fill)
-            fill.colorFilter=null
-            val accent=if(ColorUtils.calculateContrast(FooterPrivacyPalette.DANGER_RED,tint or 0xff000000.toInt())>=3.0)
+        fill.color = ColorUtils.setAlphaComponent(tint, alphaValue)
+        if (isLightMode) {
+            // Light mode: crisp outlined iOS 27 smiley face.
+            fill.style = Paint.Style.STROKE
+            fill.strokeWidth = 1.45f
+            fill.strokeCap = Paint.Cap.ROUND
+            fill.strokeJoin = Paint.Join.ROUND
+            canvas.drawPath(lightSmileRing, fill)
+            canvas.drawPath(lightSmileMouth, fill)
+            fill.style = Paint.Style.FILL
+            canvas.drawPath(eyes, fill)
+        } else {
+            // Dark mode: unchanged original filled smiley face.
+            fill.style = Paint.Style.FILL
+            canvas.drawPath(smile, fill)
+        }
+        val progress = frame.shield.coerceIn(0f, 1f)
+        if (progress > .001f) {
+            if (!isLightMode) {
+                // Close the original eye cutouts while the sunglasses resolve into place.
+                fill.style = Paint.Style.FILL
+                fill.color = ColorUtils.setAlphaComponent(tint, (alphaValue * progress).roundToInt())
+                canvas.drawPath(eyes, fill)
+            }
+            fill.style = Paint.Style.FILL
+            fill.colorFilter = null
+            val accent = if (ColorUtils.calculateContrast(FooterPrivacyPalette.DANGER_RED, tint or 0xff000000.toInt()) >= 3.0)
                 FooterPrivacyPalette.DANGER_RED
-                else if(ColorUtils.calculateLuminance(tint)>.18) 0xFFB00029.toInt() else 0xFFFF788D.toInt()
-            fill.color=ColorUtils.setAlphaComponent(accent,(alphaValue*progress).roundToInt())
-            canvas.drawPath(glasses,fill)
+            else if (ColorUtils.calculateLuminance(tint) > .18) 0xFFB00029.toInt() else 0xFFFF788D.toInt()
+            fill.color = ColorUtils.setAlphaComponent(accent, (alphaValue * progress).roundToInt())
+            canvas.drawPath(glasses, fill)
         }
         if (frame.glow > .001f) {
             fill.colorFilter = null

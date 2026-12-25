@@ -57,7 +57,7 @@ public class KeyPreviewView extends TextView {
                 @Override
                 public void getOutline(final android.view.View view,
                         final android.graphics.Outline outline) {
-                    final float radius = 12f * view.getResources().getDisplayMetrics().density;
+                    final float radius = 14f * view.getResources().getDisplayMetrics().density;
                     outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
                 }
             };
@@ -188,53 +188,40 @@ public class KeyPreviewView extends TextView {
     }
 
     public void setCircularPreviewBackgroundColor(final int backgroundColor) {
+        final boolean isDark = KeyboardTheme.isDarkThemeActive(getContext());
+        final int resolvedBg = isDark ? 0xFF2C2C2E : 0xFFFFFFFF;
+        final int resolvedFg = isDark ? 0xFFFFFFFF : 0xFF1C1C1E;
         final Drawable background = getBackground();
         if (background != null) {
-            background.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.SRC_IN));
+            background.setColorFilter(new PorterDuffColorFilter(resolvedBg, PorterDuff.Mode.SRC_IN));
         }
-        if (isLightColor(backgroundColor) && isLightColor(getCurrentTextColor())) {
-            setTextColor(CIRCULAR_PREVIEW_DARK_TEXT_COLOR);
-        } else if (!isLightColor(backgroundColor) && !isLightColor(getCurrentTextColor())) {
-            setTextColor(CIRCULAR_PREVIEW_LIGHT_TEXT_COLOR);
-        }
+        setTextColor(resolvedFg);
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        if (KeyboardMotionSpec.isIos27(getContext())) {
-            final float density = getResources().getDisplayMetrics().density;
-            setMeasuredDimension(Math.max(getMeasuredWidth(), (int)(54f * density)),
-                    Math.max(getMeasuredHeight(), (int)(56f * density)));
-            setOutlineProvider(IOS_OUTLINE_PROVIDER);
-            setClipToOutline(false);
-            updateCircularPreviewShadow(false);
-            setElevation(3f * density);
-        } else if (isCircularPreviewStyle()) {
-            final int width = getMeasuredWidth();
-            final int height = getMeasuredHeight();
-            final int minDiameter = (int) (56 * getResources().getDisplayMetrics().density);
-            int diameter = Math.max(Math.max(width, height), minDiameter);
-            setMeasuredDimension(diameter, diameter);
-
-            setOutlineProvider(CIRCULAR_OUTLINE_PROVIDER);
-            setClipToOutline(false);
-            updateCircularPreviewShadow(true);
-        } else {
-            setOutlineProvider(null);
-            setClipToOutline(false);
-            updateCircularPreviewShadow(false);
+        final float density = getResources().getDisplayMetrics().density;
+        setMeasuredDimension(Math.max(getMeasuredWidth(), (int) (56f * density)),
+                Math.max(getMeasuredHeight(), (int) (60f * density)));
+        setOutlineProvider(IOS_OUTLINE_PROVIDER);
+        setClipToOutline(false);
+        updateCircularPreviewShadow(false);
+        setElevation(5f * density);
+        setTranslationZ(0f);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            setOutlineAmbientShadowColor(0x1A000000);
+            setOutlineSpotShadowColor(0x28000000);
         }
     }
 
     private final KeyPreviewLens mGlassLens = new KeyPreviewLens(this);
     public void prepareGlassLens(android.view.View source,int x,int y,int w,int h,int ox,int oy) {
-        if (source != null) mGlassLens.prepare(source,x,y,w,h,ox,oy); else mGlassLens.clear();
+        mGlassLens.clear();
     }
     public void clearGlassLens() { mGlassLens.clear(); }
     @Override
     protected void onDraw(Canvas canvas) {
-        mGlassLens.draw(canvas);
         super.onDraw(canvas);
     }
     @Override
@@ -286,14 +273,11 @@ public class KeyPreviewView extends TextView {
     }
 
     private boolean isFloatingPreviewStyle() {
-        return KeyboardMotionSpec.isIos27(getContext()) || isCircularPreviewStyle();
+        return true;
     }
 
     private static boolean isCircularPreviewStyle() {
-        final String themeStyle = Settings.getValues().mColors.getThemeStyle();
-        return KeyboardTheme.STYLE_ROUNDED.equals(themeStyle)
-                || KeyboardTheme.STYLE_CIRCLE.equals(themeStyle)
-                || KeyboardTheme.STYLE_DEFAULT.equals(themeStyle);
+        return false;
     }
 
     private static boolean isLightColor(final int color) {
@@ -305,13 +289,9 @@ public class KeyPreviewView extends TextView {
     }
 
     private void updateCircularPreviewPadding() {
-        if (!isFloatingPreviewStyle()) {
-            return;
-        }
         final float density = getResources().getDisplayMetrics().density;
-        final int horizontalPadding = (int) (8 * density);
-        final int topPadding = (int) (8 * density);
-        final int bottomPadding = (int) (8 * density);
-        setPadding(horizontalPadding, topPadding, horizontalPadding, bottomPadding);
+        final int horizontalPadding = (int) (6 * density);
+        final int verticalPadding = (int) (4 * density);
+        setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
     }
 }

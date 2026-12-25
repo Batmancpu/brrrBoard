@@ -606,7 +606,12 @@ public class KeyboardView extends View {
                 && this instanceof MainKeyboardView && !key.isSpacer() && !isPopupKeysView()
                 && !isIosHighlightedSearchKey(key, getKeyboard())) {
             // Match the illustrated rounded-rectangle keycaps without changing hit targets or the glass background.
-            mBackgroundPaint.setColor(KeyBackgroundUtils.fillColorFor(mColors, frostedColorType, key.isPressed() || key.isLocked()));
+            final boolean pressed = key.isPressed() || key.isLocked();
+            int fill = KeyBackgroundUtils.fillColorFor(mColors, frostedColorType, pressed);
+            if (pressed && !isIosHighlightedSearchKey(key, getKeyboard()) && !KeyboardTheme.isDarkThemeActive(getContext())) {
+                fill = FrostAccentRoles.withBaseAlpha(ColorUtils.blendARGB(fill, 0xFF8E8E93, 0.28f), fill);
+            }
+            mBackgroundPaint.setColor(fill);
             final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density);
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
             return;
@@ -624,9 +629,12 @@ public class KeyboardView extends View {
                 }
             } else {
                 fill = KeyBackgroundUtils.fillColorFor(mColors, frostedColorType, pressed);
+                if (pressed && !KeyboardTheme.isDarkThemeActive(getContext())) {
+                    fill = FrostAccentRoles.withBaseAlpha(ColorUtils.blendARGB(fill, 0xFF8E8E93, 0.28f), fill);
+                }
             }
             mBackgroundPaint.setColor(fill);
-            final float radius = Math.min(bgWidth, bgHeight) * 0.17f;
+            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density);
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
             return;
         }
@@ -636,7 +644,7 @@ public class KeyboardView extends View {
         if (!mColors.isFrosted() && isOgFrostTintedControlKey(key)) {
             mBackgroundPaint.setColor(KeyBackgroundUtils.fillColorFor(
                     mColors, ColorType.OG_FROST_ACCENT_BACKGROUND, key.isPressed() || key.isLocked()));
-            final float radius = Math.min(bgWidth, bgHeight) * 0.17f;
+            final float radius = FrostAccentRoles.keyCornerRadius(bgWidth, bgHeight, getResources().getDisplayMetrics().density);
             canvas.drawRoundRect(bgX, bgY, bgX + bgWidth, bgY + bgHeight, radius, radius, mBackgroundPaint);
             return;
         }

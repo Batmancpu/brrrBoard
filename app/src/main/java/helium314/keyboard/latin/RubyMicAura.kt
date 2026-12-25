@@ -82,7 +82,7 @@ internal class RubyMicAura(private val context:Context) {
         fallback.alpha=(55*strength).roundToInt()
         val d=context.resources.displayMetrics.density
         matrix.setScale((16f+4f*energy)*d,(19f+4f*energy)*d)
-        matrix.postTranslate(w/2f,(h-10f*d)/2f)
+        matrix.postTranslate(w/2f, h/2f - 4f*d)
         fallbackShader?.setLocalMatrix(matrix)
         if(Build.VERSION.SDK_INT>=33) apiShader?.let{Api33.update(it,energy,phase)}
     }
@@ -120,11 +120,12 @@ internal class RubyMicAura(private val context:Context) {
                 float3 cyan=mix(float3(0.035,0.38,0.48),float3(0.15,0.71,0.79),wave);
                 float3 rgb=mix(ruby,float3(0.79,0.25,0.35),core*0.55);
                 rgb=mix(rgb,mix(cyan,float3(0.46,0.78,0.84),core*0.60),processing);
-                float a=halo*(0.10+0.13*energy)+core*0.18;
-                return half4(half3(rgb*a),half(a));
+                float edge = 1.0 - smoothstep(18.0, 44.0, length(p));
+                float a = (halo*(0.10+0.13*energy)+core*0.18) * edge;
+                return half4(half3(rgb*a), half(a));
             }
         """.trimIndent()).apply {
-            setFloatUniform("center",w/2f,(h-10f*d)/2f)
+            setFloatUniform("center", w/2f, h/2f - 4f*d)
             setFloatUniform("density",d)
             setFloatUniform("harmony",if(harmony)1f else 0f)
             setFloatUniform("processing",if(processing)1f else 0f)

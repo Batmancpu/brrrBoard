@@ -74,8 +74,17 @@ object VersionHistoryCatalog {
                 release.optString("commit").take(40), changes,
                 release.optString("timeSource") == "github_published"))
         }
-        return results.sortedByDescending { it.version.substringAfterLast('.').toIntOrNull() ?: -1 }
-            .take(MAX_VISIBLE_RELEASES)
+        val sorted = results.sortedByDescending { it.version.substringAfterLast('.').toIntOrNull() ?: -1 }
+        val deduped = ArrayList<VersionHistoryEntry>(sorted.size)
+        // Walk oldest -> newest so each release keeps only titles that were not already in older releases.
+        val seenTitles = HashSet<String>()
+        for (entry in sorted.asReversed()) {
+            val uniqueChanges = entry.changes.filter { change ->
+                seenTitles.add(change.title.trim().lowercase(Locale.ROOT))
+            }
+            deduped.add(if (uniqueChanges.isNotEmpty()) entry.copy(changes = uniqueChanges) else entry)
+        }
+        return deduped.asReversed().take(MAX_VISIBLE_RELEASES)
     }
 
     fun localTime(entry: VersionHistoryEntry, locale: Locale = Locale.getDefault(),

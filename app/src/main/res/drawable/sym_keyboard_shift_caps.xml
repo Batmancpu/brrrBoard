@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original brrBoard reference-inspired vector; SPDX-License-Identifier: GPL-3.0-only -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="28dp" android:height="28dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M10.8 2.7a1.7 1.7 0 0 1 2.4 0l8.5 8a1 1 0 0 1-.7 1.8h-4.6v3.1a1 1 0 0 1-1 1H8.6a1 1 0 0 1-1-1v-3.1H3a1 1 0 0 1-.7-1.8Z M8.25 18.6H15.75Q16.4 18.6 16.4 19.25V21.05Q16.4 21.7 15.75 21.7H8.25Q7.6 21.7 7.6 21.05V19.25Q7.6 18.6 8.25 18.6Z" android:fillColor="#FF252B36" />
+<!-- Original brrBoard iOS 27-inspired vector; SPDX-License-Identifier: GPL-3.0-only -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/textColorPrimary">
+    <path
+        android:pathData="M10.95 2.7a1.5 1.5 0 0 1 2.1 0l7.55 7.35a1.1 1.1 0 0 1-.77 1.88H16v3.17a1.4 1.4 0 0 1-1.4 1.4H9.4A1.4 1.4 0 0 1 8 15.1v-3.17H4.17a1.1 1.1 0 0 1-.77-1.88Z M8.75 18.7h6.5a1.15 1.15 0 0 1 0 2.3h-6.5a1.15 1.15 0 0 1 0-2.3Z"
+        android:fillColor="#FFFFFFFF" />
 </vector>

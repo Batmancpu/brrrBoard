@@ -1,122 +1,34 @@
 {
   "schema": 1,
-  "summary": "Unbundled routine updates, verified Fluid Pro recovery pairing, and current keyboard improvements",
+  "summary": "iOS 27 rounded geometry, single universal key popup, light-mode outlined emoji, unclipped mic glow, white blue-key icons, and per-release Version History",
   "changes": [
     {
-      "title": ".?123 key & light-mode icons",
-      "detail": "Replaced the 123 key label with .?123 in both light and dark modes, and updated the bottom emoji and microphone icons to clean outlined styles in light mode only (dark mode unchanged).\nHow to check: Check the .?123 key in both themes, then switch to light mode to see the outlined emoji and mic icons in the bottom row."
+      "title": "iOS 27 keyboard & key roundedness",
+      "detail": "Increased the default outer keyboard corner radius to 36dp and unified all keycap corners to 11.5dp in both light and dark modes.\nHow to check: Open the keyboard in light and dark modes and compare the outer corners and keycap rounding."
     },
     {
-      "title": "Better What's New / Version History",
-      "detail": "Cleaner bullet list showing only the previous 3 updates. Tap any item to expand details and verification steps.\nHow to check: Open brrBoard Settings → About → Version History, then tap any bullet point to expand."
+      "title": "Single universal floating key popup",
+      "detail": "Replaced all circular and teardrop popup styles with one universal iOS 27-style floating rounded-rectangle popup that adapts to light and dark modes while darkening the pressed key underneath.\nHow to check: Press and hold any letter key in both light and dark modes."
     },
     {
-      "title": "Smart Select All → Copy flow",
-      "detail": "Redesigned corner-bracket Select All icon, fixed tap action, swaps immediately to Copy after selecting all, and hides Paste in the same field right after copying.\nHow to check: Select a word in any note, tap the Select All icon (corner brackets) to select everything, tap Copy, and verify Paste is hidden in that same field."
+      "title": "Light-mode outlined emoji icon",
+      "detail": "Updated the live footer emoji button to the outlined iOS 27 smiley in light mode only while keeping dark mode filled and preserving the incognito sunglasses animation.\nHow to check: Switch to light mode and inspect the bottom-left emoji icon; toggle privacy mode to verify the sunglasses morph."
     },
     {
-      "title": "Lightweight unbundled releases",
-      "detail": "Default pushes are unbundled (~81.7 MB ARM64 instead of ~809 MB). Large voice models are only bundled when explicitly dispatched.\nHow to check: Check the release APK size in Obtainium or GitHub Releases."
+      "title": "Unclipped microphone glow",
+      "detail": "Expanded the non-interactive microphone glow canvas and added a smooth radial edge fade so the ruby recording and cyan transcription glows are no longer cut off flat at the top.\nHow to check: Tap the microphone in light and dark modes and confirm the glow fades smoothly on all sides."
     },
     {
-      "title": "2-minute screenshot paste + badge",
-      "detail": "Recent screenshot window extended to 2 minutes with a clipboard +N badge on the left when multiple screenshots exist.\nHow to check: Take 2 screenshots, open an image-capable text field (e.g. WhatsApp), and look for Paste from screenshots with +1 on the left."
+      "title": "iOS 27 Shift & Backspace icons",
+      "detail": "Updated Shift (outline, filled, Caps Lock) and Backspace vectors in both light and dark modes to match the rounded iOS 27 keyboard style.\nHow to check: Check the Shift states and Backspace key in both themes."
     },
     {
-      "title": "123 & Shift hold-and-swipe pop-ups",
-      "detail": "iOS-style character pop-up previews appear strictly while dragging from 123 or Shift onto a key. Normal typing stays unchanged.\nHow to check: Press and hold 123 or Shift and slide across keys to see the floating preview above each key."
+      "title": "White Search & action icon on blue",
+      "detail": "Adjusted icon contrast threshold so Search and action icons render pure white on the blue accent key instead of black.\nHow to check: Open a search field or look at the blue Return/Search key in light mode."
     },
     {
-      "title": "Contextual Select All",
-      "detail": "Offer the automatic Select All strip action only when text is already selected with unselected characters remaining, removing the idle cursor text probe."
-    },
-    {
-      "title": "Emoji suggestion placement",
-      "detail": "Display contextual and multiple emoji suggestions on the physical right side of the suggestion strip instead of the left."
-    },
-    {
-      "title": "Typing prediction recovery",
-      "detail": "Request typing-style prefix recovery after inferred host-edit suppression settles while the cursor is composing or touching a word."
-    },
-    {
-      "title": "Dictation prediction lifecycle",
-      "detail": "Manual input releases inferred host-speech suppression while an active board-dictation session keeps suppression until its explicit end."
-    },
-    {
-      "title": "Bound troubleshooting reports",
-      "detail": "Reject oversized diagnostic sections by character and UTF-8 byte limits while keeping later report sections available; verify the exact UTF-8 byte boundary is accepted."
-    },
-    {
-      "title": "Prediction lifecycle diagnostics",
-      "detail": "Coalesce adjacent identical editor and view boundaries while keeping restarts, dismissal, profile changes and intervening decisions distinguishable in the bounded private report."
-    },
-    {
-      "title": "Encrypted app-profile restoration",
-      "detail": "Exercise bounded profile encoding and restoration for per-app suggestion choices while keeping legacy plaintext conservative."
-    },
-    {
-      "title": "Direct-boot app profiles",
-      "detail": "Preserve device-protected storage context checks so encrypted per-app suggestion overrides remain unavailable until credential-protected storage is unlocked."
-    },
-    {
-      "title": "App suggestions",
-      "detail": "Add Always show when possible to encrypted per-app profiles for ordinary text. Preserve explicit Off and protected fields."
-    },
-    {
-      "title": "Suggestion visibility",
-      "detail": "Release ordinary clipboard prominence on manual typing and record bounded content-free decision and pre-draw evidence."
-    },
-    {
-      "title": "Report an issue",
-      "detail": "Unify local diagnostics in one screen with explicit copy, save, share and public GitHub handoff. All actions use the same reviewable snapshot. Keep project links available in About."
-    },
-    {
-      "title": "Private troubleshooting",
-      "detail": "Add an optional time-limited typing capture and a narrow read-only report sharing provider. Reports are never uploaded automatically."
-    },
-    {
-      "title": "Diagnostic detail",
-      "detail": "Distinguish verified voice files from installer progress, compress transition geometry and show bounded dispatch histogram estimates."
-    },
-    {
-      "title": "Recovered suggestions",
-      "detail": "Query a bounded ordinary prefix when composing state is lost on Android 12 or later. Revalidate the live editor and selection before a manual replacement."
-    },
-    {
-      "title": "Acceptance and diagnostics",
-      "detail": "Exercise visible suggestion taps and protected-field switching in the installed keyboard. Include bounded crash frames, exit reasons and observed prediction stages in issue reports."
-    },
-    {
-      "title": "Private report handling",
-      "detail": "Purge prediction diagnostics at protected boundaries, expire report snapshots, and move sharing work off the keyboard UI thread."
-    },
-    {
-      "title": "Verification",
-      "detail": "Exercise read-only sharing and document failure handling. Compare five alternating baseline and candidate runs with 400 warm letter samples per run."
-    },
-    {
-      "title": "Report saves",
-      "detail": "Keep a single document write across rotation and stop writing if the report expires."
-    },
-    {
-      "title": "Prediction evidence",
-      "detail": "Keep bounded settled failure summaries and distinguish late prediction callbacks without retaining editor text."
-    },
-    {
-      "title": "Suggestion settings clarity",
-      "detail": "Show the effective per-app suggestion choice and explain when a hidden toolbar or private mode limits it."
-    },
-    {
-      "title": "Suggestion profile inheritance",
-      "detail": "Clear the per-app Always override when returning suggestions to Inherit, while preserving unrelated encrypted app-profile choices."
-    },
-    {
-      "title": "Obtainium update and model recovery",
-      "detail": "Routine updates use the compact unbundled APK and reuse an already prepared Fluid Speech Pro model. A separate Lightweight release is emitted only when a same-version model-inclusive Full recovery APK is built and verified. How to check: follow docs/OBTAINIUM.md and confirm the matching Full release exists before selecting the Lightweight channel."
-    },
-    {
-      "title": "Clear full-APK model recovery",
-      "detail": "Document the exact Restore from full APK path for recovering verified offline speech-model data when Android declines a same-version reinstall. Routine unbundled updates still reuse the installed model and do not include the large speech weights."
+      "title": "Per-release Version History",
+      "detail": "Version History now shows only the specific changes introduced in each update instead of repeating older updates inside newer entries.\nHow to check: Open brrBoard Settings -> About -> Version History and inspect each release."
     }
   ]
 }

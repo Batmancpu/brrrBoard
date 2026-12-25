@@ -48,9 +48,9 @@ object FrostAccentRoles {
     fun tintControl(tinted: Boolean, popup: Boolean, spacer: Boolean, actionKey: Boolean): Boolean =
         tinted && !popup && !spacer && actionKey
 
-    /** Keep the default 8dp visual rounding inside tiny resized or landscape keys. */
+    /** Keep the default 11.5dp iOS 27 visual rounding inside tiny resized or landscape keys. */
     @JvmStatic
     fun keyCornerRadius(width: Float, height: Float, density: Float): Float =
-        minOf(8f * density.coerceAtLeast(0f), width.coerceAtLeast(0f) / 2f,
+        minOf(11.5f * density.coerceAtLeast(0f), width.coerceAtLeast(0f) / 2f,
             height.coerceAtLeast(0f) / 2f)
 }

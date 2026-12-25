@@ -158,13 +158,14 @@
             android:contentDescription="@string/board_language_and_shortcuts"
             android:background="?android:attr/selectableItemBackgroundBorderless" />
 
-        <!-- Cached, mic-shaped glow on the Frosted Glass surface, below the icon. -->
+        <!-- Cached, mic-shaped glow on the Frosted Glass surface, below the icon.
+             Enlarged bounds prevent the top/side halo from being clipped flat at y=0. -->
         <helium314.keyboard.latin.FooterMicUnderlightView
             android:id="@+id/board_footer_mic_underlight"
-            android:layout_width="48dp"
-            android:layout_height="match_parent"
+            android:layout_width="120dp"
+            android:layout_height="120dp"
             android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="-24dp"
             android:clickable="false"
             android:focusable="false"
             android:enabled="false"

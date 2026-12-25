@@ -57,4 +57,23 @@ class VersionHistoryCatalogTest {
         assertEquals("1.0.194", entries.first().version)
         assertEquals("1.0.192", entries.last().version)
     }
+
+    @Test fun newerReleaseOmitsChangesAlreadyListedInOlderRelease() {
+        val fixture = """
+            {"schema":1,"releases":[
+              {"version":"1.0.610","releaseTimeUtc":"2026-12-20T09:00:00Z",
+               "timeSource":"github_published","summary":"Older update",
+               "changes":[{"title":"Shared old fix","detail":"From 610."}]},
+              {"version":"1.0.611","releaseTimeUtc":"2026-12-21T09:00:00Z",
+               "timeSource":"github_published","summary":"Newer update",
+               "changes":[
+                 {"title":"Brand new feature","detail":"Added in 611."},
+                 {"title":"Shared old fix","detail":"Repeated from 610."}
+               ]}
+            ]}
+        """.trimIndent()
+        val entries = VersionHistoryCatalog.parse(fixture)
+        assertEquals(listOf("Brand new feature"), entries[0].changes.map { it.title })
+        assertEquals(listOf("Shared old fix"), entries[1].changes.map { it.title })
+    }
 }

@@ -414,7 +414,7 @@
       "access": [
         "assets"
       ],
-      "sha256": "033b28460462605bffae64072c8f1e5cb5540d104f1e0a4d7fe8f886774ba1eb"
+      "sha256": "f6ed369551a6f7ac3fb34bad54f2db4f4e920aaa3cba4100c8ab89b0f2dcdc05"
     },
     "app/src/main/java/helium314/keyboard/settings/screens/gesturedata/GestureDataScreen.kt": {
       "access": [

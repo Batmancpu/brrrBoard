@@ -4,6 +4,8 @@
 Only the signed Obtainium pipeline stamps a new production version. No network
 permission is added to the Android app; the workflow supplies GitHub release
 metadata to this deterministic, dependency-free generator.
+Each docs/releases/notes.json file must list ONLY the specific changes made
+in that release (never copy-forward bullets from previous releases).
 """
 # SPDX-License-Identifier: GPL-3.0-only
 

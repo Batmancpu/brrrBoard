@@ -69,7 +69,7 @@ class FrostAccentRolesTest {
     }
 
     @Test fun cornerRadiusFitsSmallLandscapeOrResizedKeys() {
-        assertEquals(16f, FrostAccentRoles.keyCornerRadius(50f, 60f, 2f), 0.001f)
+        assertEquals(23f, FrostAccentRoles.keyCornerRadius(50f, 60f, 2f), 0.001f)
         assertEquals(6f, FrostAccentRoles.keyCornerRadius(12f, 60f, 2f), 0.001f)
         assertEquals(0f, FrostAccentRoles.keyCornerRadius(0f, 60f, 2f), 0.001f)
     }
