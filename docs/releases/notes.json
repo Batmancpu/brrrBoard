@@ -1,7 +1,11 @@
 {
   "schema": 1,
-  "summary": "Tighter iOS outer corners, refined light-mode emoji icon, unified long-press popup selection, and Legacy key shape option in About",
+  "summary": "Tighter iOS outer corners, refined light-mode emoji icon, filled light-mode mic icon, unified long-press popup selection, and Legacy key shape option in About",
   "changes": [
+    {
+      "title": "Filled light-mode microphone icon",
+      "detail": "Changed the light-mode microphone capsule to a solid filled shape matching dark mode so it glows full crimson red when recording instead of an outline only.\nHow to check: Switch to light mode, tap the microphone, and inspect the filled red mic glow."
+    },
     {
       "title": "Tighter iOS outer keyboard corners",
       "detail": "Reduced the default outer keyboard corner radius from 36dp to 26dp to better match the gentler curve of the iOS keyboard.\nHow to check: Open the keyboard and inspect the top left and top right corners."

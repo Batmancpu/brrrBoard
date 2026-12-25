@@ -146,7 +146,7 @@ fun createAboutSettings(context: Context) = listOf(
         )
     },
     Setting(context, helium314.keyboard.latin.settings.Settings.PREF_LEGACY_KEY_SHAPE,
-        "Legacy", "Use the previous key shape and roundedness") {
+        R.string.prefs_legacy_key_shape, R.string.prefs_legacy_key_shape_summary) {
         helium314.keyboard.settings.preferences.SwitchPreference(it, Defaults.PREF_LEGACY_KEY_SHAPE)
     },
     Setting(context, SettingsWithoutKey.PRIVACY_POLICY, R.string.privacy_policy, R.string.privacy_policy_summary) {
