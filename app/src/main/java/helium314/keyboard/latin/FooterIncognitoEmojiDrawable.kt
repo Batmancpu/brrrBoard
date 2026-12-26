@@ -140,32 +140,23 @@ internal class FooterIncognitoEmojiDrawable(private val context: Context) : Draw
         val tint = if (denialFraction > .01f) ColorUtils.blendARGB(
             themeInk, 0xFFFF7378.toInt(), .25f * denialFraction
         ) else themeInk
-        val isLightMode = !KeyboardTheme.isDarkThemeActive(context)
         fill.colorFilter = suppliedFilter
         fill.color = ColorUtils.setAlphaComponent(tint, alphaValue)
-        if (isLightMode) {
-            // Light mode: crisp outlined iOS 27 smiley face.
-            fill.style = Paint.Style.STROKE
-            fill.strokeWidth = 1.65f
-            fill.strokeCap = Paint.Cap.ROUND
-            fill.strokeJoin = Paint.Join.ROUND
-            canvas.drawPath(lightSmileRing, fill)
-            canvas.drawPath(lightSmileMouth, fill)
-            fill.style = Paint.Style.FILL
-            canvas.drawPath(lightSmileEyes, fill)
-        } else {
-            // Dark mode: unchanged original filled smiley face.
-            fill.style = Paint.Style.FILL
-            canvas.drawPath(smile, fill)
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = 1.45f
+        fill.strokeCap = Paint.Cap.ROUND
+        fill.strokeJoin = Paint.Join.ROUND
+        canvas.drawCircle(12f, 12f, 9.2f, fill)
+        canvas.drawOval(7.1f, 2.8f, 16.9f, 21.2f, fill)
+        val latitude = Path().apply {
+            moveTo(3.5f, 8.4f); quadTo(12f, 11.2f, 20.5f, 8.4f)
+            moveTo(3.5f, 15.6f); quadTo(12f, 12.8f, 20.5f, 15.6f)
         }
+        canvas.drawPath(latitude, fill)
+        // Preserve the existing animated privacy signal without changing any
+        // gesture, incognito, touch, or accessibility behaviour.
         val progress = frame.shield.coerceIn(0f, 1f)
         if (progress > .001f) {
-            if (!isLightMode) {
-                // Close the original eye cutouts while the sunglasses resolve into place.
-                fill.style = Paint.Style.FILL
-                fill.color = ColorUtils.setAlphaComponent(tint, (alphaValue * progress).roundToInt())
-                canvas.drawPath(eyes, fill)
-            }
             fill.style = Paint.Style.FILL
             fill.colorFilter = null
             val accent = if (ColorUtils.calculateContrast(FooterPrivacyPalette.DANGER_RED, tint or 0xff000000.toInt()) >= 3.0)
