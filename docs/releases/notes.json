@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Tighter iOS outer corners, unified long-press popup selection, Legacy key shape option, reference-matched outlined footer globe and microphone, refined backspace glyph, and graphite light-mode top-edge reflection.",
+  "summary": "Reference-matched light-mode footer icons, original filled dark-mode microphone, refined backspace glyph, and graphite light-mode top-edge reflection.",
   "changes": [
     {
       "title": "Tighter iOS outer keyboard corners",
@@ -20,7 +20,7 @@
     },
     {
       "title": "Outlined footer microphone",
-      "detail": "Redrew the footer microphone as a clean outlined capsule with a continuous arch, stem and base in both light and dark resources. Existing microphone gestures, dictation and privacy handling are unchanged."
+      "detail": "Changed only the light-mode footer microphone to the outlined Holo-style treatment. Dark mode retains its original filled capsule so the existing red recording tint remains a fully filled microphone. Mic position, hit target, gestures, dictation and privacy handling are unchanged."
     },
     {
       "title": "Reference-matched backspace icon",
