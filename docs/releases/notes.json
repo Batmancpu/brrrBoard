@@ -1,26 +1,22 @@
 {
   "schema": 1,
-  "summary": "Tighter iOS outer corners, refined light-mode emoji icon, filled light-mode mic icon, unified long-press popup selection, and Legacy key shape option in About",
+  "summary": "Reference-matched outlined footer globe and microphone, refined backspace glyph, and graphite light-mode top-edge reflection.",
   "changes": [
     {
-      "title": "Filled light-mode microphone icon",
-      "detail": "Changed the light-mode microphone capsule to a solid filled shape matching dark mode so it glows full crimson red when recording instead of an outline only.\nHow to check: Switch to light mode, tap the microphone, and inspect the filled red mic glow."
+      "title": "Outlined globe footer icon",
+      "detail": "Replaced the footer smile glyph with an outlined globe while preserving the existing footer position, hit target, gestures, accessibility plumbing and privacy animation. No keys were added or moved."
     },
     {
-      "title": "Tighter iOS outer keyboard corners",
-      "detail": "Reduced the default outer keyboard corner radius from 36dp to 26dp to better match the gentler curve of the iOS keyboard.\nHow to check: Open the keyboard and inspect the top left and top right corners."
+      "title": "Outlined footer microphone",
+      "detail": "Redrew the footer microphone as a clean outlined capsule with a continuous arch, stem and base in both light and dark resources. Existing microphone gestures, dictation and privacy handling are unchanged."
     },
     {
-      "title": "Refined light-mode emoji icon",
-      "detail": "Updated the light-mode outlined emoji icon with a crisper outer ring, taller rounded oval eyes, and a cleaner open smile while keeping dark mode filled and preserving the incognito sunglasses morph.\nHow to check: Check the bottom-left emoji icon in light mode."
+      "title": "Reference-matched backspace icon",
+      "detail": "Redrew the backspace outline and X with the reference's wider body and balanced proportions. The key action, dimensions and touch behaviour are unchanged."
     },
     {
-      "title": "Unified long-press popup selection",
-      "detail": "Replaced the old circle and pill selection highlight inside the long-press alternate keys popup with the same rounded-rectangle shape used by tap previews.\nHow to check: Press and hold a key with alternate characters and slide across the options."
-    },
-    {
-      "title": "Legacy key shape option in About",
-      "detail": "Added a Legacy toggle in Settings -> About to switch back to the previous 8dp key shape and roundedness at any time.\nHow to check: Open brrBoard Settings -> About and toggle Legacy."
+      "title": "Graphite light-mode top reflection",
+      "detail": "Kept the existing open rounded top-edge reflection geometry and dark-mode white highlight; light mode now uses a restrained graphite reflection."
     }
   ]
 }
