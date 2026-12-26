@@ -318,26 +318,23 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
         if (radius <= density) return
 
         val isDark = KeyboardTheme.isDarkThemeActive(context)
-        val baseAlpha = if (isDark) 0x52 else 0x92
+        val baseAlpha = if (isDark) 0x52 else 0x62
+        val reflectionInk = if (isDark) Color.WHITE else 0xff343a44.toInt()
 
         if (highlightShaderWidth != width) {
             highlightShaders.clear()
             highlightShaderWidth = width
         }
         // Original Lift is an OPEN reflection, never a border around the slab.
-        // Fade out before the very left/right edges so the specular reflection
-        // cannot form the former bright vertical corner streak.
+        // The light theme uses graphite ink; the dark theme retains white.
         fun reflection(path: Path, lineDp: Float, alpha: Int, softSides: Boolean = true) {
             val a = alpha.coerceIn(0, 255)
-            val transparent = ColorUtils.setAlphaComponent(Color.WHITE, 0)
-            val peak = ColorUtils.setAlphaComponent(Color.WHITE, a)
-            val shoulder = ColorUtils.setAlphaComponent(Color.WHITE, (a * 0.7f).toInt())
+            val transparent = ColorUtils.setAlphaComponent(reflectionInk, 0)
+            val peak = ColorUtils.setAlphaComponent(reflectionInk, a)
+            val shoulder = ColorUtils.setAlphaComponent(reflectionInk, (a * 0.7f).toInt())
             topHighlightPaint.strokeWidth = lineDp * density
             topHighlightPaint.strokeCap = Paint.Cap.BUTT
-            // The shader already contains the requested opacity gradient.
-            // Leaving Paint.color alpha at "a" would multiply opacity twice
-            // and wash out the first-ever highlight (especially in light mode).
-            topHighlightPaint.color = if (softSides) Color.WHITE else peak
+            topHighlightPaint.color = if (softSides) reflectionInk else peak
             topHighlightPaint.shader = if (softSides) highlightShaders[a] ?: LinearGradient(
                 0f, 0f, width.toFloat(), 0f,
                 intArrayOf(transparent, shoulder, peak, peak, shoulder, transparent),
