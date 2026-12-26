@@ -1,7 +1,19 @@
 {
   "schema": 1,
-  "summary": "Reference-matched outlined footer globe and microphone, refined backspace glyph, and graphite light-mode top-edge reflection.",
+  "summary": "Tighter iOS outer corners, unified long-press popup selection, Legacy key shape option, reference-matched outlined footer globe and microphone, refined backspace glyph, and graphite light-mode top-edge reflection.",
   "changes": [
+    {
+      "title": "Tighter iOS outer keyboard corners",
+      "detail": "Reduced the default outer keyboard corner radius from 36dp to 26dp to better match the gentler curve of the iOS keyboard. How to check: Open the keyboard and inspect the top left and top right corners."
+    },
+    {
+      "title": "Unified long-press popup selection",
+      "detail": "Replaced the old circle and pill selection highlight inside the long-press alternate keys popup with the same rounded-rectangle shape used by tap previews. How to check: Press and hold a key with alternate characters and slide across the options."
+    },
+    {
+      "title": "Legacy key shape option in About",
+      "detail": "Added a Legacy toggle in Settings -> About to switch back to the previous 8dp key shape and roundedness at any time. How to check: Open brrBoard Settings -> About and toggle Legacy."
+    },
     {
       "title": "Outlined globe footer icon",
       "detail": "Replaced the footer smile glyph with an outlined globe while preserving the existing footer position, hit target, gestures, accessibility plumbing and privacy animation. No keys were added or moved."
