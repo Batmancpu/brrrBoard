@@ -167,13 +167,14 @@ public final class KeyPreviewChoreographer {
             final KeyDrawParams drawParams, final int fullKeyboardViewWidth, final int[] keyboardOrigin,
             final ViewGroup placerView, final View sourceView) {
         final KeyPreviewView keyPreviewView = getKeyPreviewView(key, placerView);
-        placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, fullKeyboardViewWidth, keyboardOrigin, sourceView);
+        placeKeyPreview(key, keyPreviewView, iconsSet, drawParams, placerView, fullKeyboardViewWidth, keyboardOrigin, sourceView);
         showKeyPreview(key, keyPreviewView);
     }
 
     private void placeKeyPreview(final Key key, final KeyPreviewView keyPreviewView,
             final KeyboardIconsSet iconsSet, final KeyDrawParams drawParams,
-            final int fullKeyboardViewWidth, final int[] originCoords, final View sourceView) {
+            final ViewGroup placerView, final int fullKeyboardViewWidth,
+            final int[] originCoords, final View sourceView) {
         final Colors colors = Settings.getValues().mColors;
         keyPreviewView.setPreviewBackgroundResource(getPreviewBackgroundResId(colors, keyPreviewView.getContext()));
         keyPreviewView.setPreviewVisual(key, iconsSet, drawParams);
