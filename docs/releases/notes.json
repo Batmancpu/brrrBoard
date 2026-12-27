@@ -32,7 +32,7 @@
     },
     {
       "title": "Compact, unclipped key preview",
-      "detail": "Reduced the active-key preview card by approximately 20%. Window-relative keyboard coordinates are now converted into the full-screen preview overlay, with a vertical fit policy that moves top-row previews below the pressed key when needed and clamps the card inside the visible overlay. The existing content-overlay ViewGroup is now passed explicitly into the placement routine so window-to-overlay coordinate conversion uses the correct container."
+      "detail": "Reduced the active-key preview card by approximately 20%. Window-relative keyboard coordinates are now converted into the full-screen preview overlay, with a vertical fit policy that moves top-row previews below the pressed key when needed and clamps the card inside the visible overlay. The existing content-overlay ViewGroup is now passed explicitly into the placement routine so window-to-overlay coordinate conversion uses the correct container. Scaled the background drawable's intrinsic size from 56×60dp to 45×48dp as well, so its minimum height no longer overrides the smaller TextView content."
     },
     {
       "title": "One key-preview treatment for normal typing",
