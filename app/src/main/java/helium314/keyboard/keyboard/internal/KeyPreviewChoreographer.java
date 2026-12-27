@@ -181,37 +181,45 @@ public final class KeyPreviewChoreographer {
         mParams.setGeometry(keyPreviewView);
         final int keyDrawWidth = key.getDrawWidth();
         final float density = keyPreviewView.getResources().getDisplayMetrics().density;
-        final int previewWidth = Math.min(Math.round(72f * density),
-                Math.max(keyPreviewView.getMeasuredWidth(), Math.round(keyDrawWidth * 1.38f)));
+        final float previewScale = KeyPreviewView.PREVIEW_SCALE;
+        final int previewWidth = Math.min(Math.round(72f * previewScale * density),
+                Math.max(keyPreviewView.getMeasuredWidth(),
+                        Math.round(keyDrawWidth * 1.38f * previewScale)));
         final int previewHeight = keyPreviewView.getMeasuredHeight();
-        // The key preview is horizontally aligned with the center of the visible part of the
-        // parent key. If it doesn't fit in this {@link KeyboardView}, it is moved inward to fit and
-        // the left/right background is used if such background is specified.
-        final int keyPreviewPosition;
-        int previewX = key.getDrawX() - (previewWidth - keyDrawWidth) / 2 + CoordinateUtils.x(originCoords);
-        if (previewX < 0) {
-            previewX = 0;
-            keyPreviewPosition = KeyPreviewView.POSITION_LEFT;
-        } else if (previewX > fullKeyboardViewWidth - previewWidth) {
-            previewX = fullKeyboardViewWidth - previewWidth;
-            keyPreviewPosition = KeyPreviewView.POSITION_RIGHT;
-        } else {
-            keyPreviewPosition = KeyPreviewView.POSITION_MIDDLE;
-        }
+
+        // Key coordinates are window-relative, while this view is laid out inside
+        // android.R.id.content. Convert into the overlay's local coordinate space
+        // before clamping; mixing these origins clips previews near the top edge.
+        final int[] placerOrigin = CoordinateUtils.newInstance();
+        placerView.getLocationInWindow(placerOrigin);
+        final int keyboardOffsetX = CoordinateUtils.x(originCoords) - CoordinateUtils.x(placerOrigin);
+        final int keyboardOffsetY = CoordinateUtils.y(originCoords) - CoordinateUtils.y(placerOrigin);
+        final int availableWidth = placerView.getWidth() > 0
+                ? placerView.getWidth() : Math.max(0, fullKeyboardViewWidth);
+        final int availableHeight = placerView.getHeight() > 0
+                ? placerView.getHeight() : placerView.getMeasuredHeight();
+
+        final int requestedX = key.getDrawX() + keyboardOffsetX
+                - (previewWidth - keyDrawWidth) / 2;
+        final int maxX = Math.max(0, availableWidth - previewWidth);
+        final int previewX = Math.max(0, Math.min(requestedX, maxX));
+        final int keyPreviewPosition = requestedX < 0
+                ? KeyPreviewView.POSITION_LEFT
+                : requestedX > maxX ? KeyPreviewView.POSITION_RIGHT : KeyPreviewView.POSITION_MIDDLE;
         final boolean hasPopupKeys = (key.getPopupKeys() != null);
         keyPreviewView.setPreviewBackground(hasPopupKeys, keyPreviewPosition);
-
-        final boolean isFloatingPreview = true;
         keyPreviewView.setCircularPreviewBackgroundColor(colors.get(ColorType.KEY_PREVIEW_BACKGROUND));
 
-        // Float the universal iOS 27 card 6dp above the pressed key.
-        final int previewY = key.getY() - previewHeight - (int) (6 * density)
-                + CoordinateUtils.y(originCoords);
+        final int keyTop = key.getY() + keyboardOffsetY;
+        final int gap = Math.round(6f * density);
+        final int requestedTop = keyTop - previewHeight - gap;
+        final int previewY = KeyPreviewPlacementPolicy.resolveVerticalTop(
+                requestedTop, keyTop, key.getHeight(), previewHeight, availableHeight, gap);
 
         ViewLayoutUtils.placeViewAt(keyPreviewView, previewX, previewY, previewWidth, previewHeight);
         keyPreviewView.setPivotX(previewWidth / 2.0f);
         keyPreviewView.setPivotY(previewHeight);
-        keyPreviewView.prepareGlassLens(null, previewX, previewY, previewWidth, previewHeight, CoordinateUtils.x(originCoords), CoordinateUtils.y(originCoords));
+        keyPreviewView.prepareGlassLens(null, previewX, previewY, previewWidth, previewHeight, keyboardOffsetX, keyboardOffsetY);
     }
 
     private int getPreviewBackgroundResId(final Colors colors, final Context context) {

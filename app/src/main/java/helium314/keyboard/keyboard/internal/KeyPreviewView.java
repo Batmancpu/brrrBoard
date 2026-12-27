@@ -35,6 +35,8 @@ import java.util.HashSet;
 /** The pop up key preview view. */
 // Android Studio complains about TextView, but we're not using tint or auto-size that should be the relevant differences
 public class KeyPreviewView extends TextView {
+    /** Uniform visual reduction requested for the active-key preview card. */
+    public static final float PREVIEW_SCALE = 0.8f;
     public static final int POSITION_MIDDLE = 0;
     public static final int POSITION_LEFT = 1;
     public static final int POSITION_RIGHT = 2;
@@ -57,7 +59,7 @@ public class KeyPreviewView extends TextView {
                 @Override
                 public void getOutline(final android.view.View view,
                         final android.graphics.Outline outline) {
-                    final float radius = 14f * view.getResources().getDisplayMetrics().density;
+                    final float radius = 14f * PREVIEW_SCALE * view.getResources().getDisplayMetrics().density;
                     outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
                 }
             };
@@ -85,7 +87,25 @@ public class KeyPreviewView extends TextView {
             mNeedsCircularTextCentering = false;
             setIncludeFontPadding(true);
             updateCircularPreviewPadding();
-            setCompoundDrawables(key.getPreviewIcon(iconsSet), null, null, null);
+            final Drawable sourceIcon = key.getPreviewIcon(iconsSet);
+            Drawable previewIcon = sourceIcon;
+            if (sourceIcon != null) {
+                final Drawable.ConstantState constantState = sourceIcon.getConstantState();
+                previewIcon = constantState != null
+                        ? constantState.newDrawable(getResources()).mutate()
+                        : sourceIcon.mutate();
+            }
+            setCompoundDrawables(previewIcon, null, null, null);
+            if (previewIcon != null) {
+                final int iconWidth = previewIcon.getIntrinsicWidth();
+                final int iconHeight = previewIcon.getIntrinsicHeight();
+                if (iconWidth > 0 && iconHeight > 0) {
+                    previewIcon.setBounds(0, 0,
+                            Math.max(1, Math.round(iconWidth * PREVIEW_SCALE)),
+                            Math.max(1, Math.round(iconHeight * PREVIEW_SCALE)));
+                    requestLayout();
+                }
+            }
             setText(null);
             return;
         }
@@ -97,7 +117,7 @@ public class KeyPreviewView extends TextView {
         setCompoundDrawables(null, null, null, null);
         setTextColor(drawParams.mPreviewTextColor);
         setTextSize(TypedValue.COMPLEX_UNIT_PX, key.selectPreviewTextSize(drawParams)
-                * Settings.getValues().mFontSizeMultiplier);
+                * Settings.getValues().mFontSizeMultiplier * PREVIEW_SCALE);
         KeyboardTypeface.applyToTextView(this, previewLabel, key.selectPreviewTypeface(drawParams));
         // TODO Should take care of temporaryShiftLabel here.
         setTextAndScaleX(previewLabel);
@@ -202,8 +222,8 @@ public class KeyPreviewView extends TextView {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         final float density = getResources().getDisplayMetrics().density;
-        setMeasuredDimension(Math.max(getMeasuredWidth(), (int) (56f * density)),
-                Math.max(getMeasuredHeight(), (int) (60f * density)));
+        setMeasuredDimension(Math.max(getMeasuredWidth(), Math.round(56f * PREVIEW_SCALE * density)),
+                Math.max(getMeasuredHeight(), Math.round(60f * PREVIEW_SCALE * density)));
         setOutlineProvider(IOS_OUTLINE_PROVIDER);
         setClipToOutline(false);
         updateCircularPreviewShadow(false);
@@ -290,8 +310,8 @@ public class KeyPreviewView extends TextView {
 
     private void updateCircularPreviewPadding() {
         final float density = getResources().getDisplayMetrics().density;
-        final int horizontalPadding = (int) (6 * density);
-        final int verticalPadding = (int) (4 * density);
+        final int horizontalPadding = Math.round(6f * PREVIEW_SCALE * density);
+        final int verticalPadding = Math.round(4f * PREVIEW_SCALE * density);
         setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
     }
 }

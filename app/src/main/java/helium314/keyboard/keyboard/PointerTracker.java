@@ -1527,22 +1527,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 return;
             }
         }
-        setReleasedKeyGraphics(key, false);
-        final PopupKeysPanel popupKeysPanel = sDrawingProxy.showPopupKeysKeyboard(key, this);
-        if (popupKeysPanel == null) {
-            return;
-        }
-        final int translatedX = popupKeysPanel.translateX(mLastX);
-        final int translatedY = popupKeysPanel.translateY(mLastY);
-        popupKeysPanel.onDownEvent(translatedX, translatedY, mPointerId, SystemClock.uptimeMillis());
-        mPopupKeysPanel = popupKeysPanel;
-        if (mModifierGesture == null && !mIsInDraggingFinger && getActivePointerTrackerCount() == 1
-                && mKeyboard.mId.isAlphabetKeyboard() && Character.isLetter(code) && Settings.getValues().mAdaptiveLongpress)
-            mAdaptivePopupOwner = sListener;
+        // Ordinary long-press alternate-character panels are intentionally disabled.
+        // Keep the single enlarged KeyPreviewView visible until physical UP so there
+        // is one popup treatment for normal letters. Modifier drags, the stationary
+        // 123 numpad, space touchpad, language picker and no-panel one-shot alternatives
+        // were handled above and retain their existing behavior.
         if (mKeySwipeAllowed) {
             mKeySwipeAllowed = false;
             sInKeySwipe = false;
         }
+        return;
     }
 
     private void cancelKeyTracking() {

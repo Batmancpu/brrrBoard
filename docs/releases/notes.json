@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Light-mode emoji key matches the existing footer emoji, light-only outlined microphone, reference-matched backspace, and graphite light-mode top-edge reflection.",
+  "summary": "Compact, unclipped single-key previews; ordinary long-press alternate panels removed while preserving Shift/123 gestures and numpad, alongside the light/dark keyboard icon corrections.",
   "changes": [
     {
       "title": "Tighter iOS outer keyboard corners",
@@ -29,6 +29,14 @@
     {
       "title": "Reference-matched light-mode emoji key",
       "detail": "Matched the emoji key's light-mode glyph to the existing footer's outlined emoji artwork. The original dark-mode emoji asset and footer privacy animation are preserved. The language-switch key continues to use its globe icon. No keys were added, removed or repositioned."
+    },
+    {
+      "title": "Compact, unclipped key preview",
+      "detail": "Reduced the active-key preview card by approximately 20%. Window-relative keyboard coordinates are now converted into the full-screen preview overlay, with a vertical fit policy that moves top-row previews below the pressed key when needed and clamps the card inside the visible overlay."
+    },
+    {
+      "title": "One key-preview treatment for normal typing",
+      "detail": "Removed the separate multi-key alternate-character panel opened by ordinary alphabet long-press. The single magnified pressed-key preview remains visible until release. Shift/123 modifier drag, stationary 123 long-press numpad, space touchpad, language picker and explicit no-panel one-shot alternatives retain their existing behavior. No keyboard keys were added, removed or moved."
     }
   ]
 }

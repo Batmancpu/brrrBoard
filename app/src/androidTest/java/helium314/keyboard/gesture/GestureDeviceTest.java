@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
 import helium314.keyboard.keyboard.PopupKeysKeyboardView;
+import helium314.keyboard.keyboard.internal.KeyPreviewView;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -618,8 +619,6 @@ public final class GestureDeviceTest {
         event(MotionEvent.ACTION_UP, del);
         assertHost("alpha, beta ");
     }
-    private record PopupTarget(Point center, String value) {}
-
     private static PopupKeysKeyboardView findVisiblePopup(View root) {
         if (root instanceof PopupKeysKeyboardView popup && popup.isShown()) return popup;
         if (root instanceof ViewGroup group) {
@@ -631,78 +630,62 @@ public final class GestureDeviceTest {
         return null;
     }
 
-    private void awaitPopupDismissed() {
-        for (int i = 0; i < 25; i++) {
-            final java.util.concurrent.atomic.AtomicBoolean shown =
-                    new java.util.concurrent.atomic.AtomicBoolean();
-            instrumentation.runOnMainSync(() -> shown.set(keyboard.get().isShowingPopupKeysPanel()));
-            if (!shown.get()) return;
-            SystemClock.sleep(80);
+    private static KeyPreviewView findVisibleKeyPreview(View root) {
+        if (root instanceof KeyPreviewView preview
+                && preview.isShown() && preview.getVisibility() == View.VISIBLE) return preview;
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                KeyPreviewView child = findVisibleKeyPreview(group.getChildAt(i));
+                if (child != null) return child;
+            }
         }
-        fail("Canceled popup did not clear its active panel");
+        return null;
     }
 
-    private PopupTarget awaitPopupAlternative() {
-        AtomicReference<PopupTarget> result = new AtomicReference<>();
-        PopupTarget previous = null;
-        for (int attempt = 0; attempt < 25; attempt++) {
-            instrumentation.runOnMainSync(() -> {
-                MainKeyboardView main = keyboard.get();
-                if (!main.isShowingPopupKeysPanel()) return;
-                int[] mainOrigin = new int[2];
-                main.getLocationOnScreen(mainOrigin);
-                for (View root : WindowInspector.getGlobalWindowViews()) {
-                    PopupKeysKeyboardView popup = findVisiblePopup(root);
-                    if (popup == null || popup.getKeyboard() == null || popup.getWidth() == 0) continue;
-                    int[] xy = new int[2];
-                    popup.getLocationOnScreen(xy);
-                    for (Key alternative : popup.getKeyboard().getSortedKeys()) {
-                        int code = alternative.getCode();
-                        if (alternative.isEnabled() && code > 127 && Character.isLetter(code)) {
-                            Point center = new Point(
-                                    xy[0] + popup.getPaddingLeft() + alternative.getX() + alternative.getWidth()/2,
-                                    xy[1] + popup.getPaddingTop() + alternative.getY() + alternative.getHeight()/2);
-                            // A window can be visible before its reveal finishes. Require a stable
-                            // rendered center and active routing, not merely a visible popup View.
-                            if (!popup.hasReleaseTarget(popup.translateX(center.x - mainOrigin[0]),
-                                    popup.translateY(center.y - mainOrigin[1]), 0)) continue;
-                            result.set(new PopupTarget(center, new String(Character.toChars(code))));
-                            return;
-                        }
-                    }
-                }
-            });
-            PopupTarget now = result.getAndSet(null);
-            if (now != null && now.equals(previous)) return now;
-            previous = now;
-            SystemClock.sleep(80);
-        }
-        fail("The actual long-press popup did not expose an enabled accented letter");
-        throw new AssertionError();
-    }
-
-    @Test public void popupCanceledAfterHighlightCannotCommitOnReentry() throws Exception {
+    @Test public void ordinaryLetterHoldKeepsCompactPreviewWithoutAlternatePanel() throws Exception {
         host("alpha");
-        final Point e = key('e');
-        final Point outside = key(Constants.CODE_SPACE);
-        event(MotionEvent.ACTION_DOWN, e);
-        final PopupTarget popup = awaitPopupAlternative();
-        event(MotionEvent.ACTION_MOVE, popup.center());
-        screenshot("popup-highlight-before-cancel");
-        event(MotionEvent.ACTION_MOVE, outside);
-        event(MotionEvent.ACTION_MOVE, popup.center());
-        event(MotionEvent.ACTION_UP, popup.center());
-        assertHost("alpha");
-        screenshot("popup-after-cancel");
-        awaitPopupDismissed();
+        final MainKeyboardView main = keyboard.get();
+        final Point t = key('t');
+        event(MotionEvent.ACTION_DOWN, t);
+        // Wait beyond the configured long-press/adaptive timeout. The single-key
+        // preview must remain visible; no multi-key alternate panel may be created.
+        SystemClock.sleep(1200);
 
-        event(MotionEvent.ACTION_DOWN, key('e'));
-        final PopupTarget selected = awaitPopupAlternative();
-        event(MotionEvent.ACTION_MOVE, selected.center());
-        screenshot("popup-fresh-tap-before-release");
-        event(MotionEvent.ACTION_UP, selected.center());
-        assertHost("alpha" + selected.value());
-        screenshot("popup-fresh-tap-after-release");
+        final AtomicReference<KeyPreviewView> previewRef = new AtomicReference<>();
+        instrumentation.runOnMainSync(() -> {
+            assertFalse("Ordinary alphabet hold opened the retired alternate panel",
+                    main.isShowingPopupKeysPanel());
+            for (View root : WindowInspector.getGlobalWindowViews()) {
+                assertNull("A PopupKeysKeyboardView was created for a normal letter hold",
+                        findVisiblePopup(root));
+                final KeyPreviewView candidate = findVisibleKeyPreview(root);
+                if (candidate != null) previewRef.set(candidate);
+            }
+        });
+        final KeyPreviewView preview = previewRef.get();
+        assertNotNull("The single enlarged key preview disappeared during long-press", preview);
+        assertTrue("Preview must show the held letter", "t".equalsIgnoreCase(preview.getText().toString()));
+
+        final float density = instrumentation.getTargetContext().getResources().getDisplayMetrics().density;
+        assertTrue("Preview width should be about 20% smaller", preview.getWidth() <= Math.round(58f * density));
+        assertTrue("Preview height should be about 20% smaller", preview.getHeight() <= Math.round(50f * density));
+
+        final java.util.concurrent.atomic.AtomicBoolean fullyInside = new java.util.concurrent.atomic.AtomicBoolean();
+        instrumentation.runOnMainSync(() -> {
+            final View content = preview.getRootView().findViewById(android.R.id.content);
+            assertNotNull("Preview must have a content overlay host", content);
+            final int[] contentLocation = new int[2];
+            final int[] previewLocation = new int[2];
+            content.getLocationOnScreen(contentLocation);
+            preview.getLocationOnScreen(previewLocation);
+            fullyInside.set(previewLocation[1] >= contentLocation[1]
+                    && previewLocation[1] + preview.getHeight() <= contentLocation[1] + content.getHeight());
+        });
+        assertTrue("Top-row preview is clipped by the window content bounds", fullyInside.get());
+        screenshot("top-row-preview-visible");
+
+        event(MotionEvent.ACTION_UP, t);
+        assertHost("alphat");
     }
 
     @Test public void protectedEditorDoesNotUseProgressiveRecovery() throws Exception {
