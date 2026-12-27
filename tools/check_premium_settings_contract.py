@@ -42,7 +42,8 @@ HIGHLIGHT = FRAME.split("private fun drawTopGlassHighlight", 1)[1].split("\n    
 assert "livePreviewHighlightStyle" not in GLASS and "startAtHighlight" not in GLASS
 assert "PREF_KEYBOARD_TOP_HIGHLIGHT_STYLE" not in HIGHLIGHT
 assert "opticalHostBlurActive" not in HIGHLIGHT
-assert "0x52" in HIGHLIGHT and "0x92" in HIGHLIGHT
+assert "if (isDark) 0x52 else 0x62" in HIGHLIGHT
+assert "reflectionInk = if (isDark) Color.WHITE else 0xff343a44.toInt()" in HIGHLIGHT
 assert "quadTo" in HIGHLIGHT and "0.04f" in HIGHLIGHT and "0.96f" in HIGHLIGHT
 assert "keyboard_glass_highlight_dialog" not in (SETTINGS / "screens/AppearanceScreen.kt").read_text()
 assert "GlassProfileRecovery.lightResetBaseline" in GLASS
