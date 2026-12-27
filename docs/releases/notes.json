@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "summary": "Reference-matched light-mode footer icons, original filled dark-mode microphone, refined backspace glyph, and graphite light-mode top-edge reflection.",
+  "summary": "Light-mode emoji key matches the existing footer emoji, light-only outlined microphone, reference-matched backspace, and graphite light-mode top-edge reflection.",
   "changes": [
     {
       "title": "Tighter iOS outer keyboard corners",
@@ -15,10 +15,6 @@
       "detail": "Added a Legacy toggle in Settings -> About to switch back to the previous 8dp key shape and roundedness at any time. How to check: Open brrBoard Settings -> About and toggle Legacy."
     },
     {
-      "title": "Outlined globe footer icon",
-      "detail": "Replaced the footer smile glyph with an outlined globe while preserving the existing footer position, hit target, gestures, accessibility plumbing and privacy animation. No keys were added or moved."
-    },
-    {
       "title": "Outlined footer microphone",
       "detail": "Changed only the light-mode footer microphone to the outlined Holo-style treatment. Dark mode retains its original filled capsule so the existing red recording tint remains a fully filled microphone. Mic position, hit target, gestures, dictation and privacy handling are unchanged."
     },
@@ -29,6 +25,10 @@
     {
       "title": "Graphite light-mode top reflection",
       "detail": "Kept the existing open rounded top-edge reflection geometry and dark-mode white highlight; light mode now uses a restrained graphite reflection."
+    },
+    {
+      "title": "Reference-matched light-mode emoji key",
+      "detail": "Matched the emoji key's light-mode glyph to the existing footer's outlined emoji artwork. The original dark-mode emoji asset and footer privacy animation are preserved. The language-switch key continues to use its globe icon. No keys were added, removed or repositioned."
     }
   ]
 }
