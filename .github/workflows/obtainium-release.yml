@@ -149,7 +149,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: ${{ matrix.compatibility == 'true' && 0 || 1 }}
+          fetch-depth: 1
           submodules: false
           lfs: true
       - uses: ./.github/actions/restore-source-submodules
@@ -284,6 +284,9 @@ jobs:
           PREVIOUS_SHA: ${{ needs.preflight.outputs.release_base }}
         run: |
           set -euo pipefail
+          if [[ -n "$PREVIOUS_SHA" ]] && ! git cat-file -e "$PREVIOUS_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$PREVIOUS_SHA" || true
+          fi
           if git cat-file -e "$PREVIOUS_SHA^{commit}" 2>/dev/null &&
              git diff --quiet "$PREVIOUS_SHA" HEAD -- app/src/main/assets/contextlm/production.tsv tools/dictionary/replay_report.json; then
             exit 0

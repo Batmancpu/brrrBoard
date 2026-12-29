@@ -25,4 +25,8 @@ public final class KeyPreviewPlacementPolicyTest {
     @Test public void handlesUnavailableContainerWithoutNegativeCoordinates() {
         assertEquals(0, KeyPreviewPlacementPolicy.resolveVerticalTop(-8, 4, 30, 40, 0, 6));
     }
+
+    @Test public void keepsTopRowPreviewAboveKeyWhenSuggestionStripExists() {
+        assertEquals(0, KeyPreviewPlacementPolicy.resolveVerticalTop(-6, 48, 52, 48, 280, 6));
+    }
 }

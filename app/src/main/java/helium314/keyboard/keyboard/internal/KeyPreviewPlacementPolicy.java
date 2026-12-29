@@ -27,6 +27,9 @@ public final class KeyPreviewPlacementPolicy {
             return preferredTop;
         }
         if (preferredTop < 0) {
+            if (keyTop >= Math.round(safePreviewHeight * 0.65f)) {
+                return 0;
+            }
             final int belowTop = Math.max(0, keyTop + Math.max(0, keyHeight) + Math.max(0, gap));
             if (belowTop <= latestTop) {
                 return belowTop;

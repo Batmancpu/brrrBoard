@@ -722,8 +722,11 @@ public final class GestureDeviceTest {
         });
         assertTrue("Top-row preview is clipped by the window content bounds", fullyInside.get());
         screenshot("top-row-preview-visible");
-        event(MotionEvent.ACTION_UP, t);
-        assertHost("alphat");
+        // screencap takes ~500ms on software-rendered emulators, which can cross
+        // the long-press timeout for 't' (alternate '5'). Cancel that preview touch
+        // so the host remains untouched before testing popup cancel/commit on 'e'.
+        event(MotionEvent.ACTION_CANCEL, t);
+        assertHost("alpha");
 
         host("alpha");
         final Point e = key('e');
