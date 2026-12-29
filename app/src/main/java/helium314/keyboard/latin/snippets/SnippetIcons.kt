@@ -12,7 +12,7 @@ import androidx.core.graphics.PathParser
 
 /**
  * Curated Shortcuts-style outline glyph catalog for Smart Snippets.
- * All paths are original 24x24 single-stroke geometric vectors; no external font assets.
+ * All paths are original 24x24 single-stroke geometric vectors; no external fonts.
  */
 internal object SnippetIcons {
     const val DEFAULT = "pencil"

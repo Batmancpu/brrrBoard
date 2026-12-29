@@ -181,7 +181,7 @@
       "access": [
         "private_storage"
       ],
-      "sha256": "1fbae7c194c8aff839a65fcaae291decf7a9d59d908781086893ee80b19967cf"
+      "sha256": "cbd7c0a22b151d78039642a33238aa02dc67e77fd8c3a52ac511aa6f03501027"
     },
     "app/src/main/java/helium314/keyboard/latin/stickers/StickerUtils.kt": {
       "access": [
