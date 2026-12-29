@@ -128,6 +128,8 @@ object FoldableUtils {
             }
         }
 
+        private var sensorRegistered = false
+
         init {
             // is one of the methods clearly better? wait for bug reports + logs
             val featureString = getFeatureString(context)
@@ -138,18 +140,30 @@ object FoldableUtils {
             }
             if (hasFoldSensor(context) && (featureString == null || DebugFlags.DEBUG_ENABLED)) {
                 sensorForDebug = featureString != null
-                // see https://github.com/ryosoftware/folds/blob/master/app/src/main/java/com/ryosoftware/unfolds/UnfoldsCounterService.kt#L67-L83
-                // -> we could try other sensors
-                val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-                sm.registerListener(sensorListener, sm.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE), SensorManager.SENSOR_DELAY_UI)
+                resumeSensor(context)
                 Log.v(TAG, "using sensor, for debugging only: $sensorForDebug")
             }
         }
 
-        fun unregister(context: Context) {
-            context.contentResolver.unregisterContentObserver(featureStringObserver)
+        fun pauseSensor(context: Context) {
+            if (!sensorRegistered) return
             val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
             sm.unregisterListener(sensorListener)
+            sensorRegistered = false
+        }
+
+        fun resumeSensor(context: Context) {
+            if (sensorRegistered) return
+            if (!hasFoldSensor(context) || (getFeatureString(context) != null && !DebugFlags.DEBUG_ENABLED)) return
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            val sensor = sm.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) ?: return
+            sm.registerListener(sensorListener, sensor, SensorManager.SENSOR_DELAY_UI)
+            sensorRegistered = true
+        }
+
+        fun unregister(context: Context) {
+            context.contentResolver.unregisterContentObserver(featureStringObserver)
+            pauseSensor(context)
         }
     }
 }

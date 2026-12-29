@@ -29,15 +29,15 @@ internal class FooterIncognitoEmojiDrawable(private val context: Context) : Draw
     }
     private val smile = referencePath("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M5.4 12.5Q12 15 18.6 12.5 17.4 19 12 19 6.6 19 5.4 12.5Z M6.8 13.9Q12 15.7 17.2 13.9L16.5 15.1Q12 16.6 7.5 15.1Z")
     private val eyes = referencePath("M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z")
-    // Outlined iOS 27 smiley for light mode only (dark mode keeps filled smile above).
+    // Outlined iOS/iPad smiley for light mode only (dark mode keeps filled smile above).
     private val lightSmileRing = requireNotNull(PathParser.createPathFromPathData(
-        "M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8Z"
+        "M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Z"
     ))
     private val lightSmileMouth = requireNotNull(PathParser.createPathFromPathData(
-        "M6.9 12.8H17.1A5.2 5.2 0 0 1 6.9 12.8Z"
+        "M6.6 12.6H17.4A5.4 5.4 0 0 1 6.6 12.6Z"
     ))
     private val lightSmileEyes = referencePath(
-        "M8.8 7.5a1.1 1.45 0 1 0 0 2.9 1.1 1.45 0 0 0 0-2.9Z M15.2 7.5a1.1 1.45 0 1 0 0 2.9 1.1 1.45 0 0 0 0-2.9Z"
+        "M8.7 8.1a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z M15.3 8.1a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"
     )
     // Phosphor sunglasses fill (MIT), proportioned to the reference face's eyes.
     private val glasses=requireNotNull(PathParser.createPathFromPathData("M200,40a8,8,0,0,0,0,16,16,16,0,0,1,16,16v56H40V72A16,16,0,0,1,56,56a8,8,0,0,0,0-16A32,32,0,0,0,24,72v92a44,44,0,0,0,88,0V144h32v20a44,44,0,0,0,88,0V72A32,32,0,0,0,200,40ZM91.22,179.22a8,8,0,0,1-11.31,0L58.34,157.66a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,91.22,179.22Zm120,0a8,8,0,0,1-11.31,0l-21.57-21.56a8,8,0,0,1,11.32-11.32l21.56,21.57A8,8,0,0,1,211.22,179.22Z")).apply {

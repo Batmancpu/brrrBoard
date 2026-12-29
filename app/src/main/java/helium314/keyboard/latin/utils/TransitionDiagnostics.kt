@@ -142,14 +142,16 @@ object TransitionDiagnostics {
                 val activeAsr = helium314.keyboard.latin.voice.VoiceModelChoice.active(context)
                 val asrInstall = helium314.keyboard.latin.voice.VoiceModelInstaller.progress(
                     helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
-                appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${asrInstall.state} percent=${asrInstall.percent}")
                 val verified = helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(
                     context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
+                val idleVerified = verified &&
+                    asrInstall.state == helium314.keyboard.latin.voice.VoiceModelInstaller.InstallState.NOT_INSTALLED
+                appendLine("voice_asr=${activeAsr?.id ?: "none"} runtime=sherpa-onnx-2.0.2 fluid_install=${if (idleVerified) "INSTALLED_VERIFIED" else asrInstall.state} percent=${if (idleVerified) 100 else asrInstall.percent}")
                 appendLine("voice_fluid_pro_verified=$verified verification_scope=prior_digest_and_current_file_sizes")
-                appendLine("voice_installer_status=" + if (verified &&
-                    asrInstall.state == helium314.keyboard.latin.voice.VoiceModelInstaller.InstallState.NOT_INSTALLED)
+                appendLine("voice_installer_status=" + if (idleVerified)
                     "verified_files_present_installer_idle" else asrInstall.state.name.lowercase())
-                appendLine("voice_recovery_state=${helium314.keyboard.latin.voice.BoardModelRecovery.health.value.state.name}")
+                val healthName = helium314.keyboard.latin.voice.BoardModelRecovery.health.value.state.name
+                appendLine("voice_recovery_state=$healthName model_health_state=$healthName")
             }
         })
         appendLine("--- blur capability and renderer (compositor confirmation is unavailable to public APIs) ---")

@@ -132,6 +132,73 @@ internal object VaultGestureTrace {
         return sqrt(previous[POINT_COUNT] / POINT_COUNT) <= MAX_MEAN_POINT_ERROR
     }
 
+    enum class ShapeIssue {
+        NONE, TOO_FEW_POINTS, TOO_SMALL, TOO_FLAT, TOO_STRAIGHT, INVALID
+    }
+
+    fun diagnose(xs: FloatArray, ys: FloatArray, count: Int, density: Float): ShapeIssue {
+        if (count !in MIN_POINTS..MAX_RAW_POINTS || xs.size < count || ys.size < count ||
+            !density.isFinite() || density <= 0f) return ShapeIssue.TOO_FEW_POINTS
+        if ((0 until count).any { !xs[it].isFinite() || !ys[it].isFinite() }) return ShapeIssue.INVALID
+        var minX = xs[0]; var maxX = xs[0]; var minY = ys[0]; var maxY = ys[0]
+        var length = 0.0
+        for (i in 1 until count) {
+            minX = minOf(minX, xs[i]); maxX = maxOf(maxX, xs[i])
+            minY = minOf(minY, ys[i]); maxY = maxOf(maxY, ys[i])
+            length += hypot((xs[i] - xs[i - 1]).toDouble(), (ys[i] - ys[i - 1]).toDouble())
+        }
+        val width = maxX - minX
+        val height = maxY - minY
+        val longSide = maxOf(width, height)
+        val shortSide = minOf(width, height)
+        if (longSide < 28f * density) return ShapeIssue.TOO_SMALL
+        if (shortSide < MIN_SPAN_DP * density || longSide / shortSide.coerceAtLeast(1f) > MAX_ASPECT_RATIO) {
+            return ShapeIssue.TOO_FLAT
+        }
+        if (length < longSide * MIN_PATH_RATIO) return ShapeIssue.TOO_STRAIGHT
+        val chord = hypot((xs[count - 1] - xs[0]).toDouble(), (ys[count - 1] - ys[0]).toDouble())
+        if (length < chord * 1.12) return ShapeIssue.TOO_STRAIGHT
+        return ShapeIssue.NONE
+    }
+
+    /** Bounded rigid-rotation comparison matching runtime recognition (no reflection/reversal). */
+    fun matchesAligned(template: FloatArray, candidate: FloatArray): Boolean {
+        if (matches(template, candidate)) return true
+        if (template.size != POINT_COUNT * 2 || candidate.size != template.size) return false
+        if (template.any { !it.isFinite() } || candidate.any { !it.isFinite() }) return false
+        val adjusted = FloatArray(candidate.size)
+        return try {
+            for (degrees in intArrayOf(-4, 4, -8, 8)) {
+                rotateNormalized(candidate, degrees, adjusted) ?: return false
+                if (matches(template, adjusted)) return true
+            }
+            false
+        } finally { adjusted.fill(0f) }
+    }
+
+    private fun rotateNormalized(source: FloatArray, degrees: Int, out: FloatArray): FloatArray? {
+        val angle = degrees * Math.PI / 180.0
+        val c = cos(angle)
+        val sn = sin(angle)
+        var minX = Float.POSITIVE_INFINITY; var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY; var maxY = Float.NEGATIVE_INFINITY
+        for (i in 0 until POINT_COUNT) {
+            val x = source[i * 2]; val y = source[i * 2 + 1]
+            val rx = (x * c - y * sn).toFloat(); val ry = (x * sn + y * c).toFloat()
+            out[i * 2] = rx; out[i * 2 + 1] = ry
+            minX = minOf(minX, rx); maxX = maxOf(maxX, rx)
+            minY = minOf(minY, ry); maxY = maxOf(maxY, ry)
+        }
+        val scale = maxOf(maxX - minX, maxY - minY)
+        if (!scale.isFinite() || scale <= 0f) return null
+        val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f
+        for (i in 0 until POINT_COUNT) {
+            out[i * 2] = (out[i * 2] - cx) / scale
+            out[i * 2 + 1] = (out[i * 2 + 1] - cy) / scale
+        }
+        return out
+    }
+
     const val ENROLLMENT_SAMPLES = 3
     private const val MIN_SPAN_DP = 8f
     private const val MAX_ASPECT_RATIO = 7f

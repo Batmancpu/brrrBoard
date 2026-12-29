@@ -746,6 +746,9 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private void showKeyPreview(@NonNull final Key key) {
         Trace.beginSection("MainKeyboardView#showKeyPreview");
         try {
+            if (mDrawingPreviewPlacerView.getParent() == null) {
+                ensurePreviewPlacerViewInstalled();
+            }
             getLocationInWindow(mOriginCoords);
             mKeyPreviewChoreographer.placeAndShowKeyPreview(key, getKeyboard().mIconsSet, getKeyDrawParams(),
                     getPreviewPopupBoundsWidth(), mOriginCoords, mDrawingPreviewPlacerView, this);

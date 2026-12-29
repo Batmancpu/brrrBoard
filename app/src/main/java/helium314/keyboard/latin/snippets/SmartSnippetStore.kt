@@ -63,6 +63,7 @@ internal object SmartSnippetStore {
             put("cadence",r.cadence.name); put("seconds",r.durationSeconds)
             put("empty",r.emptyAgain); put("line",r.newLine); put("enabled",r.enabled)
             put("usedDay",r.usedDay); put("days",r.days); put("start",r.startHour); put("end",r.endHour)
+            put("icon",SnippetIcons.normalize(r.iconKey))
         })
         return JSONObject().put("schema",1).put("rules",rows).toString().toByteArray(Charsets.UTF_8)
     }
@@ -79,7 +80,8 @@ internal object SmartSnippetStore {
                 (0 until apps.length()).map { apps.getString(it) }.toSet(), row.getBoolean("all"),
                 SnippetCadence.valueOf(row.getString("cadence")),row.getInt("seconds"),
                 row.getBoolean("empty"),row.getBoolean("line"),row.getBoolean("enabled"),
-                row.getInt("usedDay"),row.optInt("days",127),row.optInt("start",0),row.optInt("end",24))
+                row.getInt("usedDay"),row.optInt("days",127),row.optInt("start",0),row.optInt("end",24),
+                SnippetIcons.normalize(row.optString("icon",SnippetIcons.DEFAULT)))
                 .also { require(it.valid()) }
         }
         require(result.map { it.id }.distinct().size == result.size)

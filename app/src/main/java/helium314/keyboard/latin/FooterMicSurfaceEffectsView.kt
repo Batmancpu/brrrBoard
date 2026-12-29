@@ -98,7 +98,7 @@ class FooterMicDiscardMorphView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
 ) : View(context, attrs) {
     private val density = resources.displayMetrics.density
-    private val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val binPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         strokeWidth = 1.8f * density
         strokeCap = Paint.Cap.ROUND
@@ -108,6 +108,10 @@ class FooterMicDiscardMorphView @JvmOverloads constructor(
     private var progress = 0f
     private var idleTint = Color.WHITE
     private var startingMicTint = 0xFFAC1537.toInt()
+    private fun resolvedDiscardInk(): Int {
+        val dark = helium314.keyboard.keyboard.KeyboardTheme.isDarkThemeActive(context)
+        return if (dark) Color.WHITE else if (ColorUtils.calculateLuminance(idleTint) > 0.65) 0xFF1C1C1E.toInt() else idleTint
+    }
 
     fun setIdleTint(color: Int) { idleTint = color }
     fun setStartingMicTint(color: Int) { startingMicTint = color }
@@ -127,6 +131,7 @@ class FooterMicDiscardMorphView @JvmOverloads constructor(
         val binOpacity = (255f * FooterMicMorphPolicy.binAlpha(p)).roundToInt()
         val redOpacity = (255f * FooterMicMorphPolicy.redMicAlpha(p)).roundToInt()
         val whiteOpacity = (255f * FooterMicMorphPolicy.whiteMicAlpha(p)).roundToInt()
+        val discardInk = resolvedDiscardInk()
 
         if (redOpacity > 0) {
             val into = FooterMicMorphPolicy.swallowFraction(p)
@@ -136,10 +141,10 @@ class FooterMicDiscardMorphView @JvmOverloads constructor(
                 micY + 8f * density * into,
                 31f * density, micPaint, redOpacity, 1f - .77f * into)
         }
-        if (binOpacity > 0) drawBin(canvas, binX, binY, binOpacity,
+        if (binOpacity > 0) drawBin(canvas, binX, binY, binOpacity, discardInk,
             FooterMicMorphPolicy.lidOpenFraction(p))
         if (whiteOpacity > 0) {
-            micPaint.color = ColorUtils.blendARGB(Color.WHITE, idleTint,
+            micPaint.color = ColorUtils.blendARGB(discardInk, idleTint,
                 FooterMicMorphPolicy.idleRevealFraction(p))
             FooterMicSilhouette.draw(canvas, micX, micY, 31f * density,
                 micPaint,
@@ -148,17 +153,18 @@ class FooterMicDiscardMorphView @JvmOverloads constructor(
         }
     }
 
-    private fun drawBin(canvas: Canvas, x: Float, y: Float, opacity: Int, lidOpen: Float) {
-        whitePaint.alpha = opacity
-        whitePaint.style = Paint.Style.STROKE
+    private fun drawBin(canvas: Canvas, x: Float, y: Float, opacity: Int, ink: Int, lidOpen: Float) {
+        binPaint.color = ink
+        binPaint.alpha = opacity
+        binPaint.style = Paint.Style.STROKE
         val d = density
-        canvas.drawRoundRect(x - 7f*d, y - 3f*d, x + 7f*d, y + 13f*d, 2f*d, 2f*d, whitePaint)
-        canvas.drawLine(x - 2f*d, y + 1f*d, x - 2f*d, y + 9f*d, whitePaint)
-        canvas.drawLine(x + 2f*d, y + 1f*d, x + 2f*d, y + 9f*d, whitePaint)
+        canvas.drawRoundRect(x - 7f*d, y - 3f*d, x + 7f*d, y + 13f*d, 2f*d, 2f*d, binPaint)
+        canvas.drawLine(x - 2f*d, y + 1f*d, x - 2f*d, y + 9f*d, binPaint)
+        canvas.drawLine(x + 2f*d, y + 1f*d, x + 2f*d, y + 9f*d, binPaint)
         val saved = canvas.save()
         canvas.rotate(-63f * lidOpen, x - 8f*d, y - 5f*d)
-        canvas.drawLine(x - 10f*d, y - 5f*d, x + 10f*d, y - 5f*d, whitePaint)
-        canvas.drawLine(x - 3f*d, y - 8f*d, x + 3f*d, y - 8f*d, whitePaint)
+        canvas.drawLine(x - 10f*d, y - 5f*d, x + 10f*d, y - 5f*d, binPaint)
+        canvas.drawLine(x - 3f*d, y - 8f*d, x + 3f*d, y - 8f*d, binPaint)
         canvas.restoreToCount(saved)
     }
 }

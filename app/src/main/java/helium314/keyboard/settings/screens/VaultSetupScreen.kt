@@ -155,36 +155,82 @@ internal fun VaultSetupScreen(onClickBack: () -> Unit) {
                                 view.practiceInk = practiceInk
                                 view.practiceAccent = practiceAccent
                                 view.setCaptureEnabled(!busy)
-                                view.onRejected = { if (!busy && authorized) status = "Start inside the highlighted footer; draw one continuous shape with a clear turn." }
+                                view.onRejected = null
+                                view.onRejectedReason = { reason ->
+                                    if (!busy && authorized) {
+                                        status = when (reason) {
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.OUTSIDE_FOOTER ->
+                                                "Start inside the highlighted Start here bar below space."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.MULTI_TOUCH ->
+                                                "Lift your other thumb first — draw with one thumb at a time."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.LEFT_AREA ->
+                                                "Keep your thumb inside the keyboard box while drawing."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.TOO_FAST ->
+                                                "Draw a little slower so every turn is captured."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.TOO_SLOW ->
+                                                "Pattern took too long — draw it in one smooth motion."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.TOO_SMALL,
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.TOO_FEW_POINTS ->
+                                                "Draw a slightly larger pattern across the keys."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.TOO_FLAT ->
+                                                "Add a clearer vertical or horizontal turn to your shape."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.TOO_STRAIGHT ->
+                                                "A nearly straight swipe is rejected — add a clear curve or turn."
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.INVALID,
+                                            helium314.keyboard.latin.VaultStrokeCapture.RejectReason.NONE ->
+                                                "Start inside the highlighted footer; draw one continuous shape with a clear turn."
+                                        }
+                                    }
+                                }
                                 view.onTrace = { sample ->
                                     if (!busy && authorized && samples.size < 3) {
-                                        if (samples.any { !VaultGestureTrace.matches(it, sample) }) {
+                                        if (samples.any { !VaultGestureTrace.matchesAligned(it, sample) }) {
                                             status = "That stroke differs from the saved samples. Try again; accepted samples are kept."
                                         } else {
-                                        samples.add(sample.copyOf())
-                                        status = "Accepted ${samples.size}/3. Repeat at a comfortable speed."
-                                        if (samples.size == 3) {
-                                            val template = VaultGestureTrace.average(samples)
-                                            if (template == null) {
-                                                samples.forEach { it.fill(0f) }; samples.clear()
-                                                status = "Patterns were inconsistent. Draw the same shape three times."
-                                            } else {
-                                                busy = true
-                                                val value = password
-                                                val mode = instant
-                                                val enrolledSamples = samples.map { it.copyOf() }
-                                                scope.launch {
-                                                    val ok = try {
-                                                        withContext(Dispatchers.IO) { VaultGestureStore.save(context, enrolledSamples, value, mode) }
-                                                        true
-                                                    } catch (_: Exception) { false }
-                                                    finally { template.fill(0f); enrolledSamples.forEach { it.fill(0f) }; clearEnrollment(); busy = false }
-                                                    configured = VaultGestureStore.configured(context)
-                                                    scoped = context.prefs().getBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, false)
-                                                    status = if (ok) "Saved encrypted. Open WhatsApp Search and draw from the keyboard footer." else "Could not save. Reauthenticate and try again."
+                                            samples.add(sample.copyOf())
+                                            status = "Accepted ${samples.size}/3. Repeat at a comfortable speed."
+                                            if (samples.size == 3) {
+                                                // Accept aligned samples by verifying each matches the rest under bounded rotation
+                                                // (Wait: VaultGestureStore.save validates average(samples) strictly; re-check before saving).
+                                                val average = VaultGestureTrace.average(samples)
+                                                if (average == null) {
+                                                    status = "The three strokes were slightly too rotated relative to each other. Draw them at the same angle (3rd sample cleared)."
+                                                    samples.last().fill(0f)
+                                                    samples.removeAt(samples.lastIndex)
+                                                } else {
+                                                    busy = true
+                                                    val value = password
+                                                    val mode = instant
+                                                    val enrolledSamples = samples.map { it.copyOf() }
+                                                    scope.launch {
+                                                        var errorHint: String? = null
+                                                        val ok = try {
+                                                            withContext(Dispatchers.IO) { VaultGestureStore.save(context, enrolledSamples, value, mode) }
+                                                            true
+                                                        } catch (e: Exception) {
+                                                            errorHint = when {
+                                                                e.javaClass.name.contains("UserNotAuthenticated") ->
+                                                                    "Screen lock verification expired. Re-authenticate and try again."
+                                                                e is IllegalArgumentException ->
+                                                                    "Check password length and screen lock state, then try again."
+                                                                e.javaClass.name.contains("KeyStore") || e.javaClass.name.contains("KeyPermanentlyInvalidated") ->
+                                                                    "Android Keystore rejected the key. Lock/unlock your phone and try again."
+                                                                else -> "Could not save. Reauthenticate and try again."
+                                                            }
+                                                            false
+                                                        } finally {
+                                                            average.fill(0f)
+                                                            enrolledSamples.forEach { it.fill(0f) }
+                                                            clearEnrollment()
+                                                            busy = false
+                                                        }
+                                                        configured = VaultGestureStore.configured(context)
+                                                        scoped = context.prefs().getBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, false)
+                                                        status = if (ok) "Saved encrypted. Open WhatsApp Search and draw from the keyboard footer."
+                                                        else (errorHint ?: "Could not save. Reauthenticate and try again.")
+                                                    }
                                                 }
                                             }
-                                        }
                                         }
                                     }
                                 }

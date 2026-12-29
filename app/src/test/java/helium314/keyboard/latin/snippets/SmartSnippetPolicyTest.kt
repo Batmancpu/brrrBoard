@@ -60,4 +60,18 @@ class SmartSnippetPolicyTest {
         assertFalse(r.scheduled(3,23));assertFalse(r.scheduled(2,12))
         assertTrue(rule.valid());assertFalse(rule.copy(packages=emptySet()).valid())
     }
+    @Test fun swipeDismissSnoozesForOneMinuteWithoutPermanentConsume() {
+        val s=SmartSnippetSession();s.enter(pkg,1000,listOf(rule))
+        assertTrue(s.eligible(time=1000))
+        s.snooze(rule.id,1000)
+        assertFalse(s.eligible(time=1000))
+        assertFalse(s.eligible(time=60_999))
+        assertTrue(s.eligible(time=61_000))
+    }
+    @Test fun iconKeyValidationAndNormalization() {
+        assertTrue(rule.copy(iconKey="star").valid())
+        assertFalse(rule.copy(iconKey="../bad").valid())
+        assertEquals("star",SnippetIcons.normalize("star"))
+        assertEquals(SnippetIcons.DEFAULT,SnippetIcons.normalize("unknown_icon"))
+    }
 }

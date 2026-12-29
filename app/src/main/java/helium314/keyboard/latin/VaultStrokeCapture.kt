@@ -14,12 +14,20 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
     private var startWidth = 0
     private var startHeight = 0
     private val ownership = VaultStrokeOwnership()
+    enum class RejectReason {
+        NONE, OUTSIDE_FOOTER, MULTI_TOUCH, LEFT_AREA, TOO_FAST, TOO_SLOW,
+        TOO_FEW_POINTS, TOO_SMALL, TOO_FLAT, TOO_STRAIGHT, INVALID
+    }
+
     var onRejected: (() -> Unit)? = null
+    var onRejectedReason: ((RejectReason) -> Unit)? = null
+    private var pendingReject = RejectReason.NONE
 
     fun isOwning(): Boolean = ownership.owns
 
     /** Invalidation wipes trace data but keeps ownership until UP/CANCEL or a fresh DOWN. */
-    fun invalidateStroke() {
+    fun invalidateStroke(reason: RejectReason = RejectReason.INVALID) {
+        if (pendingReject == RejectReason.NONE) pendingReject = reason
         ownership.invalidate()
         wipe()
     }
@@ -28,7 +36,15 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
             wipe()
-            if (!ownership.begin(starts && eligible && event.pointerCount == 1)) return false
+            pendingReject = RejectReason.NONE
+            if (!ownership.begin(starts && eligible && event.pointerCount == 1)) {
+                if (eligible) {
+                    val reason = if (event.pointerCount > 1) RejectReason.MULTI_TOUCH else RejectReason.OUTSIDE_FOOTER
+                    lastRejectReason = reason
+                    onRejectedReason?.invoke(reason)
+                }
+                return false
+            }
             startedAt = event.eventTime
             startWidth = width
             startHeight = height
@@ -36,8 +52,11 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
             return true
         }
         if (!ownership.owns) return false
-        if (!eligible || width != startWidth || height != startHeight || event.pointerCount != 1 ||
-            action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) invalidateStroke()
+        if (event.pointerCount != 1 || action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) {
+            invalidateStroke(RejectReason.MULTI_TOUCH)
+        } else if (!eligible || width != startWidth || height != startHeight) {
+            invalidateStroke(RejectReason.INVALID)
+        }
         when (action) {
             MotionEvent.ACTION_MOVE -> if (ownership.valid) {
                 for (i in 0 until event.historySize) add(event.getHistoricalX(0, i), event.getHistoricalY(0, i))
@@ -51,22 +70,51 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
                     add(event.x, event.y, terminal = true)
                 }
                 val valid = ownership.finish()
-                val trace = if (valid && event.eventTime - startedAt in 120L..8_000L)
-                    VaultGestureTrace.normalize(xs, ys, count, density) else null
+                val elapsed = event.eventTime - startedAt
+                var reject = pendingReject
+                val trace = if (!valid) {
+                    if (reject == RejectReason.NONE) reject = RejectReason.INVALID
+                    null
+                } else if (elapsed < 120L) {
+                    reject = RejectReason.TOO_FAST; null
+                } else if (elapsed > 8_000L) {
+                    reject = RejectReason.TOO_SLOW; null
+                } else {
+                    val issue = VaultGestureTrace.diagnose(xs, ys, count, density)
+                    if (issue != VaultGestureTrace.ShapeIssue.NONE) {
+                        reject = when (issue) {
+                            VaultGestureTrace.ShapeIssue.TOO_FEW_POINTS -> RejectReason.TOO_FEW_POINTS
+                            VaultGestureTrace.ShapeIssue.TOO_SMALL -> RejectReason.TOO_SMALL
+                            VaultGestureTrace.ShapeIssue.TOO_FLAT -> RejectReason.TOO_FLAT
+                            VaultGestureTrace.ShapeIssue.TOO_STRAIGHT -> RejectReason.TOO_STRAIGHT
+                            VaultGestureTrace.ShapeIssue.INVALID, VaultGestureTrace.ShapeIssue.NONE -> RejectReason.INVALID
+                        }
+                        null
+                    } else VaultGestureTrace.normalize(xs, ys, count, density)
+                }
                 wipe()
-                if (trace != null) try { onTrace.accept(trace) } finally { trace.fill(0f) }
-                else onRejected?.invoke()
+                pendingReject = RejectReason.NONE
+                if (trace != null) {
+                    lastRejectReason = RejectReason.NONE
+                    try { onTrace.accept(trace) } finally { trace.fill(0f) }
+                } else {
+                    lastRejectReason = reject
+                    onRejectedReason?.invoke(reject)
+                    onRejected?.invoke()
+                }
             }
-            MotionEvent.ACTION_CANCEL -> { ownership.invalidate(); ownership.finish(); wipe() }
+            MotionEvent.ACTION_CANCEL -> {
+                ownership.invalidate(); ownership.finish(); wipe(); pendingReject = RejectReason.NONE
+            }
         }
         return true
     }
 
     private fun add(x: Float, y: Float, terminal: Boolean = false) {
         if (!ownership.valid) return
-        val slack = 6f * density
+        val slack = 16f * density
         if (!x.isFinite() || !y.isFinite() || x < -slack || y < -slack ||
-            x >= startWidth + slack || y >= startHeight + slack) { invalidateStroke(); return }
+            x >= startWidth + slack || y >= startHeight + slack) { invalidateStroke(RejectReason.LEFT_AREA); return }
         val px = x.coerceIn(0f, (startWidth - 1).coerceAtLeast(0).toFloat())
         val py = y.coerceIn(0f, (startHeight - 1).coerceAtLeast(0).toFloat())
         if (count > 0 && hypot(px - xs[count - 1], py - ys[count - 1]) < density * .65f) {
@@ -92,6 +140,7 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
 
     companion object {
         private const val MAX_POINTS = 512
+        @Volatile @JvmStatic var lastRejectReason: RejectReason = RejectReason.NONE
         @JvmStatic fun safeCenterWidth(width: Int, density: Float): Int =
             (width - (136f * density).toInt()).coerceAtLeast(0)
         @JvmStatic fun inStartRegion(x: Float, y: Float, width: Int, height: Int, centerWidth: Int, footerHeight: Int): Boolean {

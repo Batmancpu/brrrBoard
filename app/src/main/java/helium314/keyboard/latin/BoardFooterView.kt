@@ -855,7 +855,8 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
             status.text = "🗑  ${resources.getString(R.string.board_voice_cancel)}"
             status.scaleX = 1.08f
             status.scaleY = 1.08f
-            status.setTextColor(Color.WHITE)
+            val dark = KeyboardTheme.isDarkThemeActive(context)
+            status.setTextColor(if (dark) Color.WHITE else Settings.getValues().mColors.get(ColorType.KEY_ICON))
             val micLocation = IntArray(2)
             microphone.getLocationOnScreen(micLocation)
             val dx = location[0] + status.width / 2f - (micLocation[0] + microphone.width / 2f)

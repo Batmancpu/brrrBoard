@@ -23,39 +23,61 @@ class VaultFooterGestureView(context: Context) : View(context) {
         set(value) { field = value; invalidate() }
     var onTrace: ((FloatArray) -> Unit)? = null
     var onRejected: (() -> Unit)? = null
+    var onRejectedReason: ((VaultStrokeCapture.RejectReason) -> Unit)? = null
     private var tracking = false
+    private val trail = android.graphics.Path()
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
 
     init {
         isClickable = true
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         capture.onRejected = { onRejected?.invoke() }
+        capture.onRejectedReason = { reason -> onRejectedReason?.invoke(reason) }
     }
     fun setCaptureEnabled(value: Boolean) {
         captureEnabled = value
-        if (!value) capture.invalidateStroke()
+        if (!value) {
+            capture.invalidateStroke()
+            trail.reset()
+        }
         invalidate()
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val starts = event.actionMasked == MotionEvent.ACTION_DOWN &&
             VaultStrokeCapture.inStartRegion(event.x, event.y, width, height, VaultStrokeCapture.safeCenterWidth(width, density), footerHeight)
         val owned = capture.route(event, width, height, starts, captureEnabled)
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (owned) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (owned) {
                 tracking = true
+                trail.reset()
+                trail.moveTo(event.x, event.y)
                 performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 parent?.requestDisallowInterceptTouchEvent(true)
-            } else if (captureEnabled) onRejected?.invoke()
-        }
-        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            tracking = false
-            parent?.requestDisallowInterceptTouchEvent(false)
+            } else if (captureEnabled) {
+                onRejected?.invoke()
+            }
+            MotionEvent.ACTION_MOVE -> if (owned && tracking && event.pointerCount == 1) {
+                for (i in 0 until event.historySize) trail.lineTo(event.getHistoricalX(0, i), event.getHistoricalY(0, i))
+                trail.lineTo(event.x, event.y)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> trail.reset()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                tracking = false
+                trail.reset()
+                parent?.requestDisallowInterceptTouchEvent(false)
+            }
         }
         invalidate()
         return owned
     }
     override fun onDetachedFromWindow() {
         capture.invalidateStroke()
+        trail.reset()
         super.onDetachedFromWindow()
     }
     override fun onDraw(canvas: Canvas) {
@@ -101,5 +123,10 @@ class VaultFooterGestureView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL
         paint.textSize = 10f * density
         canvas.drawText("Start here", w / 2f, keyArea + footerHeight / 2f - (paint.ascent() + paint.descent()) / 2f, paint)
+        if (tracking && !trail.isEmpty) {
+            trailPaint.color = (practiceAccent and 0x00ffffff) or 0xBB000000.toInt()
+            trailPaint.strokeWidth = 4f * density
+            canvas.drawPath(trail, trailPaint)
+        }
     }
 }

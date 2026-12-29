@@ -1,42 +1,38 @@
 {
   "schema": 1,
-  "summary": "Compact, unclipped single-key previews; ordinary long-press alternate panels removed while preserving Shift/123 gestures and numpad, alongside the light/dark keyboard icon corrections.",
+  "summary": "Faster CI pipeline, restored long-press alternate popups with unclipped key previews, contextual Select All priority, light-mode recording discard contrast, Smart Snippet swipe-dismiss and Shortcuts-style icons, secret gesture enrollment guidance, iPad-matched light emoji, and cleaner diagnostics.",
   "changes": [
     {
-      "title": "Tighter iOS outer keyboard corners",
-      "detail": "Reduced the default outer keyboard corner radius from 36dp to 26dp to better match the gentler curve of the iOS keyboard. How to check: Open the keyboard and inspect the top left and top right corners."
+      "title": "Faster release workflows",
+      "detail": "Built performance comparison inputs once per run with cached immutable baseline APK verification and switched non-history jobs to shallow checkouts, keeping every test, privacy, model, signing, and provenance gate intact."
     },
     {
-      "title": "Unified long-press popup selection",
-      "detail": "Replaced the old circle and pill selection highlight inside the long-press alternate keys popup with the same rounded-rectangle shape used by tap previews. How to check: Press and hold a key with alternate characters and slide across the options."
+      "title": "Restored long-press alternate character popups",
+      "detail": "Restored the normal long-press alternate-character and symbol popup panel while preserving the current compact key preview style and animation. Also ensured the preview overlay host stays attached for Shift-drag across the top row without clipping."
     },
     {
-      "title": "Legacy key shape option in About",
-      "detail": "Added a Legacy toggle in Settings -> About to switch back to the previous 8dp key shape and roundedness at any time. How to check: Open brrBoard Settings -> About and toggle Legacy."
+      "title": "Contextual Select All on selected text",
+      "detail": "Prioritized the contextual Select All action in the suggestion strip when partial text is selected instead of overriding it with the edit-selection icon."
     },
     {
-      "title": "Outlined footer microphone",
-      "detail": "Changed only the light-mode footer microphone to the outlined Holo-style treatment. Dark mode retains its original filled capsule so the existing red recording tint remains a fully filled microphone. Mic position, hit target, gestures, dictation and privacy handling are unchanged."
+      "title": "Light-mode recording discard contrast",
+      "detail": "Fixed the discard trash morph and armed hold-to-cancel label in light mode so they use dark theme-aware ink instead of white on a light footer."
     },
     {
-      "title": "Reference-matched backspace icon",
-      "detail": "Redrew the backspace outline and X with the reference's wider body and balanced proportions. The key action, dimensions and touch behaviour are unchanged."
+      "title": "Smart Snippets swipe-to-dismiss and icon picker",
+      "detail": "Removed the cross dismiss button from the Smart Snippet strip and added smooth finger-follow horizontal swipe-to-dismiss with a 1-minute cooldown that never closes the keyboard. Added a 24-icon Shortcuts-style picker in both the in-keyboard editor and Settings, stored as an optional backwards-compatible field."
     },
     {
-      "title": "Graphite light-mode top reflection",
-      "detail": "Kept the existing open rounded top-edge reflection geometry and dark-mode white highlight; light mode now uses a restrained graphite reflection."
+      "title": "Clearer secret gesture enrollment feedback",
+      "detail": "Added a transient live drawing trail, slightly wider edge tolerance (16dp), bounded rotation-aligned enrollment comparison, specific rejection messages (including multi-touch warnings), and safe save-error categories for the WhatsApp Secret Code vault."
     },
     {
-      "title": "Reference-matched light-mode emoji key",
-      "detail": "Matched the emoji key's light-mode glyph to the existing footer's outlined emoji artwork. The original dark-mode emoji asset and footer privacy animation are preserved. The language-switch key continues to use its globe icon. No keys were added, removed or repositioned."
+      "title": "iPad-matched light-mode emoji icon",
+      "detail": "Refined only the light-mode emoji icon with a crisp outline ring, round dot eyes, and wide open D-shaped grin. Dark mode and the incognito sunglasses animation remain unchanged."
     },
     {
-      "title": "Compact, unclipped key preview",
-      "detail": "Reduced the active-key preview card by approximately 20%. Window-relative keyboard coordinates are now converted into the full-screen preview overlay, with a vertical fit policy that moves top-row previews below the pressed key when needed and clamps the card inside the visible overlay. The existing content-overlay ViewGroup is now passed explicitly into the placement routine so window-to-overlay coordinate conversion uses the correct container. Scaled the background drawable's intrinsic size from 56×60dp to 45×48dp as well, so its minimum height no longer overrides the smaller TextView content."
-    },
-    {
-      "title": "One key-preview treatment for normal typing",
-      "detail": "Removed the separate multi-key alternate-character panel opened by ordinary alphabet long-press. The single magnified pressed-key preview remains visible until release. Shift/123 modifier drag, stationary 123 long-press numpad, space touchpad, language picker and explicit no-panel one-shot alternatives retain their existing behavior. No keyboard keys were added, removed or moved."
+      "title": "Diagnostic accuracy and hidden sensor pause",
+      "detail": "Fixed stale NOT_INSTALLED voice state reporting when verified Fluid Pro files are present, mapped Android 13-15 exit reasons (freezer, package_state_change, package_updated), eliminated the false report_complete=false on crash-free reports, surfaced battery-restriction and vault reject reason codes, clarified model_health_state, and paused the foldable hinge sensor listener while the keyboard is hidden."
     }
   ]
 }

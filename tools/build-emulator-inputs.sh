@@ -15,6 +15,19 @@ if [[ "$suite" == functional ]]; then
   cp "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)" "$RUNNER_TEMP/brr-upgrade/previous.apk"
   ./gradlew --no-daemon --stacktrace :app:assembleDebug -PdistributionAbi=universal -PdebugUpgradeVersion=2
 else
+  cached_baseline="${RUNNER_TEMP:?}/gesture-baseline-cache/baseline.apk"
+  cached_sha="${RUNNER_TEMP:?}/gesture-baseline-cache/baseline.sha256"
+  if [[ -f "$cached_baseline" && -f "$cached_sha" ]]; then
+    echo "Using cached immutable baseline APK ($baseline)"
+    (cd "$RUNNER_TEMP/gesture-baseline-cache" && sha256sum -c baseline.sha256)
+    mkdir -p "$HOME/.android"
+    if [[ ! -f "$HOME/.android/debug.keystore" ]]; then
+      keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android \
+        -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+        -dname 'CN=Android Debug,O=Android,C=US'
+    fi
+    ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest -PdistributionAbi=universal
+  else
   test "$(git -C gesture-baseline rev-parse HEAD)" = "$baseline"
   # Reuse only outputs of identical pinned fetch scripts on this same runner.
   # A changed script must independently fetch and verify its own inputs.
@@ -140,5 +153,6 @@ with ZipFile(__import__("sys").argv[1]) as apk:
             if lib.read(4) != b"\x7fELF":
                 raise SystemExit("Invalid baseline JNI: " + abi)
 PYVERIFY
+  fi
 fi
 python3 tools/verify_futo_swipe_packaging.py "$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)" universal

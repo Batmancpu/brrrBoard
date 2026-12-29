@@ -5,22 +5,22 @@
     android:height="31dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Existing light-mode footer smile: outlined ring and mouth, solid eyes. -->
+    <!-- Light-mode footer smile matching iPad reference: crisp ring, round dot eyes, open D-shaped grin. -->
     <path
-        android:pathData="M12 2.6a9.4 9.4 0 1 0 0 18.8 9.4 9.4 0 0 0 0-18.8Z"
+        android:pathData="M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Z"
         android:fillColor="#00000000"
         android:strokeColor="#FF252B36"
-        android:strokeWidth="1.65"
+        android:strokeWidth="1.55"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M6.9 12.8H17.1A5.2 5.2 0 0 1 6.9 12.8Z"
+        android:pathData="M6.6 12.6H17.4A5.4 5.4 0 0 1 6.6 12.6Z"
         android:fillColor="#00000000"
         android:strokeColor="#FF252B36"
-        android:strokeWidth="1.65"
+        android:strokeWidth="1.55"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M8.8 7.5a1.1 1.45 0 1 0 0 2.9 1.1 1.45 0 0 0 0-2.9Z M15.2 7.5a1.1 1.45 0 1 0 0 2.9 1.1 1.45 0 0 0 0-2.9Z"
+        android:pathData="M8.7 8.1a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z M15.3 8.1a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"
         android:fillColor="#FF252B36" />
 </vector>

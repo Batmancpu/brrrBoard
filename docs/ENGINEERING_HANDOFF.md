@@ -1,3 +1,5 @@
+> **Current handover (2026-12-29):** Start at [AGENTS.md](../AGENTS.md) and [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) (updated through v1.0.640 and the subsequent fast-CI / UX / diagnostics batch). Entries below are historical navigation pointers.
+
 ## 2026-12-17 — Editor isolation green; two-finger follow-up
 
 [Exact Android evidence](GESTURE_VERIFICATION_CANDIDATE_20261217.md#expanded-android-check-cross-editor-isolation-passes-real-chord-needs-diagnosis) records 9/10 real cases and the failed synthetic Shift chord. Both release verification variants and unsigned ABI builds passed. Collect native pointer-delivery evidence and independently run matched performance without weakening either gate. Published v1.0.484 unchanged.

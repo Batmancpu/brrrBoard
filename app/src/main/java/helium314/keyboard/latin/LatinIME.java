@@ -905,7 +905,10 @@ public class LatinIME extends InputMethodService implements
         mSuggestionStripView.clearEditorAccessoryIfLabel(R.string.board_context_edit_selection);
         clearVoiceRetryAccessory();
         if (start < 0 || end <= start || end - start > 2048 || mInlineProviderViewActive
-                || !isInputViewShown() || !mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
+                || !isInputViewShown()) return;
+        if (showContextualSelectAll()) return;
+        if (mayOfferContextualSelectAll() && ContextualSelectAllPolicy.probeLength(start, end) > 0) return;
+        if (!mayUseTransientCorrectionMemory(mSettings.getCurrent())) return;
         final long epoch = editorGeneration();
         final android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
         mSuggestionStripView.showEditorAccessory(R.drawable.ic_board_context_clean,
@@ -2549,6 +2552,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowShown() {
         super.onWindowShown();
+        if (foldableObserver != null) foldableObserver.resumeSensor(this);
         PerformanceDay.visibility(true);
         mFrostedWindowVisible = true;
         if (mFrostedRefreshDeferred) {
@@ -2573,6 +2577,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onWindowHidden() {
         cancelTypingAccessoryRefresh();
+        if (foldableObserver != null) foldableObserver.pauseSensor(this);
         PerformanceDay.visibility(false);
         mFrostedWindowVisible = false;
         cancelFrostedRefresh();

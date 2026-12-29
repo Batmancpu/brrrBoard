@@ -58,7 +58,18 @@ internal object CompatibilityDiagnostics {
         val font = Settings.getCustomEmojiFontFile(context)
         appendLine("gesture_library_file=${library.isFile} gesture_library_bytes=${if (library.isFile) library.length() else 0} gesture_library_recovery_file=${recoveryLibrary.isFile} gesture_library_recovery_bytes=${if (recoveryLibrary.isFile) recoveryLibrary.length() else 0} gesture_decoder_available=${JniUtils.sHaveGestureLib}")
         appendLine("custom_emoji_font=${font.isFile} custom_emoji_font_bytes=${if(font.isFile) font.length() else 0}")
-        appendLine("voice_model_install_state=${VoiceModelInstaller.installState} percent=${VoiceModelInstaller.installPercent}")
+        val verifiedFluid = helium314.keyboard.latin.voice.VoiceModelInstaller.isInstalled(
+            context, helium314.keyboard.latin.voice.FluidProVoiceModelManifest.pack)
+        val rawState = VoiceModelInstaller.installState
+        val stateLabel = if (verifiedFluid && rawState == VoiceModelInstaller.InstallState.NOT_INSTALLED)
+            "INSTALLED_VERIFIED" else rawState.name
+        val pct = if (verifiedFluid && rawState == VoiceModelInstaller.InstallState.NOT_INSTALLED)
+            100 else VoiceModelInstaller.installPercent
+        appendLine("voice_model_install_state=$stateLabel percent=$pct")
+        if (Build.VERSION.SDK_INT >= 28 && am != null && am.isBackgroundRestricted) {
+            appendLine("battery_restriction_note=restricted_may_kill_ime")
+        }
+        appendLine("vault_last_reject_reason=${helium314.keyboard.latin.VaultStrokeCapture.lastRejectReason}")
         appendLine("--- own-package historical exit codes (no descriptions or traces) ---")
         if (Build.VERSION.SDK_INT >= 30 && am != null) {
             runCatching {

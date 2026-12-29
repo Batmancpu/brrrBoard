@@ -66,4 +66,30 @@ class VaultGestureTraceTest {
         assertFalse(VaultGestureStore.isMaskedPassword(text or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD))
         assertFalse(VaultGestureStore.isMaskedPassword(text))
     }
+    @Test fun diagnoseReportsSpecificRejectionReasons() {
+        assertEquals(VaultGestureTrace.ShapeIssue.TOO_FEW_POINTS,
+            VaultGestureTrace.diagnose(floatArrayOf(0f, 1f), floatArrayOf(0f, 1f), 2, 1f))
+        assertEquals(VaultGestureTrace.ShapeIssue.TOO_SMALL,
+            VaultGestureTrace.diagnose(FloatArray(10) { it.toFloat() }, FloatArray(10) { it.toFloat() }, 10, 1f))
+        assertEquals(VaultGestureTrace.ShapeIssue.TOO_FLAT,
+            VaultGestureTrace.diagnose(FloatArray(20) { it * 2f }, FloatArray(20), 20, 1f))
+        assertEquals(VaultGestureTrace.ShapeIssue.TOO_STRAIGHT,
+            VaultGestureTrace.diagnose(FloatArray(20) { it * 4f }, FloatArray(20) { it * 3f }, 20, 1f))
+        val xs = FloatArray(25) { if (it < 13) it * 4f else (24 - it) * 4f }
+        val ys = FloatArray(25) { if (it < 13) it * 2f else 24f - (it - 12) * 1f }
+        assertEquals(VaultGestureTrace.ShapeIssue.NONE, VaultGestureTrace.diagnose(xs, ys, xs.size, 1f))
+    }
+    @Test fun matchesAlignedAcceptsSmallTiltAndRejectsMirrorOrReverse() {
+        val enrolled = shape()
+        val xs = FloatArray(25) { if (it < 13) it * 4f else (24 - it) * 4f }
+        val ys = FloatArray(25) { if (it < 13) it * 2f else 24f - (it - 12) * 1f }
+        val angle = 8.0 * Math.PI / 180.0
+        val rx = FloatArray(xs.size) { (xs[it] * kotlin.math.cos(angle) - ys[it] * kotlin.math.sin(angle)).toFloat() }
+        val ry = FloatArray(xs.size) { (xs[it] * kotlin.math.sin(angle) + ys[it] * kotlin.math.cos(angle)).toFloat() }
+        val tilted = requireNotNull(VaultGestureTrace.normalize(rx, ry, xs.size, 1f))
+        assertTrue(VaultGestureTrace.matchesAligned(enrolled, tilted))
+        assertFalse(VaultGestureTrace.matchesAligned(enrolled, shape(true)))
+        val mirrored = enrolled.copyOf().also { for (i in 1 until it.size step 2) it[i] = -it[i] }
+        assertFalse(VaultGestureTrace.matchesAligned(enrolled, mirrored))
+    }
 }

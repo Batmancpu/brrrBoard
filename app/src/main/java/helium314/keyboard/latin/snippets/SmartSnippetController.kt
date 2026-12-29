@@ -318,32 +318,107 @@ internal class SmartSnippetController(
         view.configure(colors,title,false)
         view.prefersProminent = true
         binding.clipboardSuggestionPreview.isGone = true
+        val iconSize = (18 * ime.resources.displayMetrics.density).toInt()
+        val iconInk = colors.get(ColorType.SUGGESTION_AUTO_CORRECT)
         binding.clipboardSuggestionText.setCompoundDrawablesRelative(
-            ContextCompat.getDrawable(ime,android.R.drawable.ic_menu_edit)?.mutate()?.apply {
-                val size = (18 * ime.resources.displayMetrics.density).toInt()
-                setBounds(0,0,size,size); colors.setColor(this,ColorType.SUGGESTION_AUTO_CORRECT)
-            },null,null,null)
+            SnippetIcons.drawable(ime, rule.iconKey, iconSize, iconInk).apply {
+                setBounds(0, 0, iconSize, iconSize)
+            }, null, null, null)
+        // Cross (X) dismiss button intentionally removed; users swipe left/right to snooze 1 minute.
         val close = binding.clipboardSuggestionChrome
-        close.isGone = false
-        close.setCompoundDrawablesRelative(
-            ContextCompat.getDrawable(ime,android.R.drawable.ic_menu_close_clear_cancel)?.mutate()?.apply {
-                val size = (20 * ime.resources.displayMetrics.density).toInt()
-                setBounds(0,0,size,size); colors.setColor(this,ColorType.SUGGESTION_AUTO_CORRECT)
-            },null,null,null)
-        close.contentDescription = "Dismiss smart suggestions for this app visit"
-        close.setOnClickListener {
-            if (root !== view || view.retired || !view.isShown) return@setOnClickListener
-            configuredRules.forEach { session.consume(it.id) }
+        close.isGone = true
+        close.setOnClickListener(null)
+        close.setCompoundDrawablesRelative(null, null, null, null)
+        fun dismissForOneMinute() {
+            if (root !== view || view.retired) return
+            ready.forEach { session.snooze(it.id, clock(), SmartSnippetSession.SWIPE_DISMISS_MS) }
             hide(); ime.mHandler.postResumeSuggestions(false)
         }
         binding.clipboardSuggestionPaste.contentDescription = "Paste " + rule.title +
-            if (ready.size > 1) ". Long press for other smart snippets." else ""
+            (if (ready.size > 1) ". Long press for other smart snippets." else "") +
+            " Swipe left or right to dismiss for 1 minute."
         binding.clipboardSuggestionPaste.setOnClickListener {
             if (root === view && !view.retired && view.isShown) paste(rule,epoch,connection)
         }
         binding.clipboardSuggestionPaste.setOnLongClickListener {
             if (root !== view || view.retired || !view.isShown) false else {
                 chooseSnippet(ready,epoch,connection); true
+            }
+        }
+        val touchSlop = android.view.ViewConfiguration.get(ime).scaledTouchSlop.toFloat()
+        val density = ime.resources.displayMetrics.density
+        val minFlingVelocity = 450f * density
+        var downRawX = 0f
+        var downRawY = 0f
+        var draggingHorizontal = false
+        var velocityTracker: android.view.VelocityTracker? = null
+        binding.clipboardSuggestionPaste.setOnTouchListener { target, event ->
+            if (root !== view || view.retired) return@setOnTouchListener false
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    draggingHorizontal = false
+                    velocityTracker?.recycle()
+                    velocityTracker = android.view.VelocityTracker.obtain().also { it.addMovement(event) }
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    velocityTracker?.addMovement(event)
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    if (!draggingHorizontal) {
+                        if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f) {
+                            draggingHorizontal = true
+                            target.isPressed = false
+                            target.cancelLongPress()
+                            target.parent?.requestDisallowInterceptTouchEvent(true)
+                            view.parent?.requestDisallowInterceptTouchEvent(true)
+                        } else if (kotlin.math.abs(dy) > touchSlop * 1.4f) {
+                            return@setOnTouchListener false
+                        }
+                    }
+                    if (draggingHorizontal) {
+                        view.translationX = dx
+                        val widthPx = view.width.coerceAtLeast(1).toFloat()
+                        view.alpha = (1f - kotlin.math.abs(dx) / (widthPx * 0.72f)).coerceIn(0.22f, 1f)
+                        true
+                    } else false
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    velocityTracker?.addMovement(event)
+                    velocityTracker?.computeCurrentVelocity(1000)
+                    val vx = velocityTracker?.xVelocity ?: 0f
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    val wasDragging = draggingHorizontal
+                    draggingHorizontal = false
+                    if (wasDragging) {
+                        target.parent?.requestDisallowInterceptTouchEvent(false)
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                        val dx = view.translationX
+                        val threshold = minOf(view.width * 0.25f, 72f * density).coerceAtLeast(48f * density)
+                        val shouldDismiss = event.actionMasked == android.view.MotionEvent.ACTION_UP &&
+                            (kotlin.math.abs(dx) >= threshold ||
+                                (kotlin.math.abs(vx) >= minFlingVelocity && vx * dx >= 0f))
+                        if (shouldDismiss) {
+                            val direction = if (dx != 0f) kotlin.math.sign(dx) else kotlin.math.sign(vx)
+                            val targetX = direction * (view.width.coerceAtLeast(1).toFloat() + 24f * density)
+                            view.animate().translationX(targetX).alpha(0f).setDuration(180L)
+                                .withEndAction { dismissForOneMinute() }.start()
+                        } else {
+                            view.animate().translationX(0f).alpha(1f).setDuration(160L).start()
+                        }
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
+        ViewCompat.addAccessibilityAction(binding.clipboardSuggestionPaste,"Dismiss for 1 minute") { _,_ ->
+            if (root !== view || view.retired || !view.isShown) false else {
+                dismissForOneMinute(); true
             }
         }
         ViewCompat.addAccessibilityAction(binding.clipboardSuggestionPaste,"Smart snippet options") { _,_ ->
@@ -817,6 +892,7 @@ internal class SmartSnippetController(
             saveStatus = status
             layout.addView(status)
             row("Title",rule.title,symbol="Aa") { rename(draft,existing,epoch) }
+            row("Icon",SnippetIcons.label(draft.iconKey),symbol="✦") { chooseIcon(draft,existing,epoch) }
             row("Preview snippet",symbol="▤") {
                 showPanel("Snippet preview","Back" to { editRule(draft,existing,epoch) },splitPreview=true) { label("Original clipboard text") }
             }
@@ -929,6 +1005,57 @@ internal class SmartSnippetController(
             }
             row("From · %02d:00".format(rule.startHour)) { chooseHour(true) }
             row("Until · %02d:00".format(rule.endHour)) { chooseHour(false) }
+        }
+    }
+
+    private fun chooseIcon(rule: SnippetRule, existing: Boolean, epoch: Long) {
+        if (epoch != ime.editorGeneration() || !mayConfigure()) return
+        showPanel("Choose icon", "Back" to { editRule(rule, existing, epoch) }) {
+            val cols = 4
+            val size = p.dp(24)
+            SnippetIcons.all.chunked(cols).forEach { chunk ->
+                val line = LinearLayout(ime).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, p.dp(4), 0, p.dp(4))
+                }
+                chunk.forEach { spec ->
+                    val selected = rule.iconKey == spec.key
+                    val cell = LinearLayout(ime).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setPadding(p.dp(6), p.dp(10), p.dp(6), p.dp(10))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = p.dp(12).toFloat()
+                            setColor(if (selected) (p.accent and 0x00FFFFFF) or 0x26000000 else Color.TRANSPARENT)
+                            if (selected) setStroke(p.dp(1), p.accent)
+                        }
+                        val iconView = android.widget.ImageView(ime).apply {
+                            setImageDrawable(SnippetIcons.drawable(ime, spec.key, size, if (selected) p.accent else p.ink))
+                        }
+                        val caption = p.text(spec.label, 11f, if (selected) p.accent else p.ink).apply {
+                            gravity = Gravity.CENTER
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            setPadding(0, p.dp(4), 0, 0)
+                        }
+                        addView(iconView, LinearLayout.LayoutParams(size, size))
+                        addView(caption, LinearLayout.LayoutParams(-1, -2))
+                        contentDescription = spec.label
+                        setOnClickListener {
+                            nextBackwards = true
+                            editRule(rule.copy(iconKey = spec.key), existing, epoch)
+                        }
+                    }
+                    line.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        setMargins(p.dp(3), 0, p.dp(3), 0)
+                    })
+                }
+                repeat(cols - chunk.size) {
+                    line.addView(View(ime), LinearLayout.LayoutParams(0, 1, 1f))
+                }
+                layout.addView(line, LinearLayout.LayoutParams(-1, -2))
+            }
         }
     }
 }

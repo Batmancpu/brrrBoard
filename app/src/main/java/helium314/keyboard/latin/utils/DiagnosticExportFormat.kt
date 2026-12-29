@@ -34,6 +34,9 @@ internal object DiagnosticExportFormat {
         11 -> "user_stopped"
         12 -> "dependency_died"
         13 -> "other"
+        14 -> "freezer"
+        15 -> "package_state_change"
+        16 -> "package_updated"
         else -> "unrecognized"
     }
 
@@ -77,6 +80,6 @@ internal object DiagnosticExportFormat {
         flushFrames()
         appendLine("crash_app_frame=${if (hasAppFrame) "present" else "unavailable"}")
         appendLine("crash_symbolication=${if (version == null) "build_unknown" else "matching_build_required"}")
-        if (!hasException) appendLine("crash_details=unavailable")
+        if (!hasException) appendLine("crash_details=none")
     }
 }

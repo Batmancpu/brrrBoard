@@ -58,5 +58,10 @@ class DiagnosticExportFormatTest {
         assertFalse(report.contains("secret message"))
         assertEquals("unrecognized", DiagnosticExportFormat.exitReason(999))
         assertEquals("native_crash", DiagnosticExportFormat.exitReason(5))
+        assertEquals("freezer", DiagnosticExportFormat.exitReason(14))
+        assertEquals("package_state_change", DiagnosticExportFormat.exitReason(15))
+        assertEquals("package_updated", DiagnosticExportFormat.exitReason(16))
+        val clean = DiagnosticExportFormat.crashSummary("app_version=1.0.640", 1000)
+        assertTrue(clean.contains("crash_details=none"))
     }
 }

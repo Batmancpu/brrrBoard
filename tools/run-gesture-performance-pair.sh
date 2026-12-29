@@ -8,11 +8,19 @@ runner="${target}.test/androidx.test.runner.AndroidJUnitRunner"
 probe='helium314.keyboard.gesture.GestureDeviceTest#measureLiteralTapReadbackAndLayoutReady'
 output="${RUNNER_TEMP:?}/gesture-evidence/performance-pair"
 mkdir -p "$output"
-candidate_apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
-baseline_apk=$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)
-test_apk=$(find app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)
-test -f "$candidate_apk" && test -f "$baseline_apk" && test -f "$test_apk"
-test "$(git -C gesture-baseline rev-parse HEAD)" = 245048fbe42aafd8e3fc71b74e9f6fd80bf20521
+if [[ -n "${BRR_PERF_INPUTS_DIR:-}" ]]; then
+    candidate_apk="$BRR_PERF_INPUTS_DIR/candidate.apk"
+    baseline_apk="$BRR_PERF_INPUTS_DIR/baseline.apk"
+    test_apk="$BRR_PERF_INPUTS_DIR/test.apk"
+    test -f "$candidate_apk" && test -f "$baseline_apk" && test -f "$test_apk"
+    test "$(cat "$BRR_PERF_INPUTS_DIR/baseline.rev")" = 245048fbe42aafd8e3fc71b74e9f6fd80bf20521
+else
+    candidate_apk=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+    baseline_apk=$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)
+    test_apk=$(find app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)
+    test -f "$candidate_apk" && test -f "$baseline_apk" && test -f "$test_apk"
+    test "$(git -C gesture-baseline rev-parse HEAD)" = 245048fbe42aafd8e3fc71b74e9f6fd80bf20521
+fi
 
 probe_app() {
     local kind="$1" apk="$2" output="$3" ime

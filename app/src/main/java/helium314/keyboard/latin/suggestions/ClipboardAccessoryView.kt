@@ -63,7 +63,7 @@ class ClipboardAccessoryView(context: Context, attrs: AttributeSet?) : LinearLay
     private var chromeExiting = false
     private var separatorInk = Color.TRANSPARENT
     private val separatorPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-    val hasLiveChrome: Boolean get() = !retired && chrome.isVisible && chrome.isEnabled
+    val hasLiveChrome: Boolean get() = !retired && (isSmartSnippet || (chrome.isVisible && chrome.isEnabled))
 
     fun updateIntentEmphasis(value: Boolean) {
         if (retired || intentEmphasized == value || isVerificationCode) return

@@ -10,7 +10,8 @@ internal data class SnippetRule(
     val durationSeconds: Int = 120, val emptyAgain: Boolean = true,
     val newLine: Boolean = true, val enabled: Boolean = true,
     val usedDay: Int = 0, val days: Int = 127,
-    val startHour: Int = 0, val endHour: Int = 24
+    val startHour: Int = 0, val endHour: Int = 24,
+    val iconKey: String = SnippetIcons.DEFAULT
 ) {
     fun matches(pkg: String) = enabled && (allApps || pkg in packages)
     fun scheduled(dayOfWeek: Int, hour: Int): Boolean {
@@ -26,7 +27,8 @@ internal data class SnippetRule(
         title.isNotBlank() && title.length <= 80 &&
         packages.size <= 64 && packages.all { it.length <= 200 && it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) } &&
         (allApps || packages.isNotEmpty()) && durationSeconds in setOf(30, 60, 120, 300) &&
-        days in 1..127 && startHour in 0..23 && endHour in 0..24
+        days in 1..127 && startHour in 0..23 && endHour in 0..24 &&
+        SnippetIcons.isValidKey(iconKey)
 }
 
 internal enum class SnippetBoundary { NONE, EMPTY, NEW_LINE }
@@ -36,11 +38,13 @@ internal class SmartSnippetSession {
     private var packageName: String? = null
     private var hiddenAt: Long? = null
     private val states = HashMap<Long, State>()
+    private val snoozedUntil = HashMap<Long, Long>()
 
     fun enter(pkg: String, now: Long, rules: List<SnippetRule>, newEditor: Boolean = false) {
         val hidden = hiddenAt
         if (packageName != pkg || (hidden != null && now - hidden >= 300_000L)) {
             states.clear()
+            snoozedUntil.clear()
         } else if (hidden != null || newEditor) {
             rules.filter { rule ->
                 rule.cadence == SnippetCadence.KEYBOARD ||
@@ -50,13 +54,18 @@ internal class SmartSnippetSession {
         }
         packageName = pkg
         hiddenAt = null
-        states.keys.retainAll(rules.map { it.id }.toSet())
+        val liveIds = rules.map { it.id }.toSet()
+        states.keys.retainAll(liveIds)
+        snoozedUntil.keys.retainAll(liveIds)
     }
 
     fun hide(now: Long) { if (hiddenAt == null) hiddenAt = now }
-    fun reset() { packageName = null; hiddenAt = null; states.clear() }
-    fun forget(id: Long) { states.remove(id) }
+    fun reset() { packageName = null; hiddenAt = null; states.clear(); snoozedUntil.clear() }
+    fun forget(id: Long) { states.remove(id); snoozedUntil.remove(id) }
     fun consume(id: Long) { states.getOrPut(id) { State() }.consumed = true }
+    fun snooze(id: Long, now: Long, durationMs: Long = SWIPE_DISMISS_MS) {
+        snoozedUntil[id] = now + durationMs.coerceAtLeast(1_000L)
+    }
     fun deadline(id: Long) = states[id]?.deadline ?: 0L
     fun markShown(rule: SnippetRule, now: Long) {
         val state = states.getOrPut(rule.id) { State() }
@@ -70,6 +79,7 @@ internal class SmartSnippetSession {
         if (pkg != packageName || hiddenAt != null || !rule.matches(pkg) ||
             !rule.scheduled(dayOfWeek, hour) ||
             (rule.cadence == SnippetCadence.DAILY && rule.usedDay == today)) return false
+        if (snoozedUntil[rule.id]?.let { now < it } == true) return false
         // Never renew a visit on repeated callbacks, typing, field changes or deletion.
         val state = states.getOrPut(rule.id) { State() }
         if (state.consumed || state.deadline?.let { now >= it } == true || boundary == SnippetBoundary.NONE) return false
@@ -78,5 +88,9 @@ internal class SmartSnippetSession {
             SnippetBoundary.NEW_LINE -> rule.newLine
             SnippetBoundary.NONE -> false
         }
+    }
+
+    companion object {
+        const val SWIPE_DISMISS_MS = 60_000L
     }
 }
