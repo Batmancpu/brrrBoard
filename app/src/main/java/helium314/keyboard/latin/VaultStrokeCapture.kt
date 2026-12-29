@@ -26,6 +26,7 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
     fun isOwning(): Boolean = ownership.owns
 
     /** Invalidation wipes trace data but keeps ownership until UP/CANCEL or a fresh DOWN. */
+    @JvmOverloads
     fun invalidateStroke(reason: RejectReason = RejectReason.INVALID) {
         if (pendingReject == RejectReason.NONE) pendingReject = reason
         ownership.invalidate()
