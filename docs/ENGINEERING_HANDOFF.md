@@ -1,4 +1,4 @@
-> **Current handover (2026-12-29):** Start at [AGENTS.md](../AGENTS.md) and [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) (updated through v1.0.640 and the subsequent fast-CI / UX / diagnostics batch). Entries below are historical navigation pointers.
+> **Current handover (2026-12-29):** Start at [START_HERE.md](../START_HERE.md) → [AGENTS.md](../AGENTS.md) and [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) (synced through verified [`v1.0.644`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.644), source `2fa2e4a`, run `52486424535`). Entries below are historical navigation pointers.
 
 ## 2026-12-17 — Editor isolation green; two-finger follow-up
 

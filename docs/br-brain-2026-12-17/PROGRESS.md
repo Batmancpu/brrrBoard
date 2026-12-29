@@ -2,18 +2,16 @@
 
 [Start here](README.md) · [Release procedure](RELEASE.md)
 
-**Initial state** · Plan supplied. Implementation requires a separate owner GO. No batch has been implemented or authorized by this documentation commit.
+**Status (reconciled 2026-12-29):** B1–B6 and follow-ups are **published and CI-verified through [`v1.0.532`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.532)** (live app is now on `v1.0.644+`; see [PROJECT_CONTEXT.md](../../PROJECT_CONTEXT.md) for current next work). Historical planning baseline: [e891ddd](https://github.com/Batmancpu/brrrBoard/commit/e891dddcc74e375f05e1e0f7e9a18f5942f62303) · [run 50045757376](https://github.com/Batmancpu/brrrBoard/actions/runs/50045757376) · [v1.0.511](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.511).
 
-Source and signed baseline at planning · [e891ddd](https://github.com/Batmancpu/brrrBoard/commit/e891dddcc74e375f05e1e0f7e9a18f5942f62303) · [run 50045757376](https://github.com/Batmancpu/brrrBoard/actions/runs/50045757376) · [v1.0.511](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.511). Both distribution assets were present. Recheck live evidence on resume.
-
-| Batch | State | Product SHA, run and attempt | Stable tag and variant evidence | Next action |
+| Batch | State | Product SHA and run | Stable tag | Next action |
 |---|---|---|---|---|
-| [B1](B1.md) | Candidate | CI pending | Unpublished | Verify rejection and history changes; finish verified learning and remaining B1 gates |
-| [B2](B2.md) | Pending | — | — | Trace language routing and visible positions |
-| [B3](B3.md) | Pending | — | — | Verify bundled first swipe and actual contribution |
-| [B4](B4.md) | Pending | — | — | Test intent, left layout and sequence actions |
-| [B5](B5.md) | Pending | — | — | Establish transcript equality and lifecycle evidence |
-| [B6](B6.md) | Pending | — | — | Verify bounded Fix, settings and complete regression |
+| [B1](B1.md) | Published | `20404f4` · [50267237443](https://github.com/Batmancpu/brrrBoard/actions/runs/50267237443) | [v1.0.520](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.520) | Physical device acceptance |
+| [B2](B2.md) | Published | `f84d230` · [50270770838](https://github.com/Batmancpu/brrrBoard/actions/runs/50270770838) | [v1.0.521](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.521) | Physical device acceptance |
+| [B3](B3.md) | Published | `8169d26` · [50274020785](https://github.com/Batmancpu/brrrBoard/actions/runs/50274020785) (+ [v1.0.531](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.531)) | [v1.0.522](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.522) | Physical paired swipe check |
+| [B4](B4.md) | Published | `8aa5d89` · [50277766045](https://github.com/Batmancpu/brrrBoard/actions/runs/50277766045) (+ [v1.0.530](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.530)) | [v1.0.523](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.523) | Physical accessibility check |
+| [B5](B5.md) | Published | `8d6ab1f` · [50289289461](https://github.com/Batmancpu/brrrBoard/actions/runs/50289289461) | [v1.0.528](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.528) | Acoustic WER measurement |
+| [B6](B6.md) | Published | `7493232` · [50292321910](https://github.com/Batmancpu/brrrBoard/actions/runs/50292321910) (+ [v1.0.532](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.532)) | [v1.0.529](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.529) | Physical TalkBack & pressure check |
 
 ## Recording a batch
 

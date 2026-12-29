@@ -4,7 +4,8 @@
 
 Start with the [main README](../README.md) for the app, install link and privacy overview. The documents below go deeper without turning the project's first GitHub screen into an engineering log.
 
-- [BR Brain implementation directive and release order](br-brain-2026-12-17/README.md) · [Progress](br-brain-2026-12-17/PROGRESS.md) · planning only until implementation GO
+- [BR Brain implementation directive and release order](br-brain-2026-12-17/README.md) · [Progress](br-brain-2026-12-17/PROGRESS.md) · B1–B6 shipped through v1.0.532; consult [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) for current next work
+- [WhatsApp Secret Code vault gesture](VAULT_GESTURE_2026_11_24.md) · active follow-up bug (still failing on device as of 2026-12-29)
 - [Current Emoji, Toolbar, performance and model work plan](EMOJI_TOOLBAR_PERFORMANCE_AND_MODEL_PLAN_2026_11_21.md)
 - [22 Nov ContextLM / Parakeet Ultra quality-gate re-evaluation and one-tap Emoji geometry report](QUALITY_GATE_REEVALUATION_2026_11_22.md)
 
@@ -48,7 +49,7 @@ Start with the [main README](../README.md) for the app, install link and privacy
 - [Contributor guide](../CONTRIBUTING.md)
 - [Project checkpoint for ongoing work](../PROJECT_CONTEXT.md)
 - [Maintainer and agent handoff](../AGENTS.md)
-- [Debug CI](https://github.com/Batmancpu/brrrBoard/actions/workflows/brrrboard-build-debug.yml)
-- [Original-signed Obtainium release workflow](https://github.com/Batmancpu/brrrBoard/actions/workflows/obtainium-release.yml)
+- [Original-signed Obtainium release workflow](https://github.com/Batmancpu/brrrBoard/actions/workflows/obtainium-release.yml) (single coordinated verification and release workflow)
+- [Release & verification skill](../.agents/skills/brrrboard-release-and-verify/SKILL.md)
 
 Some date-stamped documents preserve historical engineering decisions. They should not be mistaken for a live promise that every experiment or proposed feature is released. The current signed APK and the latest successful exact-commit workflow are authoritative for installation.
