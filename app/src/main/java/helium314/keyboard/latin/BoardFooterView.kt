@@ -300,11 +300,24 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
 
     fun refreshPrivacyState() = syncEmojiPrivacy(animate = true)
 
-    fun vaultGestureEligible(): Boolean = snippetNavigationOwner == null && isShown && this::ime.isInitialized &&
-        context.prefs().getBoolean(VaultGestureStore.PREF_ENABLED, false) &&
-        !returnToLetters && !dictationActive && !dictationProcessing && !toolbarNavigationActive &&
-        !trackpadRequested && !confirmationRequested && contextActionOwner == null &&
-        !isMicTouchExplorationEnabled() && !KeyboardSwitcher.getInstance().isResizeModeActive() && ime.isVaultPasswordTarget()
+    fun vaultPracticeEligible(): Boolean = isShown && this::ime.isInitialized &&
+        VaultPracticeSession.isActive() &&
+        !dictationActive && !dictationProcessing && !toolbarNavigationActive &&
+        !trackpadRequested && !confirmationRequested &&
+        !KeyboardSwitcher.getInstance().isResizeModeActive() && ime.isVaultPracticeTarget()
+
+    fun syncVaultTolerance(capture: VaultStrokeCapture) {
+        capture.tolerance = VaultGestureStore.tolerance(context)
+    }
+
+    fun vaultGestureEligible(): Boolean {
+        if (vaultPracticeEligible()) return true
+        return snippetNavigationOwner == null && isShown && this::ime.isInitialized &&
+            context.prefs().getBoolean(VaultGestureStore.PREF_ENABLED, false) &&
+            !returnToLetters && !dictationActive && !dictationProcessing && !toolbarNavigationActive &&
+            !trackpadRequested && !confirmationRequested && contextActionOwner == null &&
+            !isMicTouchExplorationEnabled() && !KeyboardSwitcher.getInstance().isResizeModeActive() && ime.isVaultPasswordTarget()
+    }
 
     /** Only the invisible center of the physical footer can claim a new stroke. */
     fun canStartVaultGesture(rawX: Float, rawY: Float): Boolean {
@@ -317,6 +330,10 @@ class BoardFooterView(context: Context, attrs: AttributeSet?) : FrameLayout(cont
 
     private val vaultFooterLocation = IntArray(2)
     fun submitVaultGesture(trace: FloatArray) {
+        if (vaultPracticeEligible()) {
+            VaultPracticeSession.deliverTrace(trace)
+            return
+        }
         if (vaultGestureEligible()) ime.insertVaultGesture(trace) { vaultGestureEligible() }
     }
 

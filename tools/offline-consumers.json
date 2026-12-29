@@ -82,7 +82,7 @@
       "access": [
         "private_storage"
       ],
-      "sha256": "7340b18ff320f16400ec1c27b9ed6dfbac0cbff682fa44a458db50de5b534dc0"
+      "sha256": "c4d8b9dc735ca89e1c9a7578b01fbd31771b2fa8131b207f28aa0e79f6985712"
     },
     "app/src/main/java/helium314/keyboard/latin/brain/AdaptiveTouchStore.java": {
       "access": [

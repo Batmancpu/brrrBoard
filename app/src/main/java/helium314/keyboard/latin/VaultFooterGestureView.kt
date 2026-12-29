@@ -24,6 +24,8 @@ class VaultFooterGestureView(context: Context) : View(context) {
     var onTrace: ((FloatArray) -> Unit)? = null
     var onRejected: (() -> Unit)? = null
     var onRejectedReason: ((VaultStrokeCapture.RejectReason) -> Unit)? = null
+    internal var tolerance: VaultGestureTrace.Tolerance = VaultGestureTrace.Tolerance.BALANCED
+        set(value) { field = value; capture.tolerance = value }
     private var tracking = false
     private val trail = android.graphics.Path()
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -1,38 +1,18 @@
 {
   "schema": 1,
-  "summary": "Faster CI pipeline, restored long-press alternate popups with unclipped key previews, contextual Select All priority, light-mode recording discard contrast, Smart Snippet swipe-dismiss and Shortcuts-style icons, secret gesture enrollment guidance, iPad-matched light emoji, and cleaner diagnostics.",
+  "summary": "Fixed WhatsApp Secret Code authentication expiry and enrollment wiping, added Strict/Balanced/Relaxed tolerance bands (keeping mirrors and reversals rejected), and added real-keyboard enrollment and live testing inside Vault Setup.",
   "changes": [
     {
-      "title": "Faster release workflows",
-      "detail": "Built performance comparison inputs once per run with cached immutable baseline APK verification and switched non-history jobs to shallow checkouts, keeping every test, privacy, model, signing, and provenance gate intact."
+      "title": "Fixed WhatsApp Secret Code authentication expiry loop",
+      "detail": "Replaced the deprecated screen-lock prompt with Android 11+ BiometricPrompt (strong biometric or screen lock), ensured Smart-mode keys exist before authentication, upgraded newly enrolled Smart-mode keys to accept strong biometric or device credential, remembered your Smart/Instant mode choice, and preserved your typed code and all three drawn samples if a save needs re-authentication."
     },
     {
-      "title": "Restored long-press alternate character popups",
-      "detail": "Restored the normal long-press alternate-character and symbol popup panel while preserving the current compact key preview style and animation. Also ensured the preview overlay host stays attached for Shift-drag across the top row without clipping."
+      "title": "Three-tier gesture tolerance bands",
+      "detail": "Added Strict, Balanced (new default), and Relaxed tolerance presets in Vault Setup that take effect immediately without re-enrolling. Fixed the enrollment average check to match rotation alignment so accepted tilted strokes save reliably. Reversed strokes, mirrored strokes, and straight drags remain strictly rejected on every tier."
     },
     {
-      "title": "Contextual Select All on selected text",
-      "detail": "Prioritized the contextual Select All action in the suggestion strip when partial text is selected instead of overriding it with the edit-selection icon."
-    },
-    {
-      "title": "Light-mode recording discard contrast",
-      "detail": "Fixed the discard trash morph and armed hold-to-cancel label in light mode so they use dark theme-aware ink instead of white on a light footer."
-    },
-    {
-      "title": "Smart Snippets swipe-to-dismiss and icon picker",
-      "detail": "Removed the cross dismiss button from the Smart Snippet strip and added smooth finger-follow horizontal swipe-to-dismiss with a 1-minute cooldown that never closes the keyboard. Added a 24-icon Shortcuts-style picker in both the in-keyboard editor and Settings, stored as an optional backwards-compatible field."
-    },
-    {
-      "title": "Clearer secret gesture enrollment feedback",
-      "detail": "Added a transient live drawing trail, slightly wider edge tolerance (16dp), bounded rotation-aligned enrollment comparison, specific rejection messages (including multi-touch warnings), and safe save-error categories for the WhatsApp Secret Code vault."
-    },
-    {
-      "title": "iPad-matched light-mode emoji icon",
-      "detail": "Refined only the light-mode emoji icon with a crisp outline ring, round dot eyes, and wide open D-shaped grin. Dark mode and the incognito sunglasses animation remain unchanged."
-    },
-    {
-      "title": "Diagnostic accuracy and hidden sensor pause",
-      "detail": "Fixed stale NOT_INSTALLED voice state reporting when verified Fluid Pro files are present, mapped Android 13-15 exit reasons (freezer, package_state_change, package_updated), eliminated the false report_complete=false on crash-free reports, surfaced battery-restriction and vault reject reason codes, clarified model_health_state, and paused the foldable hinge sensor listener while the keyboard is hidden."
+      "title": "Enroll and test on the real brrBoard keyboard",
+      "detail": "Added a RAM-only real-keyboard practice and test mode inside Vault Setup with a subtle Start here footer guide, live stroke trail, and closeness meter (falls back to the practice box if brrBoard is not the active system keyboard). Normal WhatsApp use stays completely discreet with zero trail or toast, while Vault Setup explains lockouts, expired auth, and last reject reasons."
     }
   ]
 }

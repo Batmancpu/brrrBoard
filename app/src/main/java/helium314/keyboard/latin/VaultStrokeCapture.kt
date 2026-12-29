@@ -21,6 +21,7 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
 
     var onRejected: (() -> Unit)? = null
     var onRejectedReason: ((RejectReason) -> Unit)? = null
+    internal var tolerance: VaultGestureTrace.Tolerance = VaultGestureTrace.Tolerance.BALANCED
     private var pendingReject = RejectReason.NONE
 
     fun isOwning(): Boolean = ownership.owns
@@ -81,7 +82,7 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
                 } else if (elapsed > 8_000L) {
                     reject = RejectReason.TOO_SLOW; null
                 } else {
-                    val issue = VaultGestureTrace.diagnose(xs, ys, count, density)
+                    val issue = VaultGestureTrace.diagnose(xs, ys, count, density, tolerance)
                     if (issue != VaultGestureTrace.ShapeIssue.NONE) {
                         reject = when (issue) {
                             VaultGestureTrace.ShapeIssue.TOO_FEW_POINTS -> RejectReason.TOO_FEW_POINTS
@@ -91,7 +92,7 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
                             VaultGestureTrace.ShapeIssue.INVALID, VaultGestureTrace.ShapeIssue.NONE -> RejectReason.INVALID
                         }
                         null
-                    } else VaultGestureTrace.normalize(xs, ys, count, density)
+                    } else VaultGestureTrace.normalize(xs, ys, count, density, tolerance)
                 }
                 wipe()
                 pendingReject = RejectReason.NONE

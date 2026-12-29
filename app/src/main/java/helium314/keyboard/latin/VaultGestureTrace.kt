@@ -12,7 +12,75 @@ internal object VaultGestureTrace {
     private const val MIN_POINTS = 5
     private const val MAX_RAW_POINTS = 512
 
-    fun normalize(xs: FloatArray, ys: FloatArray, count: Int, density: Float): FloatArray? {
+    enum class Tolerance(
+        val key: String,
+        val label: String,
+        val maxEndpointError: Double,
+        val maxRmsError: Double,
+        val maxMeanPointError: Double,
+        val warpWindow: Int,
+        val rotationAnglesDeg: IntArray,
+        val minChordRatio: Double,
+    ) {
+        STRICT(
+            key = "strict",
+            label = "Strict",
+            maxEndpointError = 0.18,
+            maxRmsError = 0.19,
+            maxMeanPointError = 0.125,
+            warpWindow = 3,
+            rotationAnglesDeg = intArrayOf(-4, 4, -8, 8),
+            minChordRatio = 1.12,
+        ),
+        BALANCED(
+            key = "balanced",
+            label = "Balanced",
+            maxEndpointError = 0.21,
+            maxRmsError = 0.22,
+            maxMeanPointError = 0.145,
+            warpWindow = 4,
+            rotationAnglesDeg = intArrayOf(-4, 4, -8, 8, -12, 12),
+            minChordRatio = 1.12,
+        ),
+        RELAXED(
+            key = "relaxed",
+            label = "Relaxed",
+            maxEndpointError = 0.24,
+            maxRmsError = 0.25,
+            maxMeanPointError = 0.170,
+            warpWindow = 4,
+            rotationAnglesDeg = intArrayOf(-4, 4, -8, 8, -12, 12, -16, 16),
+            minChordRatio = 1.10,
+        );
+
+        companion object {
+            @JvmStatic fun fromKey(key: String?): Tolerance =
+                entries.firstOrNull { it.key == key } ?: BALANCED
+        }
+    }
+
+    enum class MatchIssue {
+        NONE, ENDPOINTS, SHAPE, INVALID
+    }
+
+    data class MatchScore(
+        val matched: Boolean,
+        val closenessPercent: Int,
+        val bestMeanError: Double,
+        val bestRms: Double,
+        val bestEndpointError: Double,
+        val bestAngleDeg: Int,
+        val issue: MatchIssue,
+    )
+
+    @JvmOverloads
+    fun normalize(
+        xs: FloatArray,
+        ys: FloatArray,
+        count: Int,
+        density: Float,
+        tolerance: Tolerance = Tolerance.BALANCED,
+    ): FloatArray? {
         if (count !in MIN_POINTS..MAX_RAW_POINTS || xs.size < count || ys.size < count || !density.isFinite() || density <= 0f) return null
         if ((0 until count).any { !xs[it].isFinite() || !ys[it].isFinite() }) return null
         var minX = xs[0]; var maxX = xs[0]; var minY = ys[0]; var maxY = ys[0]
@@ -30,7 +98,7 @@ internal object VaultGestureTrace {
         if (length < longSide * MIN_PATH_RATIO) return null
         // Reject nearly straight strokes: a wider trigger must not turn a casual drag into a credential.
         val chord = hypot((xs[count - 1] - xs[0]).toDouble(), (ys[count - 1] - ys[0]).toDouble())
-        if (length < chord * 1.12) return null
+        if (length < chord * tolerance.minChordRatio) return null
 
         // Arc-length resampling avoids depending on touch event rate or drawing speed.
         val cumulative = DoubleArray(count)
@@ -59,10 +127,12 @@ internal object VaultGestureTrace {
         return normalized
     }
 
-    fun average(samples: List<FloatArray>): FloatArray? {
+    /** Validates pairwise enrollment consistency under the active tolerance with bounded tilt alignment. */
+    @JvmOverloads
+    fun average(samples: List<FloatArray>, tolerance: Tolerance = Tolerance.STRICT): FloatArray? {
         if (samples.size != ENROLLMENT_SAMPLES || samples.any { it.size != POINT_COUNT * 2 }) return null
         if (samples.any { sample -> sample.any { !it.isFinite() } }) return null
-        if (samples.indices.any { i -> (i + 1 until samples.size).any { j -> !matches(samples[i], samples[j]) } }) return null
+        if (samples.indices.any { i -> (i + 1 until samples.size).any { j -> !matchesAligned(samples[i], samples[j], tolerance) } }) return null
         val result = FloatArray(POINT_COUNT * 2)
         samples.forEach { sample -> sample.indices.forEach { i -> result[i] += sample[i] / samples.size } }
         return result
@@ -70,73 +140,128 @@ internal object VaultGestureTrace {
 
     /** Still require two independent enrolled shapes to agree on the same alignment.
      * Never update the enrollment from an unverified stroke. A small rigid rotation
-     * compensates for a different finger/wrist angle, not a different drawing. */
-    fun matchesEnrollment(samples: List<FloatArray>, candidate: FloatArray): Boolean {
+     * compensates for a different finger/wrist angle, never reflection or reversal. */
+    @JvmOverloads
+    fun matchesEnrollment(
+        samples: List<FloatArray>,
+        candidate: FloatArray,
+        tolerance: Tolerance = Tolerance.STRICT,
+    ): Boolean = scoreEnrollment(samples, candidate, tolerance).matched
+
+    fun scoreEnrollment(
+        samples: List<FloatArray>,
+        candidate: FloatArray,
+        tolerance: Tolerance = Tolerance.BALANCED,
+    ): MatchScore {
         if (samples.size != ENROLLMENT_SAMPLES || candidate.size != POINT_COUNT * 2 ||
             candidate.any { !it.isFinite() } ||
-            samples.any { it.size != candidate.size || it.any { p -> !p.isFinite() } }) return false
-        if (samples.count { matches(it, candidate) } >= 2) return true
-        // One common bounded alignment; no per-template angle search, reflection,
-        // reversal, or wider point-error threshold.
+            samples.any { it.size != candidate.size || it.any { p -> !p.isFinite() } }
+        ) {
+            return MatchScore(false, 0, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, 0, MatchIssue.INVALID)
+        }
+
+        fun evaluateAngle(input: FloatArray, angleDeg: Int): MatchScore {
+            val scores = samples.map { scorePair(it, input, tolerance) }.sortedBy { it.bestMeanError }
+            val matchedCount = scores.count { it.matched }
+            // Consensus uses the 2nd-best sample (2-of-3 agreement required).
+            val consensus = scores[1]
+            return consensus.copy(
+                matched = matchedCount >= 2,
+                bestAngleDeg = angleDeg,
+            )
+        }
+
+        var best = evaluateAngle(candidate, 0)
+        if (best.matched) return best
+
         val adjusted = FloatArray(candidate.size)
         try {
-            for (degrees in intArrayOf(-4, 4, -8, 8)) {
-                val angle = degrees * Math.PI / 180.0
-                val c = cos(angle)
-                val sn = sin(angle)
-                var minX = Float.POSITIVE_INFINITY; var maxX = Float.NEGATIVE_INFINITY
-                var minY = Float.POSITIVE_INFINITY; var maxY = Float.NEGATIVE_INFINITY
-                for (i in 0 until POINT_COUNT) {
-                    val x = candidate[i * 2]; val y = candidate[i * 2 + 1]
-                    val rx = (x * c - y * sn).toFloat(); val ry = (x * sn + y * c).toFloat()
-                    adjusted[i * 2] = rx; adjusted[i * 2 + 1] = ry
-                    minX = minOf(minX, rx); maxX = maxOf(maxX, rx)
-                    minY = minOf(minY, ry); maxY = maxOf(maxY, ry)
+            for (degrees in tolerance.rotationAnglesDeg) {
+                if (rotateNormalized(candidate, degrees, adjusted) == null) continue
+                val current = evaluateAngle(adjusted, degrees)
+                if (current.matched) return current
+                if (current.closenessPercent > best.closenessPercent ||
+                    (current.closenessPercent == best.closenessPercent && current.bestMeanError < best.bestMeanError)
+                ) {
+                    best = current
                 }
-                val scale = maxOf(maxX - minX, maxY - minY)
-                if (!scale.isFinite() || scale <= 0f) return false
-                val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f
-                for (i in 0 until POINT_COUNT) {
-                    adjusted[i * 2] = (adjusted[i * 2] - cx) / scale
-                    adjusted[i * 2 + 1] = (adjusted[i * 2 + 1] - cy) / scale
-                }
-                if (samples.count { matches(it, adjusted) } >= 2) return true
             }
-            return false
-        } finally { adjusted.fill(0f) }
+            return best
+        } finally {
+            adjusted.fill(0f)
+        }
     }
 
-    fun matches(template: FloatArray, candidate: FloatArray): Boolean {
-        if (template.size != POINT_COUNT * 2 || candidate.size != template.size) return false
-        if (template.any { !it.isFinite() } || candidate.any { !it.isFinite() }) return false
-        fun distance(i: Int, j: Int): Double {
+    private fun scorePair(template: FloatArray, candidate: FloatArray, tolerance: Tolerance): MatchScore {
+        if (template.size != POINT_COUNT * 2 || candidate.size != template.size ||
+            template.any { !it.isFinite() } || candidate.any { !it.isFinite() }
+        ) {
+            return MatchScore(false, 0, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, 0, MatchIssue.INVALID)
+        }
+        fun distanceSq(i: Int, j: Int): Double {
             val dx = (template[i * 2] - candidate[j * 2]).toDouble()
             val dy = (template[i * 2 + 1] - candidate[j * 2 + 1]).toDouble()
             return dx * dx + dy * dy
         }
-        // Preserve stroke direction and endpoints; limited monotonic warping permits
-        // different corner timing without accepting a reversed or reordered pattern.
-        if (distance(0, 0) > .18 * .18 || distance(POINT_COUNT - 1, POINT_COUNT - 1) > .18 * .18) return false
-        val rms = sqrt((0 until POINT_COUNT).sumOf { distance(it, it) } / POINT_COUNT)
-        if (rms > .19) return false
+        val startDist = sqrt(distanceSq(0, 0))
+        val endDist = sqrt(distanceSq(POINT_COUNT - 1, POINT_COUNT - 1))
+        val maxEndpoint = maxOf(startDist, endDist)
+        val rms = sqrt((0 until POINT_COUNT).sumOf { distanceSq(it, it) } / POINT_COUNT)
         var previous = DoubleArray(POINT_COUNT + 1) { Double.POSITIVE_INFINITY }
         var current = DoubleArray(POINT_COUNT + 1) { Double.POSITIVE_INFINITY }
         previous[0] = 0.0
         for (i in 1..POINT_COUNT) {
             current.fill(Double.POSITIVE_INFINITY)
-            for (j in maxOf(1, i - 3)..minOf(POINT_COUNT, i + 3)) {
-                current[j] = distance(i - 1, j - 1) + minOf(previous[j - 1], previous[j] + .003, current[j - 1] + .003)
+            val lo = maxOf(1, i - tolerance.warpWindow)
+            val hi = minOf(POINT_COUNT, i + tolerance.warpWindow)
+            for (j in lo..hi) {
+                current[j] = distanceSq(i - 1, j - 1) + minOf(previous[j - 1], previous[j] + .003, current[j - 1] + .003)
             }
             val swap = previous; previous = current; current = swap
         }
-        return sqrt(previous[POINT_COUNT] / POINT_COUNT) <= MAX_MEAN_POINT_ERROR
+        val meanError = sqrt(previous[POINT_COUNT] / POINT_COUNT)
+        val endpointsOk = maxEndpoint <= tolerance.maxEndpointError
+        val rmsOk = rms <= tolerance.maxRmsError
+        val meanOk = meanError <= tolerance.maxMeanPointError
+        val matched = endpointsOk && rmsOk && meanOk
+        val worstRatio = maxOf(
+            meanError / tolerance.maxMeanPointError,
+            rms / tolerance.maxRmsError,
+            maxEndpoint / tolerance.maxEndpointError,
+        )
+        // Map ratio <= 1.0 to 70..100% (clear pass) and > 1.0 to 0..69% (clear miss).
+        val closeness = if (worstRatio <= 1.0) {
+            (70.0 + (1.0 - worstRatio.coerceIn(0.0, 1.0)) * 30.0).toInt().coerceIn(70, 100)
+        } else {
+            ((1.0 - ((worstRatio - 1.0) / 1.5)).coerceIn(0.0, 1.0) * 69.0).toInt().coerceIn(0, 69)
+        }
+        val issue = when {
+            matched -> MatchIssue.NONE
+            !endpointsOk -> MatchIssue.ENDPOINTS
+            else -> MatchIssue.SHAPE
+        }
+        return MatchScore(matched, closeness, meanError, rms, maxEndpoint, 0, issue)
     }
+
+    @JvmOverloads
+    fun matches(
+        template: FloatArray,
+        candidate: FloatArray,
+        tolerance: Tolerance = Tolerance.STRICT,
+    ): Boolean = scorePair(template, candidate, tolerance).matched
 
     enum class ShapeIssue {
         NONE, TOO_FEW_POINTS, TOO_SMALL, TOO_FLAT, TOO_STRAIGHT, INVALID
     }
 
-    fun diagnose(xs: FloatArray, ys: FloatArray, count: Int, density: Float): ShapeIssue {
+    @JvmOverloads
+    fun diagnose(
+        xs: FloatArray,
+        ys: FloatArray,
+        count: Int,
+        density: Float,
+        tolerance: Tolerance = Tolerance.BALANCED,
+    ): ShapeIssue {
         if (count !in MIN_POINTS..MAX_RAW_POINTS || xs.size < count || ys.size < count ||
             !density.isFinite() || density <= 0f) return ShapeIssue.TOO_FEW_POINTS
         if ((0 until count).any { !xs[it].isFinite() || !ys[it].isFinite() }) return ShapeIssue.INVALID
@@ -157,20 +282,25 @@ internal object VaultGestureTrace {
         }
         if (length < longSide * MIN_PATH_RATIO) return ShapeIssue.TOO_STRAIGHT
         val chord = hypot((xs[count - 1] - xs[0]).toDouble(), (ys[count - 1] - ys[0]).toDouble())
-        if (length < chord * 1.12) return ShapeIssue.TOO_STRAIGHT
+        if (length < chord * tolerance.minChordRatio) return ShapeIssue.TOO_STRAIGHT
         return ShapeIssue.NONE
     }
 
     /** Bounded rigid-rotation comparison matching runtime recognition (no reflection/reversal). */
-    fun matchesAligned(template: FloatArray, candidate: FloatArray): Boolean {
-        if (matches(template, candidate)) return true
+    @JvmOverloads
+    fun matchesAligned(
+        template: FloatArray,
+        candidate: FloatArray,
+        tolerance: Tolerance = Tolerance.STRICT,
+    ): Boolean {
+        if (matches(template, candidate, tolerance)) return true
         if (template.size != POINT_COUNT * 2 || candidate.size != template.size) return false
         if (template.any { !it.isFinite() } || candidate.any { !it.isFinite() }) return false
         val adjusted = FloatArray(candidate.size)
         return try {
-            for (degrees in intArrayOf(-4, 4, -8, 8)) {
+            for (degrees in tolerance.rotationAnglesDeg) {
                 rotateNormalized(candidate, degrees, adjusted) ?: return false
-                if (matches(template, adjusted)) return true
+                if (matches(template, adjusted, tolerance)) return true
             }
             false
         } finally { adjusted.fill(0f) }
@@ -203,5 +333,4 @@ internal object VaultGestureTrace {
     private const val MIN_SPAN_DP = 8f
     private const val MAX_ASPECT_RATIO = 7f
     private const val MIN_PATH_RATIO = 1.08f
-    private const val MAX_MEAN_POINT_ERROR = 0.125
 }

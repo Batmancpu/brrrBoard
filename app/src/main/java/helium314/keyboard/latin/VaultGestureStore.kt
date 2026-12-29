@@ -28,10 +28,12 @@ import javax.crypto.spec.GCMParameterSpec
 object VaultGestureStore {
     const val PREF_ENABLED = "brr_vault_gesture_enabled_v1"
     const val PREF_FAILURES = "brr_vault_failed_matches_v1"
+    const val PREF_TOLERANCE = "brr_vault_tolerance_v1"
+    const val PREF_SAVED_MODE = "brr_vault_saved_mode_v1"
     private const val FILE = "brr_vault_mapping_v1"
     private const val ALIAS = "brr.vault.credential.v1."
     private const val AUTH_SECONDS = 300
-    private const val MAX_FAILURES = 5
+    const val MAX_FAILURES = 5
     private const val MAX_BYTES = 4096
     private const val SETTINGS_FILE = "brr_vault_settings_verifier_v1"
     private const val SETTINGS_ALIAS = "brr.vault.settings.hmac.v1"
@@ -39,6 +41,12 @@ object VaultGestureStore {
     private val worker by lazy { Executors.newSingleThreadExecutor() }
     private val pending = AtomicBoolean()
     private val main by lazy { Handler(Looper.getMainLooper()) }
+
+    enum class LastMatchStatus {
+        NONE, OK, NO_MATCH, LOCKED_OUT, AUTH_EXPIRED, ERROR
+    }
+
+    @Volatile @JvmStatic var lastMatchStatus: LastMatchStatus = LastMatchStatus.NONE
 
     @JvmStatic fun isMaskedPassword(inputType: Int): Boolean {
         val cls = inputType and InputType.TYPE_MASK_CLASS
@@ -52,12 +60,47 @@ object VaultGestureStore {
         return Build.VERSION.SDK_INT >= 30 && kg.isDeviceSecure && !kg.isDeviceLocked
     }
 
-    fun configured(context: Context): Boolean = file(context).baseFile.exists()
-    fun resetFailures(context: Context) { check(context.prefs().edit().putInt(PREF_FAILURES, 0).putInt(SETTINGS_FAILURES, 0).commit()) }
+    @JvmStatic internal fun tolerance(context: Context): VaultGestureTrace.Tolerance =
+        VaultGestureTrace.Tolerance.fromKey(context.prefs().getString(PREF_TOLERANCE, VaultGestureTrace.Tolerance.BALANCED.key))
 
-    @Synchronized fun save(context: Context, samples: List<FloatArray>, password: String, instant: Boolean) {
+    @JvmStatic internal fun setTolerance(context: Context, tolerance: VaultGestureTrace.Tolerance): Boolean =
+        context.prefs().edit().putString(PREF_TOLERANCE, tolerance.key).commit()
+
+    fun configured(context: Context): Boolean = file(context).baseFile.exists()
+    fun failureCount(context: Context): Int = context.prefs().getInt(PREF_FAILURES, 0)
+
+    /** Returns 1 (Smart), 2 (Instant), or 0 (not configured). */
+    fun savedMode(context: Context): Int {
+        val pref = context.prefs().getInt(PREF_SAVED_MODE, 0)
+        if (pref == 1 || pref == 2) return pref
+        val f = file(context).baseFile
+        if (!f.exists()) return 0
+        return runCatching {
+            file(context).openRead().use { it.read() }.let { if (it == 1 || it == 2) it else 0 }
+        }.getOrDefault(0)
+    }
+
+    /** Ensure the Smart-mode Keystore key exists before launching BiometricPrompt so the auth timestamp covers it. */
+    @Synchronized fun ensureSmartKeyIfMissing(context: Context) {
+        if (Build.VERSION.SDK_INT < 30 || !isDeviceUnlocked(context)) return
+        runCatching { key(1, create = true) }
+    }
+
+    fun resetFailures(context: Context) {
+        check(context.prefs().edit().putInt(PREF_FAILURES, 0).putInt(SETTINGS_FAILURES, 0).commit())
+        if (lastMatchStatus == LastMatchStatus.LOCKED_OUT) lastMatchStatus = LastMatchStatus.NONE
+    }
+
+    @Synchronized internal fun save(
+        context: Context,
+        samples: List<FloatArray>,
+        password: String,
+        instant: Boolean,
+        tolerance: VaultGestureTrace.Tolerance = tolerance(context),
+        upgradeSmartKeyOnAuthError: Boolean = false,
+    ) {
         require(isDeviceUnlocked(context))
-        val average = requireNotNull(VaultGestureTrace.average(samples))
+        val average = requireNotNull(VaultGestureTrace.average(samples, tolerance))
         average.fill(0f)
         require(password.length in 4..512)
         val bytes = password.toByteArray(Charsets.UTF_8)
@@ -73,7 +116,19 @@ object VaultGestureStore {
                 putInt(-bytes.size); samples.forEach { sample -> sample.forEach { putFloat(it) } }; put(bytes)
             }.array()
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key(mode, true))
+            try {
+                cipher.init(Cipher.ENCRYPT_MODE, key(mode, true))
+            } catch (e: Exception) {
+                val isAuthOrInvalidated = e.javaClass.name.contains("UserNotAuthenticated") ||
+                    e.javaClass.name.contains("KeyPermanentlyInvalidated")
+                if (mode == 1 && upgradeSmartKeyOnAuthError && isAuthOrInvalidated) {
+                    // Explicit re-enrollment after verified unlock: migrate legacy device-credential-only
+                    // key alias to AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL.
+                    cipher.init(Cipher.ENCRYPT_MODE, recreateSmartKey())
+                } else {
+                    throw e
+                }
+            }
             cipher.updateAAD(aad(mode))
             encrypted = cipher.doFinal(plain)
             val iv = cipher.iv
@@ -86,21 +141,56 @@ object VaultGestureStore {
             try { output.write(encoded); atomic.finishWrite(output) }
             catch (e: Exception) { atomic.failWrite(output); throw e }
             writeSettingsVerifier(context, password)
-            check(context.prefs().edit().putInt(PREF_FAILURES, 0).putInt(SETTINGS_FAILURES, 0).putBoolean(PREF_ENABLED, true)
-                .putBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, true).commit())
+            check(context.prefs().edit()
+                .putInt(PREF_FAILURES, 0)
+                .putInt(SETTINGS_FAILURES, 0)
+                .putInt(PREF_SAVED_MODE, mode)
+                .putString(PREF_TOLERANCE, tolerance.key)
+                .putBoolean(PREF_ENABLED, true)
+                .putBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, true)
+                .commit())
+            lastMatchStatus = LastMatchStatus.OK
         } finally {
             bytes.fill(0); plain.fill(0); encrypted.fill(0); encoded.fill(0)
         }
     }
 
+    /** Score a candidate stroke against the saved templates without modifying failure counters or revealing the secret. */
+    @Synchronized internal fun testAgainstSaved(
+        context: Context,
+        trace: FloatArray,
+        tolerance: VaultGestureTrace.Tolerance = tolerance(context),
+    ): Pair<VaultGestureTrace.MatchScore?, LastMatchStatus> {
+        if (!isDeviceUnlocked(context) || !configured(context)) return null to LastMatchStatus.ERROR
+        return try {
+            val score = readTemplatesOnly(context) { templates ->
+                VaultGestureTrace.scoreEnrollment(templates, trace, tolerance)
+            }
+            score to if (score.matched) LastMatchStatus.OK else LastMatchStatus.NO_MATCH
+        } catch (e: Exception) {
+            val status = if (e.javaClass.name.contains("UserNotAuthenticated")) {
+                LastMatchStatus.AUTH_EXPIRED
+            } else {
+                LastMatchStatus.ERROR
+            }
+            null to status
+        }
+    }
+
     @Synchronized fun delete(context: Context) {
-        check(context.prefs().edit().putBoolean(PREF_ENABLED, false).putInt(PREF_FAILURES, 0).putInt(SETTINGS_FAILURES, 0)
-            .putBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, false).commit())
+        check(context.prefs().edit()
+            .putBoolean(PREF_ENABLED, false)
+            .putInt(PREF_FAILURES, 0)
+            .putInt(SETTINGS_FAILURES, 0)
+            .putInt(PREF_SAVED_MODE, 0)
+            .putBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, false)
+            .commit())
         file(context).delete()
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         ks.deleteEntry(ALIAS + 1); ks.deleteEntry(ALIAS + 2)
         settingsFile(context).delete()
         ks.deleteEntry(SETTINGS_ALIAS)
+        lastMatchStatus = LastMatchStatus.NONE
     }
 
     @JvmStatic fun matchAsync(context: Context, trace: FloatArray, callback: Consumer<CharArray?>) {
@@ -108,8 +198,14 @@ object VaultGestureStore {
         val app = context.applicationContext
         val copy = trace.copyOf()
         worker.execute {
-            val secret = try { match(app, copy) } catch (_: Exception) { null }
-            finally { copy.fill(0f) }
+            val secret = try { match(app, copy) } catch (e: Exception) {
+                lastMatchStatus = if (e.javaClass.name.contains("UserNotAuthenticated")) {
+                    LastMatchStatus.AUTH_EXPIRED
+                } else {
+                    LastMatchStatus.ERROR
+                }
+                null
+            } finally { copy.fill(0f) }
             main.post {
                 try { callback.accept(secret) }
                 finally { secret?.fill('\u0000'); pending.set(false) }
@@ -121,17 +217,59 @@ object VaultGestureStore {
         if (!isDeviceUnlocked(context) || !context.prefs().getBoolean(PREF_ENABLED, false) ||
             !context.prefs().getBoolean(WhatsAppVaultPolicy.PREF_CONFIRMED, false)) return null
         val failures = context.prefs().getInt(PREF_FAILURES, 0)
-        if (failures >= MAX_FAILURES) return null
-        val secret = readMapping(context, trace) ?: return null
+        if (failures >= MAX_FAILURES) {
+            lastMatchStatus = LastMatchStatus.LOCKED_OUT
+            return null
+        }
+        val secret = readMapping(context, trace, tolerance(context)) ?: return null
+        lastMatchStatus = LastMatchStatus.OK
         // Existing scoped installations acquire the verifier after a successful
         // gesture, without changing their encrypted credential or auth mode.
         runCatching { if (readSettingsVerifier(context) == null) writeSettingsVerifier(context, String(secret)) }
         return secret
     }
 
+    private fun <T> readTemplatesOnly(context: Context, consumer: (List<FloatArray>) -> T): T {
+        val atomic = file(context)
+        val encoded = atomic.openRead().use { input ->
+            val buffer = ByteArray(MAX_BYTES + 1)
+            try {
+                var size = 0
+                while (size < buffer.size) {
+                    val n = input.read(buffer, size, buffer.size - size)
+                    if (n <= 0) break
+                    size += n
+                }
+                require(size in 30..MAX_BYTES)
+                buffer.copyOf(size)
+            } finally { buffer.fill(0) }
+        }
+        var plain = ByteArray(0)
+        val templates = List(VaultGestureTrace.ENROLLMENT_SAMPLES) { FloatArray(VaultGestureTrace.POINT_COUNT * 2) }
+        try {
+            val mode = encoded[0].toInt()
+            require(mode == 1 || mode == 2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(mode, false), GCMParameterSpec(128, encoded, 1, 12))
+            cipher.updateAAD(aad(mode))
+            plain = cipher.doFinal(encoded, 13, encoded.size - 13)
+            val input = ByteBuffer.wrap(plain)
+            val encodedSize = input.int
+            require(encodedSize in -2048..-1)
+            val size = -encodedSize
+            require(input.remaining() == templates.size * templates[0].size * 4 + size)
+            templates.forEach { template -> for (i in template.indices) template[i] = input.float }
+            return consumer(templates)
+        } finally { encoded.fill(0); plain.fill(0); templates.forEach { it.fill(0f) } }
+    }
+
     // Called only inside the synchronized store. Null trace is restricted to
     // local settings verification/migration, never returned to an external caller.
-    private fun readMapping(context: Context, trace: FloatArray?): CharArray? {
+    private fun readMapping(
+        context: Context,
+        trace: FloatArray?,
+        tolerance: VaultGestureTrace.Tolerance = tolerance(context),
+    ): CharArray? {
         val failures = context.prefs().getInt(PREF_FAILURES, 0)
         val atomic = file(context)
         val encoded = atomic.openRead().use { input ->
@@ -164,8 +302,10 @@ object VaultGestureStore {
             val size = -encodedSize
             require(input.remaining() == templates.size * templates[0].size * 4 + size)
             templates.forEach { template -> for (i in template.indices) template[i] = input.float }
-            if (trace != null && !VaultGestureTrace.matchesEnrollment(templates, trace)) {
-                context.prefs().edit().putInt(PREF_FAILURES, failures + 1).commit()
+            if (trace != null && !VaultGestureTrace.matchesEnrollment(templates, trace, tolerance)) {
+                val nextFailures = failures + 1
+                context.prefs().edit().putInt(PREF_FAILURES, nextFailures).commit()
+                lastMatchStatus = if (nextFailures >= MAX_FAILURES) LastMatchStatus.LOCKED_OUT else LastMatchStatus.NO_MATCH
                 return null
             }
             val chars = Charsets.UTF_8.newDecoder().decode(input)
@@ -274,18 +414,33 @@ object VaultGestureStore {
 
     private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, FILE))
     private fun aad(mode: Int) = "brrBoard/vault/v1/$mode".toByteArray(Charsets.UTF_8)
+
+    private fun recreateSmartKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        runCatching { ks.deleteEntry(ALIAS + 1) }
+        return generateKey(1)
+    }
+
     private fun key(mode: Int, create: Boolean): SecretKey {
         check(Build.VERSION.SDK_INT >= 30)
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val alias = ALIAS + mode
         (ks.getKey(alias, null) as? SecretKey)?.let { return it }
         check(create)
+        return generateKey(mode)
+    }
+
+    private fun generateKey(mode: Int): SecretKey {
+        val alias = ALIAS + mode
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setUnlockedDeviceRequired(true)
         if (mode == 1) spec.setUserAuthenticationRequired(true)
-            .setUserAuthenticationParameters(AUTH_SECONDS, KeyProperties.AUTH_DEVICE_CREDENTIAL)
+            .setUserAuthenticationParameters(
+                AUTH_SECONDS,
+                KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL,
+            )
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(spec.build())
         return generator.generateKey()

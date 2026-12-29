@@ -2113,7 +2113,11 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onStartInputView(final EditorInfo editorInfo, final boolean restarting) {
         mVaultSelectionEpoch++;
-        if (mInputView instanceof InputView) ((InputView) mInputView).resetBoardGesture();
+        if (mInputView instanceof InputView) {
+            final InputView iv = (InputView) mInputView;
+            iv.resetBoardGesture();
+            iv.post(iv::refreshVaultPracticeOverlay);
+        }
         mHandler.onStartInputView(editorInfo, restarting);
         mStatsUtilsManager.onStartInputView();
         FrostedGlassHelper.configureFrostedGlass(this, mInputView, FrostedGlassHelper.isFrostedTheme(this));
@@ -3535,6 +3539,15 @@ public class LatinIME extends InputMethodService implements
         if (privateText == null || privateText.isEmpty()) return false;
         onPrivateVoiceTextInput(privateText);
         return true;
+    }
+
+    /** True only while Vault Setup is active on our own masked practice field. */
+    public boolean isVaultPracticeTarget() {
+        if (!VaultPracticeSession.isActive()) return false;
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        return editor != null
+                && getPackageName().equals(editor.packageName)
+                && VaultGestureStore.isMaskedPassword(editor.inputType);
     }
 
     /** Credential insertion deliberately bypasses voice, gesture decoding and suggestion events. */

@@ -46,6 +46,7 @@ public final class InputView extends FrameLayout {
     private View mMeasuredToolbarScroll;
     private VaultStrokeCapture mVaultStroke;
     private long mVaultStrokeEpoch;
+    private VaultPracticeOverlayView mVaultPracticeOverlay;
     private SlideConfirmationOverlay mSlideConfirmation;
     private MainKeyboardView mConfirmationKeyboard;
     private int mBoardAccessibilityBeforeConfirmation = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
@@ -75,7 +76,15 @@ public final class InputView extends FrameLayout {
         mFooter = findViewById(R.id.board_footer);
         mVaultStroke = new VaultStrokeCapture(getResources().getDisplayMetrics().density, mFooter::submitVaultGesture);
         mVaultStroke.setOnRejected(() -> {
-            if (mFooter.vaultGestureEligible()) AudioAndHapticFeedbackManager.getInstance().performSecureAppIncognitoWarning();
+            if (mFooter.vaultGestureEligible() && !mFooter.vaultPracticeEligible()) {
+                AudioAndHapticFeedbackManager.getInstance().performSecureAppIncognitoWarning();
+            }
+            return kotlin.Unit.INSTANCE;
+        });
+        mVaultStroke.setOnRejectedReason(reason -> {
+            if (mFooter.vaultPracticeEligible()) {
+                VaultPracticeSession.deliverReject(reason);
+            }
             return kotlin.Unit.INSTANCE;
         });
         mKeyboardTopPaddingForwarder = new KeyboardTopPaddingForwarder(
@@ -99,8 +108,33 @@ public final class InputView extends FrameLayout {
         if (mFooter != null) mFooter.setTrackpadMode(active);
     }
 
+    public void refreshVaultPracticeOverlay() {
+        final boolean practiceActive = mOwner != null && mFooter != null && mFooter.vaultPracticeEligible();
+        if (!practiceActive) {
+            if (mVaultPracticeOverlay != null) {
+                mVaultPracticeOverlay.clearTrail();
+                mVaultPracticeOverlay.setVisibility(GONE);
+            }
+            return;
+        }
+        if (mVaultPracticeOverlay == null) {
+            mVaultPracticeOverlay = new VaultPracticeOverlayView(getContext());
+            addView(mVaultPracticeOverlay, new FrameLayout.LayoutParams(
+                    LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        }
+        mVaultPracticeOverlay.setVisibility(VISIBLE);
+        mVaultPracticeOverlay.bringToFront();
+        mVaultPracticeOverlay.updateFooterBounds(mFooter);
+    }
+
     public void resetBoardGesture() {
         if (mVaultStroke != null) mVaultStroke.invalidateStroke();
+        if (mVaultPracticeOverlay != null) {
+            mVaultPracticeOverlay.clearTrail();
+            if (mFooter == null || !mFooter.vaultPracticeEligible()) {
+                mVaultPracticeOverlay.setVisibility(GONE);
+            }
+        }
         cancelSlideConfirmation();
         mMayDragToolbar = false;
         mDraggingToolbar = false;
@@ -155,14 +189,24 @@ public final class InputView extends FrameLayout {
         // The initial DOWN is the only opportunity to claim a private stroke.
         // Once claimed, no event (including an invalid/cancelled tail) reaches keys.
         if (mVaultStroke != null && mFooter != null) {
+            final boolean practice = mFooter.vaultPracticeEligible();
+            if (practice && action == MotionEvent.ACTION_DOWN) {
+                refreshVaultPracticeOverlay();
+            }
             final boolean starts = action == MotionEvent.ACTION_DOWN
                     && mFooter.canStartVaultGesture(event.getRawX(), event.getRawY());
             if (starts || mVaultStroke.isOwning()) {
-                if (starts && mOwner != null) mVaultStrokeEpoch = mOwner.getVaultSelectionEpoch();
+                if (starts) {
+                    mFooter.syncVaultTolerance(mVaultStroke);
+                    if (mOwner != null) mVaultStrokeEpoch = mOwner.getVaultSelectionEpoch();
+                }
                 final boolean eligible = mOwner != null && mFooter.vaultGestureEligible()
-                        && mVaultStrokeEpoch == mOwner.getVaultSelectionEpoch();
+                        && (practice || mVaultStrokeEpoch == mOwner.getVaultSelectionEpoch());
                 if (mVaultStroke.route(event, getWidth(), getHeight(), starts, eligible)) {
                     if (starts && eligible) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    if (practice && mVaultPracticeOverlay != null) {
+                        mVaultPracticeOverlay.onPracticeTouch(event);
+                    }
                     return true;
                 }
             }
