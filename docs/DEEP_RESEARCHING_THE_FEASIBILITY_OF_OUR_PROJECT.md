@@ -372,11 +372,7 @@ Do not conflate:
 
 ## 10. Research handoff
 
-The comprehensive Google Research prompt is stored separately:
-
-- [Google Research prompt — brrSpeak cold-start and adjacent causes](GOOGLE_RESEARCH_PROMPT_BRRSPEAK_COLD_START.md)
-
-The prompt instructs the researcher to audit both repositories, reconstruct the experiment history, verify current Android/AOSP and ColorOS evidence, compare direct binding with provider-first binding, and deliver a device-specific experiment and decision.
+The detailed Google Research prompt for investigating the remaining brrSpeak cold-start blocker is provided directly to the project owner in the conversation, so it can be copied into Google Research. It is intentionally **not stored in this repository**. This document is the persistent project record: it preserves the architecture, experiment history, evidence distinctions, outstanding questions, and device test plan.
 
 ## 11. Final engineering position
 
