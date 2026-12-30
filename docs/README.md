@@ -21,6 +21,11 @@ Start with the [main README](../README.md) for the app, install link and privacy
 - [Keyboard provider and integration notes](IME_PROVIDER_INTEGRATIONS.md)
 - [Current known issues](KNOWN_ISSUES.md)
 
+## Research and feasibility
+
+- [**Deep Researching the Feasibility of Our Project**](DEEP_RESEARCHING_THE_FEASIBILITY_OF_OUR_PROJECT.md) — repository-backed audit of the brrBoard ↔ brrSpeak architecture, the experiments already attempted, what each result proves, and the remaining OPPO ColorOS 15 cold-start blocker.
+- [**Google Research prompt: brrSpeak cold-start blocker**](GOOGLE_RESEARCH_PROMPT_BRRSPEAK_COLD_START.md) — detailed, research-only prompt covering both repositories, Android/AOSP process-start semantics, Oplus/ColorOS restrictions, previous experiments, and a decisive CPH2531 test plan.
+
 ## Design and implementation
 
 - [BR Context Intelligence implementation and acceptance notes](BR_CONTEXT_INTELLIGENCE_2026_11_29.md)
