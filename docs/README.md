@@ -23,8 +23,7 @@ Start with the [main README](../README.md) for the app, install link and privacy
 
 ## Research and feasibility
 
-- [**Deep Researching the Feasibility of Our Project**](DEEP_RESEARCHING_THE_FEASIBILITY_OF_OUR_PROJECT.md) — repository-backed audit of the brrBoard ↔ brrSpeak architecture, the experiments already attempted, what each result proves, and the remaining OPPO ColorOS 15 cold-start blocker.
-- [**Google Research prompt: brrSpeak cold-start blocker**](GOOGLE_RESEARCH_PROMPT_BRRSPEAK_COLD_START.md) — detailed, research-only prompt covering both repositories, Android/AOSP process-start semantics, Oplus/ColorOS restrictions, previous experiments, and a decisive CPH2531 test plan.
+- [**Deep Researching the Feasibility of Our Project**](DEEP_RESEARCHING_THE_FEASIBILITY_OF_OUR_PROJECT.md) — repository-backed audit of the brrBoard ↔ brrSpeak architecture, the experiments already attempted, what each result proves, and the remaining OPPO ColorOS 15 cold-start blocker. The research prompt is supplied separately to the project owner for use in Google Research.
 
 ## Design and implementation
 
