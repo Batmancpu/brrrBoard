@@ -88,3 +88,16 @@
 - **Software emulator `screencap` takes ~500ms** and can cross long-press timeouts during preview checks; cancel preview touch before asserting unchanged host text.
 - **Use `crash_details=none` (not `unavailable`)** when crash-free, or `ReportSnapshot` marks `report_complete=false`.
 - **Never hardcode `bundle_fluid_pro=true`** on default pushes; routine updates stay unbundled (~82 MB ARM64 / ~102 MB universal).
+
+
+## Verified release — footer microphone and emoji artwork (2026-12-31)
+
+- **Shipped release:** [v1.0.646](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.646), published 2026-12-31T15:42:29Z.
+- **Exact app source:** `975f32c735fcc7c7f4270a718a99c0f31f38be95` on `main`; Obtainium Release workflow [run 52989179998 (run 646)](https://github.com/Batmancpu/brrrBoard/actions/runs/52989179998) completed successfully at 2026-12-31T15:44:09Z.
+- **Mandatory CI gates:** preflight, both verification variants, both builds, functional Android 15 emulator, all five performance pairs, performance emulator, shared verdict, and both publish jobs succeeded. Optional light builds/size experiment were skipped by workflow conditions. No failed jobs or retries.
+- **Published signed assets** (each publish job downloaded the release asset, recomputed SHA-256, checked zip alignment, verified the APK signature against the pinned existing certificate, and checked package identity, offline permissions, and packaging contracts):
+  - ARM64: [brrBoard_arm64-v8a_1.0.646.apk](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.646/brrBoard_arm64-v8a_1.0.646.apk) — `sha256:3b3dac946db44d56b3ba3da24a362a892da4a61a37c8b3b55873d472661b980c` (81,798,362 bytes).
+  - Universal: [brrBoard_universal_1.0.646.apk](https://github.com/Batmancpu/brrrBoard/releases/download/v1.0.646/brrBoard_universal_1.0.646.apk) — `sha256:83bf2b5b97041d9289d712680e188ca377d79c76a520e5126bdb1fbf79e4b844` (102,317,905 bytes).
+- **User-visible scope:** matched the light-mode footer microphone to the existing filled dark-mode capsule/stand geometry; aligned recording-discard microphone geometry; matched the supplied light-mode emoji face artwork. Existing recording/touch behavior and dark-mode emoji remain unchanged. Cumulative release notes are in `docs/releases/notes.json`.
+- **Physical-device limits:** CI emulator and release-signature checks passed, but this run did not install either APK on the owner's physical device. Obtainium in-place update/signing continuity and visual/touch behavior on the owner's OPPO/Android 15 device remain owner-side verification; do not mark these as physically tested.
+- **Follow-up:** documentation-only update to this file records the verified evidence; no further app source changes were needed. The release itself is complete and live.
