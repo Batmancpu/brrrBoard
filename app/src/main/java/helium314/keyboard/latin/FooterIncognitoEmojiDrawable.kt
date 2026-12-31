@@ -29,12 +29,15 @@ internal class FooterIncognitoEmojiDrawable(private val context: Context) : Draw
     }
     private val smile = referencePath("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M5.4 12.5Q12 15 18.6 12.5 17.4 19 12 19 6.6 19 5.4 12.5Z M6.8 13.9Q12 15.7 17.2 13.9L16.5 15.1Q12 16.6 7.5 15.1Z")
     private val eyes = referencePath("M8.7 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z M15.3 8.4a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z")
-    // Outlined iOS/iPad smiley for light mode only (dark mode keeps filled smile above).
+    // Owner screenshot: outlined face and grin with the lower half filled dark.
     private val lightSmileRing = requireNotNull(PathParser.createPathFromPathData(
         "M12 2.8a9.2 9.2 0 1 0 0 18.4 9.2 9.2 0 0 0 0-18.4Z"
     ))
-    private val lightSmileMouth = requireNotNull(PathParser.createPathFromPathData(
-        "M6.6 12.6H17.4A5.4 5.4 0 0 1 6.6 12.6Z"
+    private val lightSmileMouthFill = referencePath(
+        "M6.95 15.25 C8.55 16.05 10.25 16.45 12 16.45 C13.75 16.45 15.45 16.05 17.05 15.25 C16.35 17.1 14.45 17.75 12 17.75 C9.55 17.75 7.65 17.1 6.95 15.25 Z"
+    )
+    private val lightSmileMouthOutline = requireNotNull(PathParser.createPathFromPathData(
+        "M6.05 12.65 H17.95 C17.7 16.05 15.2 18.2 12 18.2 C8.8 18.2 6.3 16.05 6.05 12.65 Z"
     ))
     private val lightSmileEyes = referencePath(
         "M8.7 8.1a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z M15.3 8.1a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"
@@ -144,13 +147,16 @@ internal class FooterIncognitoEmojiDrawable(private val context: Context) : Draw
         fill.colorFilter = suppliedFilter
         fill.color = ColorUtils.setAlphaComponent(tint, alphaValue)
         if (isLightMode) {
-            // Light mode: crisp outlined iOS 27 smiley face.
+            // Exact screenshot treatment: outline ring, dot eyes, open grin and filled lower half.
+            fill.style = Paint.Style.FILL
+            canvas.drawPath(lightSmileMouthFill, fill)
             fill.style = Paint.Style.STROKE
-            fill.strokeWidth = 1.65f
+            fill.strokeWidth = 1.55f
             fill.strokeCap = Paint.Cap.ROUND
             fill.strokeJoin = Paint.Join.ROUND
             canvas.drawPath(lightSmileRing, fill)
-            canvas.drawPath(lightSmileMouth, fill)
+            fill.strokeWidth = 1.45f
+            canvas.drawPath(lightSmileMouthOutline, fill)
             fill.style = Paint.Style.FILL
             canvas.drawPath(lightSmileEyes, fill)
         } else {

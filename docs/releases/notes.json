@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Fixed WhatsApp Secret Code authentication expiry and enrollment wiping, added Strict/Balanced/Relaxed tolerance bands (keeping mirrors and reversals rejected), and added real-keyboard enrollment and live testing inside Vault Setup.",
+  "summary": "Matched the light-mode footer microphone to the existing filled dark-mode design, unified the recording-discard silhouette across themes, and matched the light-mode keyboard emoji icon to the supplied screenshot.",
   "changes": [
     {
-      "title": "Fixed WhatsApp Secret Code authentication expiry loop",
-      "detail": "Replaced the deprecated screen-lock prompt with Android 11+ BiometricPrompt (strong biometric or screen lock), ensured Smart-mode keys exist before authentication, upgraded newly enrolled Smart-mode keys to accept strong biometric or device credential, remembered your Smart/Instant mode choice, and preserved your typed code and all three drawn samples if a save needs re-authentication."
+      "title": "Reuse the existing filled microphone in both themes",
+      "detail": "Replaced the light-mode outlined footer microphone with the exact filled capsule and stand paths already used by the dark-mode resource. Existing recording glow, pulse, tinting, sizing, and touch behaviour remain unchanged."
     },
     {
-      "title": "Three-tier gesture tolerance bands",
-      "detail": "Added Strict, Balanced (new default), and Relaxed tolerance presets in Vault Setup that take effect immediately without re-enrolling. Fixed the enrollment average check to match rotation alignment so accepted tilted strokes save reliably. Reversed strokes, mirrored strokes, and straight drags remain strictly rejected on every tier."
+      "title": "Match the cancellation animation microphone geometry",
+      "detail": "Updated the discard morph to draw the same capsule fill and rounded stand paths as the dark-mode microphone resource in both themes. Kept the existing animation timing, ruby transition, and theme-appropriate discard contrast."
     },
     {
-      "title": "Enroll and test on the real brrBoard keyboard",
-      "detail": "Added a RAM-only real-keyboard practice and test mode inside Vault Setup with a subtle Start here footer guide, live stroke trail, and closeness meter (falls back to the practice box if brrBoard is not the active system keyboard). Normal WhatsApp use stays completely discreet with zero trail or toast, while Vault Setup explains lockouts, expired auth, and last reject reasons."
+      "title": "Match the supplied light-mode emoji button icon",
+      "detail": "Updated the keyboard footer smiley to match the owner-provided screenshot: circular outline, two filled dot eyes, an open outlined grin, and a dark filled lower mouth. The dark-mode filled smiley and emoji-keyboard functionality remain unchanged."
     }
   ]
 }

@@ -11,20 +11,39 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 
-/** The original Phosphor fill path, shared by the microphone vector and discard morph. */
+/** Exact capsule and stand paths from drawable-night/ic_board_mic.xml, reused by the discard morph. */
 internal object FooterMicSilhouette {
-    // Phosphor Icons (MIT); pinned SVG and license in docs/licenses/footer-icons/.
-    private val path = requireNotNull(PathParser.createPathFromPathData("M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"))
+    private val capsule = requireNotNull(PathParser.createPathFromPathData(
+        "M12 2a3.3 3.3 0 0 1 3.3 3.3v6.4a3.3 3.3 0 0 1-6.6 0V5.3A3.3 3.3 0 0 1 12 2Z"
+    ))
+    private val stand = requireNotNull(PathParser.createPathFromPathData(
+        "M5.5 10.4v1.5a6.5 6.5 0 0 0 13 0v-1.5M12 18.4v3.4M7.7 21.8h8.6"
+    ))
 
     fun draw(canvas: Canvas, cx: Float, cy: Float, pixelSize: Float,
         paint: Paint, alpha: Int, scale: Float = 1f) {
         val saved = canvas.save()
-        val s = pixelSize / 256f * scale
-        canvas.translate(cx - 128f * s, cy - 128f * s)
+        val s = pixelSize / 24f * scale
+        canvas.translate(cx - 12f * s, cy - 12f * s)
         canvas.scale(s, s)
+        val oldStyle = paint.style
+        val oldStrokeWidth = paint.strokeWidth
+        val oldStrokeCap = paint.strokeCap
+        val oldStrokeJoin = paint.strokeJoin
+        val oldAlpha = paint.alpha
         paint.alpha = alpha.coerceIn(0, 255)
         paint.style = Paint.Style.FILL
-        canvas.drawPath(path, paint)
+        canvas.drawPath(capsule, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.35f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        canvas.drawPath(stand, paint)
+        paint.style = oldStyle
+        paint.strokeWidth = oldStrokeWidth
+        paint.strokeCap = oldStrokeCap
+        paint.strokeJoin = oldStrokeJoin
+        paint.alpha = oldAlpha
         canvas.restoreToCount(saved)
     }
 }
