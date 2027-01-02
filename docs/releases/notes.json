@@ -1,18 +1,14 @@
 {
   "schema": 1,
-  "summary": "Batch 01 of the ground-up rebuild: moved minimum requirement to Android 15 (API 35), removed retired cloud/Gemini/Klipy/AI writing tools/5-word chip/data-gathering code and unused dependencies, fixed the FUTO Swipe license identifier, restored footer icon attribution, and fixed Settings UI bugs.",
+  "summary": "Batch 02 of the ground-up rebuild: added unified hardware-wrapped BrrKeyEnvelope (HKDF-SHA256 purpose-separated subkeys with RWLock zeroize drain, keeping VaultGestureStore separate) and bounded priority-separated BrrExecutors thread pools.",
   "changes": [
     {
-      "title": "Android 15+ baseline and leaner dependencies",
-      "detail": "Raised minSdk to 35 and removed unused coreLibraryDesugaring and okhttp3 dependencies."
+      "title": "Unified hardware-wrapped key envelope (BrrKeyEnvelope)",
+      "detail": "Added BrrKeyEnvelope.kt with a non-exportable Android Keystore AES-256-GCM Master KEK wrapping a random 256-bit Master DEK in CE no-backup storage, deriving 12 purpose-separated subkeys via HKDF-SHA256 with ReadWriteLock drain-before-zeroize. VaultGestureStore remains intentionally separate."
     },
     {
-      "title": "Remove retired dead code and overlays",
-      "detail": "Removed Cloud, Gemini, Klipy, AI Writing Tools, expired GestureFileProvider/data-gathering routes, ClipboardIssueDiagnosticsScreen, and the retired 5-word suggestion chip bar layout and references."
-    },
-    {
-      "title": "License, attribution, and Settings fixes",
-      "detail": "Updated the FUTO Swipe manifest license identifier to FUTO-Model-Weights-1.0, restored the footer microphone attribution comment, fixed the navigation bar color summary binding, and always showed the emoji skin tone setting."
+      "title": "Bounded priority-separated thread pools (BrrExecutors)",
+      "detail": "Added BrrExecutors.kt with dedicated bounded pools (vaultRead, vaultWrite, brainT1, emojiSearch, voicePcm, voiceStt at DEFAULT priority, aux) to prevent priority inversion."
     }
   ]
 }

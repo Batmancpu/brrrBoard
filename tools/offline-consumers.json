@@ -153,6 +153,12 @@
       ],
       "sha256": "e891f93e63ac6e70f268d9619f10fbce358c2019cfa2e6e363675ac3e273a094"
     },
+    "app/src/main/java/helium314/keyboard/latin/security/BrrKeyEnvelope.kt": {
+      "access": [
+        "private_storage"
+      ],
+      "sha256": "668c56310d145da08078ba6ded44848589350d68ebd7cf9d063277669a1cfdf8"
+    },
     "app/src/main/java/helium314/keyboard/latin/settings/AppProfileStore.kt": {
       "access": [
         "private_storage"
