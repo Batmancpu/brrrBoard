@@ -13,7 +13,10 @@
 
 ## Live baseline (2027-01-02)
 
-- **Latest verified signed release:** [`v1.0.656`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.656) (**Batch 02: BrrKeyEnvelope & BrrExecutors**), exact source `296de71`, [run 53273402441](https://github.com/Batmancpu/brrrBoard/actions/runs/53273402441) (all jobs succeeded, published `2027-01-02T08:50:12Z`, unbundled `bundle_fluid_pro=false`).
+- **Latest verified signed release:** [`v1.0.660`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.660) (**Batch 03: WhatsApp Vault overhaul**), exact source `04f5241`, [run 53278057164](https://github.com/Batmancpu/brrrBoard/actions/runs/53278057164) (all jobs succeeded, published `2027-01-02T09:35:45Z`, unbundled `bundle_fluid_pro=false`).
+  - `brrBoard_arm64-v8a_1.0.660.apk` — 103,707,583 bytes, `sha256:0ca7e46d200186e43219c9c705b1a212ee983749a92c1ce1880e778ffe577605`
+  - `brrBoard_universal_1.0.660.apk` — 124,014,134 bytes, `sha256:e68a780c989d8e23cf6bae0ca342c99f17720ba2656d7ffb82fe8301183b53dd`
+- **Previous baseline:** [`v1.0.656`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.656) (**Batch 02: BrrKeyEnvelope & BrrExecutors**), exact source `296de71`, [run 53273402441](https://github.com/Batmancpu/brrrBoard/actions/runs/53273402441) (all jobs succeeded, published `2027-01-02T08:50:12Z`, unbundled `bundle_fluid_pro=false`).
   - `brrBoard_arm64-v8a_1.0.656.apk` — 103,711,679 bytes, `sha256:b70eba69a5ebea16ac52c254b993a620995e8c38de171dc0e77e3fd07278cbc2`
   - `brrBoard_universal_1.0.656.apk` — 124,014,134 bytes, `sha256:d551c4f1a8ebf0d305e2679998d5efe188dd93b733e5b04e21f4b435453c4772`
 - **Previous baseline:** [`v1.0.655`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.655) (**Batch 01: minSdk 35, dead code cleanup, license & Settings fixes**), exact source `21d440f`, [run 53272246860](https://github.com/Batmancpu/brrrBoard/actions/runs/53272246860) (all jobs succeeded, published `2027-01-02T08:37:30Z`, unbundled `bundle_fluid_pro=false`).

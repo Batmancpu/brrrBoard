@@ -963,12 +963,12 @@ object FrostedGlassHelper {
     private fun restoreFrostedThemeBackground(context: Context, inputView: View?) {
         val target = samsungBlurTarget(inputView)
         if (target == null) return
-        if (!BuildConfig.COMPATIBILITY_EDITION) target.setBackgroundColor(Color.WHITE)
+        target.setBackgroundColor(Color.WHITE)
         val colors = runCatching { KeyboardTheme.getColorsForCurrentTheme(context) }
             .getOrNull()
             ?: Settings.getValues()?.mColors
         if (colors != null) colors.setBackground(target, ColorType.MAIN_BACKGROUND)
-        else if (BuildConfig.COMPATIBILITY_EDITION) target.setBackgroundColor(solidFallbackColor(context))
+        else target.setBackgroundColor(solidFallbackColor(context))
         target.invalidate()
     }
 
@@ -1030,7 +1030,8 @@ object FrostedGlassHelper {
     }
 
     private fun solidFallbackColor(context: Context): Int {
-        return ColorUtils.setAlphaComponent(Color.BLACK, 230) // #E6000000, ~90.2% opaque
+        val dark = KeyboardTheme.isDarkThemeActive(context)
+        return if (dark) ColorUtils.setAlphaComponent(Color.BLACK, 230) else 0xE6F2F3F7.toInt()
     }
 
     private val renderer = MutableStateFlow("not_requested")

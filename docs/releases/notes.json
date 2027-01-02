@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Batch 03 of the ground-up rebuild: fixed the WhatsApp-wide wildcard lockout in WhatsAppVaultPolicy, widened curved-screen gesture edge slack to 24dp, and widened shape-first rotation and banded DTW tolerances for reliable first-try secret gesture unlocking.",
+  "summary": "Batch 04 of the ground-up rebuild: fixed live light/dark theme-switch black background and transparent ColorDrawable modulation bugs in FrostedGlassHelper and Colors.kt.",
   "changes": [
     {
-      "title": "Fix WhatsApp-wide wildcard lockout",
-      "detail": "Replaced the '*' wildcard fallback in WhatsAppVaultPolicy with narrow type:<class|variation>:<imeAction> tokens so unknown field IDs never disable predictions, voice, or swipe across all of WhatsApp."
+      "title": "Fix live light/dark black background fallback",
+      "detail": "Updated FrostedGlassHelper.solidFallbackColor() to use a light neutral backdrop (0xE6F2F3F7) in light mode and dark (0xE6000000) in dark mode, and always restore the opaque white base before applying MAIN_BACKGROUND color filters."
     },
     {
-      "title": "More forgiving stealth gesture capture and matching",
-      "detail": "Widened curved-screen edge tolerance from 16dp to 24dp in VaultStrokeCapture and upgraded VaultGestureTrace tolerances with wider rotation sweeps (±18°/±24°/±28°) and banded DTW warp windows (5–6)."
+      "title": "Fix transparent ColorDrawable modulation bug",
+      "detail": "Updated DefaultColors.setBackground() in Colors.kt to replace zero-alpha ColorDrawable backgrounds (not just null) so BlendModeCompat.MODULATE never stays stuck transparent after live theme switches."
     }
   ]
 }
