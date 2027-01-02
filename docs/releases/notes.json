@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Batch 04 of the ground-up rebuild: fixed live light/dark theme-switch black background and transparent ColorDrawable modulation bugs in FrostedGlassHelper and Colors.kt.",
+  "summary": "Batch 05 of the ground-up rebuild: added the single canonical AccessoryPriorityPolicy rank table for top-strip actions and reordered SwipeGeometryRescue suffixes so ing/ed/er are preserved on longer swipe seeds.",
   "changes": [
     {
-      "title": "Fix live light/dark black background fallback",
-      "detail": "Updated FrostedGlassHelper.solidFallbackColor() to use a light neutral backdrop (0xE6F2F3F7) in light mode and dark (0xE6000000) in dark mode, and always restore the opaque white base before applying MAIN_BACKGROUND color filters."
+      "title": "Canonical strip accessory priority table",
+      "detail": "Added AccessoryPriorityPolicy.kt defining one deterministic priority order from INLINE_PROVIDER down to DRAFT_FIX and NONE."
     },
     {
-      "title": "Fix transparent ColorDrawable modulation bug",
-      "detail": "Updated DefaultColors.setBackground() in Colors.kt to replace zero-alpha ColorDrawable backgrounds (not just null) so BlendModeCompat.MODULATE never stays stuck transparent after live theme switches."
+      "title": "Preserve common suffixes on long swipe seeds",
+      "detail": "Reordered SwipeGeometryRescue.lexicalVariants() so ing/ed/er/s/e/y/ly/py are evaluated before doubled-letter variants and are not truncated on 8-12 character seeds."
     }
   ]
 }

@@ -152,10 +152,10 @@ object SwipeGeometryRescue {
         if (seed.length !in 3..12 || seed.any { it !in 'a'..'z' }) return emptyList()
         val words = LinkedHashSet<String>()
         words.add(seed)
+        for (suffix in listOf("ing", "ed", "er", "s", "e", "y", "ly", "py")) words.add(seed + suffix)
         for (i in 1 until seed.lastIndex) {
             words.add(seed.substring(0, i + 1) + seed[i] + seed.substring(i + 1))
         }
-        for (suffix in listOf("y", "e", "s", "py", "ly", "ed", "er", "ing")) words.add(seed + suffix)
         return words.take(14)
     }
 
