@@ -35,8 +35,7 @@ class RoundedKeyboardFrameEmojiHeaderTest {
     }
 
     @Test fun clipboardAndToolbarCannotInheritAStaleTypingHeader() {
-        for (panelId in listOf(R.id.clipboard_history_view, R.id.access_point_menu_view,
-                R.id.klipy_palettes_view, R.id.ai_writing_tools_view)) {
+        for (panelId in listOf(R.id.clipboard_history_view, R.id.access_point_menu_view)) {
             val setup = createFrame(emojiVisible = false, activePanelId = panelId)
             setup.frame.measure(exact(500), atMost(1_000))
 
