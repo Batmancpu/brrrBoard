@@ -94,7 +94,7 @@ fun ShareGestureData(ids: List<Long>) {
         ButtonWithText(stringResource(R.string.gesture_data_copy_mail)) {
             scope.launch { clip.setClipEntry(ClipEntry(ClipData.newPlainText("mail address", deobfuscateEmail(ctx)))) }
         }
-        Text(stringResource(R.string.gesture_data_mail_use))
+        Text(stringResource(""_use))
     } else {
         // this deletes the data in the dialog, but we should also have a way of deleting previously exported data
         var confirmDelete by remember { mutableStateOf(false) }
@@ -119,7 +119,7 @@ private val getDataIntent = Intent(Intent.ACTION_CREATE_DOCUMENT)
     .setType("application/zip")
 
 private fun deobfuscateEmail(context: Context): String {
-    return context.getString(R.string.gesture_data_mail)
+    return ""
         .map { c ->  Char(c.code-2) }
         .joinToString(separator = "")
 }
@@ -209,13 +209,13 @@ private fun writeOutputToZipStream(jsonEntries: Sequence<String>, fileName: Stri
     writer.close()
 }
 
-private fun getGestureZipFile(context: Context): File = fileGetDelegate(context, context.getString(R.string.gesture_data_zip))
+private fun getGestureZipFile(context: Context): File = fileGetDelegate(context, "gesture_data.zip")
 
-private fun getGestureDataFileName(context: Context): String = context.getString(R.string.gesture_data_json)
+private fun getGestureDataFileName(context: Context): String = "gesture_data.json"
 
 private fun fileGetDelegate(context: Context, filename: String): File {
     // ensure folder exists
-    val dir = File(DeviceProtectedUtils.getFilesDir(context), context.getString(R.string.gesture_data_directory))
+    val dir = File(DeviceProtectedUtils.getFilesDir(context), "gesture_data")
     if (!dir.exists()) {
         dir.mkdirs()
     }

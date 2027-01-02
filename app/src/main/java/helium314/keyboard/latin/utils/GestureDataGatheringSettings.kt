@@ -117,7 +117,7 @@ object GestureDataGatheringSettings {
                 title = { Text(stringResource(R.string.gesture_data_screen)) },
                 content = { Text(stringResource(R.string.gesture_data_promotion_message)) },
                 confirmButtonText = stringResource(R.string.gesture_data_take_me_there),
-                onConfirmed = { SettingsDestination.navigateTo(SettingsDestination.DataGathering) },
+                onConfirmed = { shouldShowPromotion = false },
                 neutralButtonText = stringResource(R.string.no_dictionary_dont_show_again_button),
                 onNeutral = {
                     ctx.prefs().edit { putLong(PREF_SHOW_PROMOTION_DIALOG_NEXT, Long.MAX_VALUE) }
@@ -135,7 +135,7 @@ object GestureDataGatheringSettings {
                 title = { Text(stringResource(R.string.gesture_data_screen)) },
                 content = { Text(stringResource(R.string.gesture_data_reminder_message)) },
                 confirmButtonText = stringResource(R.string.gesture_data_take_me_there),
-                onConfirmed = { SettingsDestination.navigateTo(SettingsDestination.DataGathering) },
+                onConfirmed = { shouldShowReminder = false },
                 neutralButtonText = stringResource(R.string.no_dictionary_dont_show_again_button),
                 onNeutral = {
                     ctx.prefs().edit { putLong(PREF_SHOW_REMINDER_DIALOG_NEXT, Long.MAX_VALUE) }

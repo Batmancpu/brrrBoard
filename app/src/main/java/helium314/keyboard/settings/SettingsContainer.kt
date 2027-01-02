@@ -11,7 +11,6 @@ import java.text.Normalizer
 import helium314.keyboard.settings.screens.createAboutSettings
 import helium314.keyboard.settings.screens.createAdvancedSettings
 import helium314.keyboard.settings.screens.createAppearanceSettings
-import helium314.keyboard.settings.screens.createCloudSettings
 import helium314.keyboard.settings.screens.createCorrectionSettings
 import helium314.keyboard.settings.screens.createGestureTypingSettings
 import helium314.keyboard.settings.screens.createLayoutSettings
@@ -78,8 +77,7 @@ class SettingsContainer(context: Context) {
         ),
     )
     private val list = sections.flatMap { it.second }
-    // Legacy cloud definitions stay compatible but are not public settings in the offline app.
-    private val hiddenSearchKeys = createCloudSettings(context).map { it.key }.toSet() + setOf(
+    private val hiddenSearchKeys = setOf(
         SettingsWithoutKey.HIDDEN_FEATURES,
         helium314.keyboard.latin.settings.Settings.PREF_SPACE_BAR_TEXT,
         helium314.keyboard.latin.settings.Settings.PREF_MOTION_PROFILE,
