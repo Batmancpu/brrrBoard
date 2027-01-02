@@ -28,8 +28,8 @@ internal object VaultGestureTrace {
             maxEndpointError = 0.22,
             maxRmsError = 0.23,
             maxMeanPointError = 0.145,
-            warpWindow = 5,
-            rotationAnglesDeg = intArrayOf(-6, 6, -12, 12, -18, 18),
+            warpWindow = 4,
+            rotationAnglesDeg = intArrayOf(-4, 4, -8, 8, -12, 12),
             minChordRatio = 1.10,
         ),
         BALANCED(
@@ -38,8 +38,8 @@ internal object VaultGestureTrace {
             maxEndpointError = 0.26,
             maxRmsError = 0.27,
             maxMeanPointError = 0.165,
-            warpWindow = 5,
-            rotationAnglesDeg = intArrayOf(-6, 6, -12, 12, -18, 18, -24, 24),
+            warpWindow = 4,
+            rotationAnglesDeg = intArrayOf(-4, 4, -8, 8, -12, 12, -16, 16, -20, 20, -24, 24),
             minChordRatio = 1.09,
         ),
         RELAXED(
@@ -48,8 +48,8 @@ internal object VaultGestureTrace {
             maxEndpointError = 0.30,
             maxRmsError = 0.30,
             maxMeanPointError = 0.190,
-            warpWindow = 6,
-            rotationAnglesDeg = intArrayOf(-6, 6, -12, 12, -18, 18, -24, 24, -28, 28),
+            warpWindow = 5,
+            rotationAnglesDeg = intArrayOf(-4, 4, -8, 8, -12, 12, -16, 16, -20, 20, -24, 24, -28, 28),
             minChordRatio = 1.08,
         );
 

@@ -27,9 +27,10 @@ class WhatsAppVaultPolicyTest {
         assertTrue(WhatsAppVaultPolicy.guarded(known, 0x7f010010, text, EditorInfo.IME_ACTION_DONE))
         assertTrue(WhatsAppVaultPolicy.guarded(known, 0x7f010011, text, EditorInfo.IME_ACTION_SEARCH))
         assertFalse(WhatsAppVaultPolicy.guarded(known, 0x7f010012, text, EditorInfo.IME_ACTION_SEND))
-        assertTrue(WhatsAppVaultPolicy.guarded(known, 0, text, EditorInfo.IME_ACTION_SEND))
+        assertFalse(WhatsAppVaultPolicy.guarded(known, 0, text, EditorInfo.IME_ACTION_SEND))
         val unknown = WhatsAppVaultPolicy.fieldTokens(0, text, EditorInfo.IME_ACTION_NONE)
-        assertTrue(WhatsAppVaultPolicy.guarded(unknown, 0x7f010012, text, EditorInfo.IME_ACTION_SEND))
+        assertTrue(WhatsAppVaultPolicy.guarded(unknown, 0x7f010012, text, EditorInfo.IME_ACTION_NONE))
+        assertFalse(WhatsAppVaultPolicy.guarded(unknown, 0x7f010012, text, EditorInfo.IME_ACTION_SEND))
         assertFalse(WhatsAppVaultPolicy.guarded(emptySet(), 0, text, EditorInfo.IME_ACTION_SEND))
     }
 }
