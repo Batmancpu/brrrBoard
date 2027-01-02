@@ -13,7 +13,10 @@
 
 ## Live baseline (2027-01-02)
 
-- **Latest verified signed release:** [`v1.0.655`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.655) (**Batch 01: minSdk 35, dead code cleanup, license & Settings fixes**), exact source `21d440f`, [run 53272246860](https://github.com/Batmancpu/brrrBoard/actions/runs/53272246860) (all jobs succeeded, published `2027-01-02T08:37:30Z`, unbundled `bundle_fluid_pro=false`).
+- **Latest verified signed release:** [`v1.0.656`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.656) (**Batch 02: BrrKeyEnvelope & BrrExecutors**), exact source `296de71`, [run 53273402441](https://github.com/Batmancpu/brrrBoard/actions/runs/53273402441) (all jobs succeeded, published `2027-01-02T08:50:12Z`, unbundled `bundle_fluid_pro=false`).
+  - `brrBoard_arm64-v8a_1.0.656.apk` — 103,711,679 bytes, `sha256:b70eba69a5ebea16ac52c254b993a620995e8c38de171dc0e77e3fd07278cbc2`
+  - `brrBoard_universal_1.0.656.apk` — 124,014,134 bytes, `sha256:d551c4f1a8ebf0d305e2679998d5efe188dd93b733e5b04e21f4b435453c4772`
+- **Previous baseline:** [`v1.0.655`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.655) (**Batch 01: minSdk 35, dead code cleanup, license & Settings fixes**), exact source `21d440f`, [run 53272246860](https://github.com/Batmancpu/brrrBoard/actions/runs/53272246860) (all jobs succeeded, published `2027-01-02T08:37:30Z`, unbundled `bundle_fluid_pro=false`).
   - `brrBoard_arm64-v8a_1.0.655.apk` — 103,711,679 bytes, `sha256:d5ba1411d79b8265367ba17fda4845bd197ba3c06a23d2a3a90fefa57dbc857d`
   - `brrBoard_universal_1.0.655.apk` — 124,018,230 bytes, `sha256:a22ed4e05e49956d6c708faf5ae5b6d836b5a1e651ea2ee99e560f5296d7f538`
 - **Previous baseline:** [`v1.0.647`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.647), exact source `ce7d2e5`, [run 53243994590](https://github.com/Batmancpu/brrrBoard/actions/runs/53243994590) (11m45s; all jobs succeeded, published `2027-01-02T03:57:18Z`, unbundled `bundle_fluid_pro=false`).

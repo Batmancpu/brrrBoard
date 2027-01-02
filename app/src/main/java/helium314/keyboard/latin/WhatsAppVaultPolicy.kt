@@ -29,14 +29,13 @@ object WhatsAppVaultPolicy {
     // A resource-backed view id is more reliable than a generated id. Also remember
     // class/variation/action in case WhatsApp changes resource ids on an update.
     internal fun fieldTokens(fieldId: Int, inputType: Int, imeOptions: Int): Set<String> {
-        if (fieldId < 0x01000000) return setOf(ALL)
-        return setOf("id:$fieldId",
-            "type:${inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)}:${imeOptions and EditorInfo.IME_MASK_ACTION}")
+        val typeToken = "type:${inputType and (InputType.TYPE_MASK_CLASS or InputType.TYPE_MASK_VARIATION)}:${imeOptions and EditorInfo.IME_MASK_ACTION}"
+        if (fieldId < 0x01000000) return setOf(typeToken)
+        return setOf("id:$fieldId", typeToken)
     }
 
     internal fun guarded(tokens: Set<String>, fieldId: Int, inputType: Int, imeOptions: Int): Boolean =
-        ALL in tokens || fieldTokens(fieldId, inputType, imeOptions).any { it in tokens } ||
-            (tokens.isNotEmpty() && fieldId < 0x01000000)
+        ALL in tokens || fieldTokens(fieldId, inputType, imeOptions).any { it in tokens }
 
     @JvmStatic fun isPrivateEditor(prefs: SharedPreferences, editor: EditorInfo?): Boolean {
         if (editor == null) return false
@@ -53,8 +52,8 @@ object WhatsAppVaultPolicy {
     @JvmStatic fun protectBeforeInsert(prefs: SharedPreferences, editor: EditorInfo?): Boolean {
         if (editor == null || !eligible(prefs, editor)) return false
         val old = prefs.getStringSet(PREF_GUARDED_FIELDS, emptySet()).orEmpty()
-        val combined = old + fieldTokens(editor.fieldId, editor.inputType, editor.imeOptions)
-        val next = if (ALL in combined || combined.size > 32) setOf(ALL) else combined
+        val combined = (old - ALL) + fieldTokens(editor.fieldId, editor.inputType, editor.imeOptions)
+        val next = if (combined.size > 32) combined.toList().takeLast(32).toSet() else combined
         return prefs.edit().putStringSet(PREF_GUARDED_FIELDS, next).commit()
     }
 

@@ -114,7 +114,7 @@ class VaultStrokeCapture(private val density: Float, private val onTrace: Consum
 
     private fun add(x: Float, y: Float, terminal: Boolean = false) {
         if (!ownership.valid) return
-        val slack = 16f * density
+        val slack = 24f * density
         if (!x.isFinite() || !y.isFinite() || x < -slack || y < -slack ||
             x >= startWidth + slack || y >= startHeight + slack) { invalidateStroke(RejectReason.LEFT_AREA); return }
         val px = x.coerceIn(0f, (startWidth - 1).coerceAtLeast(0).toFloat())

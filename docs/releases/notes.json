@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Batch 02 of the ground-up rebuild: added unified hardware-wrapped BrrKeyEnvelope (HKDF-SHA256 purpose-separated subkeys with RWLock zeroize drain, keeping VaultGestureStore separate) and bounded priority-separated BrrExecutors thread pools.",
+  "summary": "Batch 03 of the ground-up rebuild: fixed the WhatsApp-wide wildcard lockout in WhatsAppVaultPolicy, widened curved-screen gesture edge slack to 24dp, and widened shape-first rotation and banded DTW tolerances for reliable first-try secret gesture unlocking.",
   "changes": [
     {
-      "title": "Unified hardware-wrapped key envelope (BrrKeyEnvelope)",
-      "detail": "Added BrrKeyEnvelope.kt with a non-exportable Android Keystore AES-256-GCM Master KEK wrapping a random 256-bit Master DEK in CE no-backup storage, deriving 12 purpose-separated subkeys via HKDF-SHA256 with ReadWriteLock drain-before-zeroize. VaultGestureStore remains intentionally separate."
+      "title": "Fix WhatsApp-wide wildcard lockout",
+      "detail": "Replaced the '*' wildcard fallback in WhatsAppVaultPolicy with narrow type:<class|variation>:<imeAction> tokens so unknown field IDs never disable predictions, voice, or swipe across all of WhatsApp."
     },
     {
-      "title": "Bounded priority-separated thread pools (BrrExecutors)",
-      "detail": "Added BrrExecutors.kt with dedicated bounded pools (vaultRead, vaultWrite, brainT1, emojiSearch, voicePcm, voiceStt at DEFAULT priority, aux) to prevent priority inversion."
+      "title": "More forgiving stealth gesture capture and matching",
+      "detail": "Widened curved-screen edge tolerance from 16dp to 24dp in VaultStrokeCapture and upgraded VaultGestureTrace tolerances with wider rotation sweeps (±18°/±24°/±28°) and banded DTW warp windows (5–6)."
     }
   ]
 }
