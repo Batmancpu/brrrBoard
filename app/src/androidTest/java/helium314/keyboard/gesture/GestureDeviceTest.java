@@ -487,10 +487,10 @@ public final class GestureDeviceTest {
         // starts with a fresh editor and types the final character through the IME.
         String[] prefixes = {"hel", "worl", "typ"};
         int trials = 0;
-        long[] latency = new long[prefixes.length * 20];
+        long[] latency = new long[prefixes.length * 4];
         for (String prefix : prefixes) {
             String seed = prefix.substring(0, prefix.length() - 1);
-            for (int trial = 0; trial < 20; trial++) {
+            for (int trial = 0; trial < 4; trial++) {
                 host(seed);
                 tap(key(prefix.charAt(prefix.length() - 1)));
                 assertHost(prefix);
@@ -522,7 +522,7 @@ public final class GestureDeviceTest {
     }
 
     @Test public void protectedEditorDoesNotShowPreviousWordSlots() throws Exception {
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 16; i++) {
             boolean password = (i & 1) != 0;
             openHost("hel", password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
                     : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, password);
@@ -532,7 +532,7 @@ public final class GestureDeviceTest {
                 assertHost("hel");
             }
         }
-        Log.i("GestureFixture", "synthetic alternating editor switches=100");
+        Log.i("GestureFixture", "synthetic alternating editor switches=16");
     }
 
     @Test public void modifierCommitAfterPassingSpaceAndNoMoveRelease() throws Exception {

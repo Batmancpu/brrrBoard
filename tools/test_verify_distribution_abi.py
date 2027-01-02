@@ -37,3 +37,30 @@ class DistributionAbiTest(unittest.TestCase):
                        {"wrong": ("arm64-v8a", "libjni_latinime.so")}):
             with self.assertRaises(ValueError):
                 verify(self.make(["arm64-v8a"], **kwargs), "arm64-v8a")
+
+    def make_elf64_apk(self, p_offset, p_vaddr, p_align):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "ptload.apk"
+        with zipfile.ZipFile(path, "w") as apk:
+            for lib in CORE | ARM64_ASR:
+                buf = bytearray(64 + 56)
+                buf[:6] = b"\x7fELF" + bytes((2, 1))
+                struct.pack_into("<H", buf, 18, 183)
+                struct.pack_into("<Q", buf, 32, 64)
+                struct.pack_into("<HH", buf, 54, 56, 1)
+                struct.pack_into("<I", buf, 64, 1)  # PT_LOAD
+                struct.pack_into("<QQ", buf, 64 + 8, p_offset, p_vaddr)
+                struct.pack_into("<Q", buf, 64 + 48, p_align)
+                apk.writestr(f"lib/arm64-v8a/{lib}", buf)
+        return path
+
+    def test_pt_load_16kb_modes(self):
+        verify(self.make_elf64_apk(0x4000, 0x4000, 0x4000), "arm64-v8a", strict_pt_load=True)
+        bad = self.make_elf64_apk(0x3100, 0x4100, 0x4000)
+        verify(bad, "arm64-v8a", report_pt_load=True)
+        with self.assertRaises(ValueError):
+            verify(bad, "arm64-v8a", strict_pt_load=True)
+        low_align = self.make_elf64_apk(0x4000, 0x4000, 0x1000)
+        with self.assertRaises(ValueError):
+            verify(low_align, "arm64-v8a", strict_pt_load=True)

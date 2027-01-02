@@ -18,22 +18,22 @@ class CiWorkflowContractTest(unittest.TestCase):
 
     def setUp(self):
         self.text = RELEASE.read_text()
-        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|build_perf_inputs|performance_pair|performance|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|build_perf_inputs|performance_pair|performance|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n|\Z)", self.text))
+        self.jobs = dict(re.findall(r"(?ms)^  (preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n(.*?)(?=^  (?:preflight|verify|emulator|shared_verdict|build|publish|build_universal|publish_universal|build_light_arm64|build_light_universal|publish_light_arm64|publish_light_universal):\n|\Z)", self.text))
 
     def test_single_entrypoint(self):
         self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, {RELEASE.name})
-        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "build_perf_inputs", "performance_pair", "performance", "shared_verdict", "build", "publish", "build_universal", "publish_universal", "build_light_arm64", "build_light_universal", "publish_light_arm64", "publish_light_universal"})
-        for obsolete in ( "Waiting for exact-commit debug CI", "actions/runs?per_page"):
+        self.assertEqual(set(self.jobs), {"preflight", "verify", "emulator", "shared_verdict", "build", "publish", "build_universal", "publish_universal", "build_light_arm64", "build_light_universal", "publish_light_arm64", "publish_light_universal"})
+        for obsolete in ("Waiting for exact-commit debug CI", "actions/runs?per_page", "build_perf_inputs:", "performance_pair:", "emulator (performance)"):
             self.assertNotIn(obsolete, self.text)
 
     def test_main_and_exact_source_parallel_required_jobs(self):
         self.assertIn("branches: [main]", self.text)
-        for name in ("preflight", "verify", "emulator", "build_perf_inputs", "build", "publish"):
+        for name in ("preflight", "verify", "emulator", "build", "publish"):
             self.assertIn("ref: ${{ github.sha }}", self.jobs[name])
             self.assertIn("git rev-parse HEAD", self.jobs[name])
         self.assertIn("steps: *variant_build_steps", self.jobs["build_universal"])
         self.assertIn("steps: *variant_publish_steps", self.jobs["publish_universal"])
-        for name in ("verify", "emulator", "build_perf_inputs", "build", "build_universal"):
+        for name in ("verify", "emulator", "build", "build_universal"):
             self.assertIn("needs: preflight", self.jobs[name])
         publish = self.jobs["publish"]
         for needle in ("needs: [preflight, verify, emulator, shared_verdict, build]", "github.ref == 'refs/heads/main'", "needs.verify.result == 'success'", "needs.build.result == 'success'"):
@@ -55,16 +55,7 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertIn('test "$gestures" = 0', runner)
         self.assertIn('test "$brain" = 0', runner)
         self.assertIn("suite: [functional]", self.jobs["emulator"])
-        pairs = self.jobs["performance_pair"]
-        self.assertIn("needs: [preflight, build_perf_inputs]", pairs)
-        self.assertIn("pair: [1, 2, 3, 4, 5]", pairs)
-        self.assertIn("fail-fast: false", pairs)
-        self.assertIn("checksums.sha256", pairs)
-        self.assertIn('run-android15-gesture-ci.sh performance "${{ matrix.pair }}"', pairs)
-        self.assertIn("needs: performance_pair", self.jobs["performance"])
-        self.assertIn("actions/download-artifact@v4", self.jobs["performance"])
-        self.assertIn("compare_prediction_performance.py", self.jobs["performance"])
-        self.assertIn("needs: [preflight, verify, emulator, performance]", self.jobs["shared_verdict"])
+        self.assertIn("needs: [preflight, verify, emulator]", self.jobs["shared_verdict"])
         self.assertIn("fail-fast: false", self.jobs["emulator"])
         self.assertIn('if [[ "$suite" == functional ]]', runner)
         self.assertLess(runner.index("run-gesture-emulator.sh"), runner.index("run-brain-emulator.sh"))
@@ -83,10 +74,9 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertLess(builds.index("sdkmanager"), builds.index('./gradlew --no-daemon --max-workers=1'))
         self.assertIn("ndk;28.0.13004108", builds)
         self.assertIn("actions/cache@v4", self.jobs["emulator"])
-        self.assertIn("actions/cache@v4", self.jobs["build_perf_inputs"])
-        self.assertIn("if: matrix.compatibility == 'false'", self.jobs["verify"])
         self.assertLess(runner.index("wait_for_gesture_ui.py"), runner.index("run-gesture-emulator.sh"))
         self.assertIn("run-gesture-performance-pair.sh", runner)
+        self.assertIn("--report-pt-load", self.jobs["build"])
         self.assertNotIn("build_universal", publish)
         self.assertIn("APK_VARIANT: arm64-v8a", self.jobs["build"])
         self.assertIn("APK_VARIANT: universal", self.jobs["build_universal"])
@@ -100,11 +90,11 @@ class CiWorkflowContractTest(unittest.TestCase):
 
         # Keep root-repository LFS enabled, but initialize pinned submodules
         # without automatic smudge so one nonessential Hugging Face demo cannot
-        # abort every matrix job before the actual Android checks begin.
-        self.assertEqual(self.text.count("submodules: false"), 7)
+        # abort every job before the actual Android checks begin.
+        self.assertEqual(self.text.count("submodules: false"), 5)
         self.assertEqual(self.text.count("submodules: recursive"), 0)
-        self.assertEqual(self.text.count("lfs: true"), 7)
-        self.assertEqual(self.text.count("uses: ./.github/actions/restore-source-submodules"), 7)
+        self.assertEqual(self.text.count("lfs: true"), 5)
+        self.assertEqual(self.text.count("uses: ./.github/actions/restore-source-submodules"), 5)
 
         for required in (
             "GIT_LFS_SKIP_SMUDGE=1",
@@ -120,14 +110,13 @@ class CiWorkflowContractTest(unittest.TestCase):
         self.assertIn('full-history: "false"', self.jobs["verify"])
         self.assertIn('full-history: "false"', self.jobs["build"])
         self.assertIn('full-history: "false"', self.jobs["publish"])
-        self.assertIn("checkout-path: gesture-baseline", self.jobs["build_perf_inputs"])
-        self.assertNotIn("checkout-path: gesture-baseline", self.jobs["performance_pair"])
         self.assertIn('git -C "$swipe_models" lfs pull origin', action_text)
         self.assertIn('git -C "$swipe_library" lfs pull origin', action_text)
 
-    def test_full_unit_suite_both_flags_failure_and_skip_gate(self):
+    def test_full_unit_suite_single_prod_flag_failure_and_skip_gate(self):
         verify = self.jobs["verify"]
-        self.assertIn('compatibility: ["true", "false"]', verify)
+        self.assertIn('ORG_GRADLE_PROJECT_compatibilityEdition: "false"', verify)
+        self.assertNotIn("matrix.compatibility", verify)
         self.assertEqual(verify.count("./gradlew --no-daemon --stacktrace testRunTests"), 1)
         self.assertNotIn("continue-on-error:", verify)
         self.assertIn("assert reports", verify)

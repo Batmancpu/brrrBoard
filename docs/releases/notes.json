@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Matched the light-mode footer microphone to the existing filled dark-mode design, unified the recording-discard silhouette across themes, and matched the light-mode keyboard emoji icon to the supplied screenshot.",
+  "summary": "Streamlined the automated release workflow by retiring the noisy 5-pair emulator performance suite and duplicate compatibility test leg, trimmed redundant emulator test repeats, and added real 16 KB ELF PT_LOAD alignment reporting.",
   "changes": [
     {
-      "title": "Reuse the existing filled microphone in both themes",
-      "detail": "Replaced the light-mode outlined footer microphone with the exact filled capsule and stand paths already used by the dark-mode resource. Existing recording glow, pulse, tinting, sizing, and touch behaviour remain unchanged."
+      "title": "Streamline automated release verification",
+      "detail": "Removed the obsolete compatibility=true matrix duplicate and the 5-pair software-emulator performance benchmark against a stale debug baseline, keeping full unit tests, native replay, privacy/packaging checks, functional Android 15 emulator tests, upgrade tests, and signed APK verification."
     },
     {
-      "title": "Match the cancellation animation microphone geometry",
-      "detail": "Updated the discard morph to draw the same capsule fill and rounded stand paths as the dark-mode microphone resource in both themes. Kept the existing animation timing, ruby transition, and theme-appropriate discard contrast."
+      "title": "Trim redundant emulator repeat counts",
+      "detail": "Reduced settled-word suggestion tap repeats from 60 to 12 and alternating normal/password launches from 100 to 16 while preserving all gesture, popup, privacy, Brain, swipe, and upgrade assertions."
     },
     {
-      "title": "Match the supplied light-mode emoji button icon",
-      "detail": "Updated the keyboard footer smiley to match the owner-provided screenshot: circular outline, two filled dot eyes, an open outlined grin, and a dark filled lower mouth. The dark-mode filled smiley and emoji-keyboard functionality remain unchanged."
+      "title": "Add 16 KB ELF PT_LOAD congruence reporting",
+      "detail": "Extended tools/verify_distribution_abi.py with real ELF64/ELF32 PT_LOAD alignment and congruence checks (non-blocking warning mode in CI until legacy WebP native libraries are rebuilt, plus strict mode ready to enable)."
     }
   ]
 }

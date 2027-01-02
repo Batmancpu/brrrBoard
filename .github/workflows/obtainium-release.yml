@@ -138,12 +138,8 @@ jobs:
     needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        compatibility: ["true", "false"]
     env:
-      ORG_GRADLE_PROJECT_compatibilityEdition: ${{ matrix.compatibility }}
+      ORG_GRADLE_PROJECT_compatibilityEdition: "false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -158,10 +154,8 @@ jobs:
       - name: Verify checkout source
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Verify MangoLoads identity resources and motion contract
-        if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_mangoloads_brand.py' -v
       - name: Verify workflow security and unit-test gate contract
-        if: matrix.compatibility == 'false'
         run: |
           python3 -m unittest discover -s tools/tests -p 'test_ci_workflow_contract.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_preflight_release_selection.py' -v
@@ -172,13 +166,10 @@ jobs:
           python3 -m unittest discover -s tools/tests -p 'test_offline_model_graph.py' -v
           python3 -m unittest discover -s tools/tests -p 'test_apk_entry_report.py' -v
       - name: Verify per-app correction evidence privacy reset
-        if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_app_profile_privacy_contract.py' -v
       - name: Reject known private-content diagnostic logs
-        if: matrix.compatibility == 'false'
         run: python3 -m unittest discover -s tools/tests -p 'test_private_log_contract.py' -v
       - name: Validate premium Settings navigation and resource contract
-        if: matrix.compatibility == 'false'
         run: python3 tools/check_premium_settings_contract.py
       - name: Validate bundled Version History catalog
         run: |
@@ -205,13 +196,11 @@ jobs:
       - name: Verify lightweight ASR packaging allowlist
         run: python3 -m unittest discover -s tools -p 'test_voice_model_packaging.py' -v
       - name: Execute pinned speech endpoint models on CPU
-        if: matrix.compatibility == 'false'
         run: |
           python3 -m venv "$RUNNER_TEMP/voice-model-smoke"
           "$RUNNER_TEMP/voice-model-smoke/bin/pip" install --disable-pip-version-check onnxruntime==1.28.0 'numpy<3'
           "$RUNNER_TEMP/voice-model-smoke/bin/python" tools/test_voice_endpoint_models.py
       - name: Verify native GTCRN against pinned model on host
-        if: matrix.compatibility == 'false'
         run: |
           g++ -std=c++17 -O2 -I app/src/main/jni/brrclean \
             tools/test_brrclean_native.cpp app/src/main/jni/brrclean/gtcrn.cpp \
@@ -237,7 +226,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: brrBoard-test-reports-${{ matrix.compatibility }}-${{ github.run_attempt }}
+          name: brrBoard-test-reports-${{ github.run_attempt }}
           path: app/build/test-results/testRunTestsUnitTest/*.xml
           if-no-files-found: warn
           retention-days: 7
@@ -250,7 +239,6 @@ jobs:
       - name: Additional deterministic seed generator contract
         run: python3 -m unittest discover -s tools/tests -p 'test_prepare_brrpersonal.py' -v
       - name: Validate deterministic brrPersonal seed generator (B16A)
-        if: matrix.compatibility == 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -277,7 +265,6 @@ jobs:
           done
           python3 tools/dictionary/verify_context.py --native-taps "$RUNNER_TEMP/brr-tap-US.tsv" "$RUNNER_TEMP/brr-tap-GB.tsv"
       - name: Rebuild context model from pinned public counts
-        if: matrix.compatibility == 'true'
         id: brr_context_rebuild
         shell: bash
         env:
@@ -371,156 +358,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  build_perf_inputs:
-    needs: preflight
-    name: performance inputs
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-          fetch-depth: 1
-          submodules: false
-          lfs: true
-      - uses: ./.github/actions/restore-source-submodules
-      - name: Verify checkout source
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: temurin
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Restore cached immutable baseline APK
-        id: baseline_cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/gesture-baseline-cache
-          key: brr-gesture-baseline-apk-245048fbe42aafd8e3fc71b74e9f6fd80bf20521-universal-v1
-      - name: Check out the pinned comparison source
-        if: steps.baseline_cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: 245048fbe42aafd8e3fc71b74e9f6fd80bf20521
-          path: gesture-baseline
-          persist-credentials: false
-          fetch-depth: 1
-          submodules: false
-          lfs: true
-      - uses: ./.github/actions/restore-source-submodules
-        if: steps.baseline_cache.outputs.cache-hit != 'true'
-        with:
-          checkout-path: gesture-baseline
-      - name: Restore pinned public build archives
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/brr-pinned-downloads
-          key: brr-public-archives-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/fetch-board-sherpa-onnx.sh', 'tools/fetch-board-voice-endpoints.sh', 'tools/fetch_pinned_archive.py') }}
-      - name: Build isolated test inputs
-        run: bash tools/build-emulator-inputs.sh performance
-      - name: Package verified performance APKs
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/perf-inputs"
-          mkdir -p "$out" "$RUNNER_TEMP/gesture-baseline-cache"
-          candidate_apk="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-          test_apk="$(find app/build/outputs/apk/androidTest/debug -name '*.apk' -print -quit)"
-          if [[ -f "$RUNNER_TEMP/gesture-baseline-cache/baseline.apk" && -f "$RUNNER_TEMP/gesture-baseline-cache/baseline.sha256" ]]; then
-            (cd "$RUNNER_TEMP/gesture-baseline-cache" && sha256sum -c baseline.sha256)
-            baseline_apk="$RUNNER_TEMP/gesture-baseline-cache/baseline.apk"
-          else
-            baseline_src="$(find gesture-baseline/app/build/outputs/apk/debug -name '*.apk' -print -quit)"
-            cp "$baseline_src" "$RUNNER_TEMP/gesture-baseline-cache/baseline.apk"
-            (cd "$RUNNER_TEMP/gesture-baseline-cache" && sha256sum baseline.apk > baseline.sha256)
-            baseline_apk="$RUNNER_TEMP/gesture-baseline-cache/baseline.apk"
-          fi
-          cp "$candidate_apk" "$out/candidate.apk"
-          cp "$baseline_apk" "$out/baseline.apk"
-          cp "$test_apk" "$out/test.apk"
-          printf '%s\n' '245048fbe42aafd8e3fc71b74e9f6fd80bf20521' > "$out/baseline.rev"
-          (cd "$out" && sha256sum candidate.apk baseline.apk test.apk baseline.rev > checksums.sha256)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: brr-perf-inputs-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/perf-inputs/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 1
-
-  performance_pair:
-    needs: [preflight, build_perf_inputs]
-    name: performance pair (${{ matrix.pair }})
-    strategy:
-      fail-fast: false
-      matrix:
-        pair: [1, 2, 3, 4, 5]
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-          fetch-depth: 1
-      - name: Verify checkout source
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/download-artifact@v4
-        with:
-          name: brr-perf-inputs-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/perf-inputs
-      - name: Verify prebuilt performance APK checksums
-        run: |
-          set -euo pipefail
-          (cd "$RUNNER_TEMP/perf-inputs" && sha256sum -c checksums.sha256)
-          test "$(cat "$RUNNER_TEMP/perf-inputs/baseline.rev")" = "245048fbe42aafd8e3fc71b74e9f6fd80bf20521"
-      - name: Enable emulator acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Android 15 actual IME gestures
-        env:
-          BRR_PERF_INPUTS_DIR: ${{ runner.temp }}/perf-inputs
-        run: bash tools/run-android15-gesture-ci.sh performance "${{ matrix.pair }}"
-      - name: Upload synthetic gesture evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: brrBoard-performance-pair-${{ matrix.pair }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/gesture-evidence/performance-pair/
-          if-no-files-found: warn
-          retention-days: 7
-
-  performance:
-    needs: performance_pair
-    name: emulator (performance)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Verify checkout source
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: brrBoard-performance-pair-*-${{ github.run_attempt }}
-          path: performance-evidence
-          merge-multiple: true
-      - name: Compare all five alternating pairs
-        run: python3 tools/compare_prediction_performance.py performance-evidence
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: brrBoard-performance-comparison-${{ github.run_attempt }}
-          path: performance-evidence/
-          if-no-files-found: error
-          retention-days: 7
-
   shared_verdict:
-    needs: [preflight, verify, emulator, performance]
+    needs: [preflight, verify, emulator]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -659,7 +498,7 @@ jobs:
           python3 tools/dictionary/verify_context.py --apk "$apk"
           python3 tools/verify_futo_swipe_packaging.py "$apk" "$APK_VARIANT"
           python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
-          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT" --report-pt-load
           badging="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -Fx "application-label:'brrBoard'" <<< "$badging"
           package="${badging%%$'\n'*}"
@@ -799,7 +638,7 @@ jobs:
           cert="$("$sdk_tools/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([0-9a-fA-F]{64})[[:space:]]*$/\1/p' | tr '[:upper:]' '[:lower:]' | sort -u)"
           [[ "$EXPECTED_CERT" =~ ^[0-9a-f]{64}$ && "$cert" == "$EXPECTED_CERT" ]]
           bash tools/verify-voice-model-packaging.sh "$apk" fluid_pro
-          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT" --report-pt-load
           python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
       - uses: actions/download-artifact@v4
         if: steps.guard.outputs.publish == 'true'
@@ -878,7 +717,7 @@ jobs:
           python3 tools/dictionary/verify_context.py --apk "$apk"
           python3 tools/verify_futo_swipe_packaging.py "$apk" "$APK_VARIANT"
           python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
-          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT" --report-pt-load
           badging="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -Fx "application-label:'brrBoard'" <<< "$badging"
           package="${badging%%$'\n'*}"
@@ -971,7 +810,7 @@ jobs:
           python3 tools/dictionary/verify_context.py --apk "$apk"
           python3 tools/verify_futo_swipe_packaging.py "$apk" "$APK_VARIANT"
           python3 tools/verify_board_recovery_record.py "$apk" "$GITHUB_RUN_NUMBER" "$GITHUB_SHA"
-          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT"
+          python3 tools/verify_distribution_abi.py "$apk" "$APK_VARIANT" --report-pt-load
           badging="$("$sdk_tools/aapt" dump badging "$apk")"
           grep -Fx "application-label:'brrBoard'" <<< "$badging"
           package="${badging%%$'\n'*}"

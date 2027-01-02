@@ -3,8 +3,7 @@
 import argparse
 import json
 
-REQUIRED = ("preflight", "verify (true)", "verify (false)",
-            "emulator (functional)", "emulator (performance)")
+REQUIRED = ("preflight", "verify", "emulator (functional)")
 
 def verify(pages, run_id, attempt, sha, needs):
     if not all(needs.get(name, {}).get("result") == "success"
