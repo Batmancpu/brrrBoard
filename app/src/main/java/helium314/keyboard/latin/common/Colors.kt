@@ -638,7 +638,7 @@ class DefaultColors (
     }
 
     override fun setBackground(view: View, color: ColorType) {
-        if (view.background == null || (view.background as? ColorDrawable)?.alpha == 0)
+        if (view.background == null || (view.background as? android.graphics.drawable.ColorDrawable)?.alpha == 0)
             view.setBackgroundColor(Color.WHITE) // set white to make the color filters work
         val bg = view.background
         val shouldFilter = bg != null && bg.javaClass.simpleName != "BackgroundBlurDrawable"
