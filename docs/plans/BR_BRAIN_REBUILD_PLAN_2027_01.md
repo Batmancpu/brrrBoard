@@ -374,7 +374,7 @@
 3. **Fluid Speech Pro tuning & diagnostics:**
    - Explicitly set `provider = "cpu"` and configurable `decodingMethod` (`"greedy_search"` default vs `"modified_beam_search"` testable — `sherpa-onnx 2.0.2` includes PR `#4084` fix).
    - Record content-free cold-load ms, decode ms, audio ms, RTF, peak RSS/PSS, and thread count in the 24 h performance report. Support safe `numThreads` tuning (`2` vs `4`, respecting thermal throttling).
-   - Expose clear `VoiceNoiseMode` (`OFF` / `GTCRN` / `ANDROID`) diagnostics and inspect `VoiceNoiseProfile.shouldDenoise()` gating (currently dead on active path!). Keep `GTCRN` ON-vs-OFF documented for final single Reno10 check (do NOT port `GruI8` until proven `GTCRN` helps Indian-English WER!).
+   - Expose clear `VoiceNoiseMode` (`OFF` / `GTCRN` / `ANDROID`) diagnostics and inspect `VoiceNoiseProfile.shouldDenoise()` gating (currently dead on active path!). Keep `GTCRN` ON-vs-OFF documented for the final single target-device check (do NOT port `GruI8` until proven `GTCRN` helps Indian-English WER!).
    - Optimize `WhisperFeatures.kt` float-vs-double hot loops; support optional longer `15–30 s` pause-bounded windows (since accuracy > live words!). Keep Devanagari hard-drop active (English-only ASR).
    - Note in `docs/voice/ASR_STATUS_2027.md`: record why `Cohere Transcribe 2.0 Nano` was **skipped for now** (`Sporer` ARM64 `MatMulNBits` bug, `sherpa-onnx v2.0.2–2.0.4` vs `master` split) and criteria to revisit once `sherpa-onnx v2.0.5+` ships (plus check `rhasspy/fluid-speech-pro-onnx-int8` `accuracy_level=4` offline note!).
 4. **Model-agnostic "voice learns you over time" + Indian-English ITN:**
