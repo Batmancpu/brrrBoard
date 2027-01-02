@@ -1312,11 +1312,17 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mEmojiPalettesView.stopEmojiPalettes();
             mEmojiPalettesView.setVisibility(View.GONE);
         }
+        if (!emojiSearchActive && mEmojiTabStripView != null) {
+            mEmojiTabStripView.setVisibility(View.GONE);
+        }
         mClipboardStripScrollView.setVisibility(View.GONE);
         mSuggestionStripView.setVisibility(stripVisibility);
         if (!clipboardSearchActive) {
             mClipboardHistoryView.setVisibility(View.GONE);
             mClipboardHistoryView.stopClipboardHistory();
+        }
+        if (mAccessPointMenuView != null) {
+            mAccessPointMenuView.setVisibility(View.GONE);
         }
         if (mSuggestionStripView != null && !klipySearchActive && !emojiSearchActive) {
             mSuggestionStripView.setAccessPointMenuOpen(false);
@@ -1483,6 +1489,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mEmojiPalettesView.setVisibility(View.GONE);
                 mClipboardHistoryView.setVisibility(View.GONE);
                 mClipboardStripScrollView.setVisibility(View.GONE);
+                if (mAccessPointMenuView != null) {
+                    mAccessPointMenuView.setVisibility(View.GONE);
+                }
                 if (mSuggestionStripView != null) {
                     mSuggestionStripView.setAccessPointMenuOpen(false);
                 }
@@ -1512,6 +1521,9 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mEmojiPalettesView.setVisibility(View.GONE);
                 mClipboardHistoryView.setVisibility(View.GONE);
                 mClipboardStripScrollView.setVisibility(View.GONE);
+                if (mAccessPointMenuView != null) {
+                    mAccessPointMenuView.setVisibility(View.GONE);
+                }
                 if (mSuggestionStripView != null) {
                     mSuggestionStripView.setAccessPointMenuOpen(false);
                 }
@@ -1700,6 +1712,15 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mClipboardHistoryView.setVisibility(View.GONE);
 
 
+                if (mAccessPointMenuView != null) {
+                    mAccessPointMenuView.setVisibility(View.GONE);
+                }
+
+
+                if (mCurrentInputView != null) {
+                    mCurrentInputView.requestLayout();
+                }
+            }
         }
     }
 
@@ -1971,11 +1992,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         } else if (isShowingClipboardHistory()) {
             return mClipboardHistoryView;
         } else if (isShowingAiWritingTools()) {
-            return null;
+        return null;
         } else if (isShowingAccessPointMenu()) {
             return mAccessPointMenuView;
         } else if (isShowingKlipyPalettes()) {
-            return null;
+        return null;
         }
         return mKeyboardView;
     }
@@ -2051,6 +2072,12 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mClipboardHistoryView != null) {
             mClipboardHistoryView.stopClipboardHistory();
         }
+    }
+
+    /** Reset Emoji navigation on editor/window boundaries, not on every ABC tap. */
+    public void beginEmojiEditorSession() {
+        if (mEmojiPalettesView != null) mEmojiPalettesView.onNewEditorSession();
+    }
 
     public void trimMemory() {
         cancelPanelWarmup();
@@ -2173,7 +2200,8 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 || state == KeyboardSwitchState.AI_TOOLS || state == KeyboardSwitchState.KLIPY
                 || (mEmojiPalettesView != null && mEmojiPalettesView.getVisibility() == View.VISIBLE)
                 || (mClipboardHistoryView != null && mClipboardHistoryView.getVisibility() == View.VISIBLE)
-;
+
+                ;
         if (!enabled || mMainKeyboardFrame == null || mMainKeyboardFrame.getVisibility() != View.VISIBLE) {
             mPersistentEmojiRowScroll.setVisibility(View.GONE);
             if (divider != null)
@@ -2375,6 +2403,16 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mAccessPointMenuView.updateThemeColors(colors);
         }
 
+        // Update AiWritingToolsView keys
+
+        // Update KlipyPalettesView keys
+
+        // 4. Update the soft window background blur radius
+        if (mLatinIME != null) {
+            helium314.keyboard.latin.FrostedGlassHelper.configureFrostedGlass(mLatinIME, mCurrentInputView,
+                    helium314.keyboard.latin.FrostedGlassHelper.isFrostedTheme(mLatinIME));
+        }
+    }
 
     public void forceUpdateKeyboardTheme(Context context) {
         mThemeNeedsReload = true;
