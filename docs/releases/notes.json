@@ -1,14 +1,10 @@
 {
   "schema": 1,
-  "summary": "Batch 05 of the ground-up rebuild: added the single canonical AccessoryPriorityPolicy rank table for top-strip actions and reordered SwipeGeometryRescue suffixes so ing/ed/er are preserved on longer swipe seeds.",
+  "summary": "Batch 06 of the ground-up rebuild: hoisted parcel tracking regexes, fixed dropped tracking numbers in DHL and Delhivery URLs, and added India Post, Ekart, and DTDC parcel tracking support.",
   "changes": [
     {
-      "title": "Canonical strip accessory priority table",
-      "detail": "Added AccessoryPriorityPolicy.kt defining one deterministic priority order from INLINE_PROVIDER down to DRAFT_FIX and NONE."
-    },
-    {
-      "title": "Preserve common suffixes on long swipe seeds",
-      "detail": "Reordered SwipeGeometryRescue.lexicalVariants() so ing/ed/er/s/e/y/ly/py are evaluated before doubled-letter variants and are not truncated on 8-12 character seeds."
+      "title": "Parcel tracking regex hoisting and Indian carriers",
+      "detail": "Hoisted inline Regex allocations in ParcelAccessoryPolicy, preserved tracking numbers in DHL and Delhivery URLs, and added India Post, Ekart, and DTDC tracking recognition."
     }
   ]
 }
