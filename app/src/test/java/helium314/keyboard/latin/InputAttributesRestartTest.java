@@ -13,7 +13,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 35)
 public class InputAttributesRestartTest {
     private static EditorInfo editor() {
         final EditorInfo info = new EditorInfo();

@@ -6,7 +6,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
+@Config(sdk = [35])
 class AppProfilePolicyTest {
     @Test fun defaultsAndSparseOverrides() {
         val a = AppProfileStore.Profile(autocorrect=false,numberRow=true)

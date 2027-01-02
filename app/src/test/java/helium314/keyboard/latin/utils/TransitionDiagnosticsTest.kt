@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33])
+@Config(sdk = [35])
 class TransitionDiagnosticsTest {
     @Test fun copyProducesOneSafePlainTextClipAndDoesNotReadViewText() {
         val ctx = Robolectric.buildActivity(Activity::class.java).setup().get()

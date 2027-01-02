@@ -11,7 +11,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
+@Config(sdk = [35])
 class VersionHistoryCatalogTest {
     @Test fun newestNumericVersionIsDefaultEvenWhenManifestOrderIsWrong() {
         val fixture = """
