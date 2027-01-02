@@ -28,7 +28,7 @@ internal class OfflineVoiceEngine(
 ) {
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT)
             runnable.run()
         }, "brrBoard-private-stt").apply { isDaemon = true }
     }

@@ -148,7 +148,7 @@
         "app/src/main/java/helium314/keyboard/latin/voice/BoardModelSelfTest.kt": "298bd2fea2078c96bf79257ab5d3f6d7c791f1d17e87f1a2c6e061622ff324ca",
         "app/src/main/java/helium314/keyboard/latin/voice/BrrBrainStreamService.kt": "6a3cda9a8e98ebdfa44eecf3c43981f195268efa95ce61b4de5ee9458061ce6a",
         "app/src/main/java/helium314/keyboard/latin/voice/FullApkModelImport.kt": "be355dfca1923166258d95940ab7b86f185f77fb2291b2d81c566f6ec06b4bfa",
-        "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt": "10082dc2884014ce83e63e41397b541d66bad1d3c9569b4de3fe7823f03ca1f5",
+        "app/src/main/java/helium314/keyboard/latin/voice/OfflineVoiceEngine.kt": "896c2d14abae2ca99508b2aac2a6c0d46caf2819f91ff3ee12ce8e00c173e830",
         "app/src/main/java/helium314/keyboard/latin/voice/PrivateVoiceStreamingPipeline.kt": "a5c249cf230c9b197fd538e9288f931ff2ebb54ca3aaa1a40654784b75f3a775",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelChoice.kt": "38219970d3e9db27cb7ab56807e30c478ad0129117a4d16fea317a7ed1530018",
         "app/src/main/java/helium314/keyboard/latin/voice/VoiceModelInstaller.kt": "0485bd1bf5efd7bd6088ec7c4f09529c9c0bab4635820aae1efbc84dfd9687d7",

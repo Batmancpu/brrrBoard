@@ -13,7 +13,10 @@
 
 ## Live baseline (2027-01-02)
 
-- **Latest verified signed release:** [`v1.0.664`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.664) (**Batch 05: preserve AccessoryPriorityPolicy & reorder SwipeGeometryRescue suffixes**), exact source `93be7ff`, [run 53282015950](https://github.com/Batmancpu/brrrBoard/actions/runs/53282015950) (all jobs succeeded, published `2027-01-02T10:12:50Z`, unbundled `bundle_fluid_pro=false`).
+- **Latest verified signed release:** [`v1.0.666`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.666) (**Batch 06: parcel regex hoisting, DHL/Delhivery URLs, Indian carriers**), exact source `d34231e`, [run 53284306638](https://github.com/Batmancpu/brrrBoard/actions/runs/53284306638) (all jobs succeeded, published `2027-01-02T10:37:08Z`, unbundled `bundle_fluid_pro=false`).
+  - `brrBoard_arm64-v8a_1.0.666.apk` — 103,707,583 bytes, `sha256:5a12f3b1032a9a6f152cdbe0f60f30b6c340e9f5e51fef95c313b286f6185d63`
+  - `brrBoard_universal_1.0.666.apk` — 124,014,134 bytes, `sha256:89640bb2da8ff1bf2d2f2a3debc44dd9e64bb990c7d184e02101bdb83d7a442a`
+- **Previous baseline:** [`v1.0.664`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.664) (**Batch 05: preserve AccessoryPriorityPolicy & reorder SwipeGeometryRescue suffixes**), exact source `93be7ff`, [run 53282015950](https://github.com/Batmancpu/brrrBoard/actions/runs/53282015950) (all jobs succeeded, published `2027-01-02T10:12:50Z`, unbundled `bundle_fluid_pro=false`).
   - `brrBoard_arm64-v8a_1.0.664.apk` — 103,711,679 bytes, `sha256:7f313e671962f20087c25b86c4c8ad22fa801ae661753dad99bca22df473e2f3`
   - `brrBoard_universal_1.0.664.apk` — 124,014,134 bytes, `sha256:ce20dd060a8b3d4fdbb39ba1cba738eda8a545c7ff4a1fd745549aded163e0ad`
 - **Previous baseline:** [`v1.0.662`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.662) (**Batch 04: live light/dark theme-switch fixes**), exact source `05ecd3b`, [run 53279974078](https://github.com/Batmancpu/brrrBoard/actions/runs/53279974078) (all jobs succeeded, published `2027-01-02T09:56:29Z`, unbundled `bundle_fluid_pro=false`).
