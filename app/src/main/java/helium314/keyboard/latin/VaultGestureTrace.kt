@@ -45,10 +45,10 @@ internal object VaultGestureTrace {
         RELAXED(
             key = "relaxed",
             label = "Relaxed",
-            maxEndpointError = 0.30,
-            maxRmsError = 0.30,
-            maxMeanPointError = 0.190,
-            warpWindow = 5,
+            maxEndpointError = 0.25,
+            maxRmsError = 0.26,
+            maxMeanPointError = 0.175,
+            warpWindow = 4,
             rotationAnglesDeg = intArrayOf(-4, 4, -8, 8, -12, 12, -16, 16, -20, 20, -24, 24, -28, 28),
             minChordRatio = 1.08,
         );
