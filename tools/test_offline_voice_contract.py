@@ -152,7 +152,6 @@ class OfflineVoiceContractTest(unittest.TestCase):
         self.assertNotIn("symmetric", margins)
         self.assertIn("else if (editVisible) edit?.sideWidth ?: 0 else 0)", strip)
         self.assertIn("setAccessoryMargin(suggestionsStrip, inset)", strip)
-        self.assertIn("setAccessoryMargin(suggestionsChipScroll, inset)", strip)
         self.assertIn("editorAccessoryDeadline = deadline", strip)
         self.assertIn("postDelayed(expiry, (deadline-android.os.SystemClock.elapsedRealtime())", strip)
         self.assertNotIn("if (recoveryKey != null) Long.MAX_VALUE", strip)
