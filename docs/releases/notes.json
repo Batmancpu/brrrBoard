@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "summary": "Batches 07 & 08 of the ground-up rebuild: added the reproducible offline dictionary/emoji refresh runbook, raised OfflineVoiceEngine worker priority from BACKGROUND to DEFAULT so ONNX Runtime inherits fast CPU cores, and documented ASR status (keeping Fluid Speech Pro as default).",
+  "summary": "Batches 09 & 10 of the ground-up rebuild: added Sherpa-ONNX and FUTO ProGuard/R8 keep rules and documented the BR Brain offline EN/Hinglish evaluation harness and kNN-LM drift/privacy contract.",
   "changes": [
     {
-      "title": "Dictionary and emoji refresh runbook (Batch 07)",
-      "detail": "Added docs/dictionaries/REFRESH_RUNBOOK.md defining approved Unicode 18.0/CLDR 49/OEWN 2025 licenses, banned sources, and the 5-check anti-noise trend durability gate."
+      "title": "R8 keep rules for Sherpa-ONNX and FUTO Swipe (Batch 09)",
+      "detail": "Added -keep rules for com.k2fsa.sherpa.onnx.** and org.futo.ml.inference.** in app/proguard-rules.pro."
     },
     {
-      "title": "Fix voice inference CPU core pinning (Batch 08)",
-      "detail": "Changed OfflineVoiceEngine's worker thread from THREAD_PRIORITY_BACKGROUND to THREAD_PRIORITY_DEFAULT before constructing OfflineRecognizer so ONNX Runtime threads inherit fast cores. Kept Fluid Speech Pro as the default model and documented why Cohere Transcribe 2.0 Nano is skipped."
+      "title": "BR Brain evaluation harness spec (Batch 10)",
+      "detail": "Added tools/brain_eval/README.md documenting the EN/Hinglish homograph collision suite, 180-day synthetic personalization simulator, and kNN-LM lm_epoch_hash drift and privacy contract."
     }
   ]
 }

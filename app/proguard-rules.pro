@@ -21,5 +21,5 @@
 -keep class com.android.inputmethod.keyboard.ProximityInfo { native <methods>; }
 -keep class com.android.inputmethod.latin.utils.WordInputEventForPersonalization { *; }
 # FUTO's native bridge registers its decoder and constructs result objects.
--keep class org.futo.ml.inference.SwipeDecoder { native <methods>; }
--keep class org.futo.ml.inference.SwipeDecoder$* { *; }
+-keep class org.futo.ml.inference.** { *; }
+-keep class com.k2fsa.sherpa.onnx.** { *; }

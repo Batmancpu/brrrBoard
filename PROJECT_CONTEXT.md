@@ -13,7 +13,10 @@
 
 ## Live baseline (2027-01-02)
 
-- **Latest verified signed release:** [`v1.0.666`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.666) (**Batch 06: parcel regex hoisting, DHL/Delhivery URLs, Indian carriers**), exact source `d34231e`, [run 53284306638](https://github.com/Batmancpu/brrrBoard/actions/runs/53284306638) (all jobs succeeded, published `2027-01-02T10:37:08Z`, unbundled `bundle_fluid_pro=false`).
+- **Latest verified signed release:** [`v1.0.667`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.667) (**Batches 07–08: dictionary runbook, ASR status, OfflineVoiceEngine DEFAULT priority**), exact source `f8c16ff`, [run 53301003992](https://github.com/Batmancpu/brrrBoard/actions/runs/53301003992) (all jobs succeeded, published `2027-01-02T13:13:34Z`, unbundled `bundle_fluid_pro=false`).
+  - `brrBoard_arm64-v8a_1.0.667.apk` — 103,707,583 bytes, `sha256:f6002cf8fe0bb91792a06d24efa9486279ecbdc73dfd64a46b032b74a4b52d37`
+  - `brrBoard_universal_1.0.667.apk` — 124,014,134 bytes, `sha256:3801979b3bf1fd03b7838935cb67b729bb50e4575383e3ed40282749cc658835`
+- **Previous baseline:** [`v1.0.666`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.666) (**Batch 06: parcel regex hoisting, DHL/Delhivery URLs, Indian carriers**), exact source `d34231e`, [run 53284306638](https://github.com/Batmancpu/brrrBoard/actions/runs/53284306638) (all jobs succeeded, published `2027-01-02T10:37:08Z`, unbundled `bundle_fluid_pro=false`).
   - `brrBoard_arm64-v8a_1.0.666.apk` — 103,707,583 bytes, `sha256:5a12f3b1032a9a6f152cdbe0f60f30b6c340e9f5e51fef95c313b286f6185d63`
   - `brrBoard_universal_1.0.666.apk` — 124,014,134 bytes, `sha256:89640bb2da8ff1bf2d2f2a3debc44dd9e64bb990c7d184e02101bdb83d7a442a`
 - **Previous baseline:** [`v1.0.664`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.664) (**Batch 05: preserve AccessoryPriorityPolicy & reorder SwipeGeometryRescue suffixes**), exact source `93be7ff`, [run 53282015950](https://github.com/Batmancpu/brrrBoard/actions/runs/53282015950) (all jobs succeeded, published `2027-01-02T10:12:50Z`, unbundled `bundle_fluid_pro=false`).
