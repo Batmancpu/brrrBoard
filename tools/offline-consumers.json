@@ -6,12 +6,6 @@
       ],
       "sha256": "da3f41e29e64f2d4ca4b588f2c1531d31aa0e8fa9f7b8a87b3ad09e816b36913"
     },
-    "app/src/main/java/helium314/keyboard/keyboard/KlipyPalettesView.kt": {
-      "access": [
-        "cache"
-      ],
-      "sha256": "3cd75ffff23de950f243098ba006b0bac530ffd3d40b45d8292005762a7f52b3"
-    },
     "app/src/main/java/helium314/keyboard/keyboard/emoji/BrrSmartEmojiEngine.java": {
       "access": [
         "private_storage"

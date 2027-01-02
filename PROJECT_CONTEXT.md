@@ -11,9 +11,12 @@
 
 ---
 
-## Live baseline (2026-12-29)
+## Live baseline (2027-01-02)
 
-- **Latest verified signed release:** [`v1.0.644`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.644), exact source `2fa2e4afc3218bc7a9ac8229e9d61744c7a8fcd9`, [run 52486424535](https://github.com/Batmancpu/brrrBoard/actions/runs/52486424535) (24m32s; all jobs succeeded, published `2026-12-29T09:21:52Z`, unbundled `bundle_fluid_pro=false`).
+- **Latest verified signed release:** [`v1.0.647`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.647), exact source `ce7d2e5`, [run 53243994590](https://github.com/Batmancpu/brrrBoard/actions/runs/53243994590) (11m45s; all jobs succeeded, published `2027-01-02T03:57:18Z`, unbundled `bundle_fluid_pro=false`).
+  - `brrBoard_arm64-v8a_1.0.647.apk` — 81,798,362 bytes, `sha256:fd405b222fb8cbd6a333a2f3610b2531622ac2e3bb7e9b2dcbbca3d2d3510696`
+  - `brrBoard_universal_1.0.647.apk` — 102,317,905 bytes, `sha256:aa6efb2fa7c7fce466753842987407a2b9c7bf8e97571794f3b6074c21038743`
+- **Previous baseline:** [`v1.0.644`](https://github.com/Batmancpu/brrrBoard/releases/tag/v1.0.644), exact source `2fa2e4afc3218bc7a9ac8229e9d61744c7a8fcd9`, [run 52486424535](https://github.com/Batmancpu/brrrBoard/actions/runs/52486424535) (24m32s; all jobs succeeded, published `2026-12-29T09:21:52Z`, unbundled `bundle_fluid_pro=false`).
   - `brrBoard_arm64-v8a_1.0.644.apk` — 81,765,594 bytes, `sha256:badd896a466cf57ced31a410bca614eb51d3ba8b688a12ac87f5c1f152d6dd27`
   - `brrBoard_universal_1.0.644.apk` — 102,285,137 bytes, `sha256:a4592e3b60aad98cf4e0a95d27417ed2dec365cf4db63c067af6b1c4adb8136b`
   - CI timings vs `v1.0.640` (32m23s): total **24m32s**; `build` arm64 **4m15s** (was 30m49s), `build_universal` **4m45s**, `verify (true)` **4m53s**, `verify (false)` **5m02s**, `performance inputs` cached immutable baseline `245048fb` for all future runs.

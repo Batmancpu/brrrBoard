@@ -49,8 +49,7 @@ class RoundedKeyboardFrameView @JvmOverloads constructor(
     private val highlightShaders = android.util.SparseArray<LinearGradient>()
     private var highlightShaderWidth = -1
     private val exclusivePanelIds = intArrayOf(
-        R.id.emoji_palettes_view, R.id.clipboard_history_view, R.id.klipy_palettes_view,
-        R.id.ai_writing_tools_view, R.id.access_point_menu_view)
+        R.id.emoji_palettes_view, R.id.clipboard_history_view, R.id.access_point_menu_view)
     private val outerHeaderIds = intArrayOf(
         R.id.persistent_emoji_row_scroll, R.id.persistent_emoji_row_divider, R.id.strip_container)
     private val topHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

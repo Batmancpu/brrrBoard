@@ -48,7 +48,6 @@ import helium314.keyboard.keyboard.KeyboardLayoutSet.KeyboardLayoutSetException;
 import helium314.keyboard.keyboard.KeyboardTypeface;
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView;
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView;
-import helium314.keyboard.keyboard.internal.AiWritingToolsView;
 import helium314.keyboard.keyboard.internal.KeyboardState;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.keyboard.internal.keyboard_parser.EmojiParserKt;
@@ -138,14 +137,12 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     private View mMainKeyboardFrame;
     private MainKeyboardView mKeyboardView;
     private EmojiPalettesView mEmojiPalettesView;
-    private KlipyPalettesView mKlipyPalettesView;
     private View mEmojiTabStripView;
     private LinearLayout mClipboardStripView;
     private HorizontalScrollView mClipboardStripScrollView;
     private SuggestionStripView mSuggestionStripView;
     private FrameLayout mStripContainer;
     private ClipboardHistoryView mClipboardHistoryView;
-    private AiWritingToolsView mAiWritingToolsView;
     private AccessPointMenuView mAccessPointMenuView;
     private TextView mFakeToastView;
     private long mFakeToastGeneration;
@@ -374,10 +371,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mEmojiPalettesView.setAlpha(1f);
         if (mClipboardHistoryView != null)
             mClipboardHistoryView.setAlpha(1f);
-        if (mAiWritingToolsView != null)
-            mAiWritingToolsView.setAlpha(1f);
-        if (mKlipyPalettesView != null)
-            mKlipyPalettesView.setAlpha(1f);
         if (mAccessPointMenuView != null)
             mAccessPointMenuView.setAlpha(1f);
     }
@@ -478,7 +471,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             return;
 
         final View currentPanel = getVisibleKeyboardView();
-        final boolean searchPanelActive = (mKlipyPalettesView != null && mKlipyPalettesView.isSearchMode())
+        final boolean searchPanelActive = false
                 || (mEmojiPalettesView != null && mEmojiPalettesView.isSearchMode())
                 || (mClipboardHistoryView != null && mClipboardHistoryView.isSearchMode());
         final boolean isEnteringSearch = mSearchModeTransitionPending;
@@ -506,7 +499,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                     // ABC / 123 swaps are immediate; only long-press popups use the elastic settle.
                     keyboardView.cancelLayerPresentation();
                     mCurrentInputView.setKeyboardTopPadding(newKeyboard.mTopPadding);
-                    final boolean searchPanelActive = (mKlipyPalettesView != null && mKlipyPalettesView.isSearchMode())
+                    final boolean searchPanelActive = false
                             || (mEmojiPalettesView != null && mEmojiPalettesView.isSearchMode())
                 || (mClipboardHistoryView != null && mClipboardHistoryView.isSearchMode());
                     setKeyboardPanelOffsets(searchPanelActive
@@ -555,7 +548,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         // suggestion strip container is still GONE; restore it first.
         final boolean searchActive = (mClipboardHistoryView != null && mClipboardHistoryView.isSearchMode())
                 || (mEmojiPalettesView != null && mEmojiPalettesView.isSearchMode())
-                || (mKlipyPalettesView != null && mKlipyPalettesView.isSearchMode());
+                || false;
         if (SuggestionStripRestorePolicy.shouldRestore(
                 mLatinIME.hasSuggestionStripView(), mStripContainer != null
                         && mStripContainer.getVisibility() == View.VISIBLE,
@@ -1301,7 +1294,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 || (mStripContainer != null && mStripContainer.getVisibility() != View.VISIBLE);
         final int visibility = isImeSuppressedByHardwareKeyboard(settingsValues, toggleState) ? View.GONE
                 : View.VISIBLE;
-        final boolean klipySearchActive = mKlipyPalettesView != null && mKlipyPalettesView.isSearchMode();
+        final boolean klipySearchActive = false;
         final boolean emojiSearchActive = mEmojiPalettesView != null && mEmojiPalettesView.isSearchMode();
         final boolean clipboardSearchActive = mClipboardHistoryView != null && mClipboardHistoryView.isSearchMode();
         final int stripVisibility = (klipySearchActive || emojiSearchActive || clipboardSearchActive) ? View.GONE
@@ -1319,27 +1312,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mEmojiPalettesView.stopEmojiPalettes();
             mEmojiPalettesView.setVisibility(View.GONE);
         }
-        if (mKlipyPalettesView != null) {
-            if (!mKlipyPalettesView.isSearchMode()) {
-                mKlipyPalettesView.setVisibility(View.GONE);
-                mKlipyPalettesView.stopKlipyPalettes();
-            }
-        }
-        if (!emojiSearchActive && mEmojiTabStripView != null) {
-            mEmojiTabStripView.setVisibility(View.GONE);
-        }
         mClipboardStripScrollView.setVisibility(View.GONE);
         mSuggestionStripView.setVisibility(stripVisibility);
         if (!clipboardSearchActive) {
             mClipboardHistoryView.setVisibility(View.GONE);
             mClipboardHistoryView.stopClipboardHistory();
-        }
-        if (mAiWritingToolsView != null) {
-            mAiWritingToolsView.setVisibility(View.GONE);
-            mAiWritingToolsView.onClose();
-        }
-        if (mAccessPointMenuView != null) {
-            mAccessPointMenuView.setVisibility(View.GONE);
         }
         if (mSuggestionStripView != null && !klipySearchActive && !emojiSearchActive) {
             mSuggestionStripView.setAccessPointMenuOpen(false);
@@ -1418,14 +1395,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
 
                 mClipboardStripScrollView.setVisibility(View.GONE);
                 mClipboardHistoryView.setVisibility(View.GONE);
-                if (mKlipyPalettesView != null) {
-                    mKlipyPalettesView.setVisibility(View.GONE);
-                    mKlipyPalettesView.stopKlipyPalettes();
-                }
-                if (mAiWritingToolsView != null) {
-                    mAiWritingToolsView.setVisibility(View.GONE);
-                    mAiWritingToolsView.onClose();
-                }
                 if (mAccessPointMenuView != null) {
                     mAccessPointMenuView.setVisibility(View.GONE);
                 }
@@ -1481,14 +1450,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mEmojiTabStripView.setVisibility(View.GONE);
                 mSuggestionStripView.setVisibility(View.GONE);
                 mEmojiPalettesView.setVisibility(View.GONE);
-                if (mKlipyPalettesView != null) {
-                    mKlipyPalettesView.setVisibility(View.GONE);
-                    mKlipyPalettesView.stopKlipyPalettes();
-                }
-                if (mAiWritingToolsView != null) {
-                    mAiWritingToolsView.setVisibility(View.GONE);
-                    mAiWritingToolsView.onClose();
-                }
                 if (mAccessPointMenuView != null) {
                     mAccessPointMenuView.setVisibility(View.GONE);
                 }
@@ -1507,22 +1468,13 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (DEBUG_ACTION) {
             Log.d(TAG, "setAiToolsKeyboard");
         }
-        transitionToPanel(mAiWritingToolsView, new Runnable() {
+        transitionToPanel(null, new Runnable() {
             @Override
             public void run() {
                 updatePersistentEmojiRow();
                 mMainKeyboardFrame.setVisibility(View.VISIBLE);
                 mKeyboardView.setVisibility(View.GONE);
 
-                if (mAiWritingToolsView != null) {
-                    // CRITICAL: Force the panel to match the frame, not the screen
-                    android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-                    mAiWritingToolsView.setLayoutParams(lp);
-                    mAiWritingToolsView.onOpen(mLatinIME.getCurrentInputConnection());
-                    mAiWritingToolsView.setVisibility(View.VISIBLE);
-                }
                 setSuggestionStripVisibility(View.GONE);
                 setKeyboardPanelOffsets(true);
 
@@ -1531,13 +1483,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mEmojiPalettesView.setVisibility(View.GONE);
                 mClipboardHistoryView.setVisibility(View.GONE);
                 mClipboardStripScrollView.setVisibility(View.GONE);
-                if (mKlipyPalettesView != null) {
-                    mKlipyPalettesView.setVisibility(View.GONE);
-                    mKlipyPalettesView.stopKlipyPalettes();
-                }
-                if (mAccessPointMenuView != null) {
-                    mAccessPointMenuView.setVisibility(View.GONE);
-                }
                 if (mSuggestionStripView != null) {
                     mSuggestionStripView.setAccessPointMenuOpen(false);
                 }
@@ -1552,20 +1497,13 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (DEBUG_ACTION) {
             Log.d(TAG, "setKlipyKeyboard");
         }
-        transitionToPanel(mKlipyPalettesView, new Runnable() {
+        transitionToPanel(null, new Runnable() {
             @Override
             public void run() {
                 updatePersistentEmojiRow();
                 mMainKeyboardFrame.setVisibility(View.VISIBLE);
                 mKeyboardView.setVisibility(View.GONE);
 
-                if (mKlipyPalettesView != null) {
-                    mKlipyPalettesView.startKlipyPalettes(
-                            mKeyboardView.getKeyVisualAttribute(),
-                            mLatinIME.getCurrentInputEditorInfo(),
-                            mLatinIME.mKeyboardActionListener);
-                    mKlipyPalettesView.setVisibility(View.VISIBLE);
-                }
                 setSuggestionStripVisibility(View.GONE);
                 setKeyboardPanelOffsets(true);
 
@@ -1574,13 +1512,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mEmojiPalettesView.setVisibility(View.GONE);
                 mClipboardHistoryView.setVisibility(View.GONE);
                 mClipboardStripScrollView.setVisibility(View.GONE);
-                if (mAiWritingToolsView != null) {
-                    mAiWritingToolsView.setVisibility(View.GONE);
-                    mAiWritingToolsView.onClose();
-                }
-                if (mAccessPointMenuView != null) {
-                    mAccessPointMenuView.setVisibility(View.GONE);
-                }
                 if (mSuggestionStripView != null) {
                     mSuggestionStripView.setAccessPointMenuOpen(false);
                 }
@@ -1609,10 +1540,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mClipboardHistoryView.stopClipboardHistory();
                 mEmojiPalettesView.setVisibility(View.GONE);
                 mClipboardHistoryView.setVisibility(View.GONE);
-                if (mAiWritingToolsView != null) {
-                    mAiWritingToolsView.setVisibility(View.GONE);
-                    mAiWritingToolsView.onClose();
-                }
                 mEmojiTabStripView.setVisibility(View.GONE);
                 mClipboardStripScrollView.setVisibility(View.GONE);
 
@@ -1772,24 +1699,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 mClipboardHistoryView.stopClipboardHistory();
                 mClipboardHistoryView.setVisibility(View.GONE);
 
-                if (mAiWritingToolsView != null) {
-                    mAiWritingToolsView.setVisibility(View.GONE);
-                    mAiWritingToolsView.onClose();
-                }
 
-                if (mAccessPointMenuView != null) {
-                    mAccessPointMenuView.setVisibility(View.GONE);
-                }
-
-                if (mKlipyPalettesView != null) {
-                    mKlipyPalettesView.stopKlipyPalettes();
-                    mKlipyPalettesView.setVisibility(View.GONE);
-                }
-
-                if (mCurrentInputView != null) {
-                    mCurrentInputView.requestLayout();
-                }
-            }
         }
     }
 
@@ -2012,7 +1922,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public boolean isShowingAiWritingTools() {
-        return mAiWritingToolsView != null && mAiWritingToolsView.getVisibility() == View.VISIBLE;
+        return false;
     }
 
     public boolean isShowingAccessPointMenu() {
@@ -2020,7 +1930,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public boolean isShowingKlipyPalettes() {
-        return mKlipyPalettesView != null && mKlipyPalettesView.getVisibility() == View.VISIBLE;
+        return false;
     }
 
     public boolean isShowingPopupKeysPanel() {
@@ -2050,9 +1960,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         return mEmojiPalettesView;
     }
 
-    public KlipyPalettesView getKlipyPalettesView() {
-        return mKlipyPalettesView;
-    }
 
     public AccessPointMenuView getAccessPointMenuView() {
         return mAccessPointMenuView;
@@ -2064,11 +1971,11 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         } else if (isShowingClipboardHistory()) {
             return mClipboardHistoryView;
         } else if (isShowingAiWritingTools()) {
-            return mAiWritingToolsView;
+            return null;
         } else if (isShowingAccessPointMenu()) {
             return mAccessPointMenuView;
         } else if (isShowingKlipyPalettes()) {
-            return mKlipyPalettesView;
+            return null;
         }
         return mKeyboardView;
     }
@@ -2104,7 +2011,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public boolean isKlipySearchModeActive() {
-        return mKlipyPalettesView != null && mKlipyPalettesView.isSearchMode();
+        return false;
     }
 
     public boolean isEmojiSearchModeActive() {
@@ -2128,7 +2035,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
     }
 
     public View getAiWritingToolsView() {
-        return mAiWritingToolsView;
+        return null;
     }
 
     public void deallocateMemory() {
@@ -2144,18 +2051,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mClipboardHistoryView != null) {
             mClipboardHistoryView.stopClipboardHistory();
         }
-        if (mAiWritingToolsView != null) {
-            mAiWritingToolsView.onClose();
-        }
-        if (mKlipyPalettesView != null) {
-            mKlipyPalettesView.stopKlipyPalettes();
-        }
-    }
-
-    /** Reset Emoji navigation on editor/window boundaries, not on every ABC tap. */
-    public void beginEmojiEditorSession() {
-        if (mEmojiPalettesView != null) mEmojiPalettesView.onNewEditorSession();
-    }
 
     public void trimMemory() {
         cancelPanelWarmup();
@@ -2186,8 +2081,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mMainKeyboardFrame = mCurrentInputView.findViewById(R.id.main_keyboard_frame);
         mEmojiPalettesView = mCurrentInputView.findViewById(R.id.emoji_palettes_view);
         mClipboardHistoryView = mCurrentInputView.findViewById(R.id.clipboard_history_view);
-        mAiWritingToolsView = mCurrentInputView.findViewById(R.id.ai_writing_tools_view);
-        mKlipyPalettesView = mCurrentInputView.findViewById(R.id.klipy_palettes_view);
         mAccessPointMenuView = mCurrentInputView.findViewById(R.id.access_point_menu_view);
         mFakeToastView = mCurrentInputView.findViewById(R.id.fakeToast);
 
@@ -2203,13 +2096,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         if (mClipboardHistoryView != null) {
             mClipboardHistoryView.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled);
             mClipboardHistoryView.setKeyboardActionListener(mLatinIME.mKeyboardActionListener);
-        }
-        if (mKlipyPalettesView != null) {
-            mKlipyPalettesView.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled);
-        }
-        if (mAiWritingToolsView != null) {
-            mAiWritingToolsView.setHardwareAcceleratedDrawingEnabled(isHardwareAcceleratedDrawingEnabled);
-            mAiWritingToolsView.setKeyboardActionListener(mLatinIME.mKeyboardActionListener);
         }
         if (mAccessPointMenuView != null) {
             mAccessPointMenuView.setKeyboardActionListener(mLatinIME.mKeyboardActionListener);
@@ -2287,8 +2173,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
                 || state == KeyboardSwitchState.AI_TOOLS || state == KeyboardSwitchState.KLIPY
                 || (mEmojiPalettesView != null && mEmojiPalettesView.getVisibility() == View.VISIBLE)
                 || (mClipboardHistoryView != null && mClipboardHistoryView.getVisibility() == View.VISIBLE)
-                || (mAiWritingToolsView != null && mAiWritingToolsView.getVisibility() == View.VISIBLE)
-                || (mKlipyPalettesView != null && mKlipyPalettesView.getVisibility() == View.VISIBLE);
+;
         if (!enabled || mMainKeyboardFrame == null || mMainKeyboardFrame.getVisibility() != View.VISIBLE) {
             mPersistentEmojiRowScroll.setVisibility(View.GONE);
             if (divider != null)
@@ -2490,22 +2375,6 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             mAccessPointMenuView.updateThemeColors(colors);
         }
 
-        // Update AiWritingToolsView keys
-        if (mAiWritingToolsView != null) {
-            mAiWritingToolsView.updateThemeColors(colors);
-        }
-
-        // Update KlipyPalettesView keys
-        if (mKlipyPalettesView != null) {
-            mKlipyPalettesView.updateThemeColors(colors);
-        }
-
-        // 4. Update the soft window background blur radius
-        if (mLatinIME != null) {
-            helium314.keyboard.latin.FrostedGlassHelper.configureFrostedGlass(mLatinIME, mCurrentInputView,
-                    helium314.keyboard.latin.FrostedGlassHelper.isFrostedTheme(mLatinIME));
-        }
-    }
 
     public void forceUpdateKeyboardTheme(Context context) {
         mThemeNeedsReload = true;

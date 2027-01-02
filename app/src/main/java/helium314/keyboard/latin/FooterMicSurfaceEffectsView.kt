@@ -11,7 +11,8 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 
-/** Exact capsule and stand paths from drawable-night/ic_board_mic.xml, reused by the discard morph. */
+/** Exact capsule and stand paths from drawable-night/ic_board_mic.xml, reused by the discard morph.
+ * Footer icon artwork attribution: docs/licenses/footer-icons/README.md */
 internal object FooterMicSilhouette {
     private val capsule = requireNotNull(PathParser.createPathFromPathData(
         "M12 2a3.3 3.3 0 0 1 3.3 3.3v6.4a3.3 3.3 0 0 1-6.6 0V5.3A3.3 3.3 0 0 1 12 2Z"

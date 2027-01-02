@@ -33,7 +33,6 @@ class SettingsContainer(context: Context) {
         SettingsDestination.Toolbar to createToolbarSettings(context),
         SettingsDestination.Layouts to createLayoutSettings(context),
         SettingsDestination.Advanced to createAdvancedSettings(context),
-        SettingsDestination.Advanced to createCloudSettings(context),
         SettingsDestination.GestureTyping to if (JniUtils.sHaveGestureLib ||
             helium314.keyboard.latin.brain.SwipeGeometryRescue.isStandaloneDecoderAvailable())
             createGestureTypingSettings(context) else emptyList(),

@@ -13,7 +13,7 @@ JAVA = "app/src/main/java/helium314/keyboard/latin/"
 # force review even when a change leaves model bytes unchanged.
 SPECS = {
     "futo": {
-        "id": "futo-swipe-jni-v1", "dependencies": [],
+        "id": "futo-swipe-jni-v1.1", "dependencies": [],
         "inputs": "Normalized keyboard coordinates and token context, as defined by JNI",
         "outputs": "Ranked word candidates",
         "sources": [JAVA + "brain/FutoModelStore.kt", JAVA + "brain/FutoSwipeRuntime.kt",

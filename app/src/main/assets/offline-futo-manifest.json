@@ -3,7 +3,7 @@
   "contract": "futo-swipe-jni-v1",
   "source_revision": "f5ebe55c609c1050c227d383ccc4afacf32a03c4",
   "runtime_revision": "be4362cf82022e613cd34ff95d579c8502eaad8e",
-  "license": "Apache-2.0",
+  "license": "FUTO-Model-Weights-1.0",
   "format": "executorch-pte",
   "inputs": "normalized keyboard coordinates and token context",
   "outputs": "ranked word candidates",

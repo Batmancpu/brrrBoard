@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "summary": "Streamlined the automated release workflow by retiring the noisy 5-pair emulator performance suite and duplicate compatibility test leg, trimmed redundant emulator test repeats, and added real 16 KB ELF PT_LOAD alignment reporting.",
+  "summary": "Batch 01 of the ground-up rebuild: moved minimum requirement to Android 15 (API 35), removed retired cloud/Gemini/Klipy/AI writing tools/5-word chip/data-gathering code and unused dependencies, fixed the FUTO Swipe license identifier, restored footer icon attribution, and fixed Settings UI bugs.",
   "changes": [
     {
-      "title": "Streamline automated release verification",
-      "detail": "Removed the obsolete compatibility=true matrix duplicate and the 5-pair software-emulator performance benchmark against a stale debug baseline, keeping full unit tests, native replay, privacy/packaging checks, functional Android 15 emulator tests, upgrade tests, and signed APK verification."
+      "title": "Android 15+ baseline and leaner dependencies",
+      "detail": "Raised minSdk to 35 and removed unused coreLibraryDesugaring and okhttp3 dependencies."
     },
     {
-      "title": "Trim redundant emulator repeat counts",
-      "detail": "Reduced settled-word suggestion tap repeats from 60 to 12 and alternating normal/password launches from 100 to 16 while preserving all gesture, popup, privacy, Brain, swipe, and upgrade assertions."
+      "title": "Remove retired dead code and overlays",
+      "detail": "Removed Cloud, Gemini, Klipy, AI Writing Tools, expired GestureFileProvider/data-gathering routes, ClipboardIssueDiagnosticsScreen, and the retired 5-word suggestion chip bar layout and references."
     },
     {
-      "title": "Add 16 KB ELF PT_LOAD congruence reporting",
-      "detail": "Extended tools/verify_distribution_abi.py with real ELF64/ELF32 PT_LOAD alignment and congruence checks (non-blocking warning mode in CI until legacy WebP native libraries are rebuilt, plus strict mode ready to enable)."
+      "title": "License, attribution, and Settings fixes",
+      "detail": "Updated the FUTO Swipe manifest license identifier to FUTO-Model-Weights-1.0, restored the footer microphone attribution comment, fixed the navigation bar color summary binding, and always showed the emoji skin tone setting."
     }
   ]
 }

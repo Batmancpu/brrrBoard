@@ -321,8 +321,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
-    private val suggestionsChipScroll: View = findViewById(R.id.suggestions_chip_scroll)
-    private val suggestionsChipStrip: ViewGroup = findViewById(R.id.suggestions_chip_strip)
 
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
@@ -355,7 +353,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun setPredictionAccessoryMargins(inset: Int) {
         val changed = (suggestionsStrip.layoutParams as FrameLayout.LayoutParams).marginEnd != inset
         setAccessoryMargin(suggestionsStrip, inset)
-        setAccessoryMargin(suggestionsChipScroll, inset)
         if (changed && boundEmojiSnapshot != null) {
             removeCallbacks(refreshEmojiWidth)
             post(refreshEmojiWidth)
@@ -370,7 +367,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
      * all of the word children. Do not treat that prefix as already rendered. */
     fun hasBoundPredictionWords(): Boolean = !isExternalSuggestionVisible &&
         ((suggestionsStrip.isVisible && wordViews.any { it.parent === suggestionsStrip && it.tag is Int }) ||
-            (suggestionsChipScroll.isVisible && suggestionsChipStrip.childCount > 0))
+            false)
 
     private fun clearClipboardAccessory() {
         val accessory = clipboardAccessory ?: return
@@ -716,7 +713,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val pinnedDropListener = View.OnDragListener { target, event -> onPinnedToolbarDrag(target, event) }
         suggestionsMiddleContainer.setOnDragListener(pinnedDropListener)
         suggestionsStrip.setOnDragListener(pinnedDropListener)
-        suggestionsChipScroll.setOnDragListener(pinnedDropListener)
         pinnedKeys.setOnDragListener(pinnedDropListener)
 
         setupComposePinnedKeys()
@@ -981,7 +977,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         layoutDirection = newLayoutDirection
         suggestionsStrip.layoutDirection = newLayoutDirection
-        suggestionsChipStrip.layoutDirection = newLayoutDirection
         pinnedKeys.layoutDirection = newLayoutDirection
         clipboardAccessory?.layoutDirection = newLayoutDirection
         editorAccessory?.layoutDirection = newLayoutDirection
@@ -1365,8 +1360,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestions
         }
         val wasAttachedStrip = hasAttachedPredictionSlots()
-        val wasAttachedChips = !isExternalSuggestionVisible && suggestionsChipScroll.isVisible &&
-            shouldUseChipSuggestions() && suggestionsChipStrip.childCount > 0
+        val wasAttachedChips = false
         val previousLayoutDirection = suggestionsStrip.layoutDirection
         // Preserve the bound accessory through transient empty decoder results;
         // the normal word-row clear must not detach its action receipt.
@@ -1379,10 +1373,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             previousLayoutDirection == suggestionsStrip.layoutDirection &&
             !shouldUseChipSuggestions(suggestedWords)) {
             layoutHelper.updateAttachedWordSlots(context, suggestedWords, suggestionsStrip, contextEmojiRegion)
-        } else if (wasAttachedChips && suggestionsChipScroll.isVisible &&
-            previousLayoutDirection == suggestionsStrip.layoutDirection &&
-            shouldUseChipSuggestions(suggestedWords)) {
-            layoutHelper.updateAttachedChips(context, suggestedWords, suggestionsChipStrip)
         } else -1
         if (reusedIndex >= 0) {
             startIndexOfMoreSuggestions = reusedIndex
@@ -1396,9 +1386,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 if (!shouldShowSuggestionContent(suggestedWords)) {
                     suggestedWords.size()
                 } else if (shouldUseChipSuggestions(suggestedWords)) {
-                    suggestionsChipScroll.scrollTo(0, 0)
                     layoutHelper.layoutChipsAndReturnStartIndexOfMoreSuggestions(
-                        context, suggestedWords, suggestionsChipStrip
+                        context, suggestedWords, suggestionsStrip
                     )
                 } else {
                     layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
@@ -1413,7 +1402,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val chips = shouldUseChipSuggestions(suggestedWords)
         if (previousWords != null && wasAttachedStrip && hasAttachedMotionSlots() && reusedIndex >= 0 && !chips &&
             hasTypedInCurrentSession && previousDirection == direction &&
-            (suggestionsStrip.isVisible || suggestionsChipScroll.isVisible) &&
+            suggestionsStrip.isVisible &&
             !suggestedWords.isPunctuationSuggestions && !isExternalSuggestionVisible) {
             val confident = layoutHelper.isCenterChromeActive(
                 suggestedWords, wordViews.getOrNull(1)?.tag as? Int)
@@ -1425,11 +1414,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         wordMotionHasEditorFrame = !recallBoundary && !suggestedWords.isEmpty &&
             !suggestedWords.isPunctuationSuggestions && hasAttachedMotionSlots()
         if (shouldShowSuggestionContent(suggestedWords) &&
-            (suggestionsStrip.isVisible || suggestionsChipScroll.isVisible)) {
+            suggestionsStrip.isVisible) {
             doOnPreDraw {
                 if (generation != bindingGeneration || !isAttachedToWindow) return@doOnPreDraw
                 val visible = android.graphics.Rect()
-                val row = if (suggestionsChipScroll.isVisible) suggestionsChipScroll else suggestionsStrip
+                val row = suggestionsStrip
                 var ancestor: View? = row
                 var opaque = true
                 while (ancestor != null) {
@@ -1510,7 +1499,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun holdUnselectablePredictions(): Boolean {
         if (isExternalSuggestionVisible || isShowingMoreSuggestionPanel ||
             suggestedWords.isEmpty || hasSessionRecall(suggestedWords) ||
-            (!suggestionsStrip.isVisible && !suggestionsChipScroll.isVisible)) return false
+            !suggestionsStrip.isVisible) return false
         val attached = KeyboardMotionSpec.isIos27(context) &&
             wordMotionHasEditorFrame && hasAttachedMotionSlots()
         val before = if (attached) wordMorph.capture(wordViews,
@@ -1951,7 +1940,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         wordMotionHasEditorFrame = false
         wordMorph.cancel(wordViews)
         suggestionsStrip.removeAllViews()
-        suggestionsChipStrip.removeAllViews()
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
         if (!toolbarContainer.isVisible)
             updateSuggestionContainersVisibility(true)
@@ -2038,7 +2026,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             revokeEmojiTargets(true)
             updateCompactAccessory(false)
             suggestionsStrip.isVisible = false
-            suggestionsChipScroll.isVisible = false
             pinnedKeys.isVisible = true
             return
         }
@@ -2047,7 +2034,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             revokeEmojiTargets(true)
             updateCompactAccessory(false)
             suggestionsStrip.isVisible = false
-            suggestionsChipScroll.isVisible = false
             pinnedKeys.isVisible = hasPinnedKeys
             return
         }
@@ -2072,12 +2058,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 editorAccessory?.hasLiveChrome == true || reserveTyping, reserveOrdinary)
         val showChips = showSuggestionContent && wordsVisible && !isExternalSuggestionVisible && shouldUseChipSuggestions()
         suggestionsStrip.isVisible = showSuggestionContent && !showChips
-        suggestionsChipScroll.isVisible = showChips
         updateCompactAccessory(showSuggestionContent && !isExternalSuggestionVisible &&
             (shouldShowSuggestionContent() || editorAccessory?.hasLiveChrome == true))
         if (editorAccessory?.let { !it.compact && it.isVisible } == true) {
             suggestionsStrip.isVisible = false
-            suggestionsChipScroll.isVisible = false
         }
         pinnedKeys.isVisible = showSuggestions && allowPinnedKeys && !showSuggestionContent && hasPinnedKeys
         if (!suggestionsStrip.isVisible) revokeEmojiTargets(true)
