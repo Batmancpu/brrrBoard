@@ -94,7 +94,7 @@ fun ShareGestureData(ids: List<Long>) {
         ButtonWithText(stringResource(R.string.gesture_data_copy_mail)) {
             scope.launch { clip.setClipEntry(ClipEntry(ClipData.newPlainText("mail address", deobfuscateEmail(ctx)))) }
         }
-        Text(stringResource(""_use))
+        Text("")
     } else {
         // this deletes the data in the dialog, but we should also have a way of deleting previously exported data
         var confirmDelete by remember { mutableStateOf(false) }
