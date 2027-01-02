@@ -1,6 +1,6 @@
-# brrBoard Ground-Up Rebuild Plan (Execution Manual for Implementer Agents)
+# brrBoard Ground-Up Rebuild Plan (10-Batch Clubbed Execution Manual)
 
-> **Purpose:** Complete, step-by-step, brick-by-brick implementation manual derived from the live `Batmancpu/brrrBoard` audit (`v1.0.646` / `b91ab2e`, CI streamlined at `ce7d2e5`) and a 7-agent verified research investigation. Every batch is designed to be executed sequentially on `main` by a fast coding agent (**no guesswork, no skipping verification, no silent shortcuts**).
+> **Purpose:** Complete, step-by-step, brick-by-brick implementation manual derived from the live `Batmancpu/brrrBoard` audit (`v1.0.647` / `ce7d2e5`), 7-agent verified research investigation, live WhatsApp Vault inspection, and live upstream ASR compatibility check. Changes are **clubbed by file/subsystem** into **10 sequential releases** so major files (`build.gradle.kts`, `SuggestionStripView.kt`, `InputLogic.java`, `ClipboardDao.kt`, `VaultGestureStore.kt`, `OfflineVoiceEngine.kt`) are refactored cleanly **once** instead of patched repeatedly.
 >
 > **Target profile (public neutral description):** Modern ARM64 Android 15+ device (8-core `2× Cortex-A78 + 6× Cortex-A55`, ARMv8.2-A with `asimddp` + `asimdhp`, no `i8mm`/`BF16`/`SVE`, 8 GB RAM, aggressive OEM background-process management).
 >
@@ -16,12 +16,12 @@
 2. **Never break permanent brrBoard invariants (`AGENTS.md`).**
    - App identity: **brrBoard** (exact casing), package `com.mangoloads.board`, original signer, monotonic `GITHUB_RUN_NUMBER` versioning, single Android IME entry (`brrboard_system_method.xml`).
    - **Zero network at runtime:** `android.permission.INTERNET` and `android.permission.ACCESS_NETWORK_STATE` stay `tools:node="remove"`. Zero telemetry, zero runtime model downloads, zero new SMS/notification access.
-   - **Default pushes stay `bundle_fluid_pro=false`** (unbundled ~80–105 MB APK). Never hardcode `true`.
-   - **Visual invariants:** Original Lift is the ONLY frame highlight (`0x52` dark / `0x62` graphite light reflection). **3-slot suggestion strip only** (5-word chip bar permanently retired). Keep ordinary long-press alternate-character popups working (`PointerTracker.showPopupKeysKeyboard`). Keep `hasLiveChrome` / smart-snippet swipe-to-snooze (60 s cooldown, keyboard stays open).
+   - **Default pushes stay `bundle_fluid_pro=false`** (unbundled ~80–105 MB APK). Keep **Fluid Speech Pro** (`fluid-speech-pro-int8-v1`) as the active ASR model — do **NOT** switch to Cohere Transcribe 2.0 Nano (skipped due to ARM64 `MatMulNBits` garbage-output reports and `sherpa-onnx` prompt-format split until a stable `v2.0.5+` AAR exists and passes matched Indian-English checks).
+   - **Visual invariants:** Original Lift is the ONLY frame highlight (`0x52` dark / `0x62` graphite light reflection). **3-slot suggestion strip only** (5-word chip bar permanently retired). Keep ordinary long-press alternate-character popups working (`PointerTracker.showPopupKeysKeyboard`). Keep Smart Snippet swipe-to-snooze (60 s cooldown, keyboard stays open).
    - **Privacy & public-repo safety:** Never commit personal paths, emails, phone numbers, real text, device serials/models, accessory IDs, or credentials. Keep `allowBackup="false"`, `fullBackupContent="false"`, CE/no-backup authenticated encryption, fail-closed on errors, zero plaintext fallbacks when ciphertext exists.
-   - **Keep `VaultGestureStore.kt` completely isolated** from `BrrKeyEnvelope` and general encryption refactors (active standalone vault code from `1193ffb`).
+   - **Keep `VaultGestureStore.kt` separate from `BrrKeyEnvelope`:** Batch 03 owns all WhatsApp Vault / Secret Code changes (converting it cleanly to Instant-only `mode == 2`); Batch 02 must **not** merge `VaultGestureStore.kt` into `BrrKeyEnvelope`.
    - **Keep all legal attributions & SPDX headers** (`helium314.keyboard.*` package names, `app/src/main/assets/licenses/`, `docs/licenses/footer-icons/`, `voice-model-attribution.txt`, `brr_futo_swipe_attribution`, `AppUpgrade.kt` one-time brand migrations, `res/xml/method.xml` internal subtype catalogue).
-3. **Every commit that touches shipped files (`app/`, `tools/`, `gradle/`, `*.gradle.kts`, `.github/workflows/`) MUST:**
+3. **Every commit touching shipped files (`app/`, `tools/`, `gradle/`, `*.gradle.kts`, `.github/workflows/`) MUST:**
    - Update `docs/releases/notes.json` (`schema: 1`, `summary`, `changes`) with the cumulative NEW user-facing delta since the previous signed release.
    - Pass local Python checks before push:
      ```bash
@@ -33,7 +33,7 @@
      python3 tools/offline_model_graph.py --base <LAST_SIGNED_RELEASE_SHA>
      git diff --check
      ```
-   - Avoid writing literal regex trigger words like `assets.` inside KDoc comments of `.kt`/`.java` files (or `verify_offline_consumers.py` will flag them). When a change genuinely modifies an offline consumer or model reader, inspect the diff carefully and refresh fingerprints only after verifying compatibility:
+   - Avoid writing literal regex trigger words like `assets.` inside KDoc comments of `.kt`/`.java` files (or `verify_offline_consumers.py` will flag them). When intentionally changing an offline consumer or model reader, inspect the diff carefully and refresh fingerprints only after verifying compatibility:
      ```bash
      python3 tools/verify_offline_consumers.py --refresh
      python3 tools/offline_model_graph.py --refresh
@@ -42,17 +42,18 @@
 4. **If CI fails:**
    - Read the failed job log: `gh run view <RUN_ID> --log-failed`.
    - Fix the **real root cause** — never weaken tests, skip gates, delete assertions, or add `continue-on-error`.
-   - Re-run local checks, commit the fix, push, and watch the new run to completion:
+   - Re-run local checks, commit, push, and watch the new run to completion:
      ```bash
      run_id=$(gh run list --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq '.[0].databaseId')
      gh run watch "$run_id" --interval 30 --exit-status
      ```
 5. **STOP & ASK THE OWNER (do not guess!) if:**
-   - A change would overwrite/purge existing user data (dictionaries, clipboard, snippets, voice models, learned choices) without a verified lossless migration.
-   - You want to replace the default **Fluid Speech Pro** weights (~728 MB) with a challenger model (requires verified unbiased Indian-English WER advantage within ~700–800 MB and crash-free stability).
+   - A change would overwrite/purge existing user data (dictionaries, clipboard, snippets, voice models, saved WhatsApp secret code, learned choices) without a verified lossless migration.
+   - You want to replace **Fluid Speech Pro** weights (~728 MB) with a challenger model.
    - You need any download `>100 MB`, paid API, personal audio recording, or physical-device interaction.
-   - A CI check fails twice on the same external upstream URL/service outage (e.g., HTTP 429 or changed rolling URL).
-6. **Communication rule:** After each completed signed batch, post a concise plain-English update (5–8 lines max: what changed for the user, any real risk/gap, exact verified release tag & APK assets). Do not invent test results; never claim a local Gradle build ran if no SDK/Gradle exists in your environment.
+   - Tier-1 LM assets would grow the APK by more than ~45 MB.
+   - A CI check fails twice on the same external upstream URL/service outage.
+6. **Communication rule:** After each completed signed batch, post a concise plain-English update (5–8 lines max: what changed for the user, any real risk/gap, exact verified release tag & APK assets), update `PROJECT_CONTEXT.md`, and move directly to the next batch. Never invent local Gradle test results if no SDK/Gradle exists locally.
 
 ---
 
@@ -60,521 +61,392 @@
 
 | Decision | Locked Rule |
 |---|---|
-| **Minimum Android version** | **`minSdk = 35` (Android 15+)** in `app/build.gradle.kts`. Remove obsolete pre-API-35 branches and `coreLibraryDesugaring` boilerplate cleanly. |
-| **Clipboard order & Smart Snippets UX** | **1st (top):** unpinned recent clipboard items. **2nd (bottom):** ordinary manually pinned items. **3rd (very end):** dedicated, recognizable `VIEW_TYPE_SNIPPETS` button/row to open Smart Snippets. Retire the hidden `"Clipboard"` header long-press shortcut and stale TalkBack hint. Smart Snippet source clips are protected via `SNIPPET_RETAINED = 1` (never permanently stuck at the top). Do **not** redesign the rest of the clipboard. |
-| **3-slot strip & emoji placement** | **Right slot (`slot 2` LTR)** fixed anchor (never jump left↔right dynamically per app — protects muscle memory). Show **1, 2, or 3 emojis** naturally based on relevance (never force 3!). Never steal autocorrection, typed literal word, or active high-priority actions. |
-| **Voice recognition policy** | Keep **Fluid Speech Pro** safe until a challenger demonstrably beats it on unbiased comparable Indian-English benchmarks within ~700–800 MB and stays crash-free. **Accuracy > speed.** Do **not** download 3.3 GB datasets to any phone. |
-| **Live theme switching** | Switching light ↔ dark while keyboard is visible must **never** leave a black background behind light keys or hide suggestion strip text, dividers, footer, emoji, or clipboard content. |
-| **Ground-up BR Brain ambition** | Unified English + Romanized Hindi/Hinglish with **no hardcoded global ratio**; cross-sentence context from already-cached RAM; two-stage precompute-and-filter (`PrefixLattice` at word boundaries + `<1–3 ms` per-keystroke core + touch-lock = zero flicker, zero mis-taps); genuine cumulative months-long encrypted personal learning (no raw message logs); **one** shared semantic emoji engine for typing + search (CLDR 49 + Emoji 18.0 + `Paint.hasGlyph()`), reproducible off-device dictionary refreshes shipped via Obtainium. |
-| **Contextual top-right buttons** | One canonical priority table in `AccessoryPriorityPolicy`; zero conflicts between Select All, Copy, Paste, OTP, Undo/Redo, Repaste, Audio Recovery, Smart Snippet, Proton Pass, Personal Field, Draft Fix, and the right-side 1–3 emojis. |
-| **Legacy cleanup** | Remove daily-visible dead/conflicting upstream HeliBoard & Frost Keys leftovers while keeping every legal license, attribution, package name, and upgrade migration. |
-| **CI baseline (already shipped at `ce7d2e5`)** | Streamlined single `verify` job (`compatibilityEdition="false"`), 5-pair emulator perf suite removed, bloated `GestureDeviceTest` loops trimmed (`60→12`, `100→16`), non-blocking `verify_distribution_abi.py --report-pt-load` enabled (to be flipped to `--strict-pt-load` in Batch 08 after `libwebp*` fix). |
+| **Minimum Android version** | **`minSdk = 35` (Android 15+)** in `app/build.gradle.kts`. Remove pre-API-35 branches and broken `coreLibraryDesugaring` dependency. |
+| **Voice recognition model** | **Keep `Fluid Speech Pro` (`fluid-speech-pro-int8-v1`).** Do **NOT** switch to `Cohere Transcribe 2.0 Nano` now (ARM64 `MatMulNBits` garbage-output reports + `sherpa-onnx` `v2.0.2–v2.0.4` vs `master` prompt mismatch). Make the ASR slot cleanly pluggable for future verified upgrades, fix `THREAD_PRIORITY_BACKGROUND` core pinning, tune chunking/beam/denoising, and add model-agnostic voice edit/vocabulary learning + Indian-English ITN. |
+| **WhatsApp Secret Code / Vault** | **Remove Smart mode (5-min timer) completely → Instant mode (`mode == 2`, `setUnlockedDeviceRequired(true)`) ONLY.** Lossless one-time migration after Settings `BiometricPrompt`. Keep **stealth invisible footer zone** (forgiving vertical/edge slack `24dp`, soft palm filter). Upgrade to **true shape-first matching** (Procrustes + banded DTW + averaged consensus template, not key/grid-based). Fix all blind spots (`"*"` WhatsApp-wide lockout, `SearchScreen` 120 ms lockout, non-atomic save, destructive retry, delete state reset, `OUTSIDE_FOOTER` logging). **Keep `com.whatsapp` only** (no WhatsApp Business). |
+| **Clipboard & Smart Snippets UX** | **1st (top):** unpinned recent clipboard items. **2nd (bottom):** ordinary manually pinned items. **3rd (very end):** dedicated `VIEW_TYPE_SNIPPETS` button/row to open Smart Snippets. Retire hidden `"Clipboard"` header long-press & stale TalkBack hint. Protect snippet source clips via `SNIPPET_RETAINED = 1` (not stuck at top). Do **not** redesign the rest of the clipboard unnecessarily. |
+| **3-slot strip & emoji placement** | **Right slot (`slot 2` LTR)** fixed anchor (never jump left↔right per app — protects muscle memory). Show **1, 2, or 3 emojis** naturally based on relevance (never force 3!). Never steal autocorrection, typed literal, or active high-priority actions. |
+| **Live theme switching** | Light ↔ dark switches while the keyboard is open must **never** leave a black background behind light keys or hide suggestion strip text, dividers, footer, emoji, or clipboard content. |
+| **Ground-up BR Brain ambition** | Unified English + Hinglish with **no hardcoded global ratio**; cross-sentence context from already-cached RAM; two-stage precompute-and-filter (`PrefixLattice` at word boundary + `<1–3 ms` per-keystroke core + `wordBindingEpoch` touch-lock = zero flicker, zero mis-taps); encrypted cumulative months-long personal learning (no raw message logs); **one** shared semantic emoji engine (typing + search, CLDR 49 + Emoji 18.0 + `Paint.hasGlyph()`); reproducible off-device dictionary refreshes delivered via Obtainium. |
+| **Contextual top-right buttons** | One canonical priority table in `AccessoryPriorityPolicy`; zero conflicts among Select All, Copy, Paste, OTP, Undo/Redo, Repaste, Audio Recovery, Smart Snippet, Proton Pass, Personal Field, Draft Fix, and right-side 1–3 emojis. |
+| **Legacy cleanup** | Remove daily-visible dead/conflicting HeliBoard & Frost Keys leftovers while preserving all legal licenses, attributions, package names, and upgrade migrations. |
+| **CI baseline (live at `v1.0.647` / `ce7d2e5`)** | Streamlined ~11–12 min / ~28.5 runner-min pipeline (single `verify` job, 5-pair perf suite removed, bloated emulator loops trimmed, non-blocking `--report-pt-load` active — flipped to `--strict-pt-load` in Batch 02!). |
 
 ---
 
-## 2. Batch Execution Overview (14 Sequential Releases)
+## 2. Clubbed 10-Batch Execution Map (Grouped by File/Subsystem)
 
-| Batch | Focus | Key User-Visible Win | Risk |
+| Batch | Primary Files Owned | User-Visible Outcome | Risk |
 |---|---|---|---|
-| **01** | `minSdk = 35`, FUTO license fix, `PROJECT_CONTEXT` sync | Clean Android 15+ baseline & legal compliance | Low |
-| **02** | Light ↔ Dark live theme-switch bug fix | Fixes black background / invisible strip on theme toggle | Low |
-| **03** | Contextual top-right action conflicts, emoji overlap & `wordBindingEpoch` touch-lock | Proton Pass/Personal chips work, Select All→Copy works, no dead holes, no mis-taps | Medium |
-| **04** | Silent learning bug fixes, cross-sentence RAM snapshot & small core bugfixes | Manual picks, punctuation & swipe corrections actually stick; foundation for BR Brain | Low–Med |
-| **05** | All 8 emoji bugs + Unicode Emoji 18.0 + CLDR 49 (`en`, `en_IN`, `hi_Latn`) + `hasGlyph()` | Indian-English/Hinglish emojis work, no silent vault drops, no blank tofu boxes | Low–Med |
-| **06** | Smart Snippets bottom-of-clipboard UX & pinned-at-bottom ordering (`v6→v7` DB) | Recent copies appear first immediately; pins & Smart Snippets neatly at bottom | Medium |
-| **07** | HeliBoard / Frost Keys legacy cleanup & dead Cloud/Gemini/Klipy removal | Smaller cleaner app, faster cold start, accurate settings & guides, no dead UI | Medium |
-| **08** | Unified `BrrKeyEnvelope` crypto, `~8` thread pools, real 16 KB `libwebp*` fix (`--strict-pt-load`) | Eliminates Keystore IPC lag, 5 permanent error latches & 16 KB alignment defects | High (careful!) |
-| **09** | Clipboard intelligence, chunked image vault, entities, UPI & Indian formats | Instant async search, no 48 MB image spikes, UPI/address/GST/tracking smartness | Medium |
-| **10** | R8 + `shrinkResources`, API 35 `onTrimMemory`, FUTO cold-start fix, render hot paths, Adaptive Touch into decoder | Much smaller APK, snappier typing (`>16 ms` tail cut), faster cold restart | High (R8!) |
-| **11** | Voice thread-priority fix, `accuracy_level=4` check, `GTCRN` audit, post-ASR personal-vocab corrector & Indian ITN | Faster, more accurate Indian-English dictation without risking Fluid Pro stability | Medium |
-| **12** | Reproducible offline dictionary pipeline & unified EN+Hinglish lexicon (fix `en-GB` 0 bigrams) | Fixes zero-bigram English next-word gap & establishes repeatable refresh pipeline | Medium |
-| **13** | One shared Semantic Emoji Engine (Typing + Search + anti-recency + adaptive per-app policy) | `"sour fruit"→🍋` in both typing & search; personal habits without recency drowning | Medium–High |
-| **14** | Ground-up BR Brain Tier-1 LM (`PrefixLattice` two-stage), encrypted `kNN-LM`, Bayesian EN/Hinglish, Draft Fix upgrade | True sentence-level anticipation & months-long cumulative personal intelligence | High |
+| **01** | `build.gradle.kts`, `AndroidManifest.xml`, `Settings*`, `res/xml`, `res/values`, `main_keyboard_frame.xml`, `offline-futo-manifest.json`, `PROJECT_CONTEXT.md` | Android 15+ baseline, dead Cloud/Gemini/Klipy/5-chip/GestureFileProvider removed, all misleading Settings copy & guides fixed, FUTO license fixed | Low–Med |
+| **02** | `security/BrrKeyEnvelope.kt`, `BrrExecutors.kt`, 5 latch stores, `jniLibs/` WebP libs, `verify_distribution_abi.py --strict-pt-load` | Fast hardware-wrapped encryption (zero per-row TEE lag), 5 permanent error latches fixed, ~8 clean pools, **true 16 KB ELF compliance** | High |
+| **03** | `VaultGestureStore.kt`, `VaultGestureTrace.kt`, `VaultStrokeCapture.kt`, `VaultSetupScreen.kt`, `WhatsAppVaultPolicy.kt`, `SearchScreen.kt`, `InputView.java` | Zero 5-min timer (Instant-only + lossless migration), 1st-try forgiving shape matching, all vault blind spots fixed | Medium |
+| **04** | `FrostedGlassHelper.kt`, `Colors.kt`, `KeyboardTheme.kt`, `KeyboardSwitcher.java`, `RoundedKeyboardFrameView.kt`, `BoardGlassLighting.kt`, `InlineAutofillUtils.java`, `ClipboardRainbowGlowDrawable.kt`, `StaticSparkleDustOverlay.kt`, `FutoModelStore.kt`, `onTrimMemory`, `mallopt` | Fixes live light↔dark black-background bug, fixes dead API 35 memory trim, eliminates FUTO restart spawning, cuts render/frame jank | Medium |
+| **05** | `AccessoryPriorityPolicy.kt`, `ClipboardAccessoryView.kt`, `SuggestionStripView.kt`, `SuggestionStripLayoutHelper.java`, `LatinIME.java` strip hooks, `InputLogic.java`, `RichInputConnection.java`, `EditorEditJournal.java`, `BrContextPolicy.kt`, `BrContextActions.kt`, `AdaptiveTouch*`, `SwipeGeometryRescue.kt`, `FutoSwipeRuntime.kt` | Fixes all 19 top-right button/emoji conflicts + `wordBindingEpoch` touch-lock + silent learning drops + safe 1,024-char snapshot + Adaptive Touch in native decoder + UPI/Indian formats | High |
+| **06** | `Database.kt` (`v6→v7`), `ClipboardDao.kt`, `ClipboardHistoryView.kt`, `ClipboardAdapter.kt`, `ClipboardHistoryRecyclerView.kt`, `ClipboardImageVault.kt`, `ClipboardEntityExtractor.kt`, `SmartSnippetStore.kt`/`Controller.kt`, `SmartPastePolicy.kt`/`Learning.kt`, `Parcel*`, `Calendar*` | Recents first → manual pins bottom → Smart Snippets button at end, swipe-by-`clipId` fix, instant async search, no 48 MB image spike, UPI/Indian tracking/addresses, off-UI snippets + backup | Medium |
+| **07** | `tools/generate_emoji_context_index.py`, `tools/dictionary/`, `tools/contextlm/`, `Emoji*`, `BrrSmartEmojiEngine.java`, `BrrEmojiPatternModel.java`, `EmojiPalettesView.java`, `DictionaryFacilitatorImpl.kt`, `Defaults.kt` | Fixes all 8 emoji bugs, upgrades Emoji 18.0 + CLDR 49 (`en`, `en_IN`, `hi_Latn`) + `hasGlyph()`, ONE shared semantic emoji engine (typing + search + anti-recency + adaptive policy), fixes `en-GB` 0 bigrams & pipeline drift | Med–High |
+| **08** | `VoiceModelManifest.kt`, `VoiceModelChoice.kt`, `VoiceModelInstaller.kt`, `OfflineVoiceEngine.kt`, `VoiceModelSmoke.kt`, `VoiceStageProbe.kt`, `FullApkModelImport.kt`, `BoardModelRecovery.kt`, `VoiceTranscriptFormatter.kt`, `PrivateVoiceStreamingPipeline.kt` | Fixes `BACKGROUND` core pinning (5–10 s wait!), pluggable ASR slot (Fluid Pro stays default!), voice learns your edits/vocab (`A+Undo`), Indian ITN, chunk/beam/`GTCRN` readiness | Medium |
+| **09** | `app/proguard-rules.pro`, `app/build.gradle.kts`, `Android.mk`, `verify_contextlm_experiment_packaging.py`, `fetch-board-gtcrn.sh` | R8 + `shrinkResources` (with Sherpa/FUTO keep rules!), Baseline Profiles, dead `contextlm/experimental/` & `gtcrn_simple.onnx` cleanup, narrow `<queries>`, `-fno-vectorize` & ORT `v1.32.0` test | High |
+| **10** | `tools/brain_eval/`, `brain/`, `DraftFixPolicy.kt`, `UserHistoryDictionary` encrypted migration | Ground-up BR Brain Tier-1 EN+Hinglish LM (`PrefixLattice` two-stage), encrypted `kNN-LM`, Bayesian EN/Hinglish posterior, rejection bandit, upgraded Draft Fix (preview+Undo), encrypted legacy history | High |
 
 ---
 
-## 3. Brick-by-Brick Batch Specifications
+## 3. Detailed Brick-by-Brick Batch Specifications
 
-### Batch 01 — `minSdk = 35`, License Attribution & Handover Hygiene
+### Batch 01 — `minSdk = 35`, Dead HeliBoard/Frost Keys Cleanup & License Hygiene
 
-**Goal:** Raise minimum SDK to Android 15 (`API 35`), drop broken/unused desugaring dependency, fix the wrong FUTO license label, and sync `PROJECT_CONTEXT.md`.
+**Goal:** Club all `build.gradle.kts`, `AndroidManifest.xml`, `Settings*`, `res/xml`, `res/values`, and `main_keyboard_frame.xml` cleanups into one pass (plus `offline-futo-manifest.json` license fix and `PROJECT_CONTEXT.md` sync).
 
-**Exact files to inspect & edit:**
-1. `app/build.gradle.kts`
-   - Line ~85: change `minSdk = 24` → `minSdk = 35`.
-   - Line ~292: remove `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")` (it was declared without `isCoreLibraryDesugaringEnabled = true`; on API 35 all 16 `java.time.*` calls are native!).
-   - Inspect `defaultConfig` / `compileOptions` / `composeOptions` / lint baselines for any `minSdk` warnings.
-2. `app/src/main/assets/offline-futo-manifest.json`
-   - Line ~6: change `"license": "Apache-2.0"` → `"license": "FUTO-Model-Weights-1.0"` (verify exact schema checked by `tools/tests/test_futo_model_manifest.py` and `tools/offline_model_graph.py` first!).
-   - Check `tools/offline-model-graph.json` line ~250 (`"license": "Apache-2.0"`): update to match `"FUTO-Model-Weights-1.0"` and refresh graph ONLY after confirming `FutoModelStore.kt` does not hard-fail on the license string!
-   - Confirm `brr_futo_swipe_attribution` (`app/src/main/res/values/strings.xml:1493`) and About/Licenses screen visibly display `"FUTO Swipe"` attribution (FUTO Model Weights License 1.0 requires visible notice).
-3. `app/src/main/java/helium314/keyboard/latin/FooterMicSurfaceEffectsView.kt` (around lines 14–16)
-   - Restore accurate inline provenance comment pointing to `docs/licenses/footer-icons/README.md` (comment was dropped in `975f32c`).
-4. `PROJECT_CONTEXT.md`
-   - Consolidate the top `## Live baseline` section so it points to the actual latest signed release (not stale `v1.0.644`).
-5. `docs/releases/notes.json` — update delta cleanly.
+**Exact steps:**
+1. **`app/build.gradle.kts`:**
+   - Line ~85: set `minSdk = 35`.
+   - Line ~292: remove `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")` (native on API 35).
+   - Line ~304: remove `com.squareup.okhttp3:okhttp:4.12.0` (verify zero remaining imports in `app/src/main`).
+   - Check `AndroidManifest.xml` for any conflicting `uses-sdk` or `maxSdkVersion`.
+2. **Fix license & provenance:**
+   - `app/src/main/assets/offline-futo-manifest.json:6`: change `"license": "Apache-2.0"` → `"license": "FUTO-Model-Weights-1.0"`. Check `tools/offline-model-graph.json:250`, `tools/tests/test_futo_model_manifest.py`, `tools/verify_futo_swipe_packaging.py`, and `FutoModelStore.kt` so all agree (refresh graph if modified). Confirm `brr_futo_swipe_attribution` (`strings.xml:1493`) and About/Licenses visibly display `"FUTO Swipe"`.
+   - `FooterMicSurfaceEffectsView.kt:14–16`: restore inline attribution comment pointing to `docs/licenses/footer-icons/README.md` (dropped in `975f32c`).
+   - `PROJECT_CONTEXT.md`: sync top `## Live baseline` to latest signed release (`v1.0.647`).
+3. **Remove dead Cloud / Gemini / Klipy / AiWritingTools stack:**
+   - Remove `GeminiService.init(this)` (`App.kt:108`); delete `GeminiService.kt`, `CloudManager.kt`, `CloudScreen.kt`, and `SettingsContainer.kt:36` registration.
+   - Remove `@layout/klipy_palettes_view` and `AiWritingToolsView` from `res/layout/main_keyboard_frame.xml:65–77`; clean dead wiring in `KeyboardSwitcher.java`, `LatinIME.java:521, 3318–3319, 5316–5318`, `RoundedKeyboardFrameView.kt:52`, `KeyboardState.kt:783`, `KeyboardIconsSet.kt:155–156, 221–222, 287–288`.
+   - Rename `@drawable/klipy_search_bar_ripple_bg` → `@drawable/panel_search_bar_ripple_bg` (`emoji_palettes_view.xml:47`, `clipboard_history_view.xml:143`) and `getKlipySearchGestureSuggestion` (`ClipboardHistoryView.kt:1123`). Clean dead Cloud/Gemini/Klipy strings (`strings.xml:58–69, 329–331, 343–344, 1241–1259`).
+4. **Remove retired 5-word chip bar, expired data-gathering & dead files:**
+   - Remove `ElasticHorizontalScrollView` / `suggestions_chip_scroll` from `res/layout/suggestions_strip.xml:68–88` and dead `mUseFiveWordSuggestionChips` branches (`SuggestionStripView.kt:324, 2000`).
+   - Remove `GestureFileProvider` from `AndroidManifest.xml:152–161`, delete `res/values/gesture_data.xml` (contains upstream ProtonMail string!), remove dead `SettingsDestination.DataGathering`/`DataReview` (`SettingsNavHost.kt:282–285, 394–395`), and remove unused DataGathering strings.
+   - Remove unreferenced `QuickSetupCard`/`QuickSetupStep` (`MainSettingsScreen.kt:339–592`), `ClipboardIssueDiagnosticsScreen.kt`, unused `PreferencesScreen.kt` (check `SettingsNavHost.kt:222`), `MainKeyboardView.mBackgroundDimAlphaPaint` (`L320, 378`), and unused `PREF_LAST_SHOWN_EMOJI_CATEGORY_ID` (`Settings.java:247`).
+   - Clean stale pre-API-35 `SDK_INT` branches (`Defaults.kt:49`, `AdvancedScreen.kt:71`, `BackupRestorePreference.kt:105`, `TextCorrectionScreen.kt:85`, `KeyboardSwitcher.java:687,723,1911,1934`, `MainKeyboardView.java:1003,1010,1017`, `FrostedGlassAdjustDialog.kt:844`, `WelcomeWizard.kt:203`). Fix `WelcomeWizard.kt:190–198` 100 ms `while` poll on `Dispatchers.IO`.
+5. **Fix ALL daily-visible P1 HeliBoard/Frost Keys Settings bugs & copy:**
+   - `AppearanceScreen.kt:146`: fix `PREF_NAVBAR_COLOR` summary (wrongly bound to `R.string.day_night_mode_summary`!).
+   - `AppearanceScreen.kt:90–91`: always show `PREF_EMOJI_SKIN_TONE` (remove `PREF_EMOJI_MAX_SDK >= 24` check).
+   - `strings.xml:323–325` & `GestureTypingScreen.kt:307`: rewrite outdated Swipe Setup guide to describe bundled FUTO Swipe (remove *"cannot be bundled"* and `openboard` link).
+   - `AboutScreen.kt:68, 148–151`: move `PREF_LEGACY_KEY_SHAPE` out of About into Appearance/Size.
+   - `strings.xml:258`: align `backup_restore_message` with actual default (`includeClipboard = false`, mentions images/encrypted rules).
+   - Consistent branding & distinct titles: `"BR Brain"` (`DictionaryScreen.kt:129`), `"MangoLoads"` (`strings.xml:526–527`, `donottranslate.xml:75`), `"Voice behaviour"` (`FocusedSettingsScreens.kt:341`), 4 distinct titles for `"Switch to main keyboard after…"` (`AdvancedScreen.kt:174–189` + fix `PREF_ABC_AFTER_EMOJI` default typo at `L188`), fix `DebugScreen.kt:107` title, distinct icons for `"Glass Studio"` vs `"Appearance & accent"` (`SettingsHubs.kt:26–27`), distinguish the two `"Swipe typing"` entries (`L37` vs `L79`).
+   - Replace stale user-facing `codeberg.org/Helium314` / `HeliBorg/HeliBoard` URLs (`Constants.kt:5,15–20`, `DictionaryScreen.kt`, `SubtypeScreen.kt`) with neutral docs/help copy. Update `Defaults.kt:100` KDoc (Original Lift only!), `hidden_features_message`, and polish flat `6dp` `clipboard_undo_bar` elevation / `#666666` `fake_toast` / `#15808080` divider to use frosted theme tokens.
 
-**Watch out:**
-- Check `tools/tests/test_futo_model_manifest.py`, `tools/verify_futo_swipe_packaging.py`, and `FutoModelStore.kt` before changing `offline-futo-manifest.json`. If ANY test or runtime check asserts `"Apache-2.0"`, update that test in the same commit with a clear reason pointing to upstream `futo-org/futo-swipe/LICENSE.md`.
-- Note: `obtainium-release.yml` uses `system-images;android-35;default;x86_64` — **already API 35**, so emulator tests work seamlessly!
-- Check `app/src/main/AndroidManifest.xml` for any `uses-sdk` or `maxSdkVersion` conflicts.
-
-**Done when:** CI passes (`verify`, `emulator (functional)`, `build`, `build_universal`, `publish`, `publish_universal`) and both signed APKs publish cleanly.
-
----
-
-### Batch 02 — Light ↔ Dark Live Theme-Switch Fix
-
-**Goal:** Completely eliminate the bug where switching light ↔ dark mode while the keyboard is on screen shows light whitish keys over a black background with invisible suggestion strip text/dividers/footer icons.
-
-**Exact root causes to fix (all verified in live source):**
-1. **`app/src/main/java/helium314/keyboard/latin/FrostedGlassHelper.kt`**
-   - Lines ~1032–1034 (`solidFallbackColor()`): currently unconditionally returns `ColorUtils.setAlphaComponent(Color.BLACK, 230)` (`#E6000000`)!
-     - **Change to:** take `context: Context` parameter; return light frosted neutral (e.g., `ColorUtils.setAlphaComponent(0xFFF2F3F7.toInt(), 230)`) when `!isNight(context)` and `ColorUtils.setAlphaComponent(Color.BLACK, 230)` when `isNight(context)`. Update every caller.
-   - Lines ~966 (`restoreFrostedThemeBackground()`): remove the `BuildConfig.COMPATIBILITY_EDITION` skip so `target.setBackgroundColor(Color.WHITE)` (or theme base color) ALWAYS restores cleanly when leaving solid fallback.
-   - Lines ~975–984 (`applySolidFallbackBackground()`): pass explicit light/dark color to `roundedWindowBackground(context, solidFallbackColor(context))`.
-   - Lines ~429, 506, 510, 520, 548, 1097 (`applySamsungSemBlur`, `samsungBlurTint`, `samsungBlurPreset`): stop reading `window.context` for night-mode! Pass the fresh `service`/`displayContext` explicitly so `SemBlurInfo` tint & preset match the newly active light/dark mode immediately.
-   - Lines ~645, 720–726 (`applyDefaultBlur`, `applyNativeBlur`): verify `window.decorView.background` wasn't overwritten before early-returning on cached `DefaultBlurState`.
-   - Lines ~208–213 (`isFrostedTheme`) & ~1120 (`isNight`): delegate to ONE canonical night-mode helper (see #3 below).
-2. **`app/src/main/java/helium314/keyboard/latin/common/Colors.kt`**
-   - Lines ~640–644, 672 (`DefaultColors.setBackground()`): currently only sets `Color.WHITE` when `view.background == null`! When `mMainKeyboardFrame.background` was set to `ColorDrawable(0x00000000)` by solid fallback, `BlendModeCompat.MODULATE` on alpha 0 stays transparent forever!
-     - **Fix:** if `view.background == null || (view.background is ColorDrawable && Color.alpha((view.background as ColorDrawable).color) == 0)`, replace it with `ColorDrawable(Color.WHITE)` (or the actual opaque base color) before applying `colorFilter`.
-   - Lines ~679–695 (`DefaultColors.haveColorsChanged()`): do NOT early-return comparing only `system_accent1_500` when night-mode changed — also compare `isDark`/`night` state or background/key-text colors.
-   - Line ~101 (`DynamicColors`): route night check through the single canonical helper.
-3. **Unify night-mode resolution in `app/src/main/java/helium314/keyboard/keyboard/KeyboardTheme.kt`**
-   - Create ONE authoritative `resolveIsDark(context: Context): Boolean` (respecting `themeOverride` → `SettingsActivity.forceNight` → `PREF_THEME_DAY_NIGHT` → `ResourceUtils.isNight(context.resources)` — document exact precedence in KDoc!).
-   - Make ALL 4 disagreeing sites call it: `KeyboardTheme.isDarkThemeActive(context)` (L71–75), `KeyboardTheme.getColorsForCurrentTheme(context)` (L183), `FrostedGlassHelper.isFrostedTheme(context)` (L208–213) & `isNight(context)` (L1120), `DynamicColors` (`Colors.kt:101`), and `SuggestionStripView.kt:739`.
-4. **`app/src/main/java/helium314/keyboard/latin/LatinIME.java`**
-   - Lines ~1953–1984 (`onConfigurationChanged(conf)`):
-     - Call `super.onConfigurationChanged(conf)` **FIRST**, **before** `mKeyboardSwitcher.updateKeyboardTheme(...)`!
-     - Refresh `mDisplayContext` with the updated `conf` (create/update display context; on API 35 `createConfigurationContext` / `getDisplayContext` always reflects fresh `conf`).
-     - If `uiMode` night mask changed: call `setNavigationBarColor()` immediately (currently only called in `onWindowShown:2575`) and **never** early-return ignoring real system changes unless an active Glass Studio preview specifically pins the mode (and when preview closes, force-sync immediately!).
-5. **`app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.java`**
-   - Lines ~251–256 (`updateKeyboardTheme`): when `themeUpdated && mKeyboardView != null` (visible live swap!), after `mLatinIME.setInputView(onCreateInputView(...))`, **call `loadKeyboard(...)` / `reloadMainKeyboard()`** so `mKeyboard` is never `null` and the footer doesn't vanish until next `onStartInputView`!
-   - Lines ~2460–2508 (`updateLiveFrostedGlassColors`):
-     - Keep `Settings.getValues().mColors` synced with the newly computed `colors` (or refresh `SettingsValues` reference safely).
-     - Call a new `refreshThemeColors(colors)` method on:
-       - `SuggestionStripView` → updates `SuggestionStripLayoutHelper` text colors (`mColorValidTypedWord`, `mColorTypedWord`, `mColorAutoCorrect`, `mColorSuggested` — make them mutable non-`final` fields!), divider drawables (`L275–281, 1094–1097`), `enabledToolKeyBackground` (`L695–696`), `debugInfoViews` (`L284`).
-       - `BoardFooterView` → re-runs `render()` with fresh `colors`.
-       - `EmojiPalettesView` → make `mColors` mutable (or re-bind colors on live theme refresh instead of constructor-only capture `L122, 197`).
-       - `ClipboardHistoryView` → re-apply header/card/empty/footer colors if initialized.
-     - Force `InputView.refreshBoardFrameBackground()` to restore light/dark base properly.
-
-**Tests to add:**
-- Unit test `ThemeNightModeConsistencyTest`: verifies `resolveIsDark` matches across `KeyboardTheme`, `FrostedGlassHelper`, `solidFallbackColor(light)` (bright, NOT black!) vs `solidFallbackColor(dark)` (dark), and `DefaultColors.setBackground` recovers from `ColorDrawable(0x00000000)`.
-- `androidTest` in `GestureDeviceTest` (or new `ThemeSwitchDeviceTest`): inflate/show IME in dark, simulate live `uiMode` dark→light→dark swap, assert background frame is light (luminance > 0.7), strip divider/text contrast ≥ 4.5:1 against backdrop, footer visible (`mKeyboard != null`).
+**Watch out:** Keep `helium314.keyboard.*` package names, SPDX headers, `assets/licenses/`, `AppUpgrade.kt` migrations, and `res/xml/method.xml`. Check `tools/check_premium_settings_contract.py`, `tools/verify_offline_consumers.py`, and `docs/releases/notes.json`.
 
 **Done when:** CI green, both signed APKs published.
 
 ---
 
-### Batch 03 — Strip Contextual Top-Right Action Conflicts, Emoji Overlap & `wordBindingEpoch` Touch-Lock
+### Batch 02 — Unified `BrrKeyEnvelope` Crypto, `~8` Thread Pools & Real 16 KB `libwebp*` Fix
 
-**Goal:** Fix all 19 audited contextual-accessory / strip / emoji / Draft Fix bugs, unify priority in ONE table, and add the mandatory press-epoch guard on `wordViews` before any future async prediction swaps.
+**Goal:** Replace per-row Keystore TEE IPC with a fast hardware-wrapped RAM DEK, fix all 5 permanent storage error latches, consolidate 30 executor / 32 raw thread sites to ~8 bounded pools, and fix all 10 broken `libwebp*`/`libsharpyuv.so` files so `verify_distribution_abi.py --strict-pt-load` passes fail-closed!
 
-**Exact changes (do every item cleanly):**
-1. **Single authoritative priority table in `app/src/main/java/helium314/keyboard/latin/suggestions/AccessoryPriorityPolicy.kt`:**
-   - Add an ordered `enum class StripOwnerPriority` (higher = wins):
-     `INLINE_PROVIDER > OTP > AUDIO_PROCESSING > VERIFIED_EDIT > PERSONAL_PROTON > SMART_SNIPPET > CLIPBOARD_PASTE > AUDIO_SAVED > VOICE_RETRY > SELECT_ALL_OR_COPY_ALL > EDIT_SELECTION > REPASTE > BR_CONTEXT > DRAFT_FIX > NONE`.
-   - Route ALL checks (`blocksSmartSnippet()`, `hasHigherPriorityEditorAccessory()`, `showVerifiedEditorAccessory()`, `showEditorAccessoryInternal()`, `showContextualEditorAccessory()`, `showAudioRecoveryAccessory()`, `showPersonalOrProtonAccessory()`, `hasActiveSmartPaste()`) through this single rank helper!
-2. **Fix standalone Proton Pass & Personal Field chips being invisible & dead (P0):**
-   - `ClipboardAccessoryView.kt`: add `val hasLiveAction: Boolean get() = !retired && (hasLiveChrome || (!compact && paste.isVisible && paste.isEnabled))`. Keep `hasLiveChrome` strictly true ONLY when the trailing chrome button is actually visible & enabled (WAIT: check `SmartSnippetController` — `isSmartSnippet` MUST keep full-width card ownership via `isSmartSnippet || hasLiveAction`, NOT fake `hasLiveChrome = true` when `chrome` is `GONE`!).
-   - `SuggestionStripView.kt` (`L541, 565, 577–581, 596–597, 658, 2023, 2058, 2072, 2076–2078`): replace `hasLiveChrome` with `hasLiveAction` for visibility, click `runCurrent()`, `hasExclusivePredictionAccessory()`, and `shouldCollapseUnusedStrip()`.
-   - When `showLabel && secondaryAction == null`: attach `iconId` (`ic_board_password_key`) as compound drawable on `clipboardSuggestionText` (`L560`), bypass `compactFits` when `!accessory.compact` (`L553, 654`), and pass `lifecycleOwned = true` for `personal:` / `proton:` (`LatinIME.java:4279, 4288`) so they do not auto-expire after 10 s.
-3. **Never compact a Smart Snippet (eliminates 48dp dead hole + audio-recovery hiding, P0):**
-   - `SuggestionStripView.kt` (`L423–424, 656–667, 1538, 1561–1563`): only call `moveClipboardToCompact()` when `clip.hasLiveChrome` is genuinely `true` (never when `clip.isSmartSnippet` or chrome is `GONE`!). Include `audioRecoveryKey != null` in `recoveryPriority` (`L660`) while keeping `clip?.isVerificationCode != true`.
-4. **Preserve `copy-all:` after tapping `Select All` (P0):**
-   - `LatinIME.java` (`L2743–2760, 4397–4423, 4497–4498`): when `updateBrContextActionAccessory()` sees `start == 0 && end > start` and the active accessory tag is `"copy-all:" + editorGeneration()`, **preserve it** instead of calling `clearContextualEditorAccessory()`. Clear it only on selection collapse, editor change, privacy boundary, or `copy` tap.
-5. **Fix 170-second ghost `hasActiveSmartPaste()` (P0):**
-   - `ClipboardHistoryManager.kt:152–154`: check `clipboardSuggestionView?.let { !it.retired && (if (it.compact) it.hasLiveChrome else true) } == true`. Also return `true` for `Kind.OTP`, `Kind.RICH` (image/screenshot), and active Smart Snippets so `canShowDraftFix()` and `refreshContextualRepaste()` see them accurately.
-6. **Fix Undo/Redo eviction, `audioRecovery(processing=true)`, `edit_selection`, `clearClipboardAccessory`, and Undo→Redo bounce (P1):**
-   - `SuggestionStripView.kt:1538–1540`: include `verifiedEditAccessory` in `recoveryOwnsOptional` for non-OTP, non-provider `ClipboardAccessoryView`s; don't call `clearEditorAccessory()` until confirming exclusive ownership.
-   - `SuggestionStripView.kt:437, 446–447, 454, 467`: let `processing == true` override non-OTP `clipboardAccessory` / `personal:` / `proton:` consistently.
-   - `LatinIME.java:4384`: when `probeContextualSelectAll()` finishes and `after == 0`, call `updateSelectionToolsAccessory(start, end)` (without wiping active `copy-all:`).
-   - `LatinIME.java:4463–4464`: check `refreshVerifiedEditAccessory()` priority vs `showPersonalOrProtonAccessory()`.
-   - `SuggestionStripView.kt:375–385`: call `updateSuggestionContainersVisibility(!toolbarContainer.isVisible)` when clearing a compact clipboard accessory so a waiting `editorAccessory` becomes visible immediately.
-   - `SuggestionStripView.kt:496–497`: defer visibility pass inside Undo click until `callback.run()` finishes (no 1-frame `48→0→48dp` bounce).
-   - `SuggestionStripView.kt:423, 466`: allow `verifiedEditAccessory` / `editorAccessory` to query priority cleanly even when a paste-only clipboard chip is shown.
-7. **Fix Draft Fix (`accessPointTriggerBtn`) bugs (P1):**
-   - `SuggestionStripView.kt:1765–1779`: **only** open Access Point menu when `accessBinding.action == AccessAction.MENU` (never fall through from `HIDDEN`!).
-   - `L2029–2031, 2099–2101`: preserve existing `30_000L` deadline when already `FIX` for the same epoch; mutate visibility only when desired state actually changed.
-   - `L702 / 1810`: disable `showMoreSuggestions()` long-click when `accessBinding.action == AccessAction.FIX`.
-   - `L2091–2092`: support RTL via `marginStart` / `layoutDirection`, and log `Owner.FIX` (not `Owner.EMPTY`) in `recordPredictionGeometry()` (`L2114`).
-8. **Right-side 1–3 emoji overlap, narrow-phone width math & re-ellipsize (P2):**
-   - `ClipboardAccessoryPolicy.java:14`: raise `compactFits` from `244dp` to account for `48dp` compact slot + optional `42dp` persistent toolbar key (target `>= 296dp` available width, or fall back cleanly so words stay readable).
-   - `SuggestionStripView.kt:355–363, 710–715`: add `4dp` visual gap between `suggestionsStrip` trailing edge and `chrome` divider; **re-run `layoutHelper.layoutWord` / ellipsize on `wordViews`** whenever `suggestionsStrip` width changes due to `marginEnd` toggling `0 ↔ 48dp`!
-   - `SuggestionStripView.kt:1217–1226`: filter `it.isEmoji() && target.paint.hasGlyph(it.mWord)` **BEFORE** `.take(limit)`, add `.distinctBy { it.mWord }` on `continuationEmojiPicks`, stop querying detached `wordViews[emojiSlot()].paint` (`L1162` — use attached `contextEmojiCells[0].paint`!), and log `marginEnd` (not `marginStart`) at `L1272`.
-   - Confirm RTL symmetry deliberately: keep `emojiSlot()` on physical right (`slot 2` LTR) with explicit `gravity`/margin handling so compact accessories never collide on RTL.
-9. **TalkBack & policy polish (P2–P3):**
-   - Fix double `"Paste Paste ..."` (`ClipboardAccessoryView.kt:95` / `ClipboardHistoryManager.kt:1794–1800`).
-   - Append pluralized `+N` extra screenshot count to TalkBack `contentDescription` (`ClipboardAccessoryView.kt:114–137`).
-   - Add `onLongClickListener` (calling `showMoreSuggestions()`) + accessibility custom action on `contextEmojiCells` when `startIndexOfMoreSuggestions < snapshot.size()`; change `"Show Fix text"` (`brr_draft_fix.xml:3`) to `"Fix text"`.
-   - `ClipboardAccessoryView.kt`: fix `hideChrome()` divider disappearing on frame 0 during slide, remove `OnPreDrawListener` in `retire()`, and set `chrome.importantForAccessibility` properly in compact mode.
-   - `ContextualAccessoryPolicy.kt`: add `COPY_CLEAN_LINK` fallback when Chrome is disabled/absent and `cleanForNavigation(url) != url`; chain `TRIM_SPACES` inside `CASE` when double spaces exist; trim safely in `ParcelAccessoryPolicy` / `CalendarAccessoryPolicy` matchers.
-10. **Mandatory `wordBindingEpoch` press-epoch guard (prerequisite for Batch 14!):**
-    - `SuggestionStripView.kt:264, 1791–1798`: mirror `contextEmojiCells` (`L1112–1117`). Record `wordDownEpoch[slot] = bindingGeneration` on `ACTION_DOWN`; on `onClick` / `ACTION_UP`, ignore click if `wordDownEpoch[slot] != bindingGeneration`. Also defer any non-urgent visual swap while a finger is down on any word slot!
-
-**Tests to add:** Pure unit tests for `AccessoryPriorityPolicy` full ranking matrix, `hasLiveAction` vs `hasLiveChrome`, `copy-all:` preservation, ghost `hasActiveSmartPaste()`, Draft Fix `HIDDEN` click guard, `wordBindingEpoch` stale-tap rejection, `.filter(hasGlyph)` before `.take(limit)`, and double-`"Paste"` formatting.
-
-**Done when:** CI green, both signed APKs published.
-
----
-
-### Batch 04 — Fix Silent Learning Bugs, Cross-Sentence RAM Snapshot & Core Quick Fixes
-
-**Goal:** Stop brrBoard from silently throwing away months of user learning, safely unlock the 1,024+ char RAM cache for cross-sentence context, and fix small verified core bugs.
-
-**Exact changes:**
-1. **Fix `PendingWordChoice` phantom-space, punctuation & overwrite drops (`app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java`):**
-   - Lines ~245–311, 1436–1446, 1698–1703, 1770, 2440–2446, 4685:
-     - **Phantom space bug:** Save `boolean expectsPhantomSpace = (mSpaceState == SpaceState.PHANTOM)` when checking `pendingChoiceSeparator()`! Either (a) settle `mPendingWordChoice` **after** `handleNonSeparatorEvent()` inserts the phantom space, checking against the actual separator (`" "` when inserted, `""` when not), **or** (b) read `expectedSeparator = expectsPhantomSpace ? " " : ""` and verify `p.word + expectedSeparator + next` after the transaction! Test both `mAutospaceAfterSuggestion = true` and `false`.
-     - **Non-alphanumeric continuation:** Settle `mPendingWordChoice` on **punctuation (`. , ? ! ; :`), Enter, Space, and Emoji** too (NOT only `Character.isLetterOrDigit(nextCode)`!). Clear *without* crediting only on Delete/Backspace/Undo/editor-change/privacy-boundary.
-     - **Consecutive manual pick (`L4685`):** Before overwriting `mPendingWordChoice` with pick #2, verify & settle pick #1 if its text still matches the live editor!
-   - **Autocorrection learning (`L4637–4641`):** Stage autocorrections with a separate `origin = AUTOCORRECT` flag. Credit `UserHistoryDictionary` (low weight `+1` only after forward-continuation settlement — **never** if reverted via Backspace!). When reverted via Backspace, record into the contextual rejection store (Batch 14 upgrades this to full bandit).
-   - **Slow-IC mismatch (`L3230–3238`):** Keep `adjustConfidences()` consistent with `hasSlowInputConnection()` guard.
-2. **Thread-safe 1,024+ char context snapshot (`app/src/main/java/helium314/keyboard/latin/RichInputConnection.java`):**
-   - Lines ~112–116, 440, 574–581: cap `mCommittedTextBeforeComposingText` growth (e.g., trim head when length > `2048` chars, keeping last `1024+` chars — fixes unbounded RAM growth!).
-   - Guard reads/writes of `mCommittedTextBeforeComposingText` + `mComposingText` with a tiny lock (or publish an immutable `String` snapshot on mutation) so the worker thread NEVER races with UI-thread `StringBuilder` mutation!
-   - Add `getRecentTextSnapshot(maxChars = 1024): String` (0 Binder IPCs on warm typing!) while keeping `getNgramContextFromNthPreviousWord()` compatible for legacy callers (Batch 14 reads the full snapshot across sentence boundaries!).
-3. **Other verified small core bugs:**
-   - `DictionaryFacilitatorImpl.kt:1156–1205`: fix `synchronized(this)` (which locks each ephemeral coroutine receiver!) → use a dedicated `private val blacklistLock = Any()` (or `@Volatile` immutable `Set<String>` swapped atomically!).
-   - `EditorEditJournal.java:62–64`: change `prune()` from `clear()` (wiping ALL edits when one expires!) to removing **only** expired entries older than TTL (`removeIf` / head poll).
-   - `SwipeGeometryRescue.kt:151–160`: reorder suffix candidates so `ed`, `er`, `ing`, `s`, `e`, `y`, `ly` aren't truncated by `.take(14)` on words of length 8–12 (remove hardcoded `"py"` bias unless justified by real dict check).
-   - `BrContextPolicy.kt:103, 129`: hoist `Regex` to `companion object` constant; check `email.matches(label)` (normalized) instead of raw `hintText.trim()` so `"Enter your email"` / `"Work email"` classify as `EMAIL`!
-   - `BrContextActions.kt:124–125`: fix duplicate `temperature(raw)` call on non-match (store result in a local `val`).
-   - `ParcelAccessoryPolicy.kt`, `CalendarAccessoryPolicy.kt`, `ContextualTextActions.kt`: hoist all inline `Regex(...)` compilations to top-level/companion constants.
-   - `Defaults.kt:161`: evaluate keeping `PREF_ADD_TO_PERSONAL_DICTIONARY = false` vs teaching unknown words through `UserHistoryDictionary` / encrypted BR Brain personal lexicon (preferred: keep Android's global unencrypted `UserDictionary` opt-in `false` to preserve privacy, and let BR Brain's encrypted store learn unknown words seamlessly!).
-
-**Tests to add:** Unit tests for manual pick + phantom space settlement, manual pick + `.` / Enter / Space settlement, consecutive pick #1 settlement, manual pick + Delete (must NOT learn!), autocorrect kept vs reverted, `RichInputConnection` cap + concurrent snapshot test, `EditorEditJournal` partial expiry, `SwipeGeometryRescue` `L=8..12` suffixes, `BrContextPolicy` `"Enter your email"`.
-
-**Done when:** CI green, both signed APKs published.
-
----
-
-### Batch 05 — Fix All 8 Emoji Bugs & Upgrade to Unicode Emoji 18.0 + CLDR 49
-
-**Goal:** Eliminate every live emoji bug and ship fresh official Unicode Emoji 18.0 + CLDR 49 (`en`, `en_IN`, `hi_Latn`) data with hard font-glyph filtering (zero `□` tofu!).
-
-**Exact changes:**
-1. **Fix all 8 verified emoji bugs:**
-   - **Bug #1 (`BrSuggestionBrain.java:80–91` → `BrrSmartEmojiEngine.java:254`, `Suggest.kt:305`):** fix the inverted `includeRecents` vs `stripOnly` boolean so `Suggest.kt:305` never loads 48 fast-row recents or bypasses strip thresholds on typing requests!
-   - **Bug #2 (`BrainLearningVault.java:29, 64` vs `BrrEmojiPatternModel.java:232` & `BrrSmartEmojiEngine.java:109`):** align serialized byte cap to **strictly fit** `BrainLearningVault` (temporarily raise vault limit or tighten `BrrEmojiPatternModel` to UTF-8 `<= 16,000` bytes — Batch 08 lifts cap permanently under `BrrKeyEnvelope` to `256 KiB`!). Log content-free failure count instead of silently dropping writes!
-   - **Bug #3 (`EmojiContextScorer.java:125–129`):** stop wiping the entire 160-char window if `:`, `@`, `/`, `\`, `=` or a digit appears *anywhere*! Redact/skip only the individual token containing URL/email/code/digits (e.g., `"Meeting at 10:30, happy birthday"` MUST still match `"happy birthday"`!).
-   - **Bug #4 (`DictionaryInfoUtils.kt:113, 143` + `DictionaryFactory.kt:56`):** fix extracted filename matching for `emoji.dict` (or extract as `emoji_en-IN.dict` with migration) AND fix the inverted filter when `useEmojiDict == false` so all 4 direct lookups work cleanly.
-   - **Bug #5 (`LatinIME.java:5052, 5067` vs `EmojiPalettesView.java:1893`):** always capture pre-insertion `emojiContextBefore` before inserting the emoji in BOTH code paths (remove post-insertion re-query!).
-   - **Bug #6 (Anchor consistency):** confirm live physical right slot (`slot 2` LTR) in `SuggestionStripView.kt:1027` matches comments/docs (update `docs/br-brain-2026-12-17/B4.md` note if helpful — no behavior change).
-   - **Bug #7 (`EmojiPalettesView.java:2008–2012` & `SuggestionStripView.kt:1361`):** stop deleting `PREF_FAST_ROW_CACHE` on every tap (update incrementally in memory + debounced persist off UI thread); remove synchronous UI-thread `AdaptiveEmojiEngine.getFastRowEmojis(context, 48)` call!
-   - **Bug #8 (`BrrEmojiPatternModel.java:45, 237` & `EmojiStripPolicy.java`):** widen app-profile key regex from `a[0-9a-f]{20}f0` to accept all valid field variation suffixes; replace brittle 1-based positional IDs with stable string IDs (with backwards-compatible read of `v1`/`v2` files!).
-2. **Upgrade `tools/generate_emoji_context_index.py` → Unicode Emoji 18.0 + CLDR 49 (Oct 2026):**
-   - Pin exact upstream release URLs & SHA-256 checksums for:
-     - Unicode Emoji 18.0 `emoji-test.txt` (`3,963` fully-qualified sequences, `Unicode-3.0`).
-     - CLDR 49 `annotations/en.xml`, `annotationsDerived/en.xml`, `annotations/en_IN.xml` (`namaste` etc.), `annotations/hi_Latn.xml` (`khushi ke aansoo wala face` etc.).
-   - Emit updated `app/src/main/assets/emoji_cldr49_en_in_hilatn.tsv` (keep `emoji_cldr48_license.txt` updated to `CLDR 49 / Unicode-3.0`!).
-   - **HARD GATE — `Paint.hasGlyph()` runtime filtering:** Android 15 system emoji fonts may lack Sept 2026 Emoji 18.0 glyphs. Filter EVERY candidate in both typing strip and Emoji Search via `Paint.hasGlyph(seq)` (caching results per font configuration in memory, cleared on `onConfigurationChanged` / font change!) so **zero** `□` tofu boxes ever appear!
-   - Fix word-boundary token matching in `EmojiDescribeIndex` so substring collisions like `chai→chair`, `holi→holiday`, `rizz→grizzly` stop firing on exact terms!
-   - Add `tools/tests/test_emoji_context_index.py` + update `tools/verify_offline_consumers.py` / `tools/offline-model-graph.json`.
-
-**Done when:** CI green, both signed APKs published. Verify in `verify` job that generated TSV reproduces deterministically.
-
----
-
-### Batch 06 — Smart Snippets Bottom-of-Clipboard UX & Pinned-at-Bottom Ordering
-
-**Goal:** Implement the exact owner clipboard UX requirement with minimal surface area (no unnecessary clipboard redesign!): **Unpinned recents FIRST → ordinary manually pinned items at the BOTTOM → dedicated Smart Snippets button/row at the VERY END.**
-
-**Exact changes:**
-1. **Database Schema `v6 → v7` (`app/src/main/java/helium314/keyboard/latin/database/Database.kt:53` & `ClipboardDao.kt`):**
-   - Add column `SNIPPET_RETAINED INTEGER NOT NULL DEFAULT 0` via existing `addColumnIfMissing`.
-   - **Sort order (`ClipboardDao.kt:79–83`):**
-     1. Exclude `snippetRetained && !isPinned` from the normal clipboard list (`browseHistoryIndex` / `searchIds` / visible adapter list), keeping them **protected from auto-expiry and Clear-unpinned** (`DELETE ... WHERE PINNED = 0 AND SNIPPET_RETAINED = 0` at `L529, 533, 541, 546`)!
-     2. For visible items: **`isPinned.compareTo(other.isPinned)`** (`false` < `true` → **unpinned recent items FIRST, manually pinned items at the BOTTOM!**), then `other.timeStamp.compareTo(timeStamp)` (newest first inside each group).
-   - **CRITICAL Upgrade Migration (Direct Boot & Lock Safe!):**
-     - NEVER run during `!isUserUnlocked || isDeviceLocked(context)` or when `SmartSnippetStore` fails to decrypt!
-     - On first post-unlock load, for each rule ID in `SmartSnippetStore`: verify decrypted live clip fingerprint matches `rule.fingerprint`, then inside **ONE SQLite transaction**: set `SNIPPET_RETAINED = 1` AND `PINNED = 0` (unless the user explicitly marks it as a dual manual pin going forward). Keep untouched if fingerprint doesn't match or store unreadable!
-   - **New snippets (`SnippetSaveTransaction.kt`, `ClipboardHistoryManager.kt:1136–1149, 1206–1215`, `SmartSnippetController.kt:233, 777–781, 823–858`):** save directly sets `SNIPPET_RETAINED = 1` (without forcing `PINNED = 1`!). Deleting a snippet clears `SNIPPET_RETAINED = 0` (if also unpinned, deletes/expires normally).
-2. **Fix 3 latent clipboard deletion/empty bugs (MUST land in this batch!):**
-   - `ClipboardHistoryRecyclerView.kt:48–62`: swipe-to-delete currently passes raw `absoluteAdapterPosition` into `ClipboardDao.cache`! **Switch to stable `clipId` lookup** (`adapter.clipIdAt(pos)` → `removeUnpinnedEntryById(id)`) and disable swipe on footer/pinned/snippets rows!
-   - `ClipboardHistoryRecyclerView.kt:86`: empty-state check `adapter?.itemCount == 0` will hide `"Clipboard is empty"` once the `VIEW_TYPE_SNIPPETS` footer row exists! Check `adapter.contentItemCount == 0` instead.
-   - `ClipboardDao.kt:555`: replace contiguous `onClipsRemoved(indicesToRemove[0], indicesToRemove.size)` with proper full-diff/individual removal notifications.
-3. **Add `VIEW_TYPE_SNIPPETS` footer row (`ClipboardAdapter.kt`, `ClipboardHistoryView.kt`, `res/layout/`):**
-   - Place a full-span `VIEW_TYPE_SNIPPETS` row at the **very end** of `clipboard_list` (below `VIEW_TYPE_CLEAR` and below manually pinned items), in **BOTH Layout 1 (default) and Layout 2 (opt-in compact)**!
-   - Visual style: clean frosted pill/row matching existing panel theme (recognizable snippet icon + `"Smart Snippets"` label + count badge when > 0), `minHeight = 48dp`, proper `contentDescription` for TalkBack, hidden in `passwordPasteOnly` and incognito/read-only (`!mayConfigureSmartSnippets()`).
-   - Preserves existing dynamic `paddingBottom` (`rowHeight + extra + config_board_footer_height`), `clipboard_bottom_glass`, and `clipboard_undo_bar` clearance — zero floating bar stealing viewport height!
-   - **Retire** the hidden `"Clipboard"` header long-press trigger & stale TalkBack hint (`ClipboardHistoryView.kt:526–542, 1242, 1282`). Keep existing `manageSmartSnippets()` workspace, swipe-to-snooze (60 s), and 24-icon picker completely intact!
-4. **Fix `SmartSnippetStore.kt` UI-thread IO & permanent latch:**
-   - Move `snapshot()`, `save()`, `markUsed()`, `remove()` off the UI thread (keep in-memory `@Volatile` snapshot for instant read; atomic background persist; propagate save failure toast cleanly instead of latching `failed = true` permanently for process lifetime!).
-   - Export/import Smart Snippet metadata safely in `ClipboardPortableBackup.kt` (optional/opt-in, respecting privacy warning!).
-5. **Add `androidTest` for Smart Snippets + Upgrade:** extend `UpgradeDeviceTest` to seed a v6 pinned snippet row, upgrade to v7, verify `SNIPPET_RETAINED=1`, recent unpinned item appears BEFORE manual pin, Smart Snippets button sits at end and opens workspace, and swipe deletes by `clipId`.
-
-**Done when:** CI green, both signed APKs published.
-
----
-
-### Batch 07 — HeliBoard / Frost Keys Legacy Cleanup & Dead Cloud Removal
-
-**Goal:** Strip dead cloud/Gemini/Klipy/5-chip/expired-provider bloat and fix every daily-visible misleading settings label, link, and flat legacy color — **without touching legal licenses/attributions or upgrade continuity**.
-
-**Exact removals (verify zero callers before deleting each!):**
-1. **Dead Cloud / Gemini / Klipy stack:**
-   - Remove `GeminiService.init(this)` from `App.kt:108`, delete `GeminiService.kt`, `CloudManager.kt`, `CloudScreen.kt`, and `SettingsContainer.kt:36` registration.
-   - Remove `com.squareup.okhttp3:okhttp:4.12.0` from `app/build.gradle.kts:304` (verify no remaining import in `app/src/main`!).
-   - Remove `@layout/klipy_palettes_view` and `AiWritingToolsView` from `app/src/main/res/layout/main_keyboard_frame.xml:65–77` and clean dead wiring in `KeyboardSwitcher.java`, `LatinIME.java:521, 3318–3319, 5316–5318`, `RoundedKeyboardFrameView.kt:52`, `KeyboardState.kt:783`, `KeyboardIconsSet.kt`.
-   - Rename `@drawable/klipy_search_bar_ripple_bg` → `@drawable/panel_search_bar_ripple_bg` (`emoji_palettes_view.xml:47`, `clipboard_history_view.xml:143`) and rename `getKlipySearchGestureSuggestion` (`ClipboardHistoryView.kt:1123`). Clean dead Cloud/Gemini/Klipy strings.
-2. **Retired 5-word scrolling chip strip:** remove `ElasticHorizontalScrollView` / `suggestions_chip_scroll` from `suggestions_strip.xml:68–88` and dead branches in `SuggestionStripView.kt:324, 2000`.
-3. **Expired upstream HeliBoard gesture data-gathering stack:** remove `GestureFileProvider` from `AndroidManifest.xml:152–161`, delete `app/src/main/res/values/gesture_data.xml` (contains upstream ProtonMail address!), dead `SettingsDestination.DataGathering`/`DataReview`, and dead `DataGathering` strings.
-4. **Dead unreferenced files & helpers:** remove `QuickSetupCard`/`QuickSetupStep` (`MainSettingsScreen.kt:339–592`), `ClipboardIssueDiagnosticsScreen.kt`, unused `PreferencesScreen.kt` (check `SettingsNavHost.kt`!), `MainKeyboardView.mBackgroundDimAlphaPaint` (`L320, 378`), `App.kt:105` `transferOldPinnedClips` (only if confirmed obsolete; safe to keep 1 release if unsure!), and unused `PREF_LAST_SHOWN_EMOJI_CATEGORY_ID` (`Settings.java:247`).
-5. **Pre-API-35 `SDK_INT` dead checks:** remove now-always-true/false `< Q`, `< S`, `< M`, `< 31` guards (e.g., `Defaults.kt:49`, `AdvancedScreen.kt:71`, `BackupRestorePreference.kt:105`, `TextCorrectionScreen.kt:85`, `KeyboardSwitcher.java`, `MainKeyboardView.java`, `FrostedGlassAdjustDialog.kt:844`, `WelcomeWizard.kt:203`). Fix `WelcomeWizard.kt:190–198` 100ms busy-poll if convenient (or event-driven).
-6. **Daily-visible P1 Settings bugs & copy fixes:**
-   - `AppearanceScreen.kt:146`: fix `PREF_NAVBAR_COLOR` summary (currently wrongly shows `R.string.day_night_mode_summary`!).
-   - `AppearanceScreen.kt:90–91`: stop hiding `PREF_EMOJI_SKIN_TONE` behind `PREF_EMOJI_MAX_SDK >= 24` (always visible on API 35!).
-   - `strings.xml:323–325` & `GestureTypingScreen.kt:307`: rewrite outdated Swipe guide to match bundled FUTO Swipe (no *"cannot be bundled"* / *"openboard"* confusion!).
-   - `AboutScreen.kt:68, 148–151`: move `PREF_LEGACY_KEY_SHAPE` out of About into Appearance/Size!
-   - `strings.xml:258`: align `backup_restore_message` with actual default (`includeClipboard = false`, notes images/encrypted rules!).
-   - Consistent branding & titles: `"BR Brain"` (`DictionaryScreen.kt:129`), `"MangoLoads"` (`strings.xml:526–527`, `donottranslate.xml:75`), `"Voice behaviour"` (`FocusedSettingsScreens.kt:341`), 4 distinct labels for `"Switch to main keyboard after…"` (`AdvancedScreen.kt:174–189` + fix `PREF_ABC_AFTER_EMOJI` default typo at `L188`), fix `DebugScreen.kt:107` title, differentiate `"Glass Studio"` vs `"Appearance & accent"` icons (`SettingsHubs.kt:26–27`) and two `"Swipe typing"` entries (`L37` vs `L79`).
-   - Replace/remove stale upstream `codeberg.org/Helium314` / `HeliBorg/HeliBoard` user-facing links (`Constants.kt:5,15–20`, `DictionaryScreen.kt`, `SubtypeScreen.kt`) with safe local/brrBoard docs (keeping legal attributions intact!).
-   - Update `Defaults.kt:100` KDoc (Original Lift only!), `hidden_features_message`, and polish flat `6dp` `clipboard_undo_bar` elevation / `#666666` `fake_toast` / `#15808080` divider to match frosted theme tokens.
-   - Deduplicate traced vector path string between `FooterIncognitoEmojiDrawable.kt` and `res/drawable/ic_board_emoji.xml` if trivial.
-
-**Watch out:** Run `python3 tools/check_premium_settings_contract.py` + `tools/tests` + refresh `offline-consumers.json` (removing deleted files!) before pushing. Do NOT touch `ColorsScreen.kt` until verifying `SettingsNavHost.kt` compiles cleanly.
-
-**Done when:** CI green, both signed APKs published.
-
----
-
-### Batch 08 — Unified `BrrKeyEnvelope` Crypto, `~8` Thread Pools & Real 16 KB `libwebp*` Fix
-
-**Goal:** Eliminate per-row Android Keystore TEE IPC, fix all 5 permanent storage error latches, consolidate 30 executor / 32 raw thread sites to ~8 bounded pools, **and fix the 10 broken `libwebp*`/`libsharpyuv.so` binaries for real 16 KB ELF compliance**.
-
-**Exact changes:**
-1. **`BrrKeyEnvelope` (`app/src/main/java/helium314/keyboard/latin/security/BrrKeyEnvelope.kt`):**
-   - **Keep `VaultGestureStore.kt` 100% untouched & isolated!**
-   - One non-exportable Android Keystore AES-256-GCM Master KEK (`com.mangoloads.board.master_kek_v1`, `setUserAuthenticationRequired(false)` for CE unlocked access or handle API 35 `setUnlockedDeviceRequired(true)` with explicit transient lock catching!).
-   - Master KEK wraps a random 256-bit Master DEK saved in CE `noBackupFilesDir/brr_dek_v1.wrap` (atomic write + `fd.sync()` + readback verify).
+**Exact steps:**
+1. **Create `app/src/main/java/helium314/keyboard/latin/security/BrrKeyEnvelope.kt`:**
+   - **DO NOT touch or migrate `VaultGestureStore.kt` here** (Batch 03 owns it!).
+   - One non-exportable Android Keystore AES-256-GCM Master KEK (`com.mangoloads.board.master_kek_v1`, API 35 `setUnlockedDeviceRequired(true)` with explicit transient lock catching — never delete ciphertext on `UserNotAuthenticatedException` / locked device!).
+   - Master KEK wraps a random 256-bit Master DEK stored in CE `noBackupFilesDir/brr_dek_v1.wrap` (atomic write + `fd.sync()` + readback verify).
    - Derive purpose-separated 256-bit subkeys in RAM via **HKDF-SHA256** (`info = "brrBoard/<store>/v1"`): `clipboard_text`, `clipboard_image`, `blind_hmac`, `smart_snippets`, `smart_paste`, `adaptive_touch`, `swipe_corrections`, `emoji_patterns`, `user_history`, `knn_lm`, `voice_recovery_audio`, `voice_recovery_text`.
-   - **Concurrency & Lock-Safe Zeroization (`ReentrantReadWriteLock` + epoch!):** every encrypt/decrypt acquires the read lock and checks epoch; `ACTION_SCREEN_OFF` / wipe acquires write lock (draining all in-flight `Cipher.init()`/`doFinal()`!) BEFORE zeroing DEK/subkey `ByteArray`s!
-   - **Transient Lock vs Key Loss:** NEVER delete ciphertext or permanently latch read-only on `UserNotAuthenticatedException` / locked-device / transient Keystore error! Only mark temporarily unavailable until next unlock/retry.
-   - **Lift 16 KiB limit** to explicit per-store bounds (e.g., `256 KiB` for emoji/learning vaults, chunked streaming for images/audio/kNN).
-   - **Unified atomic migration:** Migrate legacy `BRR2` (`BrainLearningVault`), `SmartSnippetStore`, `SmartPasteLearning`, `ClipboardTextVault`, `ClipboardImageVault`, `SwipeCorrectionLearner`, and `AdaptiveTouchStore` **post-unlock only**, verifying decrypted readback byte-for-byte before retiring legacy files! One privacy-wipe shreds `brr_dek_v1.wrap` + deletes `master_kek_v1` + clears SQLite `BLIND_HMAC`/caches.
-   - Fix all **5 genuine permanent latches**: `SmartSnippetStore.kt:116`, `AppProfileStore.kt:200`, `AdaptiveVoiceRetention.kt:108`, `PerformanceDay.kt:117`, `PrivateGtcrnDenoiser.kt:41, 75`.
-2. **Thread pool consolidation (`~8` bounded pools, zero priority inversion):**
-   - Create `BrrExecutors.kt`:
-     1. `vaultRead` (`THREAD_PRIORITY_DEFAULT`, 1–2 threads, `allowCoreThreadTimeOut(true)`) — interactive clipboard search / snippet read.
-     2. `vaultWrite` (`THREAD_PRIORITY_BACKGROUND`, 1 coalesced thread, timeout) — fsync/flushes (never blocks `vaultRead`!).
-     3. `suggest` (existing `InputLogicHandler` thread, `DEFAULT`).
-     4. `brainT1` (`DEFAULT`, 1 thread, replaceable latest-only request — Batch 14!).
-     5. `emojiSearch` (`DEFAULT`, 1 thread, non-blocking `<0.5 ms` Path A!).
-     6. `voicePcm` (`THREAD_PRIORITY_AUDIO`, 1 thread).
-     7. `voiceStt` (`THREAD_PRIORITY_DEFAULT` — Batch 11 sets before `OfflineRecognizer`!).
-     8. `voiceEndpoint` / `aux` (1 bounded pool, timeout).
-   - Migrate the 30 executor / 32 raw `Thread(` sites incrementally without touching audio capture timing.
+   - **`ReentrantReadWriteLock` + epoch drain:** every encrypt/decrypt holds read-lock & verifies epoch; `ACTION_SCREEN_OFF` / wipe acquires write-lock (draining all in-flight `Cipher.init()`/`doFinal()`!) BEFORE zeroing DEK/subkey `ByteArray`s!
+   - Lift `BrainLearningVault` `16 KiB` cap to explicit per-store bounds (`256 KiB` for emoji/learning, chunked streaming for images/audio/kNN).
+   - Atomic **post-unlock-only** migration from `BRR2` (`BrainLearningVault`), `SmartSnippetStore`, `SmartPasteLearning`, `ClipboardTextVault`, `ClipboardImageVault`, `SwipeCorrectionLearner`, and `AdaptiveTouchStore` — verify decrypted readback byte-for-byte before removing old files. Provide one `cryptoShredAll(context)` entry point (shreds `brr_dek_v1.wrap` + deletes `master_kek_v1` + clears SQLite `BLIND_HMAC`/caches; `VaultGestureStore` untouched!).
+   - Fix all **5 genuine permanent latches** (retry after transient lock/IO error instead of latching forever!): `SmartSnippetStore.kt:116`, `AppProfileStore.kt:200`, `AdaptiveVoiceRetention.kt:108`, `PerformanceDay.kt:117`, `PrivateGtcrnDenoiser.kt:41, 75`.
+2. **Create `BrrExecutors.kt` (`~8` bounded pools, zero priority inversion):**
+   - `vaultRead` (`THREAD_PRIORITY_DEFAULT`, 1–2 threads, `allowCoreThreadTimeOut(true)`) — interactive reads/search.
+   - `vaultWrite` (`THREAD_PRIORITY_BACKGROUND`, 1 coalesced thread, timeout) — fsync/flushes (never blocks `vaultRead`!).
+   - `suggest` (existing `InputLogicHandler`, `DEFAULT`).
+   - `brainT1` (`DEFAULT`, 1 thread, replaceable latest-only slot — used by Batch 10).
+   - `emojiSearch` (`DEFAULT`, 1 thread, non-blocking `<0.5 ms` Path A — used by Batch 07).
+   - `voicePcm` (`THREAD_PRIORITY_AUDIO`, 1 thread).
+   - `voiceStt` (`THREAD_PRIORITY_DEFAULT` — Batch 08 sets before `OfflineRecognizer`!).
+   - `voiceEndpoint` / `aux` (1 bounded pool, timeout).
+   - Migrate the 30 executor / 32 raw `Thread(` creation sites cleanly.
 3. **Real 16 KB ELF `PT_LOAD` fix for `libwebp*.so` / `libsharpyuv.so`:**
-   - Check `app/build.gradle.kts:219–223` `pickFirsts` collision with `com.aureusapps.android:webp-android:1.1.2` (`L307`)!
-   - Either (a) upgrade `webp-android` to a verified 16 KB-aligned release (inspect every `.so`'s `PT_LOAD` with `tools/verify_distribution_abi.py`!), (b) rebuild the 5 WebP libs from source with NDK r28 `-Wl,-z,max-page-size=16384` for `arm64-v8a` & `x86_64` and remove the colliding dependency, or (c) replace WebP decoding with API 35's **native built-in `ImageDecoder` / `BitmapFactory` animated WebP support** (huge bonus: removes ALL 10 `.so` files and shrinks the APK — verify Coil animated-WebP usage first!).
-   - Once `arm64-v8a` and `x86_64` `.so` files pass real `p_align >= 0x4000` AND `(p_offset % 0x4000) == (p_vaddr % 0x4000)`:
-     - Switch `.github/workflows/obtainium-release.yml` from `--report-pt-load` → **`--strict-pt-load`** (fail-closed!) and remove `PatchElf16KbTask`'s unsafe header-only overwrite!
+   - Check `app/build.gradle.kts:219–223` `pickFirsts` collision against `com.aureusapps.android:webp-android:1.1.2` (`L307`).
+   - Preferred order: (a) if Coil/UI animated WebP can use **Android 15's native `ImageDecoder` / `BitmapFactory`**, drop `webp-android` AND delete all 10 committed `.so` files in `app/src/main/jniLibs/` (huge APK win + zero native WebP maintenance!); else (b) upgrade `webp-android` to a verified 16 KB-aligned release or rebuild the 5 WebP libs from source with NDK r28 `-Wl,-z,max-page-size=16384` for `arm64-v8a` & `x86_64` and remove the colliding AAR copy.
+   - Remove `PatchElf16KbTask`'s unsafe header-only mutation once all `.so` files pass natively.
+   - Flip `.github/workflows/obtainium-release.yml` from `--report-pt-load` → **`--strict-pt-load`** (fail-closed!).
 
-**Tests to add:** `BrrKeyEnvelopeTest` (HKDF isolation, RWLock drain during concurrent encrypt + zeroize, transient lock does not wipe ciphertext, atomic `BRR2→BRR3` migration, unified crypto-shred leaving `VaultGestureStore` intact); `verify_distribution_abi.py --strict-pt-load` CI green!
-
-**Done when:** CI green, both signed APKs published.
-
----
-
-### Batch 09 — Clipboard Intelligence, Chunked Image Vault, Entities, UPI & Indian Formats
-
-**Goal:** Make clipboard search instant and smarter, eliminate the 48 MB image copy spike and thumbnail failures, and add Indian-everyday entity/formatting intelligence.
-
-**Exact changes:**
-1. **`ClipboardDao.kt` indexes & async search:**
-   - Add `IS_IMAGE INTEGER NOT NULL DEFAULT 0` and **nullable** `BLIND_HMAC BLOB` (computed lazily post-unlock with `BrrKeyEnvelope` `blind_hmac` subkey; cleared on DEK wipe/rotation!). Add SQLite composite index `(SNIPPET_RETAINED, PINNED, TIMESTAMP DESC)`.
-   - Never wipe entire `payloadCache` on single-row decrypt error (`L112–117`); skip only the bad row (and handle `deleteCachedImageFiles` `L588–595` safely per row).
-   - Move `ClipboardAdapter.setSearchQuery()` off the UI thread onto `BrrExecutors.vaultRead` with ~80 ms debounce + **`DiffUtil`** (replace `notifyDataSetChanged()`!). Support multi-token AND, prefix/word-boundary ranking, entity-type filtering (`link`, `phone`, `email`, `otp`, `image`), and image metadata search (still NO Phase-1 local OCR!).
-   - Fix `ClipboardDao.kt:367` pre-sort index capture & `L459` listener callback inside `@Synchronized`.
-2. **`ClipboardImageVault.kt` chunked streaming AEAD:**
-   - Replace full-file 12 MB in-RAM buffers (~48–60 MB churn!) with **64 KB chunked AES-256-GCM streaming** (unique per-chunk nonce derived via index/AAD; hold `BrrKeyEnvelope` read-lock **per 64 KB chunk**, never across a 60 s lease!).
-   - Generate & seal a tiny `~40 KB` thumbnail on copy; serve thumbnails via a RAM-only `4–8 MB` `LruCache` cleared on `onTrimMemory`, `ACTION_SCREEN_OFF`, and `isDeviceLocked()`. Remove `Semaphore(2)` 60 s plaintext lease starvation; re-enable Coil memory cache for active session thumbnails safely!
-3. **`ClipboardEntityExtractor.kt` & single-pass classification:**
-   - Fix phone regex (`L12, 106–109`) rejecting ISO dates (`2026-12-29`) and IPv4 addresses (`192.168.1.1`).
-   - Stop dropping `Kind.LINK` with query/fragment params (`L102`) — `hasSecret()` already screens credential parameters!
-   - Compute `excludeFromAutomaticHistory()` / `hasSecret()` **once** per copy (eliminate 4× redundant regex sweeps!).
-4. **UPI, privacy & Indian-everyday formats:**
-   - Add **explicit `NO_LEARNING` / secret guards** for UPI IDs/deep links (`upi://`, `@okaxis`, `@ybl`, `@paytm`, etc.), PAN (`[A-Z]{5}\d{4}[A-Z]`), Aadhaar (12-digit Verhoeff check), and IFSC (`[A-Z]{4}0[A-Z0-9]{6}`).
-   - `SmartPastePolicy.kt`: add Indian address tokens (`Flat`, `Plot`, `H.No`, `Sector`, `Nagar`, `Colony`, `Blvd`, 6-digit PIN), `DD/MM/YYYY` dates, improved tracking detection.
-   - `ParcelAccessoryPolicy.kt`: fix dropped `$number` for DHL (`L22`) & Delhivery (`L26`); add India Post, Ekart, DTDC.
-   - `CalendarAccessoryPolicy.kt`: support relative weekdays (`next monday`, `day after tomorrow`) and optional durations.
-   - `BrContextActions.kt`: add `rediffmail.com`, `zoho.com`; add data (`MB/GB/TB`), area (`sqft/sqm/acre`), speed (`km/h`, `mph`), cooking (`cup/tbsp/gal`), `%`, `GST` (`+18%`/`-18%` tax split), comma-grouped Indian numbers, and 1-tap `₹` lakh/crore formatting (do **not** auto-parse ambiguous `kal` or regional `bigha`!).
-   - `SmartPasteLearning.kt`: migrate `SPL1` raw `.ordinal` keys → stable string keys (`SPL2`), queue pre-init events instead of dropping them, widen calibrated bias cap thoughtfully beyond `-5..5` on `0..100` scale.
+**Tests:** `BrrKeyEnvelopeTest` (HKDF isolation, RWLock drain under concurrent encrypt+zeroize, transient lock never deletes ciphertext, `BRR2→BRR3` migration, shred isolates `VaultGestureStore`), `verify_distribution_abi.py --strict-pt-load` green in CI.
 
 **Done when:** CI green, both signed APKs published.
 
 ---
 
-### Batch 10 — R8 Shrinking, API 35 Lifecycle, FUTO Restart Fix, Render Hot Paths & Adaptive Touch
+### Batch 03 — WhatsApp Secret Code / Vault Gesture Overhaul
 
-**Goal:** Shrink APK & cold-start cost, fix dead API 35 memory trimming, eliminate FUTO restart spawning, speed up typing dispatch (`>16 ms` tail), and wire Adaptive Touch into the real decoder.
+**Goal:** Eliminate the 5-minute biometric timer completely (**Instant mode only**), make the invisible stealth shape gesture work reliably **1st try in public**, and fix every verified blind spot in one clean pass over all `Vault*` files.
 
-**Exact changes:**
-1. **R8 + `shrinkResources` on `obtainium` (HIGH CARE — test minified APK in CI!):**
-   - `app/proguard-rules.pro`: **add `-keep class com.k2fsa.sherpa.onnx.** { *; }`** plus verify keep rules for `org.futo.ml.inference.**`, JNI `@Keep`/native methods, `kotlinx.serialization`, Compose, and reflection callers!
-   - `app/build.gradle.kts`: enable `isMinifyEnabled = true` and `isShrinkResources = true` on `obtainium`.
-   - Remove obsolete `assets/contextlm/experimental/` (1.25 MB) + update `tools/verify_contextlm_experiment_packaging.py` (or gate behind explicit test flag — check `BrContextLmExperiment.java` references first!). Remove dead `gtcrn_simple.onnx` (`fetch-board-gtcrn.sh` + `PrivateGtcrnDenoiser.kt` + `GtcrnProbeService` — check `obtainium-release.yml` verifier!). Narrow `<queries>` `<action android:name="*" />` (`AndroidManifest.xml:203`) to explicit `android.view.InputMethod` / needed intents.
-   - Add `androidx.profileinstaller` for Baseline Profiles if compatible cleanly.
-   - Check CI: confirm `obtainium` build succeeds, size drops cleanly, and add a quick minified smoke check if feasible!
-2. **Android 15 lifecycle, memory & `FutoModelStore`:**
-   - `LatinIME.java:5547–5563` (`onTrimMemory`): respond to `TRIM_MEMORY_UI_HIDDEN` / `TRIM_MEMORY_BACKGROUND` (API 35 production trim levels!) — trim `KeyboardLayoutSet`, `mKeyboardSwitcher.trimMemory()`, `AdaptiveVoiceRetention`, `ClipboardImageVault` LRU, AND `FutoSwipeRuntime.reset()` on background pressure!
-   - Call `mallopt(M_PURGE_ALL, 0)` (via tiny JNI helper using Bionic `<malloc.h>` `M_PURGE_ALL = -104`, native API 34+!) right after releasing ASR/heavy native heaps!
-   - `FutoModelStore.kt:48–171`: persist `(manifestSha, verifiedTimestamp, appVersionCode)` marker so process restarts skip redundant 10.4 MB SHA-256 re-hash and skip respawning `:brr_stage_smoke` when APK/manifest haven't changed! Prune obsolete `gen-*` directories after verified activation!
-   - `BoardModelRecovery.kt:57`: skip full 727.9 MB Fluid Pro SHA-256 re-hash on every cold start when `.verified-fluid-speech-pro-int8-v1` marker + exact file sizes + APK version/mtime match (retain full SHA-256 check on install/import/recovery or user-triggered health check!).
-   - `FutoSwipeRuntime.kt`: skip redundant `setMode()` when layout unchanged (`L120`), hoist `Regex("\\s+")` (`L117`), preserve apostrophe contractions in `CONTEXT_WORD`. Check whether `futo-org/futo-swipe` `honorable_sturgeon/model_int8.pte` (`1.0 MB`) improves swipe speed/RAM with equal accuracy before switching (separate optional commit!).
-3. **Render & input hot paths:**
-   - `RoundedKeyboardFrameView.kt`: cache child `findViewById` refs in `onFinishInflate()`, cache theme/color lookups across unchanged config, **remove redundant `canvas.clipPath(clipPath)` on API 33+ where `clipToOutline = true` already clips**! Keep Original Lift `0x52`/`0x62` intact!
+**Exact steps:**
+1. **Remove Smart mode (300 s timer) completely — Instant mode (`mode == 2`) ONLY (`VaultGestureStore.kt`, `VaultSetupScreen.kt`):**
+   - Remove `AUTH_SECONDS = 300` and `mode == 1` creation paths. Use `brr.vault.credential.v1.2` (`setUnlockedDeviceRequired(true)`, **no** `setUserAuthenticationRequired` → works after 1+ hour of phone use!).
+   - **One-time lossless migration (no re-drawing required if key is still readable!):** Right after `BiometricPrompt` succeeds in `VaultSetupScreen`, if an existing `mode == 1` (`brr.vault.credential.v1.1`) mapping exists: decrypt it once using the fresh auth window, re-encrypt the exact same secret code + 3 gesture templates under `mode == 2` (`brr.vault.credential.v1.2`), write atomically with `SETTINGS_FILE` verifier, verify readback, and *only then* delete `brr.vault.credential.v1.1` and update `PREF_SAVED_MODE = 2`. If the old key threw `KeyPermanentlyInvalidatedException` (e.g., fingerprint changed), display a clear banner prompting a one-time re-enroll (never silent generic `ERROR`!).
+   - **Delete `recreateSmartKey()` destructive retry** (`VaultGestureStore.kt:122–127, 418–422`) — never destroy an existing saved key before a new save is confirmed!
+   - Remove the dead `"Instant gesture on unlocked phone"` toggle from `VaultSetupScreen.kt:572–586` (Instant is now the only mode!).
+   - **Atomic save (`VaultGestureStore.kt:140–151`):** write temp files + `fd.sync()` for both `brr_vault_mapping_v1` and `SETTINGS_FILE`, commit both cleanly, and update `PREF_SAVED_MODE`/`PREF_ENABLED`/`PREF_CONFIRMED` only after both succeed (rollback cleanly on failure!).
+   - Reset local UI state (`scoped`, errors) in `confirmDelete` (`VaultSetupScreen.kt:761–770`). Re-validate accepted samples if tolerance changes mid-enrollment (`L496–498`).
+2. **True shape-first matcher (`VaultGestureTrace.kt`):**
+   - Keep **translation & scale invariant** (`POINT_COUNT = 32`, arc-length resampled, centered on bbox center, NOT tied to keys/letters!). Keep start restricted to the **invisible footer zone** (stealth).
+   - **Fix enrollment-vs-runtime rotation bug:** compute the **aligned consensus mean template** across all 3 enrollment samples (at one consistent shared optimal rotation angle!) and **actually store & match against it** (plus the 3 samples — accept if best match against consensus OR 2-of-3 samples passes!).
+   - **Replace brittle triple gate** (unwarped index-aligned RMS + rigid endpoint distance + strict aspect ratio) with **forgiving shape-first scoring**:
+     - Procrustes best-fit rotation (continuous or dense sweep **`±25°–30°`** instead of narrow `±12°`!), allowing mild one-handed aspect-ratio stretch (log-ratio penalty instead of hard reject!).
+     - **Full banded DTW** (`warpWindow = 5–6`) as primary shape distance (absorbs variable finger speed/corners!), with **softened** endpoint/start check (weighted in score rather than instant hard reject when slightly off at the lift!) and **soft non-destructive** handling of `TOO_FAST` / slightly slanted curves.
+     - Keep 3 tuning tiers (`STRICT` / `BALANCED` default / `RELAXED`) — all noticeably more forgiving than before while still rejecting ordinary spacebar taps, straight swipes, and random accidental drags (`minChordRatio` / `minLength` kept above accidental tap/glide!).
+     - **Important:** Do NOT use unwarped RMS on index `i` vs `i` as a hard veto.
+3. **Fix capture, palm, edge, epoch, and feedback blind spots (`VaultStrokeCapture.kt`, `InputView.java`, `BoardFooterView.kt`, `LatinIME.java`):**
+   - **Invisible start zone:** keep stealth (no visible icon/line on WhatsApp footer!), slightly expand vertical hit height/bottom-edge slack (`48dp → 56dp` effective catch area into footer bottom padding without stealing alphabet keys above!).
+   - **Soft palm filter (`VaultStrokeCapture.kt:42, 57–59`):** ignore brief/edge-zone secondary pointer contacts (palm resting on curved edge or opposite thumb resting outside the active stroke) instead of immediately wiping the entire gesture as `MULTI_TOUCH`! Only abort if a second deliberate swipe pointer moves significantly inside the main keyboard.
+   - **Edge slack (`L117–121`):** widen curved-screen edge tolerance from `16dp → 24dp` with smooth clamping instead of aborting as `LEFT_AREA`.
+   - **Mid-stroke `mVaultStrokeEpoch` (`InputView.java:201–204`, `LatinIME.java:2065,2115,2691`):** once a valid footer gesture starts capturing (`ACTION_DOWN` claimed), ignore benign `onUpdateSelection` events until `ACTION_UP`/`CANCEL` (only abort on real editor change, window hide, screen lock, or privacy boundary!).
+   - **Silent `pending` drop (`VaultGestureStore.kt:197`):** allow cancelling/queuing cleanly or give crisp feedback instead of silent no-op.
+   - **Practice box parity (`VaultSetupScreen.kt:659–672`, `VaultPracticeOverlayView.kt`):** match live keyboard aspect ratio/width and refresh bounds on layout change; check `isMicTouchExplorationEnabled()`.
+   - **InputView lifecycle:** override `onDetachedFromWindow()` to call `resetBoardGesture()`, and record `OUTSIDE_FOOTER` in `lastRejectReason` so diagnostics stay accurate (`InputView.java:198`).
+4. **Fix the two dangerous Vault blind spots (`WhatsAppVaultPolicy.kt`, `SearchScreen.kt`):**
+   - **`protectBeforeInsert()` `"*"` bomb (`WhatsAppVaultPolicy.kt:53–59`):** NEVER store `ALL = "*"`! If a field lacks a valid `fieldId`, guard only the narrow `type:<class|variation>:<imeAction>` tuple (never disable predictions/voice/swipe across ALL of WhatsApp!). Provide a clear `"Reset guarded fields"` action in Vault Setup.
+   - **`SearchScreen.kt:338–346` 120 ms lockout hazard:** stop firing `verifySettingsCode()` 120 ms after every keystroke on partial wrong inputs! Verify **only on IME Search/Done submit** (or exact saved length with debounce ≥ 600 ms and reset only on true mismatch, not while actively typing!).
+   - **Keep `com.whatsapp` exact package check** (no WhatsApp Business).
+   - **Distinct failure message in Vault Setup:** clearly surface `LOCKED_OUT`, `KEY_INVALIDATED` (re-enroll needed), `MULTI_TOUCH`, `LEFT_AREA`, `NO_MATCH`. Also surface a subtle haptic difference ONLY for `LOCKED_OUT` (triple tick) vs shape miss (double tick) without revealing anything visually in public!
+
+**Tests:** Unit tests for continuous-angle Procrustes + banded DTW shape invariance (translated, scaled 0.6×–1.5×, tilted ±25°, speed-warped circle/L/Z/S shapes PASS; straight horizontal/vertical swipes & taps FAIL!), consensus enrollment with mixed tilts, soft palm ignore, `protectBeforeInsert()` never emits `"*"`, atomic save rollback, Instant `mode == 2` migration test, and `SearchScreen` no-premature-lockout test.
+
+**Done when:** CI green, both signed APKs published.
+
+---
+
+### Batch 04 — Live Light↔Dark Theme Fix, Render/Lifecycle Hot Paths & `FutoModelStore`
+
+**Goal:** Touch every theme, blur, frame-render, `onTrimMemory`, and `FutoModelStore` file **once together**.
+
+**Exact steps:**
+1. **Fix live Light ↔ Dark theme-switch bug (black background + invisible strip):**
+   - `FrostedGlassHelper.kt`:
+     - `solidFallbackColor(context: Context)` (`L1032–1034`): light neutral (`0xE6F2F3F7`) in light mode, dark (`0xE6000000`) in dark mode — never unconditionally black!
+     - `restoreFrostedThemeBackground()` (`L966`): always restore `target` opaque base color (remove `COMPATIBILITY_EDITION` skip).
+     - `applySolidFallbackBackground()` (`L975–984`): use `solidFallbackColor(context)`.
+     - `applySamsungSemBlur`, `samsungBlurTint`, `samsungBlurPreset` (`L429,506,510,520,548,1097`): pass updated `Context` (NEVER stale `window.context`!).
+     - `applyDefaultBlur`/`applyNativeBlur` (`L645,720–726`): verify window background wasn't overwritten before skipping on cached state.
+   - `Colors.kt`:
+     - `DefaultColors.setBackground()` (`L640–644, 672`): also replace `ColorDrawable` with `alpha == 0` (not only `null`!) so `BlendModeCompat.MODULATE` never stays stuck transparent!
+     - `DefaultColors.haveColorsChanged()` (`L679–695`): never skip night-mode comparison when `ogFrostSystemAccent`/`iosSystemAccent` is non-null.
+   - `KeyboardTheme.kt`: ONE canonical `resolveIsDark(context: Context): Boolean` (`themeOverride` → `SettingsActivity.forceNight` → `PREF_THEME_DAY_NIGHT` → `ResourceUtils.isNight`). Route `isDarkThemeActive`, `getColorsForCurrentTheme`, `FrostedGlassHelper.isFrostedTheme`/`isNight`, `DynamicColors` (`Colors.kt:101`), and `SuggestionStripView.kt:739` ALL through it!
+   - `LatinIME.java` (`L1953–1984`, `onConfigurationChanged`): call `super.onConfigurationChanged(conf)` **FIRST**, update `mDisplayContext` with fresh `conf`, call `setNavigationBarColor()` immediately on night-mask change, and never ignore real system changes unless Glass Studio preview explicitly pins mode (re-sync on preview exit!).
+   - `KeyboardSwitcher.java`:
+     - `updateKeyboardTheme` (`L251–256`): when replacing `InputView` while visible (`mKeyboardView != null`), call `loadKeyboard`/`reloadMainKeyboard()` immediately so `mKeyboard != null` and footer stays visible!
+     - `updateLiveFrostedGlassColors` (`L2460–2508`): keep `Settings.getValues().mColors` synced and invoke `refreshThemeColors(colors)` on `SuggestionStripView` (+ mutable `SuggestionStripLayoutHelper` text colors `L93–96`, dividers, `enabledToolKeyBackground`, `debugInfoViews`), `BoardFooterView`, `EmojiPalettesView` (mutable `mColors` instead of constructor-only `L122,197`), `ClipboardHistoryView`, and `InputView.refreshBoardFrameBackground()`.
+2. **Android 15 `onTrimMemory`, `mallopt(M_PURGE_ALL)` & `FutoModelStore`:**
+   - `LatinIME.java:5547–5563` (`onTrimMemory`): respond to `TRIM_MEMORY_UI_HIDDEN` / `TRIM_MEMORY_BACKGROUND` (API 35 production trim levels!) — trim `KeyboardLayoutSet`, `mKeyboardSwitcher.trimMemory()`, `AdaptiveVoiceRetention`, `ClipboardImageVault` LRU, and `FutoSwipeRuntime.reset()` on background pressure!
+   - Add tiny JNI `mallopt(M_PURGE_ALL, 0)` helper (`<malloc.h>`, `M_PURGE_ALL = -104`, native API 34+!) invoked after releasing heavy ASR/model heaps.
+   - `FutoModelStore.kt:48–171`: persist `(manifestSha, appVersionCode, verifiedTimestamp)` marker so cold restarts skip redundant 10.4 MB SHA-256 re-hash and skip respawning `:brr_stage_smoke` when APK & manifest are unchanged! Prune obsolete `gen-*` directories after verified activation!
+   - `BoardModelRecovery.kt:57`: skip full 727.9 MB Fluid Pro SHA-256 re-hash on every cold start when `.verified-fluid-speech-pro-int8-v1` + exact sizes + APK version match (keep full SHA-256 check on install/import/recovery/self-test!).
+3. **Render hot paths (preserving Original Lift `0x52`/`0x62`!):**
+   - `RoundedKeyboardFrameView.kt`: cache child `findViewById` refs in `onFinishInflate()`, cache theme/color lookups across unchanged config, drop redundant `canvas.clipPath(clipPath)` (API 33+ `clipToOutline = true` already clips!).
    - `BoardGlassLighting.kt:338`: invalidate only dirty `edges.keys` bounds instead of `invalidateAllKeys()`.
-   - `InlineAutofillUtils.java:123`: cancel the 2 s `postDelayed` timeout on completion; remove `SurfaceView` overhead only if safe; keep bounded `OnPreDrawListener` **only** while an active translation animation runs (never permanent!).
-   - `ClipboardRainbowGlowDrawable.kt`: honor `KeyboardMotionSpec.decorativeMotion()` (reduced-motion & power-save!) instead of checking only `areAnimatorsEnabled()`.
-   - `StaticSparkleDustOverlay.kt`: avoid unnecessary full ~3.9 MB bitmap reallocation churn during brief hide/show.
-4. **Adaptive Touch upgrade (`AdaptiveTouchModel`/`Evidence`/`Geometry`/`Store`):**
-   - `AdaptiveTouchStore.java:16`: eliminate `synchronized get()` lock on every letter tap (`InputLogic.java:194`) via `@Volatile` immutable snapshot!
-   - `AdaptiveTouchGeometry.java:11–12`: fix unsynchronized `WeakHashMap`s (`Collections.synchronizedMap` or `ConcurrentHashMap`!).
-   - `AdaptiveTouchEvidence.java:40`: stop wiping `mismatchMask[letter] = 0` inside `halve()`.
-   - Feed learned per-key offsets into native `ProximityInfo` (`libjni_latinime`) / `TouchPositionCorrection` AND optionally swipe key-center inputs (verify native replay doesn't regress!).
-5. **Optional tested compiler/runtime bumps (verify in CI — revert if flaky!):**
+   - `InlineAutofillUtils.java:123`: cancel the 2 s `postDelayed` timeout on completion; keep bounded `OnPreDrawListener` **only** while an active translation animation runs (never permanent!).
+   - `ClipboardRainbowGlowDrawable.kt`: honor `KeyboardMotionSpec.decorativeMotion()` (reduced-motion & power-save!).
+   - `StaticSparkleDustOverlay.kt`: avoid churning ~3.9 MB bitmap allocation across brief hide/show.
+
+**Tests:** `ThemeNightModeConsistencyTest` + live dark→light→dark `androidTest` verifying luminance, strip text contrast, and visible footer (`mKeyboard != null`).
+
+**Done when:** CI green, both signed APKs published.
+
+---
+
+### Batch 05 — Unified Strip Actions, Silent Learning Fixes, 1,024-Char Snapshot, Adaptive Touch & Swipe
+
+**Goal:** Touch `SuggestionStripView.kt`, `SuggestionStripLayoutHelper.java`, `AccessoryPriorityPolicy.kt`, `ClipboardAccessoryView.kt`, `InputLogic.java`, `RichInputConnection.java`, `BrContext*`, `AdaptiveTouch*`, and `Swipe*` **once together** — fixing all 19 contextual-action conflicts, `wordBindingEpoch`, silent learning drops, cross-sentence RAM snapshots, and Adaptive Touch decoder wiring!
+
+**Exact steps:**
+1. **`AccessoryPriorityPolicy.kt` — ONE canonical rank table:**
+   - `INLINE_PROVIDER > OTP > AUDIO_PROCESSING > VERIFIED_EDIT > PERSONAL_PROTON > SMART_SNIPPET > CLIPBOARD_PASTE > AUDIO_SAVED > VOICE_RETRY > SELECT_ALL_OR_COPY_ALL > EDIT_SELECTION > REPASTE > BR_CONTEXT > DRAFT_FIX > NONE`.
+   - Route ALL `blocks*`, `hasHigherPriority*`, `show*`, and `hasActive*` gates through this single table.
+2. **Fix all 19 verified strip/accessory/emoji-overlap/TalkBack bugs:**
+   - `ClipboardAccessoryView.kt`: add `hasLiveAction` (keeps `hasLiveChrome` strictly for visible trailing chrome+divider; Smart Snippet uses `isSmartSnippet || hasLiveAction`). Attach `iconId` compound drawable when `showLabel && secondaryAction == null`, bypass `compactFits` when `!compact`, pass `lifecycleOwned = true` for `personal:`/`proton:` (`LatinIME.java:4279,4288`).
+   - Never compact a `SmartSnippet` (or any accessory without visible `chrome`)! Include `audioRecoveryKey != null` in `recoveryPriority` (`SuggestionStripView.kt:660`, excluding OTP).
+   - Preserve active `"copy-all:" + editorGeneration()` in `updateBrContextActionAccessory()` when `start == 0 && end > start` (`LatinIME.java:2743–2760, 4397–4423, 4497–4498`).
+   - Fix 170 s ghost `hasActiveSmartPaste()` (`ClipboardHistoryManager.kt:152–154`): check `if (it.compact) it.hasLiveChrome else true`, and return `true` for `Kind.OTP`, `Kind.RICH`, and active Smart Snippets.
+   - Include `verifiedEditAccessory` in `recoveryOwnsOptional` (`SuggestionStripView.kt:1538–1540`); fix `audioRecovery(processing=true)` contradiction (`L437,446–447,454,467`); invoke `updateSelectionToolsAccessory` when `probeContextualSelectAll()` finishes with `after == 0` (`LatinIME.java:4384`); check `refreshVerifiedEditAccessory()` before `showPersonalOrProtonAccessory()` (`L4463–4464`); refresh compact visibility in `clearClipboardAccessory()` (`L375–385`); eliminate 1-frame Undo→Redo margin bounce (`L496–497`).
+   - Fix Draft Fix (`accessPointTriggerBtn`): guard `L1773` to `AccessAction.MENU` only (never fall through from `HIDDEN`!), preserve `30_000L` deadline when already `FIX` for same epoch, disable `showMoreSuggestions()` long-click in `FIX` mode, support RTL, log `Owner.FIX` (`L2114`).
+   - Fix narrow-phone width math & emoji region: raise `compactFits` (`ClipboardAccessoryPolicy.java:14` → `>= 296dp` accounting for 48dp compact + optional 42dp persistent toolbar key), add `4dp` gap before `chrome` divider, **re-ellipsize `wordViews` when `marginEnd` toggles `0 ↔ 48dp`**, filter `it.isEmoji() && target.paint.hasGlyph(it.mWord)` **BEFORE** `.take(limit)`, add `.distinctBy { it.mWord }` on continuation picks, stop querying detached `wordViews[emojiSlot()].paint` (`L1162`), log `marginEnd` (`L1272`). Enforce **dynamic 1–3 right-side emojis naturally** (never forcing 3!).
+   - Fix TalkBack & policies: eliminate `"Paste Paste ..."` (`ClipboardAccessoryView.kt:95`), append pluralized `+N` extra screenshot count, add long-press More Suggestions + custom a11y action on `contextEmojiCells`, rename `"Show Fix text"` → `"Fix text"`, fix `hideChrome()` divider exit / `OnPreDrawListener` leak / compact `chrome.importantForAccessibility`.
+   - **Mandatory `wordBindingEpoch` press-epoch guard** on `wordViews` (`SuggestionStripView.kt:264, 1791–1798`, matching `contextEmojiCells` `L1112–1117`): record `ACTION_DOWN` epoch, ignore click if epoch changed, defer non-urgent swaps while finger is down!
+3. **Fix silent learning drops (`InputLogic.java`):**
+   - Phantom-space bug (`L273–311, 1436–1446, 1698–1703, 1770, 2440–2446`): capture `expectsPhantomSpace` and settle `mPendingWordChoice` **after** phantom-space insertion against the real separator (`" "` or `""`).
+   - Settle `mPendingWordChoice` on **punctuation (`. , ? ! ; :`), Enter, Space, and Emoji** too — not just `Character.isLetterOrDigit`! Discard without credit only on Delete/Backspace/Undo/editor-change/privacy-boundary.
+   - Before overwriting `mPendingWordChoice` on a 2nd consecutive manual pick (`L4685`), verify & settle pick #1 if still matched.
+   - Stage autocorrections with `origin = AUTOCORRECT`: low-weight `+1` credit only after forward continuation; Backspace-revert records contextual rejection (Batch 10 upgrades to bandit). Keep `adjustConfidences()` consistent with `hasSlowInputConnection()` (`L3230–3238`).
+4. **Thread-safe 1,024+ char RAM snapshot (`RichInputConnection.java`):**
+   - Cap `mCommittedTextBeforeComposingText` growth (trim head above `2048` chars keeping last `1024+`). Synchronize or publish immutable snapshot on mutation (eliminate worker-thread `StringBuilder` race!). Expose `getRecentTextSnapshot(maxChars = 1024): String` (0 warm Binder IPCs!).
+5. **`EditorEditJournal`, `BrContext*`, `AdaptiveTouch*`, `Swipe*`:**
+   - `EditorEditJournal.java:62–64`: expire only old entries (never `clear()` whole journal!).
+   - `BrContextPolicy.kt:103, 129`: hoist `Regex`, match `email` against normalized `label` (catches `"Enter your email"` / `"Work email"`).
+   - `BrContextActions.kt:17, 124–125`: fix duplicate `temperature(raw)`; add `rediffmail.com`/`zoho.com`, data (`MB/GB/TB`), area (`sqft/sqm/acre`), speed (`km/h`, `mph`), cooking (`cup/tbsp/gal`), `%`, `GST` (`+18%`/`-18%`), comma-grouped Indian numbers, 1-tap `₹` lakh/crore formatting. (Reject ambiguous `kal` / regional `bigha` auto-parse.)
+   - `ContextualTextActions.kt`: hoist inline `Regex()` compilations.
+   - `AdaptiveTouchStore.java:16`: lock-free `@Volatile` immutable snapshot on tap (`InputLogic.java:194`). `AdaptiveTouchGeometry.java:11–12`: thread-safe maps. `AdaptiveTouchEvidence.java:40`: keep `mismatchMask` on `halve()`. Wire learned per-key offsets into native `ProximityInfo` / `TouchPositionCorrection` (and check swipe centers; verify native replay passes!).
+   - `SwipeGeometryRescue.kt:151–160`: reorder suffixes so `ed`/`er`/`ing` aren't truncated on `L=8..12`.
+   - `FutoSwipeRuntime.kt:117–120`: skip redundant `setMode()` when layout unchanged, hoist `Regex("\\s+")`, keep apostrophe contractions in `CONTEXT_WORD`.
+
+**Tests:** Full unit coverage for `AccessoryPriorityPolicy`, `hasLiveAction`, `copy-all:`, ghost `hasActiveSmartPaste`, Draft Fix guard, `wordBindingEpoch`, `PendingWordChoice` (phantom space / punctuation / consecutive pick / delete), `RichInputConnection` cap+concurrency, `EditorEditJournal`, `BrContextPolicy`/`Actions`, `SwipeGeometryRescue`.
+
+**Done when:** CI green, both signed APKs published.
+
+---
+
+### Batch 06 — Complete Clipboard & Smart Snippets Pass
+
+**Goal:** Touch ALL Clipboard & Smart Snippet files **once together**: exact owner ordering (**unpinned recents FIRST → manual pins BOTTOM → Smart Snippets button at VERY END**), latent swipe/empty bugs, async blind-HMAC search, 64 KB chunked image vault, entity/UPI/Indian formats, and off-UI Smart Snippets.
+
+**Exact steps:**
+1. **Schema `v6 → v7` (`Database.kt:53`, `ClipboardDao.kt`):**
+   - Add `SNIPPET_RETAINED INTEGER NOT NULL DEFAULT 0`, `IS_IMAGE INTEGER NOT NULL DEFAULT 0`, and nullable `BLIND_HMAC BLOB` (lazily populated post-unlock via `BrrKeyEnvelope` `blind_hmac`; cleared on DEK wipe/rotation!). Add index `(SNIPPET_RETAINED, PINNED, TIMESTAMP DESC)`.
+   - **Visible sort order:** exclude `snippetRetained && !isPinned` from normal list (protected from auto-expiry & Clear-unpinned via `WHERE PINNED = 0 AND SNIPPET_RETAINED = 0`!). Sort visible items: **`isPinned.compareTo(other.isPinned)` (`false` < `true` → unpinned recents FIRST, manual pins at BOTTOM!)**, newest first inside each group.
+   - **Post-unlock atomic migration:** NEVER run while `!isUserUnlocked || isDeviceLocked(c)` or while `SmartSnippetStore` fails to decrypt! Verify live decrypted clip fingerprint matches `rule.fingerprint`, then in ONE SQLite transaction set `SNIPPET_RETAINED = 1` and `PINNED = 0`.
+   - New snippets (`SnippetSaveTransaction.kt`, `ClipboardHistoryManager.kt`, `SmartSnippetController.kt`): set `SNIPPET_RETAINED = 1` directly (do NOT force `PINNED = 1`!). Deleting a snippet clears `SNIPPET_RETAINED = 0`.
+2. **Fix latent deletion, empty-state, cache & search bugs:**
+   - `ClipboardHistoryRecyclerView.kt:48–62`: swipe by stable **`clipId`** (NOT raw `absoluteAdapterPosition`!), disabling swipe on footer/pinned/snippets rows.
+   - `ClipboardHistoryRecyclerView.kt:86`: check `adapter.contentItemCount == 0` so empty-state text still displays with the footer row present!
+   - `ClipboardDao.kt:112–117, 367, 459, 555, 588–595`: never wipe whole `payloadCache` on 1 corrupt row; fix pre-sort index capture; fix listener callback inside `@Synchronized`; fix contiguous-range assumption `L555`; handle `deleteCachedImageFiles` per row.
+   - Move `ClipboardAdapter.setSearchQuery()` off UI thread onto `BrrExecutors.vaultRead` with ~80 ms debounce + **`DiffUtil`** (multi-token AND, prefix/word-boundary ranking, entity-type & image-metadata filter — NO Phase-1 local OCR!).
+3. **Add `VIEW_TYPE_SNIPPETS` bottom row (`ClipboardAdapter.kt`, `ClipboardHistoryView.kt`):**
+   - Full-span row at the very end (below `VIEW_TYPE_CLEAR` and manual pins) in **BOTH Layout 1 and Layout 2**, `minHeight = 48dp`, frosted styling matching panel, snippet icon + `"Smart Snippets"` label + count badge when > 0, TalkBack label, hidden in `passwordPasteOnly` / `!mayConfigureSmartSnippets()`.
+   - Preserve dynamic `paddingBottom`, `clipboard_bottom_glass`, and `clipboard_undo_bar` clearance (no floating bar!).
+   - **Retire** hidden `"Clipboard"` header long-press & stale TalkBack hint (`ClipboardHistoryView.kt:526–542, 1242, 1282`). Keep `manageSmartSnippets()`, swipe-to-snooze (60 s), and 24-icon picker intact.
+4. **Off-UI `SmartSnippetStore.kt` + backup:**
+   - Keep `@Volatile` in-memory snapshot for instant reads; persist atomically on `BrrExecutors.vaultWrite` (never block UI thread, no permanent `failed` latch!). Support optional opt-in snippet metadata export in `ClipboardPortableBackup.kt`.
+5. **64 KB Chunked `ClipboardImageVault.kt`:**
+   - Replace full 12 MB in-RAM buffers (~48–60 MB spike!) with **64 KB chunked AES-256-GCM streaming**, acquiring `BrrKeyEnvelope` read-lock **per chunk**. Seal a `~40 KB` thumbnail on copy; serve via `4–8 MB` RAM `LruCache` cleared on `onTrimMemory`, `ACTION_SCREEN_OFF`, and `isDeviceLocked()`. Remove `Semaphore(2)` 60 s plaintext lease starvation; re-enable Coil memory cache for active session thumbnails!
+6. **Entities, UPI, Indian formats & policies:**
+   - `ClipboardEntityExtractor.kt`: reject ISO dates & IPv4 in phone regex (`L12, 106–109`); stop dropping query/fragment `Kind.LINK` URLs (`L102`); run `excludeFromAutomaticHistory()` / `hasSecret()` **once** per copy (kill 4× sweeps!).
+   - Add **`NO_LEARNING` / secret guards** for UPI (`upi://`, `@okaxis`, `@ybl`, `@paytm`, etc.), PAN (`[A-Z]{5}\d{4}[A-Z]`), Aadhaar (12-digit Verhoeff), and IFSC (`[A-Z]{4}0[A-Z0-9]{6}`).
+   - `SmartPastePolicy.kt`: Indian addresses (`Flat/Plot/H.No/Sector/Nagar/Colony/Blvd`, 6-digit PIN), `DD/MM/YYYY` dates.
+   - `ParcelAccessoryPolicy.kt`: hoist 4 inline `Regex()`s, fix DHL (`L22`) & Delhivery (`L26`) dropped `$number`, add India Post/Ekart/DTDC.
+   - `CalendarAccessoryPolicy.kt`: hoist `Regex()`, support relative weekdays (`next monday`, `day after tomorrow`) + optional durations.
+   - `ContextualAccessoryPolicy.kt`: add `COPY_CLEAN_LINK` fallback when Chrome absent & link dirty; chain `TRIM_SPACES` inside `CASE` when double spaces exist; trim safely in matchers.
+   - `SmartPasteLearning.kt`: migrate `SPL1` raw `.ordinal` → stable string keys (`SPL2`), queue pre-init events, widen calibrated bias cap thoughtfully.
+7. **Extend `UpgradeDeviceTest`:** seed v6 pinned snippet + manual pin + recent copy → upgrade to v7 → verify recents FIRST, manual pin BOTTOM, Smart Snippets button at END, swipe deletes by `clipId`, `SNIPPET_RETAINED=1` protected from Clear-unpinned.
+
+**Done when:** CI green, both signed APKs published.
+
+---
+
+### Batch 07 — Reproducible Offline Dictionaries & Unified Semantic Emoji Engine
+
+**Goal:** Fix all 8 live emoji bugs, upgrade to **Unicode Emoji 18.0 + CLDR 49 (`en`, `en_IN`, `hi_Latn`) + `Paint.hasGlyph()`**, unify ALL 6 emoji layers into ONE shared semantic engine (typing + search!), fix all dictionary pipeline drift, and replace the zero-bigram `en-GB` hole with a unified EN+Hinglish lexicon.
+
+**Exact steps:**
+1. **Fix all 8 emoji bugs:**
+   - Inverted `suggestEmoji` bool (`BrSuggestionBrain.java:80–91`, `BrrSmartEmojiEngine.java:254`, `Suggest.kt:305`).
+   - `BrainLearningVault` `16 KiB` vs `24k`-char silent drop (now uses `BrrKeyEnvelope` `256 KiB` cap + logs content-free error count!).
+   - Token-only redaction instead of wiping entire 160-char window on any digit/`:`/`@`/`/`/`\`/`=` (`EmojiContextScorer.java:125–129`).
+   - `emoji_en-IN.dict` → `emoji.dict` filename lookup & inverted `useEmojiDict=false` filter (`DictionaryInfoUtils.kt:113,143`, `DictionaryFactory.kt:56`).
+   - Pre-insertion `emojiContextBefore` capture everywhere (`LatinIME.java:5052,5067` vs `EmojiPalettesView.java:1893`).
+   - `AdaptiveEmojiEngine` stop wiping `PREF_FAST_ROW_CACHE` on every tap (`L2008–2012`) & remove UI-thread call (`SuggestionStripView.kt:1361`).
+   - Widen `BrrEmojiPatternModel` `a[0-9a-f]{20}f0` regex (`L45,237`) & replace positional 1-based `EmojiStripPolicy` IDs with stable string IDs (reading old `v1`/`v2` cleanly).
+   - Align B4 doc note to live right-side `slot 2` LTR anchor.
+2. **Unicode Emoji 18.0 + CLDR 49 + `Paint.hasGlyph()` hard gate:**
+   - Upgrade `tools/generate_emoji_context_index.py` with pinned URLs & SHA-256s for Emoji 18.0 `emoji-test.txt` (`3,963` seqs) + CLDR 49 `en.xml`, `annotationsDerived/en.xml`, `en_IN.xml`, `hi_Latn.xml` (`Unicode-3.0`). Fix substring collisions (`chai→chair`, `holi→holiday`, `rizz→grizzly`) via word-boundary matching.
+   - Cache runtime `Paint.hasGlyph(seq)` per font config (clear on config change) — hard-filter BOTH typing strip and Emoji Search so zero `□` tofu ever renders on Android 15!
+   - Add CI reproducibility check for the generated CLDR 49 TSV.
+3. **One Shared Semantic Emoji Engine (Path A, `<0.5 ms`, runs on `BrrExecutors.emojiSearch`!):**
+   - Merge `EmojiContextScorer`, `EmojiStripPolicy`, `brrPersonal_rules.tsv`, `EmojiDescribeAliases`, CLDR 49, and **`OEWN 2025`** (`CC BY 4.0`) into ONE generated `emoji_concepts.tsv` + `emoji_triggers.tsv` (resolve `rofl`, `laughing so hard`, `sending hugs`, `bahut badhiya`, `bhai`, `mast` onto consistent concept IDs & scale!).
+   - One immutable inverted **BM25F + char-trigram + Concept Graph** serving BOTH typing suggestions and Emoji Search (`"sour fruit"` → 🍋 in both!).
+   - Optional pruned `2–6 MB` INT8 static multilingual embeddings (`univo`/`potion-128M`/`blink-multilingual-64M`) **ONLY** if automated off-phone ablation strictly beats BM25F + Concept Graph alone on EN + `en-IN` + Romanized Hinglish + paraphrase!
+   - Migrate all 3 recents/pattern stores + `emoji_describe_custom.tsv` post-unlock into `BrrKeyEnvelope` `emoji_patterns` (`256 KiB`; fallback to 10 default emojis during Direct Boot `!isUserUnlocked`).
+   - **Two-tier anti-recency cap:** `|Δ_global| ≤ 0.05·τ_sem` (tie-breaker only — `😂` never hijacks `"sour fruit"`!), `|Δ_concept| ≤ 0.25·τ_sem` (`😂→💀` flips inside `LAUGH_HARD` in 3–5 taps!), total `≤ 0.30·τ_sem`, plus explicit reject/undo + dual-exponential decay.
+   - **Adaptive per-app/per-field policy (fixed right anchor `slot 2` LTR):** bounded encrypted `(app_bucket, field_class)` affinity learns *when*, *how many (1, 2, or 3 naturally — never forced 3!)*, *tone*, and *frequency* (incl. apps where user opens Emoji panel often). Excluded from protected/OTP/password/URL/email/code/address.
+   - Add `emoji-semantic-eval.tsv` alongside `emoji-abstain.tsv` as CI gate!
+4. **Fix dictionary pipeline drift & `main_en-GB.dict` 0-bigram hole:**
+   - Fix `COMI-LINGUA` `MT_train.csv` vs `COMI_MT_train.csv` naming, parse `Annotator_1_RH_translation` (fixing Devanagari drop at `prepare_context.py:93`!) + include `TN_train.csv`, unify `% 10` vs `% 100` split keys, **pin `Tatoeba`** snapshot SHA-256, fix `check_quantized_parity.py` to test real lexical contexts (not `torch.randint`).
+   - Fix `DictionaryFacilitatorImpl.kt:1156–1205` `blacklistLock` (replacing ephemeral `CoroutineScope` `synchronized(this)`!).
+   - Build unified ratio-free `EN (US/GB/IN) + hi-Latn` lexicon (fixing `main_en-GB.dict` **0 bigrams** & `Defaults.kt:165–167` dead `hi-Latn;`/`en-GB` default safely with migration!).
+   - Document `docs/dictionaries/REFRESH_RUNBOOK.md` (clean core licenses, segregated `CC BY-SA 4.0` pack rule, ban Emojipedia [Zedge Mar 2026 ToS], Urban Dictionary, EmojiNet, TweetEval, ESR 2015, **`L3Cube-HingCorpus`**, direct social scraping; flag `IndicCorpV2` unlicensed; include 5-check anti-noise trend durability gate).
+
+**Done when:** CI green, both signed APKs published.
+
+---
+
+### Batch 08 — Pluggable ASR Registry, Fluid Speech Pro Fixes & Voice Learning (Cohere Nano Skipped!)
+
+**Goal:** Keep **Fluid Speech Pro** as the default verified model (**do NOT swap to Cohere Nano!**), eliminate the `BACKGROUND` CPU core-pinning slowdown causing 5–10 s waits, refactor the ~12 hardcoded files into a clean pluggable ASR slot for future models, and add model-agnostic **voice-learns-you** correction + Indian-English ITN!
+
+**Exact steps:**
+1. **Fix `THREAD_PRIORITY_BACKGROUND` core pinning (BIGGEST immediate win!):**
+   - `OfflineVoiceEngine.kt:29–33`: call `Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT)` on `BrrExecutors.voiceStt` **STRICTLY BEFORE** constructing `OfflineRecognizer(config)` so ONNX Runtime's internal worker pool inherits `DEFAULT` (fast Cortex-A78 cores!) instead of `SP_BACKGROUND` (slow Cortex-A55 cores!). Never drop back to `BACKGROUND` before a reload.
+   - Raise the other 4 active voice threads (`PrivateVoiceStreamingPipeline.kt:38,118`, `BrrBrainStreamService.kt:50`, `BrrCleanVoiceService.kt:36`) from `BACKGROUND` to `DEFAULT` during active dictation.
+2. **Clean pluggable ASR registry (ready for future proven models!):**
+   - `VoiceModelManifest.kt`: add `EngineKind` (`NEMO_TDT`, future `COHERE_TRANSCRIBE`), arbitrary asset filenames (including optional `.onnx.data` external weights), `language`, `transcriptMode`, `maxWindowSeconds`.
+   - `VoiceModelChoice.kt`: registry list + `failedThisProcess: Set<String>` (instead of single Fluid boolean).
+   - `VoiceModelInstaller.kt`: generation-scoped `.delivery-verified-<id>` receipt; fix `retireLegacyAfterReplacement()` (`L121`) to include prior receipt files in allowlist so retirement never stalls!
+   - `VoiceStageProbe.kt`, `VoiceModelSmoke.kt`, `BoardModelSelfTest.kt`, `FullApkModelImport.kt`, `BoardModelRecovery.kt`: dispatch by `pack` from registry (`FluidProVoiceModelManifest.pack` remains the sole active production default!).
+3. **Fluid Speech Pro tuning & diagnostics:**
+   - Explicitly set `provider = "cpu"` and configurable `decodingMethod` (`"greedy_search"` default vs `"modified_beam_search"` testable — `sherpa-onnx 2.0.2` includes PR `#4084` fix).
+   - Record content-free cold-load ms, decode ms, audio ms, RTF, peak RSS/PSS, and thread count in the 24 h performance report. Support safe `numThreads` tuning (`2` vs `4`, respecting thermal throttling).
+   - Expose clear `VoiceNoiseMode` (`OFF` / `GTCRN` / `ANDROID`) diagnostics and inspect `VoiceNoiseProfile.shouldDenoise()` gating (currently dead on active path!). Keep `GTCRN` ON-vs-OFF documented for final single Reno10 check (do NOT port `GruI8` until proven `GTCRN` helps Indian-English WER!).
+   - Optimize `WhisperFeatures.kt` float-vs-double hot loops; support optional longer `15–30 s` pause-bounded windows (since accuracy > live words!). Keep Devanagari hard-drop active (English-only ASR).
+   - Note in `docs/voice/ASR_STATUS_2027.md`: record why `Cohere Transcribe 2.0 Nano` was **skipped for now** (`Sporer` ARM64 `MatMulNBits` bug, `sherpa-onnx v2.0.2–2.0.4` vs `master` split) and criteria to revisit once `sherpa-onnx v2.0.5+` ships (plus check `rhasspy/fluid-speech-pro-onnx-int8` `accuracy_level=4` offline note!).
+4. **Model-agnostic "voice learns you over time" + Indian-English ITN:**
+   - Create encrypted `VoiceCorrectionLearner` (using `BrrKeyEnvelope` `user_history`/`emoji_patterns` budget, zero raw audio/logs!):
+     - When a user manually edits a word immediately after a settled dictation (within the verified edit window, excluding private/OTP/incognito!), record `(heard_token → corrected_token)` count; once `count ≥ 2` (or present in personal vocab), automatically offer/apply post-ASR correction paired with **`A+Undo`** receipt!
+     - Phonetic/edit-distance matcher against encrypted personal vocabulary (names, slang, Indian terms) gated conservatively by BR Brain context (`A+Undo` always available!).
+   - Expand `VoiceTranscriptFormatter.kt` beyond 13 words: deterministic Indian-English ITN (`₹`, `lakh`/`crore`, dates/times, units, acronyms like `UPSC`, `NCERT`, `ISRO`, `UPI`, `GST`, `IFSC`), never touching URLs/emails and never auto-sending!
+
+**Done when:** CI green, both signed APKs published.
+
+---
+
+### Batch 09 — R8 + `shrinkResources`, Baseline Profiles & Final Native/Runtime Polish
+
+**Goal:** Run R8 minification & resource shrinking **once** after all code/model refactors settle (eliminating repeated keep-rule churn!), remove dead bundled assets, narrow `<queries>`, and test safe native/runtime bumps.
+
+**Exact steps:**
+1. **`app/proguard-rules.pro`:**
+   - **Add `-keep class com.k2fsa.sherpa.onnx.** { *; }`** and confirm keep rules for `org.futo.ml.inference.**`, JNI `@Keep`/native methods, `kotlinx.serialization`, Compose, and reflection callers!
+2. **`app/build.gradle.kts`:**
+   - Enable `isMinifyEnabled = true` and `isShrinkResources = true` on `obtainium` (remove the `sizeExperiment` gate overriding `release`!).
+   - Add `androidx.profileinstaller` for Baseline Profiles (ART AOT benefit on sideloaded APKs).
+3. **Remove remaining dead bundled assets & broaden privacy:**
+   - Remove obsolete `assets/contextlm/experimental/` (`1.25 MB`, update `tools/verify_contextlm_experiment_packaging.py` & remove unused `BrContextLmExperiment` toggle/assets cleanly).
+   - Remove dead `gtcrn_simple.onnx` (`535 KB`, `fetch-board-gtcrn.sh`, `PrivateGtcrnDenoiser.kt`, `GtcrnProbeService` — keep active `brrclean_gtcrn.weights`!) and update `obtainium-release.yml` verifier.
+   - Narrow `<queries>` `<action android:name="*" />` (`AndroidManifest.xml:203`) to `android.view.InputMethod` and required intents.
+4. **Optional tested native/ORT bumps (revert cleanly if CI fails!):**
    - Test removing `-fno-vectorize -fno-slp-vectorize` on `arm64-v8a` (`Android.mk:48`) on NDK r28 (or NDK r29) with full native replay + emulator tests!
-   - Evaluate `onnxruntime-libs` `v1.28.2 → v1.32.0` (`fetch-board-voice-endpoints.sh:17`, verifying `turn_jni.cpp` `ORT_API_VERSION`!).
+   - Evaluate `onnxruntime-libs` `v1.28.2 → v1.32.0` (`fetch-board-voice-endpoints.sh:17`, check `turn_jni.cpp` `ORT_API_VERSION`!).
+5. **Verify minified APK rigorously in CI:** add/run smoke test ensuring `obtainium` APK passes `aapt`, `audit_public_apk.py`, `verify_distribution_abi.py --strict-pt-load`, `verify_futo_swipe_packaging.py`, `verify-voice-model-packaging.sh`, and zero missing-class warnings in R8!
 
-**Done when:** CI green, both signed APKs published; record exact APK size reduction (expect significant drop from R8 + dead-code removal!).
-
----
-
-### Batch 11 — Voice Recognition Optimization & Indian-English Challenger Readiness
-
-**Goal:** Fix the 5–10 s wait root causes and add personal-vocabulary + Indian-English ITN intelligence **while keeping Fluid Speech Pro safely intact** (never swapping weights without verified unbiased Indian-English WER win!).
-
-**Exact changes:**
-1. **Fix `THREAD_PRIORITY_BACKGROUND` core pinning (HIGHEST ROI!):**
-   - `OfflineVoiceEngine.kt:29–33`: call `Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT)` on `brrBoard-private-stt` **STRICTLY BEFORE** constructing `OfflineRecognizer(config)` so ONNX Runtime's internal `numThreads` worker pool inherits `DEFAULT` (fast Cortex-A78 cores!) instead of `SP_BACKGROUND` (slow Cortex-A55 cores)! Never lower priority before reload.
-   - Raise the other 4 active voice threads (`PrivateVoiceStreamingPipeline.kt:38,118`, `BrrBrainStreamService.kt:50`, `BrrCleanVoiceService.kt:36`) from `BACKGROUND` to `DEFAULT` during active dictation!
-2. **Explicit `OfflineRecognizerConfig` & `Fluid Pro` tuning:**
-   - Explicitly pass `provider = "cpu"` and configurable `decodingMethod` (`"greedy_search"` default vs `"modified_beam_search"` selectable/testable).
-   - Add diagnostic telemetry (content-free!) capturing cold-load ms, decode ms, audio ms, RTF, peak RSS/PSS, and thread count into the 24 h performance report.
-   - Test `numThreads` = `2` (current) vs `4` safely (respecting thermal state!). Remember `sherpa-onnx` `2.0.2` includes PR `#4084` (TDT MBS fix).
-   - **Document check (no large download on phone):** inspect `rhasspy/fluid-speech-pro-onnx-int8` metadata notes — if Dictate `8a6a686f` lacks `accuracy_level=4` on its 270 `MatMulNBits` nodes, add an off-device CI/research verification note (do NOT alter pinned model bytes without full `offline-model-graph.json` review and owner approval!).
-3. **Chunking, `GTCRN` ablation readiness & dead code:**
-   - Add an explicit `VoiceNoiseMode` toggle/diagnostic for `OFF` vs `GTCRN` vs `ANDROID` (preserving user choice!), and inspect whether `VoiceNoiseProfile.shouldDenoise()` should gate `GTCRN` cleanly instead of running unconditionally! (Note: do **not** invest time porting `GruI8` NEON until `GTCRN` ON-vs-OFF proves it helps Indian-English WER — retiring `:brr_brain_stream` would save ~25–50 MB child PSS + 2× duplicate Silero VAD + `Process.killProcess` timeouts!)
-   - Because owner prioritizes **accuracy over live words**, add optional **full-utterance decoding** (or longer `25–35 s` pause-bounded windows instead of chopping every `6–12 s`!) behind a clean preference/default test once measured.
-   - Optimize `WhisperFeatures.kt` float-vs-double hot loops (avoid unnecessary double precision) and note Devanagari hard-drop stays active (per owner: English-only ASR!).
-4. **Model-agnostic post-ASR BR Brain Synergy (works for Fluid Pro AND any future model!):**
-   - **Encrypted personal-vocabulary phonetic corrector:** build a compact phonetic/edit-distance index over the user's encrypted personal words/names/Indian terms (from Batch 04/14). After ASR returns a settled transcript, fix high-confidence homophone/proper-noun misses (gated by Tier-1 LM / conservative score margin, **always paired with `A+Undo` receipt** so one tap reverts to raw ASR text!).
-   - **Deterministic Indian-English ITN & formatting (`VoiceTranscriptFormatter.kt`):** expand beyond 13 hardcoded words to clean Indian currency (`₹`), `lakh`/`crore` formatting, dates/times, units, and common acronyms (`UPSC`, `NCERT`, `ISRO`, `UPI`, `GST`, `IFSC`, etc.) while never corrupting URLs/emails or triggering auto-send!
-5. **Challenger Readiness (NO blind swap!):**
-   - Record clear evaluation contract in `docs/voice/ASR_CHALLENGERS_2027.md` comparing published unbiased Indian-English numbers for:
-     - **Baseline:** `Fluid Speech Pro` (`728 MB`, CC-BY-4.0, `3.71%` Monsoon `en-IN` card)
-     - **#1 Accuracy challenger:** `CohereLabs/cohere-transcribe-2.0-nano` (`~520 MB` INT8 `Sporer`, Apache-2.0, `2.85%` Monsoon card; watch `use_itn=True → <|clean|>` trap and mandatory `--language en`!)
-     - **#1 RAM/Coexistence challenger:** `FeanorLabs/Kirinki-Global` (`133.2 MB` `.kbin`, Apache-2.0, `3.52%` Monsoon card; **`15 s` mode / `80 MB` dirty RAM** mandatory for 170 s dictations — `5 s` mode degrades to `15.87%` on monologues!; requires C5 gates: real 16 KB `PT_LOAD`, zero-network binary audit, ARMv8.0 HWCAP, R8 rules).
-   - **STOP & ASK OWNER** before running any `>100 MB` cloud-VM download (`Svarah` + `MonsoonASR` — confirm `MonsoonASR` license tag first!) or switching default ASR weights!
-
-**Done when:** CI green, both signed APKs published.
+**Done when:** CI green, both signed APKs published; record exact APK size reduction in `PROJECT_CONTEXT.md`.
 
 ---
 
-### Batch 12 — Reproducible Offline Dictionaries & Unified English + Hinglish Lexicon
+### Batch 10 — Ground-Up BR Brain Tier-1 LM, Two-Stage `PrefixLattice`, `kNN-LM` & Draft Fix Upgrade
 
-**Goal:** Fix all dictionary pipeline drift, eliminate the zero-bigram `en-GB` hole, and build a unified, ratio-free English + Hinglish lexicon pipeline with documented yearly refresh runbooks.
+**Goal:** Deliver genuine cross-sentence unified EN+Hinglish prediction, zero-flicker two-stage decoding, months-long zero-backprop personal memory, upgraded preview-first Draft Fix, and encrypted migration of legacy `UserHistoryDictionary` & blacklists.
 
-**Exact changes:**
-1. **Fix pipeline drift (`tools/dictionary/` & `tools/contextlm/` & `.github/workflows/`):**
-   - Fix `COMI-LINGUA` filename/URL mismatch (`MT_train.csv` vs `COMI_MT_train.csv`).
-   - Fix `prepare_context.py:93`: live `MT_train.csv` contains Devanagari in `Sentences` (silently dropped by ASCII regex!) — parse `Annotator_1_RH_translation` and include `TN_train.csv` properly!
-   - Unify train/dev/holdout split keys (`% 10` vs `% 100` drift).
-   - **Pin `Tatoeba` snapshot** (fixed version/release archive or mirror SHA-256 instead of rolling `sentences_CC0.tar.bz2`!).
-   - Fix `tools/contextlm/check_quantized_parity.py:45–47` to test **held-out real lexical contexts** (not `torch.randint`!).
-   - Add CI validation of `emoji_cldr49_en_in_hilatn.tsv` reproducibility.
-2. **Fix `main_en-GB.dict` zero-bigram hole & `Defaults.kt:165–167`:**
-   - Replace/augment `main_en-GB.dict` (0 bigrams!) with a clean reproducible unified English (`US`/`GB`/`IN`) + Romanized Hindi (`hi-Latn`) lexicon carrying per-entry dialect/language tags (**no hardcoded global EN-vs-Hinglish ratio!**).
-   - Update `Defaults.kt:165–167` (currently `PREF_SELECTED_SUBTYPE="hi-Latn;"` with missing `main_hi-Latn.dict` + zero-bigram `en-GB` first!) to select the unified locale cleanly while safely migrating existing users' selected subtype!
-3. **Legal & Quality Firewall (`docs/dictionaries/REFRESH_RUNBOOK.md`):**
-   - Allowed Clean Core: Unicode CLDR 49 / Emoji 18.0 (`Unicode-3.0`), `OEWN 2025` (`CC BY 4.0`), `COMI-LINGUA`/`HinGE`/`PHINC`/`Sangraha` (`CC BY 4.0`, document social provenance), `Aksharantar`/`IndicXlit`, pinned `Tatoeba` (`CC0`/`CC BY 2.0 FR`), `FineWeb` (`ODC-By 1.0`), `GoEmotions` (`Apache-2.0`, weights only), `iSarcasmEval` (`MIT`), `OpenSubtitles2024` (`ODC-BY`, frequencies only).
-   - Segregated `CC BY-SA 4.0` (separate attributed pack + build script): `ConceptNet 5.7`, `Kaikki`/Wiktionary, `Dakshina`.
-   - **Permanently banned:** Emojipedia (Zedge Mar 2026 ToS TDM ban!), Urban Dictionary, EmojiNet (BabelNet), TweetEval/SemEval-2018, ESR 2015, **`L3Cube-HingCorpus`** (`CC-BY-NC-SA 4.0`!), direct social scraping. Flag `IndicCorpV2` (unlicensed per Hub Discussion `#3`).
-   - Document the 5-check anti-noise trend durability gate (multi-source agreement, multi-month persistence, spam/slur screen, holdout regression gate, reversible version tag) so the owner can request a fresh refresh 6–12 months later!
-
-**Done when:** CI green (including updated `verify_clean_dictionary_assets.py`, `verify_context.py`, `offline_model_graph.py`), both signed APKs published.
-
----
-
-### Batch 13 — Unified Semantic Emoji Engine (Typing + Search + Adaptive Personal Policy)
-
-**Goal:** Replace the 6+ fragmented emoji systems with **ONE shared semantic engine** powering both typing suggestions and Emoji Search (`"sour fruit"` → 🍋 in both!), with adaptive per-app/per-field tone/frequency and anti-recency guarantees.
-
-**Exact changes:**
-1. **Reconcile all 6 emoji tables into one generated, versioned semantic resource (`emoji_concepts.tsv` + `emoji_triggers.tsv`):**
-   - Merge `EmojiContextScorer` (79 rules), `EmojiStripPolicy` (25 regexes), `brrPersonal_rules.tsv` (75 rows), `EmojiDescribeAliases` (33 words / 10 phrases), and **CLDR 49 `en`/`en_IN`/`hi_Latn` + `OEWN 2025`**!
-   - Resolve explicit disagreements (`rofl`/`laughing so hard`, `sending hugs`, `bahut badhiya`, `bhai`, `mast`) using one consistent score scale and concept IDs (e.g., `LAUGH_HARD`, `AFFECTION_HUG`, `PRAISE_FIRE`, `SOUR_FRUIT`). Keep `brrPersonal_rules.tsv` shortcuts referencing the same IDs.
-2. **Path A — Shared Semantic Retrieval Engine (`<0.5 ms`, runs on `BrrExecutors.emojiSearch`, zero ML runtime bloat!):**
-   - Build one immutable inverted **BM25F + char-trigram + Concept Graph** index loaded lazily once and shared by **both** `Suggest` (typing strip) and `EmojiPalettesView` (search!).
-   - Query-time `Paint.hasGlyph()` hard gate (from Batch 05).
-   - **Ablation rule for static vectors:** Only bundle optional pruned `2–6 MB` INT8 static multilingual embeddings (`univo`/`potion-128M`/`blink-multilingual-64M`) if an automated off-phone test on **English + Indian-English + Romanized Hinglish + paraphrase (`"sour fruit"`)** strictly beats **BM25F + Concept Graph alone**! (Do NOT force them in if they regress MRR.)
-3. **Personalization & Anti-Recency Firewall (encrypted in `BrrKeyEnvelope`!):**
-   - Migrate `PREF_EMOJI_RECENT_KEYS`, `AdaptiveEmojiEngine` JSON, `emoji_describe_custom.tsv`, and `br_brain_emoji_patterns_v1.bin` post-unlock into ONE CE encrypted store (`emoji_patterns` HKDF subkey, `256 KiB` bound; fallback to 10 default emojis during Direct Boot `!isUserUnlocked`!).
-   - **Two-tier bounded personal delta (strictly prevents recency from drowning semantics!):**
-     - `|Δ_global| ≤ 0.05 × τ_sem` (tie-breaker only — `😂` can NEVER hijack `"sour fruit"` → 🍋!).
-     - `|Δ_concept| ≤ 0.25 × τ_sem` (within `LAUGH_HARD`, picking `💀` over `😂` 3–5 times cleanly flips rank!).
-     - Total `≤ 0.30 × τ_sem`. Include explicit reject/dismiss decay + dual-exponential decay.
-4. **Adaptive Per-App & Per-Field Policy (fixed right anchor `slot 2` LTR!):**
-   - Track bounded `(app_bucket, field_class)` affinity (encrypted, zero app names exported!): learns *when* to show emojis, *how many* (**1, 2, or 3 naturally** — rising confidence bar so 1 strong match stays 1 emoji!), *tone* (meme/sarcasm/expressive vs clean), and *frequency* — including learning from apps where the user frequently opens the Emoji panel! Never show in protected/OTP/password/URL/email/code/address fields. Never move left↔right dynamically.
-5. **Evaluation gates (`tools/emoji/`):**
-   - Build `emoji-semantic-eval.tsv` (concrete paraphrases like `"sour fruit"`, English/Indian-English/Hinglish idioms, sarcasm/meme, negation, `"Meeting at 10:30, happy birthday"`, abstention) alongside existing `emoji-abstain.tsv`. Fail CI on regression!
-
-**Done when:** CI green, both signed APKs published.
-
----
-
-### Batch 14 — Ground-Up BR Brain Tier-1 LM, Two-Stage `PrefixLattice`, `kNN-LM` & Draft Fix Upgrade
-
-**Goal:** Deliver the genuine ground-up intelligence leap: cross-sentence unified English + Hinglish prediction, zero-flicker two-stage decoding, months-long zero-backprop personal memory, and upgraded preview-first Draft Fix.
-
-**Exact architecture & execution gates (do NOT skip offline evaluation!):**
-1. **Reproducible Off-Phone Evaluation Harness (`tools/brain_eval/`):**
-   - **Homograph collision suite** (≥28 EN/Hinglish collision words: `main`, `are`, `to`, `is`, `hi`, `mat`, `kal`, `bad`, etc. in disambiguating EN and Hinglish contexts).
-   - **180-day / 9-persona synthetic personalization simulator** (evolving vocabulary, recurring phrases, spelling preferences, EN/Hinglish shifting, repeated rejections, anti-bubble diversity check, ColorOS process-kill/restart survival check!).
-   - Compare every candidate strictly against Batch 04's fixed baseline (native `UserHistory` + Batch 12 unified lexicon).
-2. **Tier-1 Unified EN+Hinglish Neural Model (two-stage `PrefixLattice`):**
-   - **Path:** start with fast-track `4–12M` LSTM/CIFG (low risk, reference ~5–15 MB INT8) **or** custom `15–42M` deep-thin INT8 Causal Transformer (small `13–15M`, `d=256–320, 6–8L, V=16k–24k`; large `25–42M`, `d=384–512, 8–12L, V=24k–32k`; RoPE/SwiGLU/GQA, bilingual EN+Hinglish Unigram+byte-fallback, **INT8 `~15–42 MB` disk / `~35–85 MB` RAM `[Est]`** — NO INT4 `<50M`!).
-   - Train off-device strictly on clean Batch 12 corpora (**never** L3Cube-HingCorpus or private phone text!). Feed **full cross-sentence snapshot** (up to 64–128 tokens from Batch 04's `1,024+` char RAM buffer — NO `<bos>` truncation bug!).
-   - **Two-stage execution contract (`BrrExecutors.brainT1`, zero flicker, zero mis-taps!):**
-     - **Word boundary / inter-word pause / animation window:** run **1-word default pass** (`~12–28 ms` `[Est]`) or optional **batched top-8 2-step beam** (`~20–55 ms` `[Est]`). **Do NOT run unbatched 9-pass 40M INT8** (`~50–120+ ms` `[Est]`). Cache immutable `PrefixLattice` (top-K continuations + log-probs + `lm_epoch_hash` + `editorGeneration` + `selectionStart`).
-     - **Every letter keystroke (`<1–3 ms`!):** Tier-0 core filters/re-ranks the cached `PrefixLattice` + Tier-0 trie + encrypted personal stores → **one frozen, settled strip update protected by Batch 03's `wordBindingEpoch`!** If the user out-types the precompute or on cold start, fall back seamlessly to Tier-0 without waiting or flickering.
-   - **`BrainResourceArbitrator`:** evict optional Tier-2 engines before ASR (`>300 MB`); on severe memory/thermal pressure (`PowerManager.ThermalStatus` / `onTrimMemory`), pause T1 cleanly and call `mallopt(M_PURGE_ALL, 0)` after release.
-3. **Encrypted Zero-Backprop `kNN-LM` Personal Memory (`BrrKeyEnvelope` `knn_lm` subkey):**
-   - Capacity: `8,192` slots × `82 B` ≈ **`656 KiB` plaintext** (no raw chat logs!).
+**Exact steps:**
+1. **Reproducible off-phone eval harness (`tools/brain_eval/`):**
+   - **≥28 EN/Hinglish homograph collision suite** (`main`, `are`, `to`, `is`, `hi`, `mat`, `kal`, `bad`, etc. in disambiguating sentences).
+   - **180-day / 9-persona synthetic personalization simulator** (evolving vocab, recurring phrases, spelling habits, EN/Hinglish shifting, repeated rejections, anti-bubble diversity check, ColorOS kill/restart survival!).
+   - Compare every candidate strictly against Batch 05/07 baseline (paired Recall@3, top-1, collision accuracy, personalization slope).
+2. **Tier-1 Unified EN+Hinglish Neural Model + Two-Stage `PrefixLattice` (`BrrExecutors.brainT1`):**
+   - Start with fast-track `4–12M` LSTM/CIFG (~5–15 MB INT8) or custom `15–42M` deep-thin INT8 Causal Transformer (small `13–15M`, `d=256–320, 6–8L, V=16k–24k`; large `25–42M`, `d=384–512, 8–12L, V=24k–32k`; RoPE/SwiGLU/GQA, bilingual EN+Hinglish Unigram+byte-fallback, **INT8 `~15–42 MB` disk / `~35–85 MB` RAM `[Est]`** — NO INT4 `<50M`!).
+   - Train off-device strictly on clean Batch 07 corpora (**never** L3Cube-HingCorpus or private phone text!). Feed **full cross-sentence snapshot** (64–128 tokens from Batch 05's `1,024+`-char RAM buffer — NO `<bos>` truncation!).
+   - **Two-stage execution (zero flicker, zero mis-taps!):**
+     - **Word boundary / inter-word pause / animation window:** run **1-word default pass** (`~12–28 ms` `[Est]`) or optional **batched top-8 2-step beam** (`~20–55 ms` `[Est]`). **Avoid** unbatched 9-pass 40M INT8 (`~50–120+ ms` `[Est]`). Cache immutable `PrefixLattice` (top-K continuations + log-probs + `lm_epoch_hash` + `editorGeneration` + `selectionStart`).
+     - **Per letter keystroke (`<1–3 ms`!):** Tier-0 core filters/re-ranks cached `PrefixLattice` + Tier-0 trie + encrypted personal stores → **one frozen, settled strip update protected by Batch 05's `wordBindingEpoch`!** If user out-types precompute or on cold start, fall back cleanly to Tier-0 without waiting or flickering.
+   - **`BrainResourceArbitrator`:** evict optional Tier-2 engines before ASR (`>300 MB`); pause T1 on severe memory/thermal pressure and call `mallopt(M_PURGE_ALL, 0)` after release.
+   - **STOP & ASK OWNER** if Tier-1 model assets would add `>~45 MB` to the APK.
+3. **Encrypted Zero-Backprop `kNN-LM` (`BrrKeyEnvelope` `knn_lm` subkey):**
+   - `8,192` slots × `82 B` ≈ **`656 KiB` plaintext** (no raw chat logs!).
    - **Upgrade-drift contract:** tag every record with `lm_epoch_hash` (never query old `v1` vectors against retrained `v2` `h_t`!); dual-key recurring patterns (`count ≥ 2`) in the model-agnostic encrypted ≤6-gram phrase/spelling trie so Obtainium model updates preserve learned habits!
    - **Privacy cap:** cap `RetoMaton next_slot_ptr` chains at `≤3–4` tokens requiring `count ≥ 2` across distinct sessions; non-chronological hash-bucket placement; exclude PAN/Aadhaar/IFSC/UPI/password/OTP/incognito/no-learning!
-   - **Dynamic EN/HI-Latn/Mix adaptation:** soft Bayesian posterior over recent context + confirmed picks (**zero hardcoded global ratio!**) + contextual rejection bandit (fed by Batch 04 Backspace-undo-autocorrect!) + PMI/IDF-damped anti-bubble caps.
+   - Soft Bayesian posterior over `EN / HI-Latn / Mix` (**zero hardcoded global ratio!**) + contextual rejection bandit (fed by Batch 05 Backspace-undo-autocorrect!) + PMI/IDF-damped anti-bubble caps.
 4. **Optional Path B Emotion/Sarcasm/Abstention Head (`<250 KB` on `h_t`, version-pinned!):**
-   - Only enable if off-phone **frozen-probe F1 / abstention AUROC** (or joint multi-task training of Tier-1 LM on `GoEmotions` + `iSarcasmEval`) beats Batch 13 Path A clearly! Bundle strictly inside the same LM version (`lm_epoch_hash` mismatch → instant fallback to Path A!).
+   - Only enable if off-phone **frozen-probe F1 / abstention AUROC** (or joint multi-task training on `GoEmotions` + `iSarcasmEval`) beats Batch 07 Path A clearly! Bundle inside the exact same LM version (`lm_epoch_hash` mismatch → Path A fallback!).
 5. **Upgrade Draft Fix (`DraftFixPolicy.kt`):**
-   - Expand beyond the 39-word English allowlist using BR Brain's shared offline rules + language model (punctuation, capitalization, apostrophes, subject-verb, double-space, basic Indian-English cleanup), **keeping explicit user-tap + preview + verified Undo + plain-text safety caps!** Never silently rewrite earlier text.
-6. **Encrypt Legacy `UserHistoryDictionary` & Blacklists:**
-   - Post-unlock atomic migration into `BrrKeyEnvelope`-encrypted `user_history` store (keeping native hot-path lookup fast via RAM trie!), wiping plaintext `UserHistoryDictionary.<tag>.dict` and `blacklists/<tag>.txt` only after byte-verified readback!
+   - Expand beyond 39-word English allowlist using BR Brain's shared offline rules + language engine (punctuation, capitalization, apostrophes, subject-verb, double-space, basic Indian-English cleanup), **keeping explicit user-tap + preview + verified Undo + plain-text safety caps!**
+6. **Encrypt legacy `UserHistoryDictionary` & blacklists:**
+   - Post-unlock atomic migration into `BrrKeyEnvelope` `user_history` store (fast RAM trie on hot path!), removing plaintext `.dict`/`.txt` only after byte-verified readback!
 
-**STOP & ASK OWNER** before finalizing Tier-1 model weights in `app/src/main/assets/` if APK growth exceeds ~45 MB (or if `bundle_fluid_pro` policy is affected).
-
-**Done when:** All off-phone eval gates beat Batch 04 baseline (paired EN+Hinglish Recall@3, collision disambiguation, 180-day personalization gain, zero regression on tap fixtures, zero flicker/mis-taps), CI green, both signed APKs published.
+**Done when:** Off-phone eval gates beat Batch 05/07 baseline, CI green, both signed APKs published.
 
 ---
 
 ## 4. Single Consolidated Final Physical Check (~10 min, After Batches Land)
 
-Do **not** ask the owner for repeated device testing between every batch. Once off-phone gates are green, ask for **one** consolidated check:
-1. Switch **Android Settings → Apps → brrBoard → Battery → Unrestricted** (resolves `app_battery_restricted=true`).
-2. Update in-place via Obtainium (keep existing learned data, clipboard, snippets, and Fluid Speech Pro).
-3. Spot-check: live dark↔light switch while keyboard open; clipboard shows unpinned recents first, manual pins at bottom, Smart Snippets button at end; standalone Proton Pass / Select All→Copy; dynamic 1–3 right-side emojis (no blank `□` tofu); typing feel & rapid swipe; one Indian-English voice dictation (check wait time vs prior 5–10 s!); Original Lift frosted glass & 3+ clipboard thumbnails.
-4. Export **one** content-free Troubleshooting diagnostic report to confirm: `KeyInfo`, `sysconf(_SC_PAGESIZE)`, `ApplicationExitInfo`, Fluid Pro load/decode/RTF/PSS under `THREAD_PRIORITY_DEFAULT`, `KEY_DISPATCH` `>16 ms` tail vs old `8.7%`, and zero permanent storage latches.
-
----
-
-## 5. Reference Links (Verified Primary Facts)
-
-- Live workflow & release policy: `.github/workflows/obtainium-release.yml`, `.agents/skills/brrrboard-release-and-verify/SKILL.md`
-- Upstream `futo-org/futo-swipe` license: `FUTO Model Weights License 1.0` (visible `"FUTO Swipe"` notice mandatory)
-- Upstream Android 15/NDK references: NNAPI deprecated API 35; `ComponentCallbacks2` background cap `TRIM_MEMORY_BACKGROUND = 40` on Android 14+; `mallopt(M_PURGE_ALL, 0)` API 34+; LiteRT NeuroPilot excludes `MT6877`
-- Upstream voice references: `rhasspy/fluid-speech-pro-onnx-int8` (`accuracy_level=4`), `sherpa-onnx` PR `#4084` / `#4509`, `CohereLabs/cohere-transcribe-2.0-nano`, `FeanorLabs/Kirinki-Global`
-- Upstream emoji/dictionary references: Unicode Emoji 18.0 + CLDR 49 (`en`, `en_IN`, `hi_Latn`), `OEWN 2025`, `COMI-LINGUA`, `HinGE`, `PHINC`, `Sangraha`, `Aksharantar`, `IndicXlit`, `Tatoeba CC0`, `GoEmotions`, `iSarcasmEval`
+Do **not** ask the owner for repeated device testing between batches. Once batches complete:
+1. Switch **Android Settings → Apps → brrBoard → Battery → Unrestricted**.
+2. Install latest signed Obtainium update in-place (preserving clipboard, snippets, learned data, Fluid Speech Pro).
+3. Verify once: live light↔dark switch while keyboard open; clipboard recents first / manual pins bottom / Smart Snippets button at end; WhatsApp secret code works after 1+ hour unlocked (1st try, forgiving shape!); standalone Proton Pass & Select All→Copy; dynamic 1–3 right-side emojis (no blank `□` tofu); typing feel & rapid swipe; one Indian-English voice dictation (wait time vs old 5–10 s + Indian ITN!); Original Lift glass & 3+ clipboard thumbnails; R8 APK size & crash-free use.
+4. Export **one** content-free Troubleshooting diagnostic report (`KeyInfo`, `sysconf(_SC_PAGESIZE)`, `ApplicationExitInfo`, Fluid Pro load/decode/RTF/PSS under `THREAD_PRIORITY_DEFAULT`, `KEY_DISPATCH` `>16 ms` tail vs old `8.7%`, zero permanent latches).
